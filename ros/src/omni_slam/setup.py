@@ -13,8 +13,9 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="Fernando",
-    description="omni-robot AprilTag landmark SLAM and localization health (design.md 10)",
+    description="omni-robot AprilTag landmark SLAM, localization health from the saved map, the house's doors",
     license="Proprietary",
     entry_points={"console_scripts": ["tag_slam = omni_slam.tag_slam_node:main",
-                                      "tag_detector = omni_slam.tag_detector:main"]},
+                                      "tag_detector = omni_slam.tag_detector:main",
+                                      "loc_monitor = omni_slam.loc_monitor_node:main"]},
 )

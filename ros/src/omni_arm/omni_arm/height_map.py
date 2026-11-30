@@ -25,6 +25,11 @@ Here every frame adds evidence to the map's own cells, and a cell is judged on w
   levels     a floor at another height (OBS_H or more up or down, big) joined to the robot's floor by a walkable
              surface (cells spanning under SMOOTH, neighbours under JUMP apart: a ramp) is floor (raised: STEP),
              never a drop or an obstacle; things on it are judged against it (Nov 25)
+  walked     where the robot has driven (walk(): its trail, WALK_R either side) is walkable whatever the camera saw:
+             levels joins floors through it (Nov 27, Explore at 2 m/s on a new map: crossing the family room's ramp
+             fast the camera never saw it near enough to chain it, the raised room flickered between floor and a 68 mm
+             obstacle, and NavFn's route flipped between the two ramps for 90 s until the jam check gave up). A drop the
+             robot never drove over is untouched
   datum      heights are stored against one level for the whole map, not each frame's floor: every frame is
              registered on the map (the median height difference over the smooth cells both see, REG_MIN of them
              agreeing within REG_TOL), which gives the robot's floor (z) in it; classes judge against z. Stored
@@ -37,7 +42,13 @@ Here every frame adds evidence to the map's own cells, and a cell is judged on w
              in before reaching it (BRAKE m/s^2, never under V_MIN); a LOW thing on the path (or just beside it,
              near) likewise, down to V_LOW at it (Nov 26; before, any LOW within 2.5 m capped V_LOW flat); a known
              floor or step leaves the speed alone. Driving sideways or backwards into ground the forward camera
-             hasn't seen is therefore slow by itself
+             hasn't seen is therefore slow by itself. A suspected drop slows it to V_EDGE; with trust_edges (a full
+             map: the console's Fast mode, Nov 27) not within EDGE_TRUST of an edge drawn on the map (set_edges: the
+             console's /terrain/edges, a step, ramp or rug up to TRUST_H): the map already says that level change is
+             walkable. Drops nobody drew (the den's step is a no-go zone, not an edge) still slow it. With
+             trust_edges a drawn edge also joins levels: surfaces within EDGE_JOIN of one trusted edge are one walk
+             (levels), so a floor up a drawn ramp stays floor though the camera, passing at speed, never saw the ramp
+             near enough to chain it (Nov 27, world:=home: the raised family room became an obstacle after a Fast run)
   labels     an AI's (or a person's) word on a cell overrides the class (floor, step, low, obstacle) until the cell
              is seen to change by LABEL_CHANGE
 
@@ -90,6 +101,12 @@ FIT_COS, FIT_D = math.cos(math.radians(4.0)), 0.025   # a frame whose floor fit 
                         # robot's own floor (tilt, offset) is skipped: near a ramp's top the floor left in view is a
                         # sliver and the fit takes the ramp or the floor past it (sim, Nov 25: 10-19 deg, 80-220 mm
                         # off, heights 100 mm wrong); on the ramp the base is pitched. Driving level: within 1.5 deg, 15 mm
+EDGE_TRUST = 1.5        # m: suspected drop cells this near a trusted drawn edge are that edge (trust_edges): the
+                        # lower floor past a ramp's top is seen from up to EDGE_LOOK + the robot's radius ahead
+WALK_R = 0.15           # m either side of the robot's own trail: walked cells (the robot is 0.24 in radius)
+EDGE_JOIN = 0.6         # m: surfaces this near one trusted drawn edge are joined (a 6 in ramp and its lip)
+TRUST_H = 0.08          # m: a drawn edge up to this high is trusted (the home's ramp lips 12.7 mm, its raised family
+TRUST_KINDS = ("step", "ramp", "rug", "")   # room 68 mm); a drawn edge of these kinds
 V_EDGE = 0.2            # m/s: at this speed, within EDGE_LOOK of a suspected drop, so the camera gets frames between
 EDGE_LOOK = 1.0         # seeing a ramp (0.51 m) and confirming a drop (EDGE_SEE), and stops short of a real one
 BASE_R = 0.5            # m: the local floor level round a cell (seen floor cells within ~this): heights against it
@@ -110,6 +127,13 @@ REG_MIN = 30           # overlapping smooth cells a frame needs to register its 
                         # stored against the last z)
 REG_TOL, REG_AGREE = 0.012, 0.5   # m, share: that many of them within this of the median, else the frame is dropped
 LABELS = {"floor": FLOOR, "rug": STEP, "step": STEP, "low": LOW, "toy": LOW, "obstacle": OBSTACLE, "drop": DROP}
+
+
+def stop_speed(d: float, brake: float, latency: float = 0.0) -> float:
+    """The speed (m/s) that stops within d (m): latency s of reaction at full speed, then brake m/s^2.
+    latency 0 is the law before Nov 27, sqrt(2 brake d)."""
+    at = brake * max(latency, 0.0)
+    return math.sqrt(at * at + 2.0 * brake * max(d, 0.0)) - at
 
 
 def frame_points(frame: fv.DepthFrame, stride: int = 1, rng=None, robot_radius: float = ROBOT_RADIUS):
@@ -149,12 +173,20 @@ class HeightMap:
         self.close = np.zeros((0, 0), np.float32)      # the nearest it was ever seen from (0 = never)
         self.label = np.zeros((0, 0), np.int8)         # 0 = none, else a class
         self.label_h = np.zeros((0, 0), np.float32)    # p80 when labelled
+        self.walked = np.zeros((0, 0), bool)           # the robot's own trail (walk)
         self.t_frame = -math.inf                       # the last frame's time (camera health)
         self.suspect = np.zeros((0, 0), bool)          # the last classes()'s suspected drops (the speed limit's)
         self.z = 0.0                                   # the robot's floor against the map's datum (registration)
         self.n_reg, self.n_unreg = 0, 0                # frames registered on the map / dropped as not agreeing
+        self.brake, self.latency = BRAKE, 0.0          # the speed limit's stopping law (stop_speed; the node's params)
+        self.v_min = V_MIN                             # m/s: right at floor the camera hasn't seen (the node's)
+        self.floor_limit = True                        # False: no limit for unseen floor and low things (a full map,
+                                                       # the console's Fast mode); a suspected drop still slows it
+        self.trust_edges = False                       # True: suspected drops at a drawn edge don't slow it (module notes)
+        self.edges: list = []                          # trusted drawn edges: (n, 2) polylines, map frame
+        self._bands = (None, [])                       # (geometry key, a cell mask per trusted edge: EDGE_JOIN band)
 
-    _FIELDS = ("n", "med", "p80", "low", "t", "near", "close", "label", "label_h")
+    _FIELDS = ("n", "med", "p80", "low", "t", "near", "close", "label", "label_h", "walked")
 
     @property
     def shape(self):
@@ -176,6 +208,60 @@ class HeightMap:
         for k in self._FIELDS:
             setattr(self, k, new[k])
         return True
+
+    def walk(self, x0: float, y0: float, x1: float, y1: float, r: float = WALK_R):
+        """The robot drove from (x0, y0) to (x1, y1) (map frame): the cells within r of that segment are walked."""
+        if self.res is None or not self.walked.size:
+            return
+        k = int(math.ceil(r / self.res)) + 1
+        H, W = self.walked.shape
+        j0 = max(0, int((min(x0, x1) - self.origin[0]) / self.res) - k)
+        j1 = min(W, int((max(x0, x1) - self.origin[0]) / self.res) + k + 1)
+        i0 = max(0, int((min(y0, y1) - self.origin[1]) / self.res) - k)
+        i1 = min(H, int((max(y0, y1) - self.origin[1]) / self.res) + k + 1)
+        if i0 >= i1 or j0 >= j1:
+            return
+        ii, jj = np.mgrid[i0:i1, j0:j1]
+        cx, cy = self.xy(ii, jj)
+        dx, dy = x1 - x0, y1 - y0
+        L2 = dx * dx + dy * dy
+        u = np.clip(((cx - x0) * dx + (cy - y0) * dy) / L2, 0.0, 1.0) if L2 > 1e-12 else 0.0
+        self.walked[i0:i1, j0:j1] |= np.hypot(cx - x0 - u * dx, cy - y0 - u * dy) <= r
+
+    def set_edges(self, edges: list) -> int:
+        """The map's drawn edges ([{"points": [[x, y], ...], "height": m, "kind": ...}], map frame); keeps the ones
+        trust_edges may trust (a step, ramp or rug up to TRUST_H). Returns how many."""
+        self.edges = [np.asarray(e["points"], float) for e in edges
+                      if len(e.get("points", [])) >= 2 and float(e.get("height", 0.0)) <= TRUST_H
+                      and e.get("kind", "") in TRUST_KINDS]
+        self._bands = (None, [])
+        return len(self.edges)
+
+    def edge_bands(self) -> list:
+        """A mask per trusted edge: the cells within EDGE_JOIN of it (cached for the map's geometry)."""
+        key = (self.res, self.origin, self.n.shape, len(self.edges))
+        if self._bands[0] != key:
+            H, W = self.n.shape
+            ii, jj = np.mgrid[0:H, 0:W]
+            x, y = self.xy(ii, jj)
+            bands = []
+            for pl in self.edges:
+                keep, self.edges = self.edges, [pl]
+                bands.append(self.near_edge(x, y, EDGE_JOIN))
+                self.edges = keep
+            self._bands = (key, bands)
+        return self._bands[1]
+
+    def near_edge(self, x: np.ndarray, y: np.ndarray, r: float = EDGE_TRUST) -> np.ndarray:
+        """Which points are within r of a trusted drawn edge."""
+        near = np.zeros(np.shape(x), bool)
+        for pl in self.edges:
+            for (ax, ay), (bx, by) in zip(pl[:-1], pl[1:]):
+                dx, dy = bx - ax, by - ay
+                L2 = dx * dx + dy * dy
+                u = np.clip(((x - ax) * dx + (y - ay) * dy) / L2, 0.0, 1.0) if L2 > 1e-12 else 0.0
+                near |= np.hypot(x - ax - u * dx, y - ay - u * dy) < r
+        return near
 
     def ij(self, xy: np.ndarray):
         """Cell indices (i row = y, j col = x) of map points, and which are on the map."""
@@ -385,15 +471,26 @@ class HeightMap:
         H, W = surf.shape
         med = self.med - self.z if med is None else med       # against the robot's floor
         idx = np.arange(H * W).reshape(H, W)
-        eh = surf[:, :-1] & surf[:, 1:] & (np.abs(med[:, :-1] - med[:, 1:]) < JUMP)
-        ev = surf[:-1, :] & surf[1:, :] & (np.abs(med[:-1, :] - med[1:, :]) < JUMP)
+        wk = self.walked if self.walked.shape == surf.shape else np.zeros_like(surf)
+        on = surf | wk                                        # the robot's trail joins whatever it crossed
+        # any height between two walked cells (the robot drove it); from the trail into the rest, as for surfaces
+        eh = on[:, :-1] & on[:, 1:] & ((np.abs(med[:, :-1] - med[:, 1:]) < JUMP) | (wk[:, :-1] & wk[:, 1:]))
+        ev = on[:-1, :] & on[1:, :] & ((np.abs(med[:-1, :] - med[1:, :]) < JUMP) | (wk[:-1, :] & wk[1:, :]))
         r = np.r_[idx[:, :-1][eh], idx[:-1, :][ev]]
         q = np.r_[idx[:, 1:][eh], idx[1:, :][ev]]
         _, lab = connected_components(coo_matrix((np.ones(len(r), np.int8), (r, q)), shape=(H * W, H * W)),
                                       directed=False)
         lab = lab.reshape(H, W)
         home = surf & (np.abs(med) < OBS_H / 2)          # the robot's own level (heights are against its floor)
-        walk = surf & np.isin(lab, np.unique(lab[home]))
+        joined = set(np.unique(lab[home]).tolist())
+        if self.trust_edges and self.edges and self.res is not None:
+            # a trusted drawn edge joins every surface that reaches its band (module notes); twice, for chains
+            groups = [set(np.unique(lab[surf & b]).tolist()) for b in self.edge_bands()]
+            for _ in range(2):
+                for g in groups:
+                    if g & joined:
+                        joined |= g
+        walk = surf & np.isin(lab, np.fromiter(joined, int, len(joined)))
         off = walk & (np.abs(med) >= OBS_H)
         return surf, (off & self._big(off, LEVEL_AREA, LEVEL_LEN)) if off.any() else off, home
 
@@ -447,24 +544,26 @@ class HeightMap:
         cl = classes[ii, jj]
         path = (along > ROBOT_RADIUS) & (along < LOOK) & (np.abs(across) < half)
         v, why = v_max, "clear"
-        unk = path & (cl == UNKNOWN)
+        unk = path & (cl == UNKNOWN) & self.floor_limit
         if unk.any():
             d = max(float(along[unk].min()) - ROBOT_RADIUS - 0.10, 0.0)
-            vu = max(math.sqrt(2 * BRAKE * d), V_MIN)
+            vu = max(stop_speed(d, self.brake, self.latency), self.v_min)
             if vu < v:
                 v, why = vu, f"unknown floor {d:.2f} m ahead"
         # a LOW thing: brake to V_LOW before reaching it (as for unknown floor), on the path or within LOW_SIDE beside
         # it once near. Nov 26 (world:=course): a flat V_LOW for any LOW cell 2.5 m ahead and 0.59 m either side held
         # Go To at 0.40 m/s down a 1.2 m hall (cells at the walls' feet, floor noise over LOW_H) under a 2.0 cap
-        low = (cl == LOW) & (along > 0) & (along < LOOK) & (
+        low = self.floor_limit & (cl == LOW) & (along > 0) & (along < LOOK) & (
             (np.abs(across) < half) | ((np.abs(across) < half + LOW_SIDE) & (along < ROBOT_RADIUS + LOW_SIDE_NEAR)))
         if low.any():
             d = max(float(along[low].min()) - ROBOT_RADIUS - 0.10, 0.0)
-            vl = max(math.sqrt(2 * BRAKE * d), V_LOW)
+            vl = max(stop_speed(d, self.brake, self.latency), V_LOW)
             if vl < v:
                 v, why = vl, f"a low thing {d:.2f} m ahead"
         if self.suspect.shape == classes.shape:
             sus = (along > 0) & (along < ROBOT_RADIUS + EDGE_LOOK) & (np.abs(across) < half) & self.suspect[ii, jj]
+            if self.trust_edges and self.edges and sus.any():
+                sus[sus] = ~self.near_edge(cx[sus], cy[sus])
             if sus.any() and V_EDGE < v:
                 v, why = V_EDGE, "a suspected drop ahead (a step or a ramp)"
         return min(v, v_max), why

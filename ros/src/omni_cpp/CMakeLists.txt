@@ -48,7 +48,7 @@ add_library(omni_cpp_cores STATIC src/clock_sync.cpp src/host_link.cpp src/mode_
             src/scan.cpp src/gpio_edges.cpp ${FW_DIR}/protocol.cpp
             src/json_value.cpp src/flight.cpp src/robot_config.cpp src/tracker.cpp src/detector.cpp src/perception.cpp
             src/intercept.cpp src/game.cpp src/feetech.cpp src/arm_kin.cpp src/arm_motion.cpp src/arm_load.cpp src/arm_driver_core.cpp
-            src/rplidar.cpp src/drive_guard.cpp)
+            src/rplidar.cpp src/drive_guard.cpp src/omni_follow.cpp src/racing_line.cpp)
 target_include_directories(omni_cpp_cores PUBLIC include ${FW_DIR})
 set_target_properties(omni_cpp_cores PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -72,5 +72,20 @@ omni_node(catch_perception_component src/catch_perception_node.cpp "omni::CatchP
 omni_node(catch_behavior_component src/catch_behavior_node.cpp "omni::CatchBehaviorNode" catch_behavior)
 omni_node(arm_driver_component src/arm_driver_node.cpp "omni::ArmDriver" arm_driver)
 omni_node(rplidar_component src/rplidar_node.cpp "omni::RplidarNode" rplidar_node)
+
+# the holonomic path follower as a Nav2 controller plugin (omni_follower_node.cpp; nav2.yaml FastFollow), where Nav2 is installed
+find_package(nav2_core QUIET)
+if(nav2_core_FOUND)
+  find_package(nav2_costmap_2d REQUIRED)
+  find_package(nav2_util REQUIRED)
+  find_package(pluginlib REQUIRED)
+  find_package(tf2_geometry_msgs REQUIRED)
+  add_library(omni_follower SHARED src/omni_follower_node.cpp)
+  target_link_libraries(omni_follower omni_cpp_cores)
+  ament_target_dependencies(omni_follower nav2_core nav2_costmap_2d nav2_util pluginlib tf2 tf2_ros tf2_geometry_msgs
+                            geometry_msgs nav_msgs std_msgs rclcpp rclcpp_lifecycle)
+  pluginlib_export_plugin_description_file(nav2_core omni_follower_plugin.xml)
+  install(TARGETS omni_follower ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
+endif()
 
 ament_package()

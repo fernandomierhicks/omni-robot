@@ -51,6 +51,7 @@
   "m_pod": 0.065,
   "m_pod_suspension": 0.05,
   "d435_box": true,
+  "base_max_speed": 3.68,
   "d435_pos": [
    0.1908,
    0.0,
@@ -63,7 +64,7 @@
  "base": {
   "base_link_height": 0.0,
   "robot_radius": 0.217,
-  "max_speed": 2.0,
+  "max_speed": 3.68,
   "a_ahead": 4.263157895,
   "J": [
    [

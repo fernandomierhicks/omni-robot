@@ -59,7 +59,14 @@ def test_no_frontier_when_all_known_or_out_of_range():
             break
         assert all(math.hypot(goal[0] - b[0], goal[1] - b[1]) >= 0.6 for b in bl)
         bl.append(goal[:2])
-    assert goal is None and 2 <= len(bl) <= 6         # a 2.6 m opening: a few spots 0.6 m apart
+    assert goal is None and 1 <= len(bl) <= 3         # a 2.6 m opening: put aside after 1-2 failed spots (1.5 m)
+    bl = []                                            # spot by spot (the rule before Nov 27, blacklist_r 0.6)
+    for _ in range(20):
+        goal, _ = frontier_goal(g2, (1.0, 1.5, 0.0), (1.0, 1.5), ExploreParams(blacklist_r=0.6), blacklist=bl)
+        if goal is None:
+            break
+        bl.append(goal[:2])
+    assert goal is None and 2 <= len(bl) <= 6
 
 
 def test_a_narrow_doorway_leads_on():
@@ -77,6 +84,91 @@ def test_a_narrow_doorway_leads_on():
     assert frontier_goal(g, robot, robot[:2], ExploreParams(pass_clearance=0.35))[0] is None   # the old rule: shut
     d[37:39, 60] = 100                                               # 0.5 m: shut (on 5 cm cells 0.55 m still passes)
     assert frontier_goal(Grid(d, 0.05, 0.0, 0.0), robot, robot[:2], ExploreParams())[0] is None
+
+
+def test_explore_finishes_its_room_before_going_through_a_door():
+    """Nov 27 (Fernando: avoid revisiting rooms; finishing a room first is the means, not a rule of his): the robot
+    by the door of room A, a small corner of A unseen 2.4 m away and a big opening just through the door in room B. By the straight line less 1 m per m of opening it went to B and came back for A's corner; by the walk with
+    a door's cost it finishes A first, then goes through."""
+    d = np.full((60, 120), -1, np.int8)
+    d[:, :80] = 0                                                    # room A (x 0-3) and room B's first metre known
+    d[0, :] = d[-1, :] = d[:, 0] = 100
+    d[:, 60] = 100                                                   # the wall at x 3.0 ...
+    d[22:38, 60] = 0                                                 # ... with a 0.8 m door
+    d[40:59, 1:12] = -1                                              # A's unseen corner (0.55 x 0.95 m)
+    g = Grid(d, 0.05, 0.0, 0.0)
+    robot = (2.6, 1.5, 0.0)
+    goal, info = frontier_goal(g, robot, robot[:2], ExploreParams())
+    assert goal is not None and goal[0] < 1.5 and goal[1] > 1.6      # A's corner first
+    d2 = d.copy()
+    d2[40:59, 1:12] = 0                                              # A done: through the door
+    goal, _ = frontier_goal(Grid(d2, 0.05, 0.0, 0.0), robot, robot[:2], ExploreParams())
+    assert goal is not None and goal[0] > 3.0
+
+
+def test_explore_goes_down_its_branch_before_walking_back_out():
+    """Nov 28 (home ex7): every door cost the same, so from the kitchen the robot passed the back hall's door for the
+    open dining room and came back for it from across the house. A door back toward the start costs DOOR_COST, one
+    deeper in only DOOR_IN: from room A the room off it (C, farther) beats a corner left in the start room (S)."""
+    d = np.full((60, 200), -1, np.int8)
+    d[:, :170] = 0                                                   # S (x 0-3), A (3-6.5), C's first 2 m known
+    d[0, :] = d[-1, :] = d[:, 0] = 100
+    for wx in (60, 130):                                             # walls at x 3.0 and 6.5, 0.8 m doors
+        d[:, wx] = 100
+        d[22:38, wx] = 0
+    d[40:59, 1:12] = -1                                              # S's unseen corner
+    g = Grid(d, 0.05, 0.0, 0.0)
+    robot, start = (3.8, 1.5, 0.0), (1.0, 1.5)
+    goal, _ = frontier_goal(g, robot, start, ExploreParams())
+    assert goal is not None and goal[0] > 6.5                        # down the branch: C
+    import omni_console.explore as ex
+    flat, tour = ex.DOOR_IN, ex.TOUR
+    try:
+        ex.DOOR_IN = ex.DOOR_COST                                    # every door alike (before Nov 28): the greedy
+        ex.TOUR = False                                              # cheapest-next went back to S (the tour, which
+        goal, _ = frontier_goal(g, robot, start, ExploreParams())    # counts the way back to S, goes on to C)
+        assert goal is not None and goal[0] < 3.0
+    finally:
+        ex.DOOR_IN, ex.TOUR = flat, tour
+
+
+def test_the_next_goal_is_the_first_stop_of_a_tour_that_ends_at_the_start():
+    """Nov 28 (pa2): cheapest-next left openings behind and crossed the house for them at the end. A 10 m hall, an
+    opening at each end, the start at the west end, the robot a little west of the middle: the west opening is
+    nearer, but taking it first walks the hall three times (west, east, back home); the tour takes the east one first."""
+    import omni_console.explore as ex
+    d = np.full((24, 220), 100, np.int8)
+    d[1:23, 20:200] = 0                                              # the hall's known part, x 1.0-10.0
+    d[1:23, 1:20] = -1                                               # unknown beyond each end
+    d[1:23, 200:219] = -1
+    g = Grid(d, 0.05, 0.0, 0.0)
+    robot, start = (5.2, 0.6, 0.0), (1.5, 0.6)
+    tour = ex.TOUR
+    try:
+        ex.TOUR = False
+        greedy, _ = frontier_goal(g, robot, start, ExploreParams())
+        ex.TOUR = True
+        toured, _ = frontier_goal(g, robot, start, ExploreParams())
+    finally:
+        ex.TOUR = tour
+    assert greedy is not None and greedy[0] < 2.0                    # the nearer, west
+    assert toured is not None and toured[0] > 8.5                    # east first, then west on the way home
+
+
+def test_the_opening_ahead_comes_before_the_one_behind():
+    """Nov 28 (Fernando: "explore closest frontier always favoring the frontiers ahead of us in the direction of
+    travel"): a hall with an opening at each end, the robot in the middle a little nearer the west one, driving east:
+    it goes on east; at rest (no heading) the nearer, west."""
+    d = np.full((24, 220), 100, np.int8)
+    d[1:23, 20:200] = 0
+    d[1:23, 1:20] = -1
+    d[1:23, 200:219] = -1
+    g = Grid(d, 0.05, 0.0, 0.0)
+    robot, start = (5.2, 0.6, 0.0), (5.2, 0.6)
+    rest, _ = frontier_goal(g, robot, start, ExploreParams())
+    east, _ = frontier_goal(g, robot, start, ExploreParams(), heading=0.0)
+    west, _ = frontier_goal(g, robot, start, ExploreParams(), heading=math.pi)
+    assert rest[0] < 2.0 and east[0] > 8.5 and west[0] < 2.0
 
 
 def test_a_robot_in_a_narrow_passage_still_sees_the_rooms_openings():
@@ -221,20 +313,29 @@ def test_explore_skips_a_failed_opening():
 
 
 def test_explore_tries_the_skipped_openings_once_more_before_it_is_done():
-    """Nov 26 (hm23): a failure is often the moment's; the skipped spots get one more try at the end."""
+    """Nov 26 (hm23): a failure is often the moment's; the skipped spots get more tries at the end. Nov 28 (robustness
+    runs: a person standing in a doorway): EXPLORE_PASSES of them, the first at once, the later ones EXPLORE_PASS_WAIT
+    after the last failure, waiting meanwhile."""
+    from omni_console.console_defs import EXPLORE_PASS_WAIT, EXPLORE_PASSES
     c = _exploring()
     c.blocks = [(9.0, 9.0)]
-    t, tried = 2.0, []
+    t, tried, sent, waited = 2.0, [], [], False
     while c.mission == "EXPLORE" and c.explore["phase"] == "explore" and t < 400.0:
         if c.goal is not None:
             tried.append((c.goal["x"], c.goal["y"]))
             c.on_nav_done(c.goal["seq"], "aborted", t)
         c.tick(t + 3.0, room())
+        if c.goal is not None and c.goal["name"] == "frontier" and (not sent or sent[-1][1] != c.goal["seq"]):
+            sent.append((t + 3.0, c.goal["seq"]))
+        waited |= "trying them again in" in c.task
         t += 4.0
-    assert c.explore["phase"] == "home" and c.explore["second"]
-    assert any("once more" in m for _, m in c.events) and c.blocks == []
+    assert c.explore["phase"] == "home" and c.explore["second"] and c.explore["passes"] == EXPLORE_PASSES
+    assert any("once more" in m for _, m in c.events) and c.blocks == [] and waited
     n = len(c.explore["blacklist"])
-    assert n >= 2 and len(tried) == 2 * n                             # each spot twice, then home
+    # each put-aside spot twice, then once per later pass, then home; plus one try after the costmaps were cleared (the
+    # robot never moves here: the second failure from its spot is the spot's, _stuck_spot)
+    assert n >= 1 and len(tried) == 2 * n + 1 + (EXPLORE_PASSES - 1) * n and ("clear_costmaps",) in c.fx_queue
+    assert sent[-1][0] - sent[-2][0] >= EXPLORE_PASS_WAIT                 # the last pass waited for the doorway
 
 
 def _exploring(start=(1.0, 1.5, 0.0)):
@@ -272,8 +373,142 @@ def test_wedged_on_the_way_it_says_stuck_drives_home_then_stops():
     assert c.stuck is None                                           # a person took it on
 
 
-def test_near_a_frontier_goal_is_there():
+def test_near_a_frontier_goal_the_next_one_goes_out_while_it_rolls():
+    """Nov 28: a home Fast Explore stopped at each goal for the next map and plan (~45 s of 353 s). Within
+    EXPLORE_HANDOFF of the goal the next one is sent without a cancel, the goal it left counted passed (ex9: not
+    counted, two goals handed off to each other for 120 s); passed, not reached (fx2: reached masked the frontier round
+    a spot the robot never stood on)."""
+    c = _exploring()
+    g = (c.goal["x"], c.goal["y"])
+    c.pose = ("map", g[0] - 0.8, g[1], 0.0)
+    assert c.tick(1.5, room()) == () and c.goal is not None and (c.goal["x"], c.goal["y"]) == g   # under 1 s out
+    fx = c.tick(2.5, room())
+    assert "nav_goal" in kinds(fx) and ("nav_cancel",) not in fx
+    assert c.goal["name"] == "frontier" and math.hypot(c.goal["x"] - g[0], c.goal["y"] - g[1]) >= 0.3
+    assert c.explore["passed"] == [g] and c.explore["reached"] == [] and c.explore["blacklist"] == []
+    h = (c.goal["x"], c.goal["y"])                                    # near the next: not back to the first
+    c.pose = ("map", h[0] - 0.8 if h[0] > g[0] else h[0] + 0.8, h[1], 0.0)
+    fx = c.tick(4.0, room())
+    assert c.goal is None or math.hypot(c.goal["x"] - g[0], c.goal["y"] - g[1]) >= 0.6
+
+
+def test_a_spot_handed_off_short_keeps_the_frontier_round_it():
+    """Nov 28 (fx2): a goal handed off 1 m short was counted reached, and reached_r's mask took the frontier round a spot
+    the robot never stood on (just inside a door it hadn't looked through): it turned back and came for the room later.
+    Passed spots are never goals again, but only frontier within PASSED_R of one is dropped."""
+    import omni_console.explore as ex
+    g = room()
+    first, _ = frontier_goal(g, (1.0, 1.5, 0.0), (1.0, 1.5), ExploreParams())
+    spot = first[:2]
+    after_reached, _ = frontier_goal(g, (1.0, 1.5, 0.0), (1.0, 1.5), ExploreParams(), reached=[spot])
+    after_passed, _ = frontier_goal(g, (1.0, 1.5, 0.0), (1.0, 1.5), ExploreParams(), passed=[spot])
+    assert after_passed is not None and math.hypot(after_passed[0] - spot[0], after_passed[1] - spot[1]) >= ex.SPOT_R
+    # reached drops the opening within reached_r (1.2 m: the 3 m wall's middle); passed keeps it beyond PASSED_R
+    assert after_reached is None or math.hypot(after_reached[0] - spot[0], after_reached[1] - spot[1]) >= 1.0
+    assert math.hypot(after_passed[0] - spot[0], after_passed[1] - spot[1]) < 1.0
+
+
+def _two_rooms():
+    """Room A (x 0-5) and room B beyond a 0.8 m door at x 5 (its first 1.2 m known); A's far corner unseen."""
+    d = np.full((60, 160), -1, np.int8)
+    d[:, :124] = 0
+    d[0, :] = d[-1, :] = d[:, 0] = 100
+    d[:, 100] = 100
+    d[22:38, 100] = 0
+    d[40:59, 1:12] = -1                                              # A's unseen corner (0.55 x 0.95 m)
+    return Grid(d, 0.05, 0.0, 0.0)
+
+
+def test_explore_commits_to_its_room_before_a_nearer_opening_through_a_door():
+    """Nov 28 (Fernando: forward until a dead end, then the next area, never back into a room explored): by the door
+    costs alone B's opening, 1.6 m away through the door, beats A's far corner (4 m); committed to A, A is finished first,
+    and the goal that then leaves A says so (info["leaving"], A's cells in info["room"])."""
+    import omni_console.explore as ex
+    g = _two_rooms()
+    robot, start = (4.6, 1.5, 0.0), (1.0, 1.5)
+    commit = ex.ROOM_COMMIT
+    try:
+        ex.ROOM_COMMIT = False
+        greedy, _ = frontier_goal(g, robot, start, ExploreParams())
+        ex.ROOM_COMMIT = True
+        goal, info = frontier_goal(g, robot, start, ExploreParams())
+    finally:
+        ex.ROOM_COMMIT = commit
+    assert greedy is not None and greedy[0] > 5.0                    # greedy: through the door
+    assert goal is not None and goal[0] < 1.5 and not info["leaving"]   # A's corner
+    assert math.dist(info["room_xy"], robot[:2]) < 0.1                 # the robot's floor cell
+    d2 = g.data.copy()
+    d2[40:59, 1:12] = 0                                              # A done
+    goal, info = frontier_goal(Grid(d2, 0.05, 0.0, 0.0), robot, start, ExploreParams())
+    assert goal is not None and goal[0] > 5.0 and info["leaving"]
+    k = info["room"]
+    assert (20, 15) in k and (65, 15) not in k                       # A's middle (2.0, 1.5), not B's (6.5, 1.5)
+
+
+def test_a_pocket_in_a_room_already_left_is_not_a_goal():
+    """A room left is done: an opening shorter than DONE_KEEP inside it (behind furniture, seen late) is ignored, so the
+    robot doesn't come back for it; a long one (a real way on) still counts."""
+    import omni_console.explore as ex
+    g = _two_rooms()
+    robot, start = (6.0, 1.5, 0.0), (1.0, 1.5)                        # in B, B's own opening ahead
+    done = {(x, y) for x in range(0, 50) for y in range(0, 30)}       # A's cells (0.1 m keys)
+    goal, _ = frontier_goal(g, robot, start, ExploreParams(), room_xy=robot[:2])
+    goal_done, _ = frontier_goal(g, robot, start, ExploreParams(), room_xy=robot[:2], done=done)
+    d = g.data.copy()
+    d[:, 104:] = 0                                                   # B fully seen: only A's corner is left
+    d[:, 159] = 100
+    g2 = Grid(d, 0.05, 0.0, 0.0)
+    assert frontier_goal(g2, robot, start, ExploreParams(), room_xy=robot[:2])[0] is not None    # the corner
+    assert frontier_goal(g2, robot, start, ExploreParams(), room_xy=robot[:2], done=done)[0] is None
+    keep = ex.DONE_KEEP
+    try:
+        ex.DONE_KEEP = 0.5                                           # long enough to count
+        assert frontier_goal(g2, robot, start, ExploreParams(), room_xy=robot[:2], done=done)[0] is not None
+    finally:
+        ex.DONE_KEEP = keep
+    assert goal is not None and goal_done is not None
+
+
+def test_the_rooms_last_goal_is_driven_to_the_end():
+    """Leaving a room is decided on a fresh map with the robot at its last goal: no hand-off to a goal outside the
+    room (what the lidar sees late behind the room's furniture is taken before the room is called done)."""
+    g = _two_rooms()
+    c = ready()
+    c.set_slam(mode="mapping", managed=True)
+    c.command("explore")
+    c.pose = ("map", 4.6, 1.5, 0.0)
+    c.tick(1.0, g)
+    first = (c.goal["x"], c.goal["y"])
+    assert first[0] < 1.5                                            # A's corner
+    d2 = g.data.copy()
+    d2[40:59, 1:12] = 0                                              # the corner seen on the way: only B is left
+    c.pose = ("map", first[0] + 0.8, first[1], 0.0)
+    fx = c.tick(3.0, Grid(d2, 0.05, 0.0, 0.0))
+    assert "nav_goal" not in kinds(fx) and (c.goal["x"], c.goal["y"]) == first     # no hand-off out of the room
+    assert c.explore["done"] == set()
+    c.on_nav_done(c.goal["seq"], "succeeded", 4.0)                   # there: on the next map, out of the room
+    fx = c.tick(12.0, Grid(d2.copy(), 0.05, 0.0, 0.0))
+    assert "nav_goal" in kinds(fx) and c.goal["x"] > 5.0 and c.explore["done"]
+    import json
+    json.dumps(c.explore["info"])                                    # the status carries it: no sets (rd1 / rd2 crashed)
+    json.dumps(c.summary())
+
+
+def test_a_place_is_handed_off_once():
+    """A goal near a spot passed before is driven to the end (counted reached there): handing off again and again round
+    a frontier the lidar can't clear would shuttle (ex9)."""
+    c = _exploring()
+    g = (c.goal["x"], c.goal["y"])
+    c.explore["passed"].append((g[0], g[1] + 0.5))                    # a spot passed nearby before
+    c.pose = ("map", g[0] - 0.8, g[1], 0.0)
+    fx = c.tick(2.5, room())
+    assert "nav_goal" not in kinds(fx) and (c.goal["x"], c.goal["y"]) == g    # no hand-off: still this goal
+
+
+def test_near_a_frontier_goal_is_there(monkeypatch):
     """Nov 25 (hm9): in bathroom 1 MPPI hovered 0.17 m short of a frontier goal (Nav2's tolerance 0.10 m) for 100 s."""
+    import omni_console.missions as mi
+    monkeypatch.setattr(mi, "EXPLORE_HANDOFF", 0.0)                   # no next goal to hand off to: hovering
     c = _exploring()
     g = (c.goal["x"], c.goal["y"])
     c.pose = ("map", g[0] - 0.4, g[1], 0.0)
@@ -292,7 +527,9 @@ def test_near_a_frontier_goal_is_there():
     assert math.hypot(c.goal["x"] - g[0], c.goal["y"] - g[1]) >= 0.6
 
 
-def test_a_stall_just_short_of_a_frontier_skips_it_once_then_is_a_jam():
+def test_a_stall_just_short_of_a_frontier_skips_it_once_then_is_a_jam(monkeypatch):
+    import omni_console.missions as mi
+    monkeypatch.setattr(mi, "EXPLORE_HANDOFF", 0.0)                   # the stall rule alone (else the next goal goes out)
     c = _exploring()
     g = (c.goal["x"], c.goal["y"])
     c.pose = ("map", g[0] - 0.45, g[1], 0.0)                         # just short, the controller giving nothing
@@ -304,9 +541,9 @@ def test_a_stall_just_short_of_a_frontier_skips_it_once_then_is_a_jam():
     assert c.mission == "EXPLORE" and c.stuck is None and c.explore["blacklist"] == [g]
     assert c.events[-1][0] == "warn" and "Skipping" in c.events[-1][1]
     assert c.goal is None
-    c.tick(t, room())                                                 # the next map: another spot of the opening
-    t += 0.5
-    assert c.goal["name"] == "frontier" and math.hypot(c.goal["x"] - g[0], c.goal["y"] - g[1]) >= 0.6
+    c.tick(t, room())                                                 # the next map: the room's only opening is
+    t += 0.5                                                          # put aside, so the end's second try at once
+    assert c.goal["name"] == "frontier" and any("once more" in m for _, m in c.events)
     for _ in range(200):                                              # no headway since: the next stall is a jam
         if c.stuck is not None:
             break
@@ -381,6 +618,35 @@ def test_a_goal_failing_in_a_tight_spot_backs_the_robot_out_and_keeps_the_goal()
     trail = [(2.0, 1.5 - 0.05 * k) for k in range(26)]
     assert backout_path(g, trail, 0.29, 2.0)[-1][1] >= 0.34
     assert backout_path(g, trail, 0.29, 0.08) == [] and backout_path(g, trail[-2:], 0.29, 2.0) == []
+
+
+def test_goals_failing_again_from_the_same_spot_back_the_robot_out():
+    """Nov 28 (rd3, ta2): from a corner NavFn couldn't plan from, every opening failed at once and was put aside within
+    seconds, the robot standing still, and Explore went home with 65 m² mapped. A second failure from the spot of the
+    last one backs the robot out and keeps the goal (once per spot); the first is skipped as usual."""
+    c = _exploring()
+    t = 1.5
+    for k in range(11):                                               # the robot's trail: 1.5 -> 1.0 along x 2.0
+        c.pose = ("map", 2.0, 1.5 - 0.05 * k, -math.pi / 2)
+        assert c.drive_output(t) is None
+        t += 0.1
+    g = room()
+    c.tick(t, g)
+    first = dict(c.goal)
+    c.on_nav_done(first["seq"], "aborted", t)
+    assert c.explore["blacklist"] == [(first["x"], first["y"])] and c.explore.get("backout") is None
+    c.tick(t + 10.0, room())                                          # the next map: another goal, same spot (here
+                                                                      # the second pass: the skipped spot again)
+    second = dict(c.goal)
+    c.on_nav_done(second["seq"], "aborted", t + 10.5)
+    assert (second["x"], second["y"]) not in c.explore["blacklist"]  # kept: backing out instead
+    assert c.explore["backout"] is not None and "again from the same spot" in c.events[-1][1]
+    assert ("clear_costmaps",) in c.fx_queue                          # Nav2's costmaps cleared (a stale mark: rd5)
+    c.explore["backout"] = None
+    c.tick(t + 20.0, room())
+    third = dict(c.goal)
+    c.on_nav_done(third["seq"], "aborted", t + 20.5)                  # still failing there: skipped, no second back-out
+    assert (third["x"], third["y"]) in c.explore["blacklist"] and c.explore.get("backout") is None
 
 
 def test_a_stall_on_the_way_backs_out_the_way_it_came():
@@ -471,6 +737,38 @@ def test_a_stall_creeps_along_nav2s_plan_then_hands_back():
     assert c.mission == "GOTO" and c.stuck is None
     c.command("goto", {"x": 0.0, "y": 3.0})                          # a new goal ends any creep
     assert c.creep is None
+
+
+def test_a_creep_stops_for_something_low_the_floor_camera_mapped():
+    """Nov 28 (robustness runs): a creep drives under the lidar guard alone and shoved a shoe the camera had mapped
+    0.63 m down the hall. It stops when the height map (floor_grid: its obstacles off the lidar's walls) has something
+    within CREEP_CLEAR of the next CREEP_LOOK m of its path."""
+    import numpy as np
+    from omni_console.explore import Grid
+    c = ready()
+    c.pose = ("map", 0.0, 0.0, 0.0)
+    c.command("goto", {"x": 4.0, "y": 0.0})
+    c.plan_xy = [(0.2 * i, 0.0) for i in range(21)]
+    data = np.zeros((40, 100), np.int8)                              # 5 cm cells from (-1, -1)
+    data[20, 40] = 100                                               # a shoe at (1.0, 0.0) on the plan
+    c.floor_grid = Grid(data, 0.05, -1.0, -1.0)
+    t = 0.0
+    while c.creep is None and t < 30.0:
+        c.tick(t)
+        t += 0.5
+    x = 0.0
+    for k in range(400):                                             # it moves as told, toward the shoe
+        tw = c.drive_output(t)
+        if c.creep is None:
+            break
+        x += tw[0] * 0.1
+        c.pose = ("map", x, 0.0, 0.0)
+        t += 0.1
+        c.tick(t)
+    assert tw == (0.0, 0.0, 0.0) and "something low on the floor ahead" in c.events[-1][1]
+    assert 1.0 - 0.225 - 0.45 - 0.05 <= x <= 1.0 - 0.225 - 0.02     # stopped short of touching it
+    c.floor_grid = Grid(np.zeros((40, 100), np.int8), 0.05, -1.0, -1.0)
+    assert not c._floor_ahead(0.0, 0.0, c.plan_xy)
 
 
 def test_the_jam_check_runs_on_the_robots_clock():
@@ -766,3 +1064,4 @@ def test_map_image(tmp_path):
     assert raw.startswith(b"P5\n") and raw.endswith(bytes([254, 254, 254, 205, 254, 0]))   # top row = grid row 1
     y = (tmp_path / "m.yaml").read_text()
     assert "image: m.pgm" in y and "resolution: 0.0500" in y and "origin: [1.0000, -2.0000, 0.0000]" in y
+

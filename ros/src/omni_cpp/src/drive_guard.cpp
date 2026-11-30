@@ -104,7 +104,7 @@ DriveGuard::Way DriveGuard::way(double vx, double vy, double wz) const {
     double ux = vx / v, uy = vy / v;
     // a turn sweeps the way's heading over the stopping time: the way is fixed in the body, which turns by wz * t,
     // so in today's frame it heads wz * t further round (an arc approximated by its headings' straight ways)
-    double t_stop = cfg.latency + v / cfg.decel;
+    double t_stop = cfg.fan_time >= 0.0 ? cfg.fan_time : cfg.latency + v / cfg.decel;
     double lim = cfg.max_fan_deg * PI / 180.0;
     double sweep = std::clamp(wz * t_stop, -lim, lim);
     int n = std::abs(sweep) > 1e-3 ? std::max(1, (int)std::ceil(std::abs(sweep) / (10.0 * PI / 180.0))) : 0;

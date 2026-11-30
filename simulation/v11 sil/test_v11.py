@@ -576,11 +576,48 @@ def test_home_plan_matches_the_drawings_outline_and_doors():
     assert abs(w - 63 * 0.3048) < 0.1 and abs(h - 65 * 0.3048) < 0.1          # FLOOR PLAN.PNG's 63 x 65 ft outline
     ds = home.doors()
     assert len(ds) == 18 and sum(outside for *_, outside in ds) == 5
-    assert all(frac == (0.0 if outside else 1.0) for *_, frac, outside in ds)   # outer doors shut, inner open
+    shut = {n for n, info in home.DOORS.items() if info.get("shut")}
+    assert shut == {"coat closet", "linen closet"}                               # Nov 27: closets shut
+    assert all(frac == (0.0 if outside or name in shut else 1.0) for name, *_, frac, outside in ds)   # the rest open
     assert all(0.45 < width < 0.95 for _, _, _, _, width, _, _ in ds)
     assert len(home.windows()) >= 20
     with pytest.raises(ValueError):
         home.doors(SimParams(world="home", home_doors=(("no such door", 1.0),)))
+
+
+def test_home_furniture_layouts_and_live_doors():
+    """Nov 28 (the localization study): furniture 0 is the drawn furniture, N a fixed rearrangement clear of the
+    doorways; a door swung while the sim runs moves its leaf for the lidar; a kidnap moves the robot at rest."""
+    import math as _m
+    import home
+    from bridge_core import CoreConfig, SimCore
+    p0, c0 = home.furniture_layout(0)
+    assert not c0 and all(d == (0.0, 0.0) for _, _, d, _ in p0) and len(p0) == len(home.furniture_pieces())
+    a, b = home.furniture_layout(3), home.furniture_layout(3)
+    assert [(n, d) for n, _, d, _ in a[0]] == [(n, d) for n, _, d, _ in b[0]] and a[1] == b[1]
+    assert any(d != (0.0, 0.0) for _, _, d, _ in a[0]) and len(a[0]) < len(p0)
+    fixed = {n for n, _, _, mv, _ in home.furniture_pieces() if not mv}
+    assert all(d == (0.0, 0.0) for n, _, d, _ in a[0] if n in fixed)
+    core = SimCore(CoreConfig(base="v7", world="home", shadow=()))
+    m, d = core.m, core.d
+    _, h, e, o, w, _, _ = next(x for x in home.doors(core.drv.p) if x[0] == "bedroom 1")
+    mid, u = (h + e) / 2, (e - h) / np.linalg.norm(e - h)
+    nrm = np.array([-u[1], u[0]])
+    gid = np.zeros(1, np.int32)
+
+    def hits_leaf():
+        mujoco.mj_ray(m, d, np.array([*(mid + 0.6 * nrm), 0.5]), np.array([*(-nrm), 0.0]), None, 1, -1, gid)
+        return gid[0] >= 0 and m.geom(gid[0]).name.startswith("prop_home_door_bedroom_1_leaf_")
+    assert not hits_leaf()                                     # open as drawn
+    core.set_door("bedroom 1", 0.0)
+    assert hits_leaf()
+    core.set_door("bedroom 1", 1.0)
+    assert not hits_leaf()
+    with pytest.raises(ValueError):
+        core.set_door("no such door", 0.0)
+    core.kidnap(-2.0, -4.6, -90.0)
+    x, y, yaw = core.drv.r.pose()
+    assert abs(x + 2.0) < 0.01 and abs(y + 4.6) < 0.01 and abs(_m.degrees(yaw) + 90.0) < 1.0
 
 
 def test_home_is_sealed_and_the_den_is_behind_its_step():
@@ -2076,6 +2113,41 @@ def test_the_live_world_rolls_goalie_shots_and_scores_them_on_the_truth():
         assert res is not None and res["id"] == r["id"] and res["result"] == want, res
         assert w.shot is None and w.d.qpos[w.adr[len(w.toys) + 7]] > 20.0                         # parked again
     assert not w.shoot(dist=40.0)["ok"]                 # a wall in the way
+
+
+def test_people_walk_the_home_meet_the_robot_and_things_are_dropped_on_its_route():
+    """Nov 28 robustness tests (sim_people): people walk round the home (never the den, never through walls), step
+    aside for a robot standing in their way, play scripted encounters on its route; a thing set down on the route
+    lands on the floor ahead; the truth counts the closest approach and contacts."""
+    import home
+    from bridge_core import CoreConfig, SimCore
+    core = SimCore(CoreConfig(base="drawn", payload="arm", world="home", seed=0, shadow=(), live_world=True,
+                              clutter="off", home_doors=tuple((f"den {k}", 0.0) for k in range(1, 5))))
+    w = core.world
+    assert core.m.nmocap >= 4                                   # person, person_2, person_3 (+ the landing marker)
+    core.drv.teleport((-4.0, -5.0, 0.0))                        # the living room, facing east
+    assert w.set_people(2) == "2 people walking round the house"
+    g = w.people.grid
+    assert not g.walkable((-1.4, 5.0)) and g.walkable((-3.0, 0.0))        # the den off limits, the family room not
+    plan = [(-4.0 + 0.1 * k, -5.0) for k in range(45)]
+    rep = w.drop(plan, 2.0, "box_small")
+    assert rep["ok"] and 1.6 < rep["dist"] < 2.7 and abs(rep["xy"][1] + 5.0) < 0.2
+    assert w.people.event("stand", plan, core.r.pose()[:2])["ok"]
+    dt = core.m.opt.timestep
+    seen = []
+    for i in range(int(20 / dt)):
+        core.step()
+        if i % 10 == 0:
+            w.tick()
+        if i % 500 == 0:
+            seen += [tuple(p.pos) for p in w.people.persons]
+    assert all(not home.in_den(xy) and g.walkable(xy) for xy in seen)
+    st = w.stats(reset=True)
+    assert st["people"] == 2 and st["min_person_clear"] > 0.0 and st["person_contacts"] == []
+    assert [e["kind"] for e in st["events"]] == ["stand"] and st["drops"][0]["kind"] == "box_small"
+    assert st["drop_moved"][str(rep["obj"])] < 0.01                     # resting where it was put
+    assert w.undrop("all") == "1 things picked up"
+    assert w.set_people(0) == "0 people walking round the house" and w.stats()["people"] == 0
 
 
 def test_the_launchers_live_world_person_clutter_and_thrower():

@@ -23,11 +23,11 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KFP = os.environ.get("KICAD_FP", r"C:\Program Files\KiCad\10.0\share\kicad\footprints")
 NET_XML = os.path.join(HERE, "out", "omni_carrier.net.xml")
 OUT = os.path.join(HERE, "omni_carrier.kicad_pcb")
-W, H = 102.0, 62.0                      # Nov 18: 7 mm wider for the corner holes (was 95 x 62; the CAD adapts)
+W, H = 92.0, 60.0                      # Nov 29 (rev D): was 102 x 62 (bias columns gone, ELRS on a lead); the CAD adapts
 MARGIN = 0.5                            # courtyard to board edge
 HOLE_IN = 3.5                           # M3 corner holes: centre 3.5 mm in from both edges (Fernando, Nov 18)
 CORNER = 7.0                            # corner kept clear for the hole (its courtyard: r 3.45) and the screw head
-GAP = 0.6                               # courtyard gap between neighbouring edge connectors
+GAP = 0.4                               # courtyard gap between neighbouring edge connectors
 MM = pcbnew.FromMM
 
 
@@ -63,64 +63,160 @@ def put(fp, rot=0, x=None, y=None, left=None, right=None, top=None, bottom=None)
 
 
 # ----------------------------------------------------------------------------------------------- placement
+# Nov 29 (rev D): no bias columns, the ELRS receiver on a lead (J5 an XH4), the spares grouped by peripheral. Bands from the top:
+# the top row of plugs, its silk labels, the Teensy, a middle band (CAN modules, J19, the small parts), the bottom row's labels and
+# plugs. Right of the Teensy: the buzzer, J18 and the right-edge column (J11, J16) between the corner holes.
+LABEL_BAND = 4.9                        # a row's silk band: pin names (rotated, ~3 mm) + the connector's name (1 mm)
+TEENSY_Y = MARGIN + 6.84 + LABEL_BAND + 16.51 + 0.2     # pad 1 row: the Teensy's board edge (pad 1 - 16.51) just under the top labels
+
+
+# NOTCHES (Fernando, Nov 29): every edge connector's notched wall (the XH header's thin side, 2.35 mm from its pins; the
+# footprint's -y) faces into the board, its bulk (3.4 mm) toward the edge: the top row turned 180, the bottom row 0, the
+# right column 90 (already so). That reverses each row's pin order along the edge (pin 1 at the right on the top row).
 def place(fps):
     """every footprint's place (positions set in place)"""
     E = MARGIN
-    # top edge (robot +y: IMU, ELRS, face): pins along x, bodies inboard
+    # top edge (robot +y: IMU, face LEDs, ELRS): pins along x, bodies inboard
     x = CORNER
-    left = {}
-    for ref in ("J4", "J3", "J20", "J15"):
-        left[ref], x, _, _ = put(fps[ref], 0, left=x, top=E)
+    for ref in ("J4", "J3", "J20", "J15", "J5"):
+        _, x, _, _ = put(fps[ref], 180, left=x, top=E)            # notches inboard (Nov 29, see NOTCHES)
         x += GAP
-    # Nov 18 (Fernando): the ELRS receiver plugs into J5 (1x4 female socket) and lies flat along the top edge, 11 mm up,
-    # its pads at J5 (right), its body and U.FL toward -x over the strip above the Teensy (tools/elrs_model.py); the
-    # footprint (omni_carrier:ELRS_Rx_Socket_1x04_P2.54mm) carries the receiver's outline in its courtyard and its 3D model
-    put(fps["J5"], 0, right=BIAS_AT["J11"][0] - 0.1, top=E)
     # the Teensy: USB end at the left edge (rot 90: pad 1 at the USB end, pads 25-48 in the row 15.24 above)
-    put(fps["U1"], 90, x=3.6, y=30.0)
-    # right edge: the three XH6 spares, each with its bias column on its left; in from the edge by the corner holes
-    y = E
-    for ref in ("J11", "J16", "J17"):
-        _, _, _, y = put(fps[ref], 90, right=W - CORNER - 0.2, top=y)
-        y += 1.2
+    put(fps["U1"], 90, x=3.6, y=TEENSY_Y)
+    # right edge (robot +x): two XH6 spares between the corner holes
+    y = CORNER + 0.3
+    for ref in ("J11", "J16"):
+        _, _, _, y = put(fps[ref], 90, right=W - E, top=y)
+        y += GAP
     # bottom edge (robot -y: the motor chain's slot, the converters below)
     x = CORNER
-    for ref in ("J6", "J10", "J12", "J21", "J13"):              # Nov 19: J1 (pack sense) gone, the INA226 reads the pack
-        _, x, _, _ = put(fps[ref], 180, left=x, bottom=H - E)
+    for ref in ("J6", "J10", "J12", "J21", "J13", "J17"):
+        _, x, _, _ = put(fps[ref], 0, left=x, bottom=H - E)       # notches inboard
         x += GAP
-    # left edge under the Teensy's USB end: J18 and its bias column
-    put(fps["J18"], 90, left=E, top=33.0)
-    # CAN modules (standing in 1x6 sockets)
-    put(fps["U2"], 90, left=15.0, top=34.0)
-    put(fps["U3"], 90, left=15.0, top=41.5)
-    # J19 (analog spare) in the interior above the bottom row, its two bias resistors beside it
-    put(fps["J19"], 180, left=58.0, bottom=52.5)
+    # right of the Teensy's far end: the buzzer, then J18 (PWM) standing along y, its labels toward the Teensy
+    tx1 = 3.6 + 59.98                                                  # the Teensy's courtyard end
+    _, bz_r, _, bz_b = put(fps["BZ1"], 0, left=tx1 + 0.8, top=MARGIN + 6.84 + LABEL_BAND + 0.3)
+    put(fps["J18"], 90, right=W - 15.0, bottom=H - E - 6.84 - LABEL_BAND - 0.3)
+    # middle band, under the Teensy: the CAN modules (standing in 1x6 sockets) at the left over J6 / J10, J19, the small parts
+    mid = TEENSY_Y + 1.56 + 0.6                                        # under the Teensy's courtyard
+    put(fps["U2"], 90, left=1.2, top=mid)
+    put(fps["U3"], 90, left=1.2, top=mid + 6.0)
+    _, j19_r, _, _ = put(fps["J19"], 0, left=19.6, top=mid)
 
-    def row(refs, x0, y0, rot=0, dx=5.6):
-        for i, ref in enumerate(refs):
-            put(fps[ref], rot, left=x0 + i * dx, top=y0)
-    row(["R26", "R20", "R21", "R22"], left["J20"] + 2.0, 9.0)    # NeoPixel, RGB series resistors: under J20 / J15
-    put(fps["BZ1"], 0, x=BIAS_AT["J11"][0] - 10.55, y=19.6)                          # Ø12 buzzer, soldered on: top-right corner, past the Teensy's end
-    put(fps["Q1"], 0, left=46.4, top=41.0)                        # its switch, pull-down and flyback: between C6 and J19
-    row(["R12", "D1"], 54.8, 40.6, rot=90, dx=3.4)                # right of Q1 (TO-92 wide, Nov 18)
-    row(["R15", "D3"], 33.0, 34.0)                                # 3V3 LED
-    row(["C5", "C6"], 33.0, 40.5, dx=6.6)                         # bulk caps
-    # spare bias resistors (a column beside each spare connector) and that connector's 3-pad jumper at its end
-    for conn, (x0, y0, step) in BIAS_AT.items():
-        rs = sorted(BIAS[conn], key=lambda r: int(r[1:]))
-        for i, ref in enumerate(rs):
-            put(fps[ref], 0, left=x0, top=y0 + i * step)
-        put(fps[f"JP{conn[1:]}"], 0, left=x0, top=y0 + len(rs) * step + 0.3)
+    def row(refs, x0, y0, gap=0.9):
+        """left to right from x0, courtyards `gap` apart"""
+        for ref in refs:
+            _, x0, _, _ = put(fps[ref], 0, left=x0, top=y0)
+            x0 += gap
+    row(["C5", "C6"], 2.0, mid + 11.0, gap=1.0)                         # bulk caps, beside the CAN modules
+    row(["R15", "D3"], 15.0, mid + 12.2)                                # 3V3 LED
+    row(["R26", "R20", "R21", "R22"], j19_r + 1.0, mid)                 # NeoPixel, RGB series resistors
+    row(["Q1", "R13", "R12", "D1"], j19_r + 1.0, mid + 7.6)             # buzzer switch: PN2222A, 1k base, 100k pull-down, flyback
     # M3 mounting holes at the corners
     for ref, (hx, hy) in zip(("H1", "H2", "H3", "H4"), HOLES):
         put(fps[ref], 0, x=hx, y=hy)
 
 
-BIAS = {}                                        # spare connector -> its bias resistors (filled from the netlist)
-BIAS_AT = {"J11": (W - 19.9, 0.8, 3.2), "J16": (W - 19.9, 20.4, 3.2), "J17": (W - 19.9, 40.0, 3.2),
-           "J18": (8.2, 33.0, 3.2), "J19": (75.6, 44.0, 3.2)}           # J19: XH5 since Nov 19 (pin 41 joined it)
-# Nov 18 (Fernando): the four M3 holes at the board's corners (were inside the board); the CAD adapts
+# Nov 18 (Fernando): the four M3 holes at the board's corners, 3.5 mm in from both edges
 HOLES = ((HOLE_IN, H - HOLE_IN), (HOLE_IN, HOLE_IN), (W - HOLE_IN, HOLE_IN), (W - HOLE_IN, H - HOLE_IN))
+
+
+# ----------------------------------------------------------------------------------------------- silkscreen
+# Nov 29: every connector's pins named on the silk (beside its pins, on the side given), then its name; the small parts' values.
+# Pin names follow the far end where it has its own (the BNO085 board's pads, the receiver's G V R T); spares by Teensy pin number.
+CONN_SILK = {                       # ref: (side, name, [pin 1..n])
+    "J4": ("down", "J4 IMU PWR", ["3V3", "GND"]),
+    "J3": ("down", "J3 BNO085 SPI", ["SCL", "SDA", "AD0", "CS", "INT", "RST"]),
+    "J20": ("down", "J20 NEOPIX", ["5V", "DIN", "GND"]),
+    "J15": ("down", "J15 RGB", ["R", "GND", "G", "B"]),
+    "J5": ("down", "J5 ELRS", ["G", "V", "R", "T"]),
+    "J6": ("up", "J6 CAN1", ["H", "L"]),
+    "J10": ("up", "J10 CAN3", ["H", "L"]),
+    "J12": ("up", "J12 INA3221", ["3V3", "GND", "SDA", "SCL"]),
+    "J21": ("up", "J21 INA226", ["3V3", "GND", "SDA", "SCL"]),
+    "J13": ("up", "J13 SYNC", ["GND", "TRIG", "SYNC", "STRB"]),
+    "J17": ("up", "J17 TX1 RX1 TX5 RX5", ["GND", "3V3", "1", "0", "20", "21"]),
+    "J11": ("left", "J11 SPI1", ["GND", "3V3", "27 SCK", "26 MOSI", "39 MISO", "38 CS"]),
+    "J16": ("left", "J16 UART", ["GND", "3V3", "14 TX3", "15 RX3", "17 TX4", "16 RX4"]),
+    "J18": ("left", "J18 PWM", ["GND", "3V3", "2", "3", "33", "36", "37"]),
+    "J19": ("down", "J19 A16 A17 IO", ["GND", "3V3", "40", "41", "32", "34"]),
+}
+PART_SILK = {                       # ref: (side, text)
+    "R12": ("down", "100k"), "R13": ("down", "1k"), "R15": ("down", "1k"), "R20": ("down", "330"), "R21": ("down", "100"),
+    "R22": ("down", "100"), "R26": ("down", "330"), "C5": ("down", "5V"), "C6": ("down", "3V3"), "D1": ("down", "4148"),
+    "D3": ("down", "3V3"), "Q1": ("down", "PN2222A"), "U2": ("down", "U2 CAN1"), "U3": ("down", "U3 CAN3"),
+}
+PIN_TXT, NAME_TXT, PART_TXT = 0.8, 1.0, 0.8                      # text heights (mm); OSH Park silk: >= 0.15 mm lines
+SILK_GAP = 0.25
+
+
+def text(board, s, x, y, size, rot=0, h=None, v=None, layer=None, bold=False):
+    t = pcbnew.PCB_TEXT(board)
+    t.SetText(s)
+    t.SetLayer(layer if layer is not None else pcbnew.F_SilkS)
+    t.SetTextSize(pcbnew.VECTOR2I(MM(size), MM(size)))
+    t.SetTextThickness(MM(0.15 if size < 1.2 else 0.2))
+    t.SetBold(bold)
+    t.SetHorizJustify(h if h is not None else pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    t.SetVertJustify(v if v is not None else pcbnew.GR_TEXT_V_ALIGN_CENTER)
+    t.SetTextAngleDegrees(rot)
+    t.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+    if layer == pcbnew.B_SilkS:
+        t.SetMirrored(True)
+    board.Add(t)
+    return t
+
+
+def text_len(board, s, size):
+    """a string's length (mm) at this height (KiCad's stroke font)"""
+    t = pcbnew.PCB_TEXT(board)
+    t.SetText(s)
+    t.SetTextSize(pcbnew.VECTOR2I(MM(size), MM(size)))
+    t.SetTextThickness(MM(0.15))
+    return pcbnew.ToMM(t.GetBoundingBox().GetWidth())
+
+
+def absolute_courtyard(fp):
+    l, r, t, b = courtyard(fp)
+    p = fp.GetPosition()
+    x, y = pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
+    return x + l, x + r, y + t, y + b
+
+
+def silk(board, fps):
+    L, R = pcbnew.GR_TEXT_H_ALIGN_LEFT, pcbnew.GR_TEXT_H_ALIGN_RIGHT
+    T, B = pcbnew.GR_TEXT_V_ALIGN_TOP, pcbnew.GR_TEXT_V_ALIGN_BOTTOM
+    for fp in fps.values():                            # the board's own texts replace the footprints' reference / value
+        fp.Reference().SetVisible(False)
+        fp.Value().SetVisible(False)
+    for ref, (side, name, pins) in CONN_SILK.items():
+        fp = fps[ref]
+        l, r, t, b = absolute_courtyard(fp)
+        pads = {p.GetNumber(): (pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)) for p in fp.Pads()}
+        assert len(pads) == len(pins), ref
+        deep = max(text_len(board, s, PIN_TXT) for s in pins)
+        for k, s in enumerate(pins):
+            px, py = pads[str(k + 1)]
+            if side == "down":
+                text(board, s, px, b + SILK_GAP, PIN_TXT, 90, h=R)
+            elif side == "up":
+                text(board, s, px, t - SILK_GAP, PIN_TXT, 90, h=L)
+            else:                                       # left
+                text(board, s, l - SILK_GAP, py, PIN_TXT, 0, h=R)
+        if side == "down":
+            text(board, name, (l + r) / 2, b + SILK_GAP + deep + 0.3, NAME_TXT, 0, v=T)
+        elif side == "up":
+            text(board, name, (l + r) / 2, t - SILK_GAP - deep - 0.3, NAME_TXT, 0, v=B)
+        else:
+            text(board, name, l - SILK_GAP - deep - 0.3, (t + b) / 2, NAME_TXT, 90, v=B)
+    for ref, (side, s) in PART_SILK.items():
+        l, r, t, b = absolute_courtyard(fps[ref])
+        text(board, s, (l + r) / 2, b + 0.3, PART_TXT, 0, v=T)
+    # the board's name on the back, between the Teensy's socket rows (no pads there; the front is full)
+    yc = TEENSY_Y - 7.62
+    text(board, "omni-robot Teensy 4.1 carrier", 33.0, yc - 2.0, 1.2, layer=pcbnew.B_SilkS)
+    text(board, "v1 rev D  2026-11-29  pcb/v1", 33.0, yc + 0.4, 1.0, layer=pcbnew.B_SilkS)
+    text(board, "USB end: robot -x (computer)", 33.0, yc + 2.4, 1.0, layer=pcbnew.B_SilkS)
 
 
 # OSH Park 2-layer fab limits and the routing classes, in the project file: KiCad 10 keeps a board's design rules in the .kicad_pro, so
@@ -129,7 +225,9 @@ RULES = {"min_clearance": 0.1524, "min_track_width": 0.1524, "min_through_hole_d
          "min_via_annular_width": 0.1778, "min_copper_edge_clearance": 0.381, "min_hole_clearance": 0.25,
          "min_hole_to_hole": 0.25}
 CLASSES = [{"name": "Default", "track_width": 0.2, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4},
-           {"name": "Power", "track_width": 0.5, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4}]
+           {"name": "Power", "track_width": 0.3, "clearance": 0.2, "via_diameter": 0.8, "via_drill": 0.4}]
+# Nov 29: power 0.4 mm (was 0.5): it passes between the Teensy's 1.7 mm pads (0.84 gap = 0.4 + 2 x 0.2), and carries ~1 A on 1 oz
+# outer copper (10 C rise, IPC-2221), over USB's 0.5-0.9 A; GND is the pours
 POWER_NETS = ("+5V", "+3V3", "GND")
 
 
@@ -157,8 +255,6 @@ def main():
     nets = {}
     for net in root.iter("net"):
         name = net.get("name")
-        if name.startswith("/BIAS_J") or name.startswith("BIAS_J"):
-            BIAS[name.split("BIAS_")[1]] = [n.get("ref") for n in net.iter("node") if n.get("ref").startswith("R")]
         ni = pcbnew.NETINFO_ITEM(board, name)
         board.Add(ni)
         for node in net.iter("node"):
@@ -189,6 +285,7 @@ def main():
         board.Add(fp)
         fps[ref] = fp
     place(fps)
+    silk(board, fps)
     edge = pcbnew.PCB_SHAPE(board)
     edge.SetShape(pcbnew.SHAPE_T_RECT)
     edge.SetStart(pcbnew.VECTOR2I(0, 0))

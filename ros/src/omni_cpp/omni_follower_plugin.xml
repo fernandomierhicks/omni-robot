@@ -1,0 +1,5 @@
+<library path="omni_follower">
+  <class type="omni::OmniFollower" base_class_type="nav2_core::Controller">
+    <description>The omni base's holonomic path follower (omni_follow.hpp): Fast mode on a full map.</description>
+  </class>
+</library>

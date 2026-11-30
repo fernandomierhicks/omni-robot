@@ -132,13 +132,14 @@ def yaw_quat(yaw: float):
 
 
 def parse_doors(text: str) -> tuple:
-    """The doors parameter, "front=1,bedroom 1=0.5" -> (("front", 1.0), ("bedroom 1", 0.5)) (home.DOORS' names)."""
+    """The doors parameter, "front=1,bedroom 1=0.5" -> (("front", 1.0), ("bedroom 1", 0.5)) (home.DOORS' names; an
+    underscore stands for a space: doors:=den_1=0 needs no quoting)."""
     out = []
     for part in filter(None, (t.strip() for t in text.split(","))):
         name, _, val = part.rpartition("=")
         if not name:
             raise ValueError(f"doors: 'name=open 0..1', not {part!r}")
-        out.append((name.strip(), float(val)))
+        out.append((name.strip().replace("_", " "), float(val)))
     return tuple(out)
 
 
@@ -191,6 +192,8 @@ class Bridge(Node):
                               # Nov 24: house (the v7 house) | home (the real house, home.py; the den off limits);
                               # doors: the home's doors opened 0..1 over their defaults, "front=1,bedroom 1=0"
                               world=P("world", "house").value, home_doors=parse_doors(P("doors", "").value),
+                              # Nov 28: the home's est furniture, 0 as drawn | N a seeded rearrangement
+                              home_furniture=int(P("furniture", 0).value),
                               # Nov 26 (speed): MuJoCo's air auto (off for the arm robot) | on | off; the contact,
                               # floor and arm hooks in C++ (sim_hooks.py)
                               air=P("air", "auto").value, cpp_hooks=P("cpp_hooks", True).value,
@@ -333,6 +336,46 @@ class Bridge(Node):
                                    f"obstacles placed")
             return dict(ok=True, message=f"{sum(placed)} of {len(placed)} toys, {sum(obst)} of {len(obst)} obstacles "
                         f"placed", placed=placed, placed_obstacles=obst, t=round(self.core.d.time, 1))
+        if "teleport" in req:                   # {"teleport": [x, y, yaw deg]} (world): a kidnap (SimCore.kidnap)
+            x, y, yaw = (float(v) for v in req["teleport"])
+            msg = self.core.kidnap(x, y, yaw)
+            self.get_logger().warn(f"control port: {msg}")
+            return dict(ok=True, message=msg, t=round(self.core.d.time, 2))
+        if "doors" in req:                      # {"doors": {"bedroom 1": 0.0, ...}}: home doors swung now (SimCore.set_door)
+            try:
+                msg = "; ".join(self.core.set_door(str(k).replace("_", " "), float(v)) for k, v in req["doors"].items())
+            except (ValueError, AttributeError, TypeError) as e:
+                return dict(ok=False, message=str(e))
+            self.get_logger().warn(f"control port: {msg}")
+            return dict(ok=True, message=msg, t=round(self.core.d.time, 2))
+        # Nov 28, robustness tests (sim_people): people walking round, encounters on the robot's route, things dropped
+        # on it, and the truth about them. Routes are world points from the robot onward (the tester's Nav2 plan).
+        if "scene" in req:                      # {"scene": 1}: people and things now (sim_world.scene), for a video
+            if w is None:
+                return dict(ok=False, message="this step has no live world")
+            return dict(ok=True, **w.scene())
+        robust = ("people", "person_event", "drop", "undrop", "stats")
+        if any(k in req for k in robust):
+            if w is None:
+                return dict(ok=False, message="this step has no live world (the Robot and Arm robot steps have one)")
+            try:
+                if "people" in req:             # {"people": n}
+                    rep = dict(ok=True, message=w.set_people(int(req["people"])))
+                elif "person_event" in req:     # {"person_event": {"kind": headon|cross|stand, "plan": [[x, y], ...]}}
+                    e = dict(req["person_event"])
+                    rep = w._people().event(e.pop("kind"), e.pop("plan"), self.core.r.pose()[:2], **e)
+                elif "drop" in req:             # {"drop": {"plan": [[x, y], ...], "ahead": m, "kind": name}}
+                    e = dict(req["drop"])
+                    rep = w.drop(e.pop("plan"), **e)
+                elif "undrop" in req:           # {"undrop": "all" | obstacle index}
+                    rep = dict(ok=True, message=w.undrop(req["undrop"]))
+                else:                           # {"stats": {"reset": true}}
+                    rep = dict(ok=True, **w.stats(**dict(req["stats"] or {})))
+            except (ValueError, TypeError, KeyError) as e:
+                return dict(ok=False, message=f"{type(e).__name__}: {e}")
+            if any(k in req for k in ("people", "person_event", "drop", "undrop")):
+                self.get_logger().info(f"world: {json.dumps(rep)[:300]}")
+            return dict(rep, t=round(self.core.d.time, 2))
         if any(k in req for k in ("person", "clutter", "thrower")):
             if w is None:
                 return dict(ok=False, message="this step has no live world (the Robot and Arm robot steps have one)")

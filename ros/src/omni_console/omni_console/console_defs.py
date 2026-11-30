@@ -36,6 +36,9 @@ BLOCK_AHEAD, BLOCK_R = 0.7, 0.45   # m: Explore's learned no-go spot, on the pla
                         # the robot's centre, off the robot's own cell
 HOME_RETRIES, HOME_RETRY_S = 2, 10.0   # Explore's drive back: Nav2 giving up is tried again this often, after this
                         # long (a floor-camera mark may clear; Nov 25, hm12 gave up at once with the map done)
+EXPLORE_PASSES, EXPLORE_PASS_WAIT = 3, 15.0   # Explore's skipped openings: tried again this many times when nothing
+                        # else is left, the first at once, the later ones this long (robot s) after the last failure
+                        # (Nov 28: a person in a doorway failed Fast Explore's goals at once; one pass went home early)
 BACKOUT_CLEAR = 0.29    # m from walls (and floor marks) Nav2 can plan from: its robot_radius 0.24 + a cell. Nearer, a
                         # goal's failure is the robot's spot, not the goal's (missions _backout)
 BACKOUT_MAX = 2.0       # m of its own trail Explore backs out along, at most
@@ -52,6 +55,11 @@ CREEP_AFTER = 10.0      # s (robot time) of no headway
 CREEP_LEN = 1.5         # m of the plan, from its point nearest the robot
 CREEP_SPEED = 0.12      # m/s
 CREEP_S = 30.0          # s (robot time): a creep ends after this, there or not
+CREEP_LOOK, CREEP_CLEAR = 0.45, 0.20   # m: a creep stops for a floor-camera obstacle (not a lidar wall) this far along
+                        # its path and this near it (Nov 28: a creep pushed a shoe 0.63 m; the guard sees only the lidar)
+# a creep or a back-out that hasn't moved the robot NO_PROGRESS_M in NO_PROGRESS_S (robot time) ends there (Nov 27: in a
+# home Explore one sat 30 s and ended 0.01 m from where it began, held by the guard at a jamb; five such took ~2 min)
+NO_PROGRESS_M, NO_PROGRESS_S = 0.03, 4.0
 FLOOR_STALE = 2.0       # s without the height map's state (2 Hz): it isn't running
 FLOOR_GRACE = 3.0       # s the floor camera may be blind while Explore drives before it stops
 FLOOR_WAIT = 45.0       # s Explore waits at the start for the map and the floor camera
@@ -59,6 +67,15 @@ DRIVE_MISSIONS = ("MANUAL", "FOLLOW", "PROGRAM", "CALIBRATE")   # the console dr
 LAUNCHER_RPMS = (2500.0, 3000.0, 3500.0, 4000.0, 4500.0)        # the launcher calibration's shots (est: the range used)
 MANUAL_TIMEOUT = 0.3               # s: the console's stick stops counting (dead man released, tab closed, Wi-Fi gone)
 ZERO_TAIL = 0.3                    # s of zero twist after that, then silence (Nav2 / Foxglove / the joystick may drive)
+# Explore's goals go to Nav2 with its tree that replans at 1 Hz and has no recoveries (Nov 27): with the default one a
+# frontier NavFn couldn't reach (sunk into a wall's inflation as the map grew, or the robot's own spot too near one)
+# ran spin, wait 5 s, back up, spin, wait 5 s (~18 s) before the goal failed: 102 s of a 7 min home Explore stood
+# still in that. Explore picks another frontier at once instead
+EXPLORE_BT = "navigate_w_replanning_time.xml"
+# m from a frontier goal: the next goal is picked (as though this one were reached) and sent while the robot still rolls
+# toward it, not after it stopped there (Nov 28: a home Fast Explore stopped at each of its ~50 goals for 0.5-1.5 s
+# waiting for the next map and plan, ~45 s of a 353 s run, and braked to 0 and accelerated again every few metres)
+EXPLORE_HANDOFF = 1.0
 MAP_WAIT = 6.0                     # s Explore waits for a fresh /map after a goal ends (slam_toolbox's interval is 2 s)
 KID_SPEED = 0.8                    # m/s, the firmware's kid cap (shown, not enforced, here)
 FLY_RPM_MAX = 6000.0               # the console's slider; the firmware caps by profile (kid lower)
@@ -82,7 +99,69 @@ HUMAN_VERBS = ("stop", "mission", "goto", "cancel", "explore", "patrol", "throwe
                "motors", "motors_run")
 HUMAN_HOLD = 10.0                  # s after a person takes over that the AI may not start motion
 # the firmware's profile limits, fw_params_arm.h ADULT_LIMITS / KID_LIMITS: m/s, yaw rad/s, yaw rad/s^2
-FW_LIMITS = {"adult": (2.0, 4.0, 15.0), "kid": (0.8, 2.0, 7.5)}
+FW_LIMITS = {"adult": (3.68, 4.0, 15.0), "kid": (0.8, 2.0, 7.5)}
+# the robot's own top speed below the firmware's physical one (Nov 27): mode_manager's speed_cap (robot.yaml)
+TOP_SPEED = 2.0
+# Fast mode (the nav.fast setting; design.md 5, world:=course Go To tours and Explore, Nov 27): its speeds, and the
+# robot nodes' parameters it sets, (normal = robot.yaml / nav2.yaml's value, fast). test_fast_mode checks the normal
+# column against those files, so turning Fast mode off restores the robot's own values
+FAST_SPEED = 2.0                   # m/s: Go To and Patrol (the firmware's adult cap)
+FAST_EXPLORE = 1.5                 # m/s: Explore (1.0-2.0 mapped the course in ~5.5 min each, 0.5 in 9.7; SLAM held)
+FAST_EXPLORE_FREE = 2.0            # m/s: Explore with explore.no_drops (no camera limits; SLAM held to 2 m/s, Nov 27)
+FAST_TURN = 180.0                  # deg/s: the face's turn rate (the firmware allows 229)
+FAST_PARAMS = {
+    "height_map": {"brake": (0.8, 2.5), "latency": (0.0, 0.25), "v_unknown": (0.25, 0.5), "rate": (5.0, 10.0),
+                   "publish_rate": (2.0, 10.0)},
+    "velocity_smoother": {"max_accel": ([2.0, 2.0, 3.2], [2.5, 2.5, 6.0]),
+                          "max_decel": ([-2.0, -2.0, -3.2], [-2.5, -2.5, -6.0])},
+    "heading_node": {"yaw_accel": (3.2, 6.0)},
+    "controller_server": {"FollowPath.ax_max": (2.0, 2.5), "FollowPath.ax_min": (-2.0, -2.5),
+                          "FollowPath.ay_max": (2.0, 2.5), "FollowPath.ay_min": (-2.0, -2.5)},
+}
+# Fast mode on a full map (Nov 27, Fernando: "once the house has been mapped ... as fast as physically possible, assuming
+# the lower-level lidar checks never let it crash"): Go To and Patrol on a saved map (SLAM localizing, its no-go zones
+# keeping the robot off drops such as the den) drive at the firmware's physical top. The floor camera's limits for unseen
+# floor and low things are off (a suspected drop still slows it), the collision monitor's slowdown off: obstacles are the
+# lidar guard's (mode_manager), which stops every drive short of what the lidar sees at any speed. Explore (a map being
+# made) keeps the camera's limits
+FAST_FULL_SPEED = 3.5              # m/s: Nav2's top speed (the firmware's 3.68 straight ahead scales the wheels at their cap)
+# Nav2's controllers (nav2.yaml controller_plugins, picked per goal on /controller_selector): omni_cpp's holonomic path
+# follower and its racing line on a full map, at any speed (Fernando, Nov 27: "make this follower the default when
+# navigating a fully mapped area"); MPPI where the map is still being made (Explore) (MPPI chose 0.3-1 m/s in rooms and
+# doorways whatever its critics; Regulated Pure Pursuit was slower still). The console sets the follower's v_max to
+# the goal's speed (mission_node nav_limits), so its line is planned for the speed it drives
+CONTROLLER, FAST_FULL_CONTROLLER = "FollowPath", "FastFollow"
+# On a full map (Go To / Patrol on a saved map, normal or Fast; Nov 27, Fernando: "assume a fully mapped house"): a
+# suspected drop at a floor edge drawn on the map (the family room's ramps) doesn't slow it, and the drawn edge joins the
+# floors either side (height_map trust_edges; undrawn drops still slow it), and Nav2's twists sweep the guard's turn fan
+# over its latency only (mode_manager guard_world_fan: the controller resends its world-fixed way every cycle, so the
+# face turning at a corner isn't a drive into the wall)
+FULL_MAP_PARAMS = {
+    "mode_manager": {"guard_world_fan": (False, True)},
+    "height_map": {"trust_edges": (False, True)},
+}
+# Fast mode's Explore drives the holonomic follower too (Nov 27, Fernando: "apply this speed and follower to exploring
+# and creating a map from scratch"): its racing line on the growing map's global costmap (unknown space an obstacle,
+# as NavFn plans), Nav2's twists sweeping the guard's fan over its latency only, and the collision monitor's slowdown
+# off as on a full map (obstacles are the lidar guard's): its 1.2 s footprint approach held the follower's commands at
+# zero 120 s of a 12.4 min home Explore (frontiers sit by walls and doorways)
+FAST_EXPLORE_PARAMS = {
+    "mode_manager": {"guard_world_fan": (False, True)},
+    "collision_monitor": {"FootprintApproach.enabled": (True, False)},
+}
+# ... and with explore.no_drops (Fernando: "assume the den doors are closed and therefore the robot can't fall on that
+# step"): no limit for floor the camera hasn't seen or low things, at FAST_EXPLORE_FREE. A suspected drop (a ramp seen
+# from its top) still slows it: a new map has no drawn edges to trust
+NO_DROPS_PARAMS = {
+    "height_map": {"floor_limit": (True, False)},
+}
+FAST_FULL_PARAMS = {
+    "mode_manager": {"speed_cap": (TOP_SPEED, 0.0)},
+    "height_map": {"floor_limit": (True, False)},
+    "collision_monitor": {"FootprintApproach.enabled": (True, False)},
+    "controller_server": {"FollowPath.vx_max": (2.0, FAST_FULL_SPEED), "FollowPath.vx_min": (-2.0, -FAST_FULL_SPEED),
+                          "FollowPath.vy_max": (2.0, FAST_FULL_SPEED)},
+}
 AI_TTL = (1.0, 10.0)               # s: the AI lease's time to live, its range (omni_mcp renews a 3 s lease every 1 s)
 AI_TIMEOUT = {"goto": (120.0, 300.0), "pick": (180.0, 180.0), "arm_pose": (30.0, 60.0), "find": (15.0, 15.0),
               "mission": (600.0, 1800.0)}
@@ -266,12 +345,21 @@ SETTINGS = (
     Setting("goto.speed", ("goto",), "Speed", 2.0, "m/s", 0.1, 2.0, 0.05,
             "Nav2's top speed between goals: 2 m/s is the firmware's limit (the kid profile caps it at 0.8). It slows "
             "down for the goal by itself."),
-    Setting("goto.turn", ("goto",), "Turn rate", 90.0, "deg/s", 20.0, 105.0, 5.0,
+    Setting("nav.fast", ("goto", "patrol", "explore"), "Fast mode", False,
+            hint="Drives Go To, Patrol and Explore as fast as the robot can stop: 2 m/s between goals, Explore at its "
+                 "fast speed, quick turns, braking for floor the camera hasn't seen at the robot's real braking "
+                 "(2.5 m/s²) instead of a gentle 0.8. On a saved map (a whole house mapped, its no-go zones on the "
+                 "drops) Go To and Patrol go as fast as the motors allow, with the camera's floor limits off: only the "
+                 "lidar stops it short of things, and suspected drops still slow it. The kid profile still caps "
+                 "everything."),
+    Setting("goto.turn", ("goto",), "Turn rate", 90.0, "deg/s", 20.0, 180.0, 5.0,
             "Nav2's top turn rate, and how fast it turns to face the way it's going."),
     Setting("goto.facing", ("goto", "patrol", "explore"), "Driving", "forward",
-            options=("forward", "agnostic", "spinning"),
+            options=("forward", "axis", "agnostic", "spinning"),
             hint="forward: the face turns toward where it's going (it hands the turn back to Nav2 near the goal, to "
-                 "end at the goal's heading). agnostic: Nav2 picks the heading (it often drives sideways). spinning: "
+                 "end at the goal's heading). axis: the nearest side of the body (front, back, left or right) turns "
+                 "toward where it's going, at most 45 deg: the least turning at the base's top speed, but the "
+                 "floor camera often looks sideways or back. agnostic: Nav2 picks the heading (it often drives sideways). spinning: "
                  "it spins all the way there (Explore drives forward instead: spinning maps worse)."),
     Setting("goto.spin", ("goto", "patrol"), "Spin rate", 120.0, "deg/s", 45.0, 220.0, 5.0,
             "How fast it spins when driving is 'spinning' (the kid profile caps turning at 115 deg/s)."),
@@ -290,8 +378,12 @@ SETTINGS = (
             "Stops exploring after this long, mapped or not."),
     Setting("explore.min_frontier", ("explore",), "Smallest opening", 0.5, "m", 0.2, 2.0, 0.1,
             "Gaps into unknown space narrower than this are ignored (chair legs, clutter)."),
-    Setting("explore.speed", ("explore",), "Speed", 0.5, "m/s", 0.1, 0.8, 0.05,
+    Setting("explore.speed", ("explore",), "Speed", 0.5, "m/s", 0.1, 2.0, 0.05,
             "Slower maps better: the lidar has more scans of each wall."),
+    Setting("explore.no_drops", ("explore",), "No drops: doors shut", False,
+            hint="Every drop in the house is closed off (the den's doors shut). In Fast mode Explore then drives "
+                 "at 2 m/s without the floor camera's limits for floor it hasn't seen; a ramp seen from its top "
+                 "still slows it. Leave off where a step down is open."),
     Setting("explore.return_home", ("explore",), "Come back when done", True,
             hint="Drive back to where exploring started when nothing is left (or the time is up)."),
     Setting("patrol.mode", ("patrol",), "Order", "loop", options=("loop", "once", "back and forth"),

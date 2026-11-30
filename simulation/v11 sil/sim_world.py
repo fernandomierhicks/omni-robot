@@ -36,6 +36,7 @@ PERSON_PARK = (50.0, 50.0, 0.0)   # robot_model._person's own spot
 DOORS = ((-3.0, 2.0), (0.45, 2.0), (3.45, 2.0))      # house.HOUSE_FEATURES' doorways (the home: home.door_centres)
 ROOMS_X, ROOMS_Y = (-5.6, 5.6), (-4.1, 4.1)          # inside the outer walls with a margin
 HALL_Y = (0.3, 2.3)               # the hallway (and the doorways' mouths) stays clear of obstacles
+PEOPLE_MAX = 3                    # the live world's people (robot_model._person: person, person_2, person_3)
 
 
 def obstacle_objects() -> tuple:
@@ -76,6 +77,9 @@ class World:
         self.base = self.m.body("base").id
         self.shot: dict | None = None      # the shot rolling now (shoot, tick)
         self.n_shots = 0
+        self.people = None                 # sim_people.People: made on the first people / drop / stats request
+        self._t_people = None
+        self._drop_use: dict = {}          # obstacle index -> when it was last dropped (the least recent goes next)
         self.set(person=person, clutter=clutter)
 
     # -- changes ---------------------------------------------------------------------------------------------------
@@ -206,8 +210,130 @@ class World:
                          side=float(side), aim=float(aim), speed=float(speed))
         return dict(ok=True, id=self.n_shots)
 
+    # -- people walking round and things dropped in the robot's way (sim_people; Nov 28 robustness tests) --------------
+    def _people(self):
+        if self.people is None:
+            from sim_people import People
+            names = [f"person_{k + 1}" for k in range(1, PEOPLE_MAX)] + ["person"]     # the Follow walker's last
+            mocaps = []
+            for n in names:
+                try:
+                    mocaps.append(self.m.body(n).mocapid[0])
+                except KeyError:
+                    pass
+            keep = ()
+            if self.core.cfg.world == "home":
+                import home
+                keep = tuple(home.ROOMS[r] for r in home.OFF_LIMITS)
+            self.people = People(self.m, self.d, mocaps, self.base, self.core.r.pose()[:2], keep_out=keep,
+                                 seed=self.seed)
+            self.people.obj_geom = {int(self.geom[k]): k for k in range(len(self.toys), len(self.objs))}
+            self._t_people = float(self.d.time)
+        return self.people
+
+    def set_people(self, n: int) -> str:
+        """n people walking round the house (0 sends them away); not the Follow walker's person while it walks."""
+        P = self._people()
+        top = len(P.mocaps) - (1 if self.person else 0)
+        n = max(0, min(int(n), top))
+        P.set_count(n, self.core.r.pose()[:2])
+        return f"{n} people walking round the house"
+
+    def drop(self, plan, ahead: float = 2.0, kind: str | None = None, lateral: float = 0.0) -> dict:
+        """A thing set down on the robot's route (plan: world points from the robot onward) about `ahead` m along it
+        (tried 0.3 / 0.6 m nearer and farther, and 0.15 m to either side, where it would touch something), as if
+        someone just put it there. kind: an arm_objects.SETS["obstacles"] name (default: the least recently used)."""
+        from sim_people import along
+        P = self._people()
+        first = len(self.toys)
+        names = arm_objects.SETS["obstacles"]
+        ks = [first + i for i, nm in enumerate(names) if kind in (None, nm) and nm != "ball_big"]
+        if not ks:
+            return dict(ok=False, message=f"no obstacle {kind!r} (one of {', '.join(names)})")
+        k = min(ks, key=lambda i: self._drop_use.get(i, -1.0))
+        self._park(k)
+        mujoco.mj_fwdPosition(self.m, self.d)
+        gid = np.array([-1], dtype=np.int32)
+        h = arm_objects.height(self.objs[k])
+        rx, ry, _ = self.core.r.pose()
+        for da in (0.0, 0.3, -0.3, 0.6, -0.6):
+            for dl in (0.0, 0.15, -0.15):
+                xy, tang = along(plan, ahead + da, lateral + dl)
+                if xy is None:
+                    continue
+                x, y = float(xy[0]), float(xy[1])
+                if math.hypot(x - rx, y - ry) < 0.75:                # not on the robot
+                    continue
+                hit = mujoco.mj_ray(self.m, self.d, np.array([x, y, 2.0]), np.array([0.0, 0.0, -1.0]), None, 1, -1, gid)
+                ground = 2.0 - hit if hit >= 0 else 0.0
+                if ground - arm_objects.floor_height(self.core.p, (x, y)) > 0.03:
+                    continue
+                yaw = math.degrees(math.atan2(tang[1], tang[0])) + 90.0      # across the route
+                self._put(k, x, y, ground + h / 2 + 0.003, yaw)
+                mujoco.mj_fwdPosition(self.m, self.d)
+                if self._touching(k):
+                    self._park(k)
+                    mujoco.mj_fwdPosition(self.m, self.d)
+                    continue
+                self._drop_use[k] = float(self.d.time)
+                if k not in self.placed:
+                    self.placed.append(k)
+                rec = dict(obj=int(k), kind=names[k - first], xy=[round(x, 2), round(y, 2)],
+                           t=round(float(self.d.time), 2), dist=round(math.hypot(x - rx, y - ry), 2))
+                P.stats["drops"].append(rec)
+                return dict(ok=True, **rec)
+        return dict(ok=False, message="no room on the route there")
+
+    def undrop(self, which="all") -> str:
+        """Things picked up again: one obstacle index, or all the dropped ones."""
+        first = len(self.toys)
+        ks = [k for k in list(self.placed) if which == "all" or k == int(which)]
+        for k in ks:
+            self._park(k)
+            self.placed.remove(k)
+        mujoco.mj_fwdPosition(self.m, self.d)
+        return f"{len(ks)} things picked up" if ks else "nothing to pick up"
+
+    def stats(self, reset: bool = False) -> dict:
+        """The truth since the last reset: people's closest approaches and contacts, the robot touching dropped
+        things, and how far each dropped thing was pushed."""
+        P = self._people()
+        out = P.summary()
+        moved = {}
+        for rec in P.stats["drops"]:
+            k = rec["obj"]
+            q = self.d.qpos[self.adr[k]:self.adr[k] + 2]
+            if abs(q[0]) < PARK[0] - 5:
+                moved[str(k)] = round(float(math.hypot(q[0] - rec["xy"][0], q[1] - rec["xy"][1])), 3)
+        out["drop_moved"] = moved
+        if reset:
+            P.reset_stats()
+        return out
+
+    def scene(self) -> dict:
+        """Where the people and the things put in the house are now (world), for a video of a run
+        (studies/robustness/scene_log.py, render_tour.py): persons [[x, y, yaw]], objs [[k, kind, x, y, z, qw, qx, qy,
+        qz]] (the obstacles out of the park), the robot [x, y, yaw]."""
+        P = self.people
+        names = arm_objects.SETS["obstacles"]
+        first = len(self.toys)
+        objs = []
+        for k in range(first, len(self.objs)):
+            q = self.d.qpos[self.adr[k]:self.adr[k] + 7]
+            if abs(q[0]) < PARK[0] - 5:
+                objs.append([k, names[k - first]] + [round(float(v), 4) for v in q])
+        return dict(t=round(float(self.d.time), 3), robot=[round(float(v), 4) for v in self.core.r.pose()],
+                    persons=[] if P is None else [[round(float(p.pos[0]), 3), round(float(p.pos[1]), 3),
+                                                   round(float(p.yaw), 3), p.kind] for p in P.persons],
+                    objs=objs)
+
     def tick(self) -> dict | None:
-        """Each few ms of sim time: the shot's truth once it is over (the ball parked again), else None."""
+        """Each few ms of sim time: the people's steps and the truth about them; the shot's truth once it is over (the
+        ball parked again), else None."""
+        if self.people is not None:
+            t = float(self.d.time)
+            self.people.tick(self.core.r.pose()[:2], t - self._t_people)
+            self._t_people = t
         s = self.shot
         if s is None:
             return None
@@ -355,8 +481,8 @@ class ControlPort:
             conn.settimeout(0.2)
             try:
                 buf = b""
-                while b"\n" not in buf and len(buf) < 4096:
-                    chunk = conn.recv(1024)
+                while b"\n" not in buf and len(buf) < 65536:      # a route in a request can run to a few kB
+                    chunk = conn.recv(8192)
                     if not chunk:
                         break
                     buf += chunk

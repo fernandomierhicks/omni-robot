@@ -504,5 +504,367 @@
     7.88
    ]
   ]
+ },
+ "doors": {
+  "bathroom 2 outside": {
+   "hinge": [
+    -6.193,
+    9.185
+   ],
+   "shut": [
+    -5.379,
+    9.185
+   ],
+   "open": [
+    -6.193,
+    9.998
+   ],
+   "width": 0.814,
+   "outside": true,
+   "rooms": [
+    null,
+    "bathroom 2"
+   ]
+  },
+  "water heater closet": {
+   "hinge": [
+    -7.388,
+    7.356
+   ],
+   "shut": [
+    -7.388,
+    6.873
+   ],
+   "open": [
+    -7.871,
+    7.356
+   ],
+   "width": 0.483,
+   "outside": true,
+   "rooms": [
+    "bathroom 2",
+    null
+   ]
+  },
+  "bathroom 2": {
+   "hinge": [
+    -5.025,
+    6.821
+   ],
+   "shut": [
+    -4.211,
+    6.821
+   ],
+   "open": [
+    -5.025,
+    7.635
+   ],
+   "width": 0.814,
+   "outside": false,
+   "rooms": [
+    "bathroom 2",
+    "bedroom 2"
+   ]
+  },
+  "bedroom 2": {
+   "hinge": [
+    -3.196,
+    1.69
+   ],
+   "shut": [
+    -4.01,
+    1.69
+   ],
+   "open": [
+    -3.196,
+    0.877
+   ],
+   "width": 0.814,
+   "outside": false,
+   "rooms": [
+    "hall",
+    "bedroom 2"
+   ]
+  },
+  "den 1": {
+   "hinge": [
+    -1.113,
+    1.69
+   ],
+   "shut": [
+    -0.198,
+    1.69
+   ],
+   "open": [
+    -1.113,
+    0.775
+   ],
+   "width": 0.915,
+   "outside": false,
+   "rooms": [
+    "den",
+    "family room"
+   ]
+  },
+  "den 2": {
+   "hinge": [
+    0.716,
+    1.69
+   ],
+   "shut": [
+    -0.2,
+    1.69
+   ],
+   "open": [
+    0.716,
+    0.775
+   ],
+   "width": 0.915,
+   "outside": false,
+   "rooms": [
+    "family room",
+    "den"
+   ]
+  },
+  "den 3": {
+   "hinge": [
+    0.97,
+    1.69
+   ],
+   "shut": [
+    1.885,
+    1.69
+   ],
+   "open": [
+    0.97,
+    0.775
+   ],
+   "width": 0.915,
+   "outside": false,
+   "rooms": [
+    "den",
+    "family room"
+   ]
+  },
+  "den 4": {
+   "hinge": [
+    2.798,
+    1.69
+   ],
+   "shut": [
+    1.883,
+    1.69
+   ],
+   "open": [
+    2.798,
+    0.775
+   ],
+   "width": 0.915,
+   "outside": false,
+   "rooms": [
+    "family room",
+    "den"
+   ]
+  },
+  "patio": {
+   "hinge": [
+    11.079,
+    1.081
+   ],
+   "shut": [
+    10.265,
+    1.081
+   ],
+   "open": [
+    11.079,
+    1.895
+   ],
+   "width": 0.814,
+   "outside": true,
+   "rooms": [
+    "back hall",
+    null
+   ]
+  },
+  "pantry": {
+   "hinge": [
+    9.91,
+    -0.787
+   ],
+   "shut": [
+    9.91,
+    -1.702
+   ],
+   "open": [
+    10.826,
+    -0.787
+   ],
+   "width": 0.915,
+   "outside": false,
+   "rooms": [
+    "back hall",
+    "pantry"
+   ]
+  },
+  "laundry": {
+   "hinge": [
+    -4.238,
+    -1.234
+   ],
+   "shut": [
+    -4.238,
+    -2.047
+   ],
+   "open": [
+    -5.052,
+    -1.234
+   ],
+   "width": 0.814,
+   "outside": false,
+   "rooms": [
+    "hall",
+    "laundry"
+   ]
+  },
+  "kitchen side": {
+   "hinge": [
+    11.664,
+    -1.788
+   ],
+   "shut": [
+    11.664,
+    -0.974
+   ],
+   "open": [
+    12.478,
+    -1.788
+   ],
+   "width": 0.814,
+   "outside": true,
+   "rooms": [
+    "back hall",
+    null
+   ]
+  },
+  "bathroom 3": {
+   "hinge": [
+    8.514,
+    -1.839
+   ],
+   "shut": [
+    7.904,
+    -1.839
+   ],
+   "open": [
+    8.514,
+    -1.228
+   ],
+   "width": 0.611,
+   "outside": false,
+   "rooms": [
+    "hallway",
+    "bathroom 3"
+   ]
+  },
+  "linen closet": {
+   "hinge": [
+    -4.035,
+    -2.504
+   ],
+   "shut": [
+    -4.035,
+    -3.114
+   ],
+   "open": [
+    -3.425,
+    -2.504
+   ],
+   "width": 0.611,
+   "outside": false,
+   "rooms": [
+    "hall",
+    "linen closet"
+   ]
+  },
+  "coat closet": {
+   "hinge": [
+    5.046,
+    -2.894
+   ],
+   "shut": [
+    4.435,
+    -2.894
+   ],
+   "open": [
+    5.046,
+    -2.283
+   ],
+   "width": 0.611,
+   "outside": false,
+   "rooms": [
+    "hallway",
+    "coat closet"
+   ]
+  },
+  "bathroom 1": {
+   "hinge": [
+    -4.212,
+    -3.465
+   ],
+   "shut": [
+    -4.212,
+    -4.279
+   ],
+   "open": [
+    -5.026,
+    -3.465
+   ],
+   "width": 0.814,
+   "outside": false,
+   "rooms": [
+    "hall",
+    "bathroom 1"
+   ]
+  },
+  "bedroom 1": {
+   "hinge": [
+    -3.172,
+    -5.98
+   ],
+   "shut": [
+    -3.985,
+    -5.98
+   ],
+   "open": [
+    -3.172,
+    -6.794
+   ],
+   "width": 0.814,
+   "outside": false,
+   "rooms": [
+    "hall",
+    "bedroom 1"
+   ]
+  },
+  "front": {
+   "hinge": [
+    3.79,
+    -6.576
+   ],
+   "shut": [
+    4.604,
+    -6.576
+   ],
+   "open": [
+    3.79,
+    -5.762
+   ],
+   "width": 0.814,
+   "outside": true,
+   "rooms": [
+    "entry",
+    null
+   ]
+  }
  }
 }

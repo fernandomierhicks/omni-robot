@@ -300,9 +300,8 @@ C_TH = "Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm"
 CP_TH = "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm"
 LED_TH = "LED_THT:LED_D3.0mm"
 D_TH = "Diode_THT:D_DO-35_SOD27_P2.54mm_Vertical_AnodeUp"
-TO92 = "Package_TO_SOT_THT:TO-92_Inline_Wide"     # 2N7000: 1 S, 2 G, 3 D; legs spread to 2.54 (the 1.27 pitch footprint's ring is 0.15 mm, under OSH Park's 0.178)
+TO92 = "Package_TO_SOT_THT:TO-92_Inline_Wide"     # PN2222A: 1 E, 2 B, 3 C; legs spread to 2.54 (the 1.27 pitch footprint's ring is 0.15 mm, under OSH Park's 0.178)
 SOCK6 = "Connector_PinSocket_2.54mm:PinSocket_1x06_P2.54mm_Vertical"
-SJ3 = "Jumper:SolderJumper-3_P1.3mm_Open_RoundedPad1.0x1.5mm"
 MH = "MountingHole:MountingHole_3.2mm_M3"
 
 
@@ -355,27 +354,6 @@ def conn(s: Sheet, ref, x, y, nets, title, note=None, footprint=None, value=None
     return yb + 10.16
 
 
-_bias_r = [30]                                      # bias resistors are R30, R31, ...
-
-
-def spare(s: Sheet, ref, x, y, nets, title, note=None):
-    """a spare connector; each SP_ signal gets a 10k (DNI) to a bias net that a 3-pad jumper sets to 3V3 or GND"""
-    yb = conn(s, ref, x, y, nets, title, note)
-    sig = [n for n in nets if n.startswith("SP_")]
-    bias = f"BIAS_{ref}"
-    for k, net in enumerate(sig):
-        rr = f"R{_bias_r[0]}"
-        _bias_r[0] += 1
-        r(s, rr, x + 20.32 + k * 10.16, y + 20.32, "10k DNI", net, bias, dnp=True)
-    jx = x + 20.32 + len(sig) * 10.16 + 7.62
-    s.part(f"JP{ref[1:]}", "Jumper:SolderJumper_3_Open", jx, y + 15.24, "pull: 1-2 up / 2-3 down", SJ3,
-           in_bom=False, ref_at=(-5.08, -5.08), val_at=(-5.08, 8.89))
-    s.connect(f"JP{ref[1:]}", "1", "+3V3")
-    s.connect(f"JP{ref[1:]}", "3", "GND")
-    s.connect(f"JP{ref[1:]}", "2", bias)
-    return max(yb, y + 45.72)
-
-
 def r(s, ref, x, y, value, top, bottom, dnp=False):
     s.part(ref, "Device:R", x, y, value, R_TH, dnp=dnp)
     s.connect(ref, "1", top)
@@ -388,20 +366,22 @@ def c(s, ref, x, y, value, top, bottom, polarized=False):
     s.connect(ref, "2", bottom)
 
 
-def low_side(s, q, rpd, x, y, gate, drain, value="2N7000"):
-    """2N7000 low-side switch, gate straight from the pin with a 100k pull-down (off at reset)"""
-    s.part(q, "Transistor_FET:Q_NMOS_SGD", x, y, value, TO92, ref_at=(5.08, 2.54), val_at=(5.08, 5.08))
-    s.connect(q, "2", gate)
+def low_side(s, q, rb, rpd, x, y, pin, collector, value="PN2222A"):
+    """NPN low-side switch (Nov 29: was a 2N7000, whose 0.8-3 V threshold is marginal at a 3.3 V gate): 1k base resistor
+    from the pin (~2.5 mA, forced beta ~50 at the buzzer's 120 mA), 100k base-emitter pull-down (off while the pin floats)"""
+    base = f"{q}_B"
+    s.part(q, "Transistor_BJT:Q_NPN_EBC", x, y, value, TO92, ref_at=(5.08, 2.54), val_at=(5.08, 5.08))
+    s.connect(q, "2", base)
     s.connect(q, "1", "GND")
-    s.connect(q, "3", drain)
-    r(s, rpd, x - 20.32, y + 2.54, "100k", gate, "GND")
+    s.connect(q, "3", collector)
+    r(s, rb, x - 20.32, y - 7.62, "1k", pin, base)
+    r(s, rpd, x - 10.16, y + 10.16, "100k", base, "GND")
 
 
 def build() -> Sheet:
-    _bias_r[0] = 30
     s = Sheet()
-    s.note("omni-robot Teensy 4.1 carrier v1: schematic for review (not for fabrication)", 25.4, 22.86, size=3.0, bold=True)
-    s.note("Rev C draft (Nov 17): all through-hole; Teensy powered from USB only (+5V = Teensy VIN = VUSB, +3V3 = its regulator, ~250 mA).\n"
+    s.note("omni-robot Teensy 4.1 carrier v1, rev D (Nov 29)", 25.4, 22.86, size=3.0, bold=True)
+    s.note("Rev D (Nov 29): all through-hole; Teensy powered from USB only (+5V = Teensy VIN = VUSB, +3V3 = its regulator, ~250 mA).\n"
            "Pins: firmware/lib/omni_fw/board_teensy41.h, changed where noted.  Connectors: JST XH 2.5 mm, pin 1 first.  One common ground in the robot.",
            25.4, 30.48, size=1.524)
 
@@ -426,12 +406,14 @@ def build() -> Sheet:
     for i in range(4):
         s.part(f"H{i + 1}", "Mechanical:MountingHole", 55.88 + i * 15.24, y + 10.16, "M3", MH)
     y = 228.6
-    s.note("Spares: every unused header pin [catch-robot use].\n"
-           "Each SP_ pin has a 10k (DNI) to its connector's bias;\n"
-           "the 3-pad jumper sets the bias: 1-2 = pull-up, 2-3 = pull-down.", 50.8, y, size=1.524)
-    y = spare(s, "J18", 83.82, y + 12.7, ["GND", "SP_D32", "SP_D33", "SP_D36", "SP_D37", "SP_D38"], "J18: GPIO",
-              note="32, 33 [beams]; 36 [IR]; 37 [bumper]; 38 A14")
-    spare(s, "J19", 83.82, y, ["+3V3", "GND", "SP_A15", "SP_D34", "SP_A17"], "J19: analog + GPIO", note="39 = A15, 34, 41 = A17")
+    # Nov 29 (Fernando): the spares grouped by peripheral, each with GND + 3V3; no bias resistors or jumpers (the Teensy's
+    # pins have internal pull-ups / pull-downs, set in firmware). [catch-robot use] in the notes.
+    s.note("Spares: every unused header pin, grouped by peripheral [catch-robot use].\n"
+           "No bias parts: the Teensy's internal pull-ups / pull-downs (firmware).", 50.8, y, size=1.524)
+    y = conn(s, "J18", 83.82, y + 12.7, ["GND", "+3V3", "SP_D2", "SP_D3", "SP_D33", "SP_D36", "SP_D37"], "J18: PWM",
+             note="2, 3 [DShot]; 33 [beam]; 36 [IR]; 37 [bumper]")
+    conn(s, "J19", 83.82, y, ["GND", "+3V3", "SP_A16", "SP_A17", "SP_D32", "SP_D34"], "J19: analog + GPIO",
+         note="40 = A16, 41 = A17; 32 [beam]; 34 (RX8)")
 
     # ===== column B: CAN buses, buzzer, RGB LED, NeoPixel
     X = 210.82
@@ -451,15 +433,15 @@ def build() -> Sheet:
     # Fernando, Nov 18: the buzzer solders on the board (12085 passive magnetic, Ø12 x 8.5 mm, 42 R, 5 V)
     s.note("Buzzer on the board (firmware tone() 2.7 kHz)", X - 45.72, y, size=1.778, bold=True)
     s.note("BZ1: 12085 passive magnetic buzzer, 42 R, 5 V (~120 mA peak)\n"
-           "pin 1 = + (square pad), pin 2 slot takes 6.5 or 7.6 mm pitch", X - 45.72, y + 5.08)
+           "pin 1 = + (square pad), pin 2 slot takes 6.5 or 7.6 mm pitch; Q1 PN2222A (E B C)", X - 45.72, y + 5.08)
     s.part("BZ1", "Device:Buzzer", X - 20.32, y + 17.78, "12085 passive 42R", f"{PROJECT}:Buzzer_D12_P6.5-7.6_Slot")
     s.connect("BZ1", "1", "+5V")
     s.connect("BZ1", "2", "BUZ_N")
     s.part("D1", "Device:D", X + 15.24, y + 22.86, "1N4148", D_TH)
     s.connect("D1", "1", "+5V")
     s.connect("D1", "2", "BUZ_N")
-    low_side(s, "Q1", "R12", X + 5.08, y + 38.1, "BUZZER", "BUZ_N")
-    y += 58.42
+    low_side(s, "Q1", "R13", "R12", X + 5.08, y + 43.18, "BUZZER", "BUZ_N")
+    y += 63.5
     s.note("RGB status LED (on a lead or soldered in J15): common cathode, driven straight from the Teensy", X - 45.72, y, size=1.778, bold=True)
     # Fernando, Nov 18: J15 in the LED's own leg order (common-cathode 5 mm RGB: R, cathode (longest leg), G, B), so the LED can
     # also solder straight into J15's holes (XH 2.50 mm vs the legs' 2.54: 0.12 mm over the four)
@@ -490,27 +472,26 @@ def build() -> Sheet:
              note="same bus; set its address to 0x41 (both modules default to 0x40)\n"
                   "external 50 A / 75 mV shunt; the modules' pull-ups serve the bus\n"
                   "its bus voltage is the pack (VBUS to the pack side): the 21 V stop reads it")
-    y = spare(s, "J11", X, y, ["GND", "+3V3", "SP_D0", "SP_D1", "SP_D27", "SP_A16"], "J11: Serial1, GPIO",
-              note="0 RX1, 1 TX1, 27, 40 = A16")
-    spare(s, "J16", X, y, ["GND", "+3V3", "SP_D14", "SP_D15", "SP_D16", "SP_D17"], "J16: Serial3, Serial4",
-          note="14 TX3, 15 RX3; 16 RX4, 17 TX4")
+    # SPI1's MOSI1 is pin 26, J13's CAM_STROBE (catch robot, reserved): the net is on both connectors, use one of them
+    y = conn(s, "J11", X, y, ["GND", "+3V3", "SP_D27", "CAM_STROBE", "SP_A15", "SP_D38"], "J11: SPI1",
+             note="27 SCK1, 26 MOSI1 (also J13's CAM_STROBE: use one), 39 MISO1 (A15), 38 CS1 (A14) [bumper]")
+    conn(s, "J16", X, y, ["GND", "+3V3", "SP_D14", "SP_D15", "SP_D17", "SP_D16"], "J16: Serial3, Serial4 / Wire1",
+         note="14 TX3, 15 RX3 [RoboClaw]; 17 TX4 / SDA1 [servo bus], 16 RX4 / SCL1")
 
     # ===== column D: IMU, RC, time, spare
     X = 485.14
     y = conn(s, "J4", X, 48.26, ["+3V3", "GND"], "J4: BNO085 power (1 VCC, 2 GND)")
     y = conn(s, "J3", X, y, ["IMU_SCK", "IMU_MISO", "IMU_MOSI", "IMU_CS", "IMU_INT", "IMU_RST"], "J3: BNO085 SPI",
              note="board order: SCL=SCK, SDA=MISO, AD0=MOSI, CS, INT, RST\nPS0/PS1 tied high on the board (SPI); BOOTN not wired")
-    # Fernando, Nov 18: the receiver (components/radio receiver: HPXGRC ELRS 2.4 GHz, 20 x 11 mm, pads T R V G) lives
-    # on the carrier: a male pin header soldered into its four pads plugs into J5, a 1x4 2.54 mm female socket; it lies
-    # flat over the board (tools/elrs_model.py). Its row read from the G end is G, V, R, T = J5's 1..4. VERIFY the pads'
-    # pitch is 2.54 (the vendor's pictures read 2.3-2.45) and that they are through-holes before ordering.
-    y = conn(s, "J5", X, y, ["GND", "+5V", "RC_TX", "RC_RX"], "J5: ELRS receiver (CRSF), plugged in",
-             note="1x4 2.54 mm female socket; the receiver on a male header, pads G V R T = 1 2 3 4\n"
-                  "3 its RX = Teensy TX2 (8), 4 its TX = Teensy RX2 (7); VERIFY its pad pitch = 2.54",
-             footprint=f"{PROJECT}:ELRS_Rx_Socket_1x04_P2.54mm", value="ELRS socket 1x4")
-    y = conn(s, "J13", X, y, ["GND", "CAM_TRIG", "SYNC_OUT", "CAM_STROBE"], "J13: camera trigger / time sync (reserved)")
-    spare(s, "J17", X, y, ["GND", "+3V3", "SP_D2", "SP_D3", "SP_D20", "SP_D21"], "J17: PWM, Serial5",
-          note="2, 3 [DShot]; 20 TX5, 21 RX5")
+    # Nov 29 (Fernando): the receiver's pad pitch is under 2.54, so it sits on a lead (was plugged into a 1x4 socket on the
+    # board): J5 an XH4 in its pad order G, V, R, T (components/radio receiver: HPXGRC ELRS 2.4 GHz)
+    y = conn(s, "J5", X, y, ["GND", "+5V", "RC_TX", "RC_RX"], "J5: ELRS receiver (CRSF), on a lead",
+             note="the receiver's pads G V R T = 1 2 3 4\n"
+                  "3 its RX = Teensy TX2 (8), 4 its TX = Teensy RX2 (7)")
+    y = conn(s, "J13", X, y, ["GND", "CAM_TRIG", "SYNC_OUT", "CAM_STROBE"], "J13: camera trigger / time sync (reserved)",
+             note="24, 25 (also Serial6 / Wire2), 26 (also J11's MOSI1)")
+    conn(s, "J17", X, y, ["GND", "+3V3", "SP_D1", "SP_D0", "SP_D20", "SP_D21"], "J17: Serial1 / CAN2, Serial5",
+         note="1 TX1 / CTX2, 0 RX1 / CRX2; 20 TX5, 21 RX5")
     return s
 
 
@@ -586,51 +567,6 @@ def buzzer_footprint() -> str:
             + model3d("${KIPRJMOD}/models/buzzer_12085.step") + "\n)\n")
 
 
-ELRS_FP = "ELRS_Rx_Socket_1x04_P2.54mm"
-RX_BOX = (-18.8, 1.2, -1.69, 9.31)       # the receiver board over the footprint (x0, x1, y0, y1; tools/elrs_model.py, footprint y down)
-
-
-def elrs_footprint() -> str:
-    """J5: a 1x4 2.54 mm female socket (KiCad's PinSocket_1x04_P2.54mm_Vertical pads and outline) carrying the ELRS
-    receiver on its male header: the receiver lies flat 11 mm over the board toward -x (its outline on silk, fab and
-    one courtyard round socket + receiver, so nothing gets placed under it), and its 3D model next to the socket's."""
-    x0, x1, y0, y1 = RX_BOX
-    g = 0.25
-
-    def line(a, b, layer, w):
-        return (f'  (fp_line (start {a[0]} {a[1]}) (end {b[0]} {b[1]}) (stroke (width {w}) (type solid)) '
-                f'(layer "{layer}") (uuid "{uid()}"))')
-
-    def rect(a, b, layer, w):
-        return (f'  (fp_rect (start {a[0]} {a[1]}) (end {b[0]} {b[1]}) (stroke (width {w}) (type solid)) (fill no) '
-                f'(layer "{layer}") (uuid "{uid()}"))')
-
-    model = model3d
-    silk = [line((-1.33, 1.27), (-1.33, 8.95), "F.SilkS", 0.12), line((-1.33, 1.27), (1.33, 1.27), "F.SilkS", 0.12),
-            line((-1.33, 8.95), (1.33, 8.95), "F.SilkS", 0.12), line((0, -1.33), (1.33, -1.33), "F.SilkS", 0.12),
-            line((1.33, -1.33), (1.33, 0), "F.SilkS", 0.12), line((1.33, 1.27), (1.33, 8.95), "F.SilkS", 0.12),
-            rect((x0, y0), (x1, y1), "F.SilkS", 0.12), rect((x0, y0), (x1, y1), "F.Fab", 0.1),
-            line((-1.27, -1.27), (0.635, -1.27), "F.Fab", 0.1), line((-1.27, 8.89), (-1.27, -1.27), "F.Fab", 0.1),
-            line((0.635, -1.27), (1.27, -0.635), "F.Fab", 0.1), line((1.27, -0.635), (1.27, 8.89), "F.Fab", 0.1),
-            line((1.27, 8.89), (-1.27, 8.89), "F.Fab", 0.1),
-            rect((x0 - g, min(y0 - g, -1.77)), (max(x1 + g, 1.77), max(y1 + g, 9.39)), "F.CrtYd", 0.05)]
-    pads = [f'  (pad "{k + 1}" thru_hole {"rect" if k == 0 else "circle"} (at 0 {k * 2.54:g}) (size 1.7 1.7) (drill 1) '
-            f'(layers "*.Cu" "*.Mask") (remove_unused_layers no) (uuid "{uid()}"))' for k in range(4)]
-    return (f'(footprint "{ELRS_FP}" (version 20241229) (generator "omni_gen_sch") (layer "F.Cu")\n'
-            f'  (descr "1x04 2.54 mm female socket with the ELRS receiver (20 x 11 mm, HPXGRC) plugged in on a male header, '
-            f'lying flat 11 mm over the board toward -x. Pads G V R T = 1 2 3 4")\n'
-            f'  (tags "ELRS receiver socket 1x04 2.54mm")\n'
-            f'  (property "Reference" "J5" (at 0 -2.77 0) (layer "F.SilkS") (uuid "{uid()}") (effects (font (size 1 1) (thickness 0.15))))\n'
-            f'  (property "Value" "{ELRS_FP}" (at {(x0 + x1) / 2:g} {y1 + 1.2:g} 0) (layer "F.Fab") (uuid "{uid()}") (effects (font (size 1 1) (thickness 0.15))))\n'
-            f'  (attr through_hole)\n'
-            + "\n".join(silk) + "\n"
-            + f'  (fp_text user "ELRS rx, on header" (at {(x0 + x1) / 2 - 1.5:g} {(y0 + y1) / 2:g} 0) (layer "F.SilkS") (uuid "{uid()}") '
-              f'(effects (font (size 0.8 0.8) (thickness 0.12))))\n'
-            + "\n".join(pads) + "\n  (embedded_fonts no)\n"
-            + model("${KICAD10_3DMODEL_DIR}/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x04_P2.54mm_Vertical.step") + "\n"
-            + model("${KIPRJMOD}/models/elrs_receiver_on_J5.step") + "\n)\n")
-
-
 def write_project_files():
     lib = (f"(kicad_symbol_lib (version 20251024) (generator \"omni_gen_sch\") (generator_version \"10.0\")\n"
            + teensy_symbol("Teensy4.1") + "\n" + can_module_symbol("SN65HVD230_Module") + "\n)\n")
@@ -641,8 +577,6 @@ def write_project_files():
         f.write(teensy_footprint())
     with open(os.path.join(HERE, f"{PROJECT}.pretty", "Buzzer_D12_P6.5-7.6_Slot.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
         f.write(buzzer_footprint())
-    with open(os.path.join(HERE, f"{PROJECT}.pretty", f"{ELRS_FP}.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(elrs_footprint())
     with open(os.path.join(HERE, "sym-lib-table"), "w", encoding="utf-8", newline="\n") as f:
         f.write(f'(sym_lib_table\n  (version 7)\n  (lib (name "{PROJECT}")(type "KiCad")(uri "${{KIPRJMOD}}/{PROJECT}.kicad_sym")(options "")(descr "omni carrier parts"))\n)\n')
     with open(os.path.join(HERE, "fp-lib-table"), "w", encoding="utf-8", newline="\n") as f:
@@ -656,8 +590,8 @@ def write_project_files():
 
 def main():
     s = build()
-    s.write(os.path.join(HERE, f"{PROJECT}.kicad_sch"), "omni-robot Teensy 4.1 carrier", "v1 draft", "2026-11-17",
-            ["Rev C draft: through-hole, for review", "Generated by tools/gen_sch.py: edit the script, not the sheet",
+    s.write(os.path.join(HERE, f"{PROJECT}.kicad_sch"), "omni-robot Teensy 4.1 carrier", "v1 rev D", "2026-11-29",
+            ["Rev D: through-hole, for ordering", "Generated by tools/gen_sch.py: edit the script, not the sheet",
              "Pins: firmware/lib/omni_fw/board_teensy41.h", "OSH Park 2-layer target"])
     write_project_files()
     nets = {k: sorted(f"{r}.{p}" for r, p in v if not r.startswith("#")) for k, v in s.nets.items()}

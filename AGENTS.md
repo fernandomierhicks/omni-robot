@@ -22,6 +22,7 @@ The active simulator is **`simulation/v11 sil`**; the arm baseline is `robot_exp
 | Console / supervisor / web UI | [console instructions](ros/src/omni_console/AGENTS.md) and affected source |
 | AI control (Claude / Codex via MCP, the voice brain, skills) | [omni_mcp README](ros/tools/omni_mcp/README.md) (the original plan, `ai_robot_architecture.md`, was removed Nov 14: `git show 6a9883f^:ai_robot_architecture.md`); its own venv `C:\Users\ferna\.venvs\omni-mcp`. One tool table (`toolkit.py`) serves MCP and the voice brain (`omni_face/brain.py`): change tools there |
 | Firmware / SIL | [firmware README](firmware/README.md), [pin map](firmware/PINS.md) |
+| RC transmitter (TX15 model, HUD, callouts; the CRSF telemetry the firmware should send) | [radio README](radio/README.md); its venv `C:\Users\ferna\.venvs\omni-radio` |
 | Parts database | [database README](database/README.md) |
 | Drive motor (AK40-10: settings, protocol, measured timing) | [components/ak40-10/README.md](components/ak40-10/README.md) and its CubeMars manual |
 | Pi / split-computer experiments | [rpi.md](rpi.md), [Pi README](characterization/pi_camera/README.md) |

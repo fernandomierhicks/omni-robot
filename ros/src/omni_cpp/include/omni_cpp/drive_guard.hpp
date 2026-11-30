@@ -36,6 +36,10 @@ struct GuardConfig {
     double self_margin = 0.01;    // m: points this far inside the rim are the robot's own structure
     double max_fan_deg = 90.0;    // deg: the most a turn sweeps the way's heading
     bool slide = true;            // cut only the part into what it would hit (false: scale it all)
+    // s a turn sweeps the way over; < 0: the whole stop (latency + v / decel), for a driver holding a body-fixed twist
+    // (a stick held while turning). A closed-loop driver that resends its world-fixed way every cycle (Nav2) turns
+    // the body under a fixed way: only the latency's turn sweeps it (mode_manager guard_world_fan, Nov 27)
+    double fan_time = -1.0;
 };
 
 struct GuardPoint {

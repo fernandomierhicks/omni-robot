@@ -54,6 +54,19 @@ from omni_console.console_defs import (  # noqa: F401  (re-exported: tests and t
     ARM_STALE,
     DRIVE_MISSIONS,
     EXPRESSIONS,
+    FAST_EXPLORE,
+    CONTROLLER,
+    FAST_FULL_CONTROLLER,
+    FAST_FULL_PARAMS,
+    FULL_MAP_PARAMS,
+    FAST_EXPLORE_PARAMS,
+    EXPLORE_BT,
+    FAST_EXPLORE_FREE,
+    NO_DROPS_PARAMS,
+    FAST_FULL_SPEED,
+    FAST_PARAMS,
+    FAST_SPEED,
+    FAST_TURN,
     FAULTS_STOP_AI,
     FEATURE,
     FEATURES,
@@ -61,6 +74,7 @@ from omni_console.console_defs import (  # noqa: F401  (re-exported: tests and t
     FIND_STALE,
     FLY_RPM_MAX,
     FW_LIMITS,
+    TOP_SPEED,
     HUMAN_HOLD,
     HUMAN_VERBS,
     BACKOUT_CLEAR,
@@ -72,13 +86,18 @@ from omni_console.console_defs import (  # noqa: F401  (re-exported: tests and t
     BLOCK_AHEAD,
     BLOCK_R,
     CREEP_AFTER,
+    CREEP_CLEAR,
     CREEP_LEN,
+    CREEP_LOOK,
     CREEP_S,
     CREEP_SPEED,
     TRAIL_N,
     TRAIL_STEP,
+    EXPLORE_HANDOFF,
     EXPLORE_NEAR,
     EXPLORE_NEAR_S,
+    EXPLORE_PASS_WAIT,
+    EXPLORE_PASSES,
     HOME_RETRIES,
     HOME_RETRY_S,
     JAM_MOVE,
@@ -95,6 +114,8 @@ from omni_console.console_defs import (  # noqa: F401  (re-exported: tests and t
     NEW_MAP,
     Reply,
     MAP_WAIT,
+    NO_PROGRESS_M,
+    NO_PROGRESS_S,
     SAY_MAX,
     SETTING,
     SETTINGS,
@@ -125,6 +146,19 @@ from omni_console.console_ai import AiMixin
 from omni_console.console_calib import CalibMixin
 from omni_console.console_edit import EditMixin
 from omni_console.console_fun import FUN_MISSIONS, FunMixin
+from omni_console.doors import blocking_doors, shut_names
+from omni_console.doors import strip as door_strip
+
+LOST_GIVE_UP = 30.0      # s (console clock): a paused Go To / Patrol waits this long for a relocalization, then asks
+
+
+def want_normal(tables, key):
+    """A Fast-mode parameter's normal value (the robot's own, robot.yaml / nav2.yaml): the first table that sets it."""
+    for _, table in tables:
+        ps = table.get(key[0], {})
+        if key[1] in ps:
+            return ps[key[1]][0]
+    return None
 
 
 class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
@@ -166,6 +200,15 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.slow = None                   # (speed, edge) while the robot is in an edge's slow band
         self.loc_health = None             # omni_slam's /localization/health (design.md 10), and when it came
         self.t_loc_health = -1e9
+        # Nov 28: the house's doors (the map's places file, "doors") and what omni_slam's loc_monitor believes of them
+        # (/doors/state); the doors believed shut are no-go strips (nav_zones). lost: a Go To / Patrol paused while the
+        # robot relocalizes ({t0, goal}); grid_source: the node's saved map as an explore.Grid (the doors check)
+        self.map_doors = {}
+        self.door_states, self.t_doors = {}, -math.inf
+        self.shut_doors = set()
+        self.doors_dirty = False
+        self.lost = None
+        self.grid_source = None
         self.fx_queue = []                 # effects that come up outside a command (a program's goto)
         self.last_cmd = None               # the twist drive_output last gave (after the slow bands)
         self.programs_changed = self.calib_changed = self.zones_changed = False
@@ -178,6 +221,11 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.progress = None
         self.goal = None                   # dict(x, y, yaw, name, seq): the Nav2 goal of GOTO / EXPLORE / PATROL
         self.goal_seq = 0
+        self.controller = CONTROLLER       # Nav2's controller as last selected (bt_navigator's ControllerSelector)
+        # (Fast on, Fast on a full map, a full map, Fast Explore, Fast Explore without drops) as last pushed to the
+        # robot's nodes (they start normal), and the parameter values pushed
+        self.fast_applied = (False, False, False, False, False)
+        self.params_applied = {}
         self.d0 = None
         self.caps = {"nav": False, "catch": False, "collision": False, "arm": False, "sim": False}
         self.arm, self.t_arm = None, -math.inf     # omni_arm's last /arm/state, and when it came
@@ -191,6 +239,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         # (still), and the last tick; the start of the task (home when the map has no place 'home'); the stuck fault
         self.jam = None                    # dict(x, y, still, t)
         self.creep = None                  # dict(path, i, t0, start): following Nav2's plan through a tight spot
+        self.floor_grid = None             # explore.Grid: the height map's obstacles off the lidar's walls (the node)
         self.nav_home = None               # (x, y, yaw) in map
         self.homing = False                # the GOTO home after a jam: stuck again there = the fault
         self.stuck = None                  # dict(x, y, why): latched until a person starts another mode
@@ -228,13 +277,16 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.gesture, self.t_gesture = None, -math.inf
 
     def set_map(self, name, places: dict | None, routes: dict | None, zones: dict | None = None,
-                edges: dict | None = None, rooms: dict | None = None):
+                edges: dict | None = None, rooms: dict | None = None, doors: dict | None = None):
         """The map changed (another map loaded, or a new one named): its own places, routes, no-go zones, edges and
         rooms (named outlines, map frame: what "the kitchen" means; the AI reads them, nothing drives by them)."""
         from omni_console.zones import check_edge, check_zone
         self.map_name = name
         self.nav_home = None
         self.places, self.routes, self.zones, self.edges, self.rooms = {}, {}, {}, {}, {}
+        self.map_doors = {str(k): v for k, v in (doors or {}).items() if isinstance(v, dict) and "hinge" in v
+                          and "shut" in v}
+        self.door_states, self.shut_doors, self.lost = {}, set(), None
         for n, z in (rooms or {}).items():
             try:
                 self.rooms[str(n)] = check_zone(z)
@@ -265,7 +317,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
 
     def extras(self) -> dict:
         """What <map>.places.json keeps."""
-        return dict(places=self.places, routes=self.routes, zones=self.zones, edges=self.edges, rooms=self.rooms)
+        return dict(places=self.places, routes=self.routes, zones=self.zones, edges=self.edges, rooms=self.rooms,
+                    doors=self.map_doors)
 
     # -- events ---------------------------------------------------------------------------------------------------
     def event(self, level: str, text: str):
@@ -390,7 +443,9 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             return None
         v = self.values
         kid = bool(v["profile.kid"])
-        caps = [(FW_LIMITS["kid" if kid else "adult"][0], "kid profile" if kid else "firmware limit")]
+        caps = [(FW_LIMITS["kid" if kid else "adult"][0], "kid profile" if kid else "firmware limit"),
+                (0.0 if self.fast_applied[1] else TOP_SPEED, "the robot's top speed")]
+        caps = [c for c in caps if c[0] > 0]
         own = {"MANUAL": ("manual.max_speed", "Drive's top speed"), "GOTO": ("goto.speed", "Go To's speed"),
                "EXPLORE": ("explore.speed", "Explore's speed"), "PATROL": ("patrol.speed", "Patrol's speed"),
                "PROGRAM": ("program.speed", "Program's speed"), "DANCE": ("dance.speed", "the dance's moves"),
@@ -400,6 +455,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         elif self.mission == "FOLLOW":
             tag = self.follower is not None and self.follower.mode == "tag"
             caps.append((v["tag.speed" if tag else "follow.speed"], "Tag speed" if tag else "Follow's speed"))
+        elif self.mission in ("GOTO", "EXPLORE", "PATROL") and v["nav.fast"]:
+            caps.append((self._nav_limits(0.0, 0.0)[1] / max(self.tempo(), 1e-6), "Fast mode"))
         elif self.mission in own:
             k, why = own[self.mission]
             caps.append((v[k], why))
@@ -798,9 +855,14 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
 
     def _nav_goal(self, x, y, yaw, name, speed, turn_deg) -> list:
         """Effects for a new Nav2 goal (replacing any), and the goal it becomes."""
-        fx = [("nav_cancel",)] if self.goal is not None else []
+        # frontier after frontier: the new goal preempts the one out (same behavior tree, which Nav2 requires to
+        # preempt) and the robot rolls on; a cancel first stopped it at every goal change (Nov 28). The old goal's
+        # outcome carries the old seq and is ignored.
+        roll = self.goal is not None and self.mission == "EXPLORE" and self.goal["name"] == "frontier" == name
+        fx = [("nav_cancel",)] if self.goal is not None and not roll else []
         self.goal_seq += 1
         self.creep, self.plan_xy = None, None              # a creep follows the old goal's plan
+        fx += self._nav_setup()
         lim = self._nav_limits(speed, turn_deg)
         here = self.pose[1:3] if self.pose is not None and self.pose[0] == "map" else (x, y)
         v = max(0.05, lim[1])
@@ -808,7 +870,21 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                          limit=self.values["goto.goal_time"] + 3.0 * math.hypot(x - here[0], y - here[1]) / v)
         self.d0 = None
         fx.append(lim)
-        fx.append(("nav_goal", x, y, yaw, self.goal_seq))
+        # Explore: Nav2's tree without recoveries (console_defs EXPLORE_BT); the others: the default one
+        fx.append(("nav_goal", x, y, yaw, self.goal_seq) + ((EXPLORE_BT,) if self.mission == "EXPLORE" else ()))
+        return fx
+
+    def _nav_setup(self) -> list:
+        """Effects that ready Nav2 for a goal: the nodes' Fast mode values and the controller (the racing line on a
+        full map or in Fast Explore), only those that change."""
+        fx = []
+        if self.fast_applied != self._fast_state():
+            fx += self._fast_params(self._fast_state())
+        st = self._fast_state()
+        ctl = FAST_FULL_CONTROLLER if (st[2] or st[3]) else CONTROLLER
+        if ctl != self.controller:
+            self.controller = ctl
+            fx.append(("controller", ctl))
         return fx
 
     def _nav_limits(self, speed, turn_deg) -> tuple:
@@ -817,8 +893,43 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         facing = self.values["goto.facing"]
         if facing == "spinning" and self.mission == "EXPLORE":
             facing = "forward"
+        if self.values["nav.fast"]:                  # Fast mode: as fast as it can stop (console_defs FAST_*)
+            speed = ((FAST_EXPLORE_FREE if self.values["explore.no_drops"] else FAST_EXPLORE)
+                     if self.mission == "EXPLORE" else
+                     FAST_FULL_SPEED if self._fast_state()[1] else FAST_SPEED)
+            turn_deg = max(turn_deg, FAST_TURN)
         speed = speed * self.tempo()                 # its mood's pace (emotion.nav off: exactly as set)
         return "nav_limits", speed, math.radians(turn_deg), facing, math.radians(self.values["goto.spin"])
+
+    def _fast_state(self) -> tuple:
+        """(Fast mode on, Fast mode on a full map, a full map, Fast Explore, Fast Explore with no drops): a full map
+        is a saved one SLAM localizes on, driven by Go To or Patrol (console_defs FULL_MAP_PARAMS, FAST_FULL_PARAMS);
+        Explore's map is still being made (FAST_EXPLORE_PARAMS, NO_DROPS_PARAMS with explore.no_drops)."""
+        on = bool(self.values["nav.fast"])
+        full = self.slam.get("mode") == "localization" and self.mission in ("GOTO", "PATROL")
+        fx = on and self.mission == "EXPLORE"
+        return on, on and full, full, fx, fx and bool(self.values["explore.no_drops"])
+
+    def _fast_params(self, state: tuple) -> list:
+        """Effects that set the robot nodes' parameters for Fast mode's state (console_defs FAST_PARAMS: on;
+        FAST_FULL_PARAMS: on on a full map; FULL_MAP_PARAMS: a full map), only those that change."""
+        self.fast_applied = state
+        tables = ((0, FAST_PARAMS), (1, FAST_FULL_PARAMS), (2, FULL_MAP_PARAMS), (3, FAST_EXPLORE_PARAMS),
+                  (4, NO_DROPS_PARAMS))
+        want = {}                                      # each parameter: its fast value if any active table sets it
+        for k, table in tables:
+            for node, ps in table.items():
+                for name, (normal, fast) in ps.items():
+                    if state[k]:
+                        want[(node, name)] = fast
+                    else:
+                        want.setdefault((node, name), normal)
+        fx = []
+        for key, v in want.items():
+            if self.params_applied.get(key, want_normal(tables, key)) != v:
+                fx.append(("param", key[0], key[1], v))
+            self.params_applied[key] = v
+        return fx
 
     def _need_nav(self) -> Reply | None:
         if not self.caps["nav"]:
@@ -833,6 +944,11 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if not all(math.isfinite(v) for v in (x, y, yaw)):
             return Reply(False, "The goal is not a number")
         label = f"'{name}'" if name else f"({x:.1f}, {y:.1f})"
+        shut = self.doors_blocking(x, y)
+        if shut:                                           # Nov 28: not a planner failure, a shut door
+            msg = f"Can't reach {label}: it's {self.door_reason(shut)}"
+            self.event("warn", msg)
+            return Reply(False, msg)
         fx = list(self._enter("GOTO", f"Going to {label}", "info", cancel_nav=False).effects)
         fx += self._nav_goal(x, y, yaw, name, self.values["goto.speed"], self.values["goto.turn"])
         return Reply(True, f"Going to {label}", None, tuple(fx))
@@ -852,7 +968,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         fx = list(self._enter("EXPLORE", "Exploring: waiting for the map", "info").effects) + fx
         if self.caps.get("arm"):
             fx.append(("arm", dict(verb="stop")))       # the arm stows: out, it hides the floor camera's drops
-        self.explore = dict(phase="wait", start=None, t0=self.now, blacklist=[], reached=[], info={}, t_plan=0.0,
+        self.explore = dict(phase="wait", start=None, t0=self.now, blacklist=[], reached=[], passed=[], info={}, t_plan=0.0,
                             t_goal=0.0, t_blind=None)
         if self.blocks:
             self.blocks = []
@@ -1236,6 +1352,14 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             fx.append(("param", "catch_behavior", "return_throws", v))
         elif key == "catch.return_to":
             fx.append(("param", "catch_behavior", "return_to", "other" if v == "the other player" else "thrower"))
+        elif key == "explore.no_drops" and self.mission == "EXPLORE":
+            fx += self._fast_params(self._fast_state())
+            fx.append(self._nav_limits(self.values["explore.speed"], self.values["goto.turn"]))
+        elif key == "nav.fast":
+            fx += self._fast_params(self._fast_state())
+            if self.mission in ("GOTO", "EXPLORE", "PATROL") and self.goal is not None:
+                speed = {"EXPLORE": "explore.speed", "PATROL": "patrol.speed"}.get(self.mission, "goto.speed")
+                fx.append(self._nav_limits(self.values[speed], self.values["goto.turn"]))
         elif key.startswith("goto.") and self.mission == "GOTO":
             fx.append(self._nav_limits(self.values["goto.speed"], self.values["goto.turn"]))
         elif key in ("goto.facing", "goto.spin", "goto.turn") and self.mission in ("EXPLORE", "PATROL"):
@@ -1303,6 +1427,14 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
     def tick(self, now: float, grid=None) -> tuple:
         """Every ~0.5 s from the node (grid: explore.Grid of the current map while exploring). Returns effects."""
         self.now = now
+        pre = []
+        if self.doors_dirty:                               # a door seen shut or open again: the keepout mask follows
+            self.doors_dirty = False
+            pre.append(("masks",))
+        lost = self._lost_tick(now)
+        if lost is not None:                               # paused, relocalizing: nothing else drives
+            self.activity_sync()
+            return tuple(pre + lost)
         fx = self._ai_tick(now)
         if not fx:
             fx = self._jam_tick(now)
@@ -1313,7 +1445,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         elif not fx and self.mission == "PATROL" and self.patrol is not None:
             fx = self._patrol_tick(now)
         self.activity_sync()
-        return tuple(fx)
+        return tuple(pre + list(fx))
 
     # -- the jam check: no headway toward a Nav2 goal, or a goal taking too long --------------------------------------
     def robot_now(self) -> float:
@@ -1393,6 +1525,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
     def _explore_tick(self, now: float, grid) -> list:
         from omni_console.explore import ExploreParams, frontier_goal, still_open
         e = self.explore
+        e.setdefault("passed", [])
+        e.setdefault("done", set())
         v = self.values
         blind = self.floor_blind(now)
         if e["phase"] == "wait":
@@ -1438,6 +1572,32 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 return self._explore_skip(now, "there", reached=True)
         else:
             e["near"] = None
+        p_ex = ExploreParams(v["explore.radius"], v["explore.min_frontier"])
+        # depth-first by room (explore.ROOM_COMMIT): the room committed to (the spot of the goal that entered it) and
+        # the rooms left; a goal that leaves the room is never handed off or switched to mid-drive: the robot drives
+        # its last goal there to the end and decides on the next map, so what the lidar sees late behind the room's
+        # furniture is still taken before the room is called done (Nov 28)
+        rk = dict(room_xy=e.get("room") or (e["start"][:2] if e["start"] else None), done=e["done"],
+                  heading=self._travel_heading())
+        if (g is not None and g["name"] == "frontier" and self.pose is not None and self.pose[0] == "map"
+                and grid is not None and not time_up and now >= e["t_plan"] and now - e["t_goal"] > 1.0
+                and math.hypot(self.pose[1] - g["x"], self.pose[2] - g["y"]) < EXPLORE_HANDOFF
+                and not any(math.hypot(g["x"] - a, g["y"] - b) < p_ex.reached_r for a, b in e["passed"])):
+            # nearly there: the next goal now, this one counted passed, sent while the robot rolls on
+            # (EXPLORE_HANDOFF); none (or this one again): this one is driven to the end as before. Passed for good:
+            # excluded from that one plan only, the robot shuttled between two goals 1.8 m apart in bedroom 2 for
+            # 120 s, each handing off to the other (Nov 28, ex9). Passed, not reached: the robot never stood there, so
+            # the frontier round it stays a goal (frontier_goal's passed); and a goal near a spot passed before is
+            # driven to the end, so a place is handed off once
+            e["t_plan"] = now + 1.0
+            nxt, info = frontier_goal(grid, self.pose[1:], e["start"], p_ex, e["blacklist"], e["reached"],
+                                      e["passed"] + [(g["x"], g["y"])], **rk)
+            info.pop("room", None)                         # a set of cells: never into the status (JSON)
+            if nxt is not None and math.hypot(nxt[0] - g["x"], nxt[1] - g["y"]) >= 0.3 and not info.get("leaving"):
+                e["passed"].append((g["x"], g["y"]))
+                e["info"], e["t_goal"] = info, now
+                self.task = f"Exploring: {info['frontiers']} openings left, {info['known_m2']:.0f} m² mapped"
+                return self._nav_goal(nxt[0], nxt[1], nxt[2], "frontier", v["explore.speed"], v["goto.turn"])
         # after an arrival (or a failure) plan on the next /map, not the one from before the drive: slam_toolbox
         # refreshes it every map_update_interval (2 s), and the stale map made reached openings look uncleared
         fresh = grid is not e.get("stale") or now - e.get("t_done", -math.inf) > MAP_WAIT
@@ -1449,18 +1609,31 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if time_up or ((need or seen) and grid is not None):
             goal, info = (None, e["info"]) if time_up else frontier_goal(
                 grid, self.pose[1:], e["start"],
-                ExploreParams(v["explore.radius"], v["explore.min_frontier"]), e["blacklist"] + e["reached"])
+                p_ex, e["blacklist"], e["reached"], e["passed"], **rk)
+            room_keys = info.pop("room", set())            # the room's cells (a set): never into the status (JSON)
             e["info"] = info
             e["t_plan"] = now + 1.0
-            if goal is None and not time_up and e["blacklist"] and not e.get("second"):
+            if info.get("room_xy") is not None:
+                e["room"] = info["room_xy"]
+            if goal is None and not time_up and e["blacklist"] and e.get("passes", 0) < EXPLORE_PASSES:
                 # the skipped spots once more, from wherever the robot is now: a failure is often the moment's (a
-                # floor mark since cleared, the robot's own spot; Nov 26, hm23 left the kitchen north this way)
+                # floor mark since cleared, the robot's own spot; Nov 26, hm23 left the kitchen north this way; a
+                # person standing in the doorway: Nov 28, the robustness runs, where Fast Explore's goals fail at
+                # once without Nav2's recoveries and one end pass per run went home with 32 and 116 m² mapped). The
+                # first pass at once, the later ones EXPLORE_PASS_WAIT after the last failure (the person moves on)
+                rt = self.robot_now()
+                wait = e.get("t_fail", -math.inf) + EXPLORE_PASS_WAIT - rt
+                if e.get("passes", 0) >= 1 and wait > 0:
+                    self.task = (f"Exploring: {len(e['blacklist'])} skipped openings, trying them again in "
+                                 f"{wait:.0f} s")
+                    return []
+                e["passes"] = e.get("passes", 0) + 1
                 e["second"] = True                         # and without the blocks (hm23: one shut bedroom 3's door)
                 self.event("info", f"Trying the {len(e['blacklist'])} skipped openings once more")
                 e["blacklist"] = []
                 self._drop_blocks()
-                goal, info = frontier_goal(grid, self.pose[1:], e["start"],
-                                           ExploreParams(v["explore.radius"], v["explore.min_frontier"]), e["reached"])
+                goal, info = frontier_goal(grid, self.pose[1:], e["start"], p_ex, (), e["reached"], e["passed"], **rk)
+                room_keys = info.pop("room", set())
                 e["info"] = info
             if goal is None:
                 why = "time is up" if time_up else "nothing left to explore"
@@ -1475,6 +1648,13 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 return [("nav_cancel",)] if self.goal is not None else []
             if self.goal is not None and math.hypot(goal[0] - self.goal["x"], goal[1] - self.goal["y"]) < 0.3:
                 return []
+            if info.get("leaving"):
+                if self.goal is not None:                  # the room's last goal: driven to the end first
+                    return []
+                e["done"] |= room_keys
+                e["room"] = (goal[0], goal[1])
+                self.event("info", f"Room explored ({info.get('room_m2', 0):.0f} m² of floor): on to "
+                                   f"({goal[0]:.1f}, {goal[1]:.1f})")
             e["t_goal"] = now
             self.task = (f"Exploring: {info['frontiers']} openings left, {info['known_m2']:.0f} m² mapped")
             return self._nav_goal(goal[0], goal[1], goal[2], "frontier", v["explore.speed"], v["goto.turn"])
@@ -1507,11 +1687,15 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         return []
 
     def nav_zones(self) -> dict:
-        """The no-go zones for Nav2's keepout mask: the map's, and Explore's blocks as small polygons while it explores
-        (not on the way back: a block must never keep the robot from home)."""
-        if not self.blocks or self.explore is None or self.explore["phase"] != "explore":
-            return self.zones
+        """The no-go zones for Nav2's keepout mask: the map's, the doors believed shut (a strip along each leaf; Nov
+        28), and Explore's blocks as small polygons while it explores (not on the way back: a block must never keep the
+        robot from home)."""
         z = dict(self.zones)
+        for k in sorted(self.shut_doors):
+            if k in self.map_doors:
+                z[f"_door {k}"] = door_strip(self.map_doors[k])
+        if not self.blocks or self.explore is None or self.explore["phase"] != "explore":
+            return z
         for k, (bx, by) in enumerate(self.blocks):
             z[f"_block{k}"] = [(bx + BLOCK_R * math.cos(a * math.pi / 4), by + BLOCK_R * math.sin(a * math.pi / 4))
                                for a in range(8)]
@@ -1592,9 +1776,19 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         while c["i"] < len(path) and math.hypot(path[c["i"]][0] - x, path[c["i"]][1] - y) < (
                 0.08 if c["i"] < len(path) - 1 else 0.04):
             c["i"] += 1
-        if c["i"] >= len(path) or self.robot_now() - c["t0"] > CREEP_S:
+        rt = self.robot_now()
+        pg = c.get("prog")
+        if pg is None or math.hypot(x - pg[0], y - pg[1]) >= NO_PROGRESS_M:
+            c["prog"] = pg = (x, y, rt)
+        if c["i"] >= len(path) or rt - c["t0"] > CREEP_S or rt - pg[2] > NO_PROGRESS_S:
             sx, sy = c["start"]
             self.event("info", f"Creep {'done' if c['i'] >= len(path) else 'timed out'}: "
+                               f"{math.hypot(x - sx, y - sy):.2f} m from where it stalled")
+            self.creep = None
+            return (0.0, 0.0, 0.0)
+        if self._floor_ahead(x, y, path[c["i"]:]):
+            sx, sy = c["start"]
+            self.event("info", f"Creep stopped: something low on the floor ahead (the floor camera's), "
                                f"{math.hypot(x - sx, y - sy):.2f} m from where it stalled")
             self.creep = None
             return (0.0, 0.0, 0.0)
@@ -1606,6 +1800,35 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         cs, sn = math.cos(yaw), math.sin(yaw)
         return (cs * dx + sn * dy, -sn * dx + cs * dy, 0.0)
 
+    def _floor_ahead(self, x: float, y: float, path) -> bool:
+        """An obstacle or drop on the height map (floor_grid: /floor_obstacles/grid, set by the node) within the robot's
+        radius of the next CREEP_LOOK m of path. The creep drives under the lidar guard alone, which sees nothing
+        below its plane: in the Nov 28 robustness runs a creep shoved a shoe the camera had mapped 0.63 m down the
+        hall, where it then blocked the way."""
+        g = self.floor_grid
+        if g is None or not path:
+            return False
+        pts, run, last = [], 0.0, (x, y)
+        for p in path:
+            seg = math.hypot(p[0] - last[0], p[1] - last[1])
+            n = max(1, int(seg / (g.res / 2)))
+            pts += [(last[0] + (p[0] - last[0]) * k / n, last[1] + (p[1] - last[1]) * k / n) for k in range(1, n + 1)]
+            run += seg
+            last = p
+            if run >= CREEP_LOOK:
+                break
+        r = int(math.ceil(CREEP_CLEAR / g.res))
+        H, W = g.data.shape
+        for px, py in pts:
+            if math.hypot(px - x, py - y) > CREEP_LOOK:
+                break
+            i, j = g.cell(px, py)
+            for a in range(max(0, i - r), min(H, i + r + 1)):
+                for b in range(max(0, j - r), min(W, j + r + 1)):
+                    if g.data[a, b] >= 100 and math.hypot((a - i) * g.res, (b - j) * g.res) <= CREEP_CLEAR:
+                        return True
+        return False
+
     def _excuse(self, g: dict, why: str) -> bool:
         """A frontier goal failed with the robot in a tight spot: the spot's fault, so the goal isn't blacklisted and
         the robot backs out. Once per goal: failing again it is blacklisted as usual."""
@@ -1616,6 +1839,42 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if any(math.hypot(g["x"] - a, g["y"] - b) < 0.3 for a, b in ex) or not self._backout(why):
             return False
         ex.append((g["x"], g["y"]))
+        return True
+
+    def _travel_heading(self):
+        """The robot's way of travel (rad, map frame): from its trail's point 0.6 m back to where it is; None when it
+        hasn't come that far (the start) or the pose isn't on the map. explore.frontier_goal's heading."""
+        e = self.explore
+        if e is None or self.pose is None or self.pose[0] != "map":
+            return None
+        x, y = self.pose[1], self.pose[2]
+        for px_, py_ in reversed(e.get("trail") or []):
+            if math.hypot(x - px_, y - py_) >= 0.6:
+                return math.atan2(y - py_, x - px_)
+        return None
+
+    def _stuck_spot(self, why: str) -> bool:
+        """A frontier goal failed and the robot hasn't moved 0.3 m since the last one failed: NavFn can't plan from this
+        spot, whatever the goal (Nov 28: in the kitchen's corner, rd3, and bathroom 2's, ta2, every opening failed at
+        once and was put aside within ~6-10 s with the robot standing still, then the second pass the same, and
+        Explore went home with 65 m² mapped; the robot drove home fine after backing out; rd5 in the walk-in closet:
+        backed out 3 times and NavFn still found no way out of it, nor home, a stale mark across its door). Clear
+        Nav2's costmaps (its default tree's recovery; Explore's tree has none) and back out along the trail (at least
+        BACKOUT_STALL), keeping the goal, once per spot; the first failure is skipped as usual."""
+        e = self.explore
+        if e is None or self.pose is None or self.pose[0] != "map":
+            return False
+        here = (self.pose[1], self.pose[2])
+        prev, e["fail_at"] = e.get("fail_at"), here
+        if prev is None or math.hypot(here[0] - prev[0], here[1] - prev[1]) > 0.3:
+            return False
+        tried = e.setdefault("spot_outs", [])
+        if any(math.hypot(here[0] - a, here[1] - b) < 0.5 for a, b in tried):
+            return False
+        self.fx_queue.append(("clear_costmaps",))
+        tried.append(here)
+        if not self._backout(f"{why}, again from the same spot", BACKOUT_STALL):
+            self.event("warn", f"Clearing Nav2's costmaps at ({here[0]:.1f}, {here[1]:.1f}): goals fail from here")
         return True
 
     def _backout_twist(self):
@@ -1636,7 +1895,11 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         while b["i"] < len(path) and math.hypot(path[b["i"]][0] - x, path[b["i"]][1] - y) < (
                 0.05 if b["i"] < len(path) - 1 else 0.02):        # passing through; the last point itself
             b["i"] += 1
-        if b["i"] >= len(path) or self.robot_now() - b["t0"] > BACKOUT_S:
+        rt = self.robot_now()
+        pg = b.get("prog")
+        if pg is None or math.hypot(x - pg[0], y - pg[1]) >= NO_PROGRESS_M:
+            b["prog"] = pg = (x, y, rt)
+        if b["i"] >= len(path) or rt - b["t0"] > BACKOUT_S or rt - pg[2] > NO_PROGRESS_S:
             e["backout"] = None
             sx, sy = b.get("start", (x, y))
             if math.hypot(x - sx, y - sy) >= BACKOUT_MOVED:
@@ -1673,6 +1936,15 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             return []
         x, y, yaw = p["points"][p["i"]]
         n = len(p["points"])
+        shut = self.doors_blocking(x, y)
+        if shut:                                           # Nov 28: a point behind a shut door is skipped, said why
+            p["door_skips"] = p.get("door_skips", 0) + 1
+            self.event("warn", f"Patrol '{p['route']}': skipping point {p['i'] + 1}: it's {self.door_reason(shut)}")
+            if p["door_skips"] >= n or not self._patrol_next():
+                return list(self._enter("MANUAL", f"Patrol '{p['route']}' stopped: the rest is behind shut doors",
+                                        "warn").effects)
+            return []
+        p["door_skips"] = 0
         lap = f", lap {p['lap']}" + (f" of {p['laps']}" if p["laps"] else "")
         self.task = f"Patrol '{p['route']}': point {p['i'] + 1} of {n}{lap}"
         self.progress = p["i"] / max(1, n - 1)
@@ -1796,6 +2068,9 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if self.mission == "GOTO":
             name = g["name"] or f"({g['x']:.1f}, {g['y']:.1f})"
             self.mission, self.progress = "MANUAL", None
+            shut = [] if ok else self.doors_blocking(g["x"], g["y"])
+            if shut:                                       # a door seen shut on the way
+                why = f"it's {self.door_reason(shut)}"
             self.task = f"Arrived at {name}" if ok else f"Could not reach {name}: {why}"
             self.event("info" if ok else "warn", self.task)
             t = self.ai_book.running(("goto",))
@@ -1816,8 +2091,10 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 if not ok and e.get("home_tries", 0) < HOME_RETRIES:      # a passing mark may have closed the way
                     e["home_tries"] = e.get("home_tries", 0) + 1
                     e["t_home"] = now + HOME_RETRY_S
-                    if self._boxed():                                     # and out of a tight spot first
-                        self._backout(f"driving back: {why}")
+                    # and back the way it came first, at least BACKOUT_STALL: Nov 28 (home ex7) it ended between the
+                    # living room coffee table's legs, clear on Explore's grid but not on Nav2's (the floor camera's
+                    # marks), and NavFn failed from there three times without the robot moving
+                    self._backout(f"driving back: {why}", 0.0 if self._boxed() else BACKOUT_STALL)
                     self.event("warn", f"Driving back: {why}; trying again ({e['home_tries']} of {HOME_RETRIES})")
                     return
                 self._finish_explore("back at the start" if ok else f"could not drive back: {why}")
@@ -1827,8 +2104,11 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 e["reached"].append((g["x"], g["y"]))
             elif self._excuse(g, why):                     # the robot's tight spot, not the goal: backing out
                 pass
+            elif self._stuck_spot(why):                    # failing again from where the last failed: the spot's
+                pass
             else:
                 e["blacklist"].append((g["x"], g["y"]))
+                e["t_fail"] = self.robot_now()             # the end's later passes wait from here
                 self.event("warn", f"Skipping an opening at ({g['x']:.1f}, {g['y']:.1f}): {why}")
         elif self.mission == "PATROL":
             p = self.patrol
@@ -1923,7 +2203,12 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         return dict(mission=self.mission, task=self.task, progress=self.progress, goal=g, robot_mode=self.robot_mode,
                     kid=self.values["profile.kid"], caps=dict(self.caps, arm=self._arm_up()), version=VERSION,
                     control=self.control(self.now), cap=self.speed_cap(), activity_n=self.activity_n,
-                    slam=dict(self.slam), stuck=self.stuck,
+                    slam=dict(self.slam), stuck=self.stuck, lost=self.lost is not None,
+                    doors={k: dict(state=(self.door_states.get(k) or {}).get("state", "unknown"),
+                                   open=(self.door_states.get(k) or {}).get("open"),
+                                   confidence=(self.door_states.get(k) or {}).get("confidence"),
+                                   age=(self.door_states.get(k) or {}).get("age"), hinge=d["hinge"], shut=d["shut"],
+                                   no_go=k in self.shut_doors) for k, d in self.map_doors.items()},
                     floor=None if self.t_floor == -math.inf and not self.caps.get("arm")
                     else dict(blind=self.floor_blind(self.now)),
                     explore=None if e is None else dict(phase=e["phase"], start=e["start"], info=e["info"],
@@ -1978,6 +2263,72 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             why = "; ".join(h.get("reasons") or []) or "fixes agree again"
             self.event("warn" if h.get("level") in ("POOR", "LOST") else "info",
                        f"Localization {h.get('level')}: {why}")
+
+    # -- doors and getting lost (Nov 28: omni_slam's loc_monitor) -------------------------------------------------
+    def on_doors(self, d: dict, now: float):
+        """/doors/state: each door's state; the shut set changing redraws the keepout mask (tick)."""
+        if d.get("map") not in (None, self.map_name):
+            return
+        self.door_states, self.t_doors = d.get("doors") or {}, now
+        shut = shut_names(self.door_states, doors=self.map_doors) & set(self.map_doors)
+        if shut != self.shut_doors:
+            for k in sorted(shut - self.shut_doors):
+                ajar = (self.door_states.get(k) or {}).get("state") == "ajar"
+                self.event("info", f"The {k} door is {'only ajar, too narrow' if ajar else 'shut'}: the robot won't go "
+                                   "through it")
+            for k in sorted(self.shut_doors - shut):
+                self.event("info", f"The {k} door is open again")
+            self.shut_doors = shut
+            self.doors_dirty = True
+
+    def doors_blocking(self, x: float, y: float) -> list:
+        """The shut doors that keep the robot from (x, y) on the saved map ([] if none, or no map / pose)."""
+        if not self.shut_doors or self.pose is None or self.pose[0] != "map" or self.grid_source is None:
+            return []
+        g = self.grid_source()
+        if g is None:
+            return []
+        return blocking_doors(g, (self.pose[1], self.pose[2]), (x, y), self.map_doors, self.shut_doors)
+
+    def door_reason(self, names: list) -> str:
+        def one(k):
+            age = (self.door_states.get(k) or {}).get("age")
+            return f"the {k} door" + (f" (seen shut {age / 60:.0f} min ago)" if age and age >= 90 else "")
+        return "behind " + (" and ".join(one(k) for k in names) if len(names) <= 2 else
+                            f"{len(names)} shut doors ({', '.join(names)})") + ", which is shut"
+
+    def _lost_tick(self, now: float):
+        """Fernando (Nov 28): lost, the robot stops, relocalizes and goes on. A Go To or Patrol with a goal out when
+        the health says LOST is paused (its goal cancelled, kept here); OK or DEGRADED again resends it; no fix within
+        LOST_GIVE_UP: IDLE, asking a person to set its position. None: not paused (the tick goes on as usual)."""
+        h = self.loc_health_now()
+        level = (h or {}).get("level")
+        if self.lost is None:
+            if level == "LOST" and self.mission in ("GOTO", "PATROL") and self.goal is not None and not self.homing:
+                self.lost = dict(t0=now, goal=dict(self.goal), mission=self.mission)
+                self.goal = None                           # its cancel's outcome is ignored
+                self.task = "Lost: stopped to find where I am"
+                self.event("warn", "I'm lost: stopping to find where I am on the map")
+                return [("nav_cancel",)]
+            return None
+        if self.mission != self.lost["mission"]:           # stopped or replaced by a person meanwhile
+            self.lost = None
+            return None
+        if level in ("OK", "DEGRADED"):
+            g, self.lost = self.lost["goal"], None
+            self.event("info", "Found where I am again: going on")
+            name = g["name"] or f"({g['x']:.1f}, {g['y']:.1f})"
+            self.task = f"Going to {name}"
+            return self._nav_goal(g["x"], g["y"], g["yaw"], g["name"], self.values["goto.speed"],
+                                  self.values["goto.turn"])
+        if now - self.lost["t0"] > LOST_GIVE_UP:
+            self.lost = None
+            why = "; ".join((h or {}).get("reasons") or []) or "no relocalization"
+            return list(self._enter("IDLE", f"Lost: I can't tell where I am ({why}). Set my position on the Map page, "
+                                            "then start again", "error").effects)
+        self.task = "Lost: relocalizing" + (f" ({h.get('relocalize')})" if h and h.get("relocalize") not in
+                                            (None, "searching") else "")
+        return []
 
     def loc_health_now(self):
         h = getattr(self, "loc_health", None)

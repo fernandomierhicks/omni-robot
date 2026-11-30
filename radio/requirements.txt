@@ -1,0 +1,4 @@
+# radio/tools (TX15 model package): venv C:\Users\ferna\.venvs\omni-radio
+pillow
+numpy
+lupa

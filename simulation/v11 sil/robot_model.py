@@ -1825,7 +1825,7 @@ def build_xml(p: SimParams = SimParams()) -> str:
     <camera name="robot_close" mode="targetbody" target="base" pos="2.4 -1.3 1.0" fovy="40"/>
     <camera name="overhead" pos="-0.4 0 6.2" xyaxes="1 0 0 0 1 0" fovy="50"/>
     {scene_world}
-    {_person() if p.person else ""}
+    {''.join(_person(k) for k in range(max(1, p.people))) if p.person else ""}
     {arm_objects.world_xml(p)}
     <body name="landing_marker" mocap="true" pos="{_f(*p.home_xy, -0.05)}">
       <geom class="decor" type="cylinder" size="{_f(p.funnel_rim_radius, 0.0008)}" material="marker"/>
@@ -1859,16 +1859,18 @@ def build_xml(p: SimParams = SimParams()) -> str:
     return xml
 
 
-def _person() -> str:
+def _person(k: int = 0) -> str:
     """A person for the console's Follow / Tag (params.person): mocap, moved by the sim (bridge_core), parked far away
     until then. Legs: 12 cm cylinders 20 cm apart, in group 0 so the lidar's rays (groups 0, 1, 3) cut them at its
-    15 cm plane; no contacts (the robot's code must keep its distance, the collision monitor sees them as obstacles)."""
+    15 cm plane; no contacts (the robot's code must keep its distance, the collision monitor sees them as obstacles).
+    k > 0: the live world's further people (params.people; sim_people.py), named person_2, person_3, ..."""
+    n = "person" if k == 0 else f"person_{k + 1}"
     leg = 'type="cylinder" size="0.06 0.42" contype="0" conaffinity="0" group="0" rgba="0.25 0.3 0.55 1" mass="0"'
-    return (f'<body name="person" mocap="true" pos="50 50 0">'
-            f'<geom name="person_leg_l" {leg} pos="0 0.1 0.42"/><geom name="person_leg_r" {leg} pos="0 -0.1 0.42"/>'
-            f'<geom name="person_body" type="capsule" size="0.18 0.3" pos="0 0 1.25" contype="0" conaffinity="0" '
+    return (f'<body name="{n}" mocap="true" pos="{50 + 3 * k} 50 0">'
+            f'<geom name="{n}_leg_l" {leg} pos="0 0.1 0.42"/><geom name="{n}_leg_r" {leg} pos="0 -0.1 0.42"/>'
+            f'<geom name="{n}_body" type="capsule" size="0.18 0.3" pos="0 0 1.25" contype="0" conaffinity="0" '
             f'group="1" rgba="0.85 0.45 0.2 1" mass="0"/>'
-            f'<geom name="person_head" type="sphere" size="0.11" pos="0 0 1.72" contype="0" conaffinity="0" group="1" '
+            f'<geom name="{n}_head" type="sphere" size="0.11" pos="0 0 1.72" contype="0" conaffinity="0" group="1" '
             f'rgba="0.9 0.75 0.6 1" mass="0"/></body>')
 
 

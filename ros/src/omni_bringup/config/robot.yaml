@@ -12,6 +12,8 @@
 mode_manager:
   ros__parameters:
     rate: 100.0                    # Hz: /mcu/cmd, also the MCU's heartbeat (read-only)
+    speed_cap: 2.0                 # m/s: the base's top speed (the firmware's adult profile is the physical top, 3.68
+                                   # straight ahead, since Nov 27); the console's Fast mode raises it (live)
     arm_out_timeout: 0.5           # s: /arm/out older than this counts as arm out (live)
     lock_timeout: 1.0              # s: a true /cmd_vel/lock holds this long (live)
     catch_timeout: 0.3             # s: CATCH without a fresh /catch/cmd -> ramped stop (live)
@@ -46,6 +48,8 @@ mode_manager:
     guard_no_scan_speed: 0.3       # m/s: the cap once the scans stop coming (the lidar lost) (live)
     guard_scan_timeout: 0.5        # s: a scan older than this is lost (live)
     guard_scan_topic: /scan_filtered   # the de-skewed, floor-filtered scan (read-only)
+    guard_world_fan: false         # Nav2's twists sweep the turn fan over guard_latency only (Fast mode on a full map sets it) (live)
+    guard_world_topic: /cmd_vel    # the source guard_world_fan applies to: Nav2's, a world-fixed closed loop (read-only)
 
 mcu_link:
   ros__parameters:
@@ -78,6 +82,11 @@ heading_node:
     spin_rate: 2.0943951           # rad/s (120 deg/s): spinning's turn rate; the console's Go To sets it (live)
     turn_max: 1.5707963            # rad/s (90 deg/s): forward's top turn rate (live)
     lead: 0.03                     # s from the shaper to the firmware acting (live)
+    yaw_accel: 3.2                 # rad/s^2: the turn rate's ramp (live)
+    cross: true                    # turn the body square to floor edges on the way (live)
+    cross_height: 0.008            # m: edges at least this high: the map's, and the height map's steps on the plan (live)
+    grid_low: false                # the height map's low things too (its noise kept crossings busy, Nov 27) (live)
+    goal_brake: 1.5                # m/s^2: braking for the goal, every mode, 0 = off (live)
 
 arm_driver:
   ros__parameters:
@@ -140,6 +149,11 @@ height_map:                        # omni_arm (depth_layer:=height)
     stride: 1                      # (live)
     forget_radius: 0.5             # m (live)
     publish_rate: 2.0              # Hz (live)
+    brake: 0.8                     # m/s^2 the speed limit budgets for before unseen floor and low things (live)
+    latency: 0.0                   # s of reaction it budgets for at full speed before braking (live)
+    v_unknown: 0.25                # m/s right at floor the camera hasn't seen (live)
+    floor_limit: true              # the limits for unseen floor and low things; Fast mode on a full map: off (live)
+    trust_edges: false             # a suspected drop at a drawn ramp / step / rug edge doesn't slow it; Fast mode on a full map: on (live)
 
 tag_slam:                          # omni_slam
   ros__parameters:
@@ -148,6 +162,22 @@ tag_slam:                          # omni_slam
     refine_camera_deg: 0.5         # deg: the camera mount prior for online refinement, 0 = off (read-only)
     tag_size: 0.16                 # m: the tags' black square (read-only)
     dock_tag_id: -1                # the dock's tag id, -1 = none (read-only)
+
+loc_monitor:                       # omni_slam (Nov 28): the scan against the saved map, the doors, relocalization
+  ros__parameters:
+    rate: 4.0                      # Hz: scans checked (live)
+    ok_explained: 0.5              # the map explains this share of the scan: OK (live; sim-tuned Nov 28)
+    lost_explained: 0.33           # below it for lost_after_s: LOST (live; sim: changed house >= 0.45, lost <= 0.27)
+    lost_after_s: 1.5              # s (live)
+    window_s: 2.0                  # s: the median's window (live)
+    jump_m: 1.0                    # m: the localizer's correction moving this far in jump_window_s: DEGRADED (live; sim:
+                                   # AMCL slid 2.3 m in a corridor; slam_toolbox's ramp corrections reach ~0.5 m)
+    jump_window_s: 5.0             # s (live)
+    reloc_explained: 0.5           # a relocalization counts when the map explains this share there (live; est)
+    reloc_margin: 0.08             # and it beats the best pose elsewhere by this (live; est)
+    auto_relocalize: true          # search the whole map when LOST (live)
+    reloc_local_r: 2.0             # m: of two near-equal fits, the one this near the last good pose wins (live)
+    door_range: 6.0                # m: doors judged within this (read-only)
 
 tag_detector:                      # omni_slam (on the robot; the sim's bridge detects its own)
   ros__parameters:

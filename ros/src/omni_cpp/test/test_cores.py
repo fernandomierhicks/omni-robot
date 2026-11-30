@@ -289,7 +289,7 @@ def test_mode_mux_requests_like_the_python():
 
 
 # -- which way it faces ---------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("mode", ["agnostic", "forward", "spinning"])
+@pytest.mark.parametrize("mode", ["agnostic", "forward", "axis", "spinning"])
 def test_heading_shaper_like_the_python(mode):
     rnd = random.Random(len(mode))
     cfg = HeadingConfig(mode=mode, spin_rate=rnd.choice([2.0, -1.5]), turn_max=1.4, lead=0.04, period=0.02)
@@ -306,8 +306,14 @@ def test_heading_shaper_like_the_python(mode):
             sh.on_odom(t, x, y, yaw, wz)
         if i % 200 == 0:
             ln = max(0.0, 6.0 - x) * rnd.uniform(0.9, 1.1)
-            lines.append(f"plan {t!r} {ln!r}")
-            sh.on_plan(t, ln)
+            gy = rnd.uniform(-3.1, 3.1) if i % 400 == 0 else None     # the goal's heading, on every other plan
+            lines.append(f"plan {t!r} {ln!r} {'none' if gy is None else repr(gy)}")
+            sh.on_plan(t, ln, gy)
+        if i % 600 == 0:                                         # floor edges round the course (square crossings)
+            es = [(x + rnd.uniform(0.2, 1.5), rnd.uniform(-1, 1), x + rnd.uniform(0.2, 1.5), rnd.uniform(-1, 1),
+                   rnd.choice([0.005, 0.012, 0.03])) for _ in range(rnd.randint(0, 3))]
+            lines.append("edges " + " ".join([str(len(es))] + [repr(v) for e in es for v in e]))
+            sh.set_edges(es)
         out = None
         if i % 10 == 0 and not 1500 < i < 1700:                 # Nav2 at 20 Hz, a pause
             v = (rnd.uniform(-1.5, 1.5), rnd.uniform(-1.5, 1.5), rnd.uniform(-1, 1))

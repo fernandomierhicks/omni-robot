@@ -180,8 +180,13 @@ WHEEL_V13 = dict(wheel="Printed-140-2x6-687-v13", roller_pin_mu=0.0, roller_pin_
 # (with the AK40-10's 0.19: 0.675 kg a corner, was 0.92). The robot's total stays the CAD estimate (CAD_ARM_MASS_KG):
 # the ballast takes the difference, so the pods carry ~1 kg more. studies/springs_v16.py
 POD_V16_MASS = dict(wheel_mass=0.37, m_pod=0.065, m_pod_suspension=0.05)
+# the firmware's adult top speed (Nov 27, Fernando: the physical maximum, the limit set in software): the wheel cap
+# (fw_params_arm.h MAX_WHEEL_SPEED, 37.2 rad/s) straight ahead, 37.2 x 0.07 m x sqrt 2 (est; on a 24 V pack). The firmware
+# scales all four wheels down at the cap, so other directions top out lower (2.6 m/s at 45 deg). The robot computer
+# asks for less: mode_manager speed_cap (robot.yaml 2.0, the earlier profile), the console's Fast mode more
+ARM_TOP_SPEED = 3.68
 ARM = dict(ARM_V7, **{**V10, **WHEEL_V13, **POD_V16_MASS}, arm_riser=0.037, camera_head_xz=(ARM_V7["camera_head_xz"][0], ARM_V7["camera_head_xz"][1] + HEAD_LIFT),
-           d435_box=True, **D435_RISER)
+           d435_box=True, base_max_speed=ARM_TOP_SPEED, **D435_RISER)
 # cad/v9/out/ARM_KIT.md (the arm robot's CAD estimate, the SO-101 stowed; v10 keeps v9's base) plus the D435's 72 g
 CAD_ARM_MASS_KG = 9.56 + 0.072
 CAD_ARM_CG = (0.0066, 0.0, 0.1264)

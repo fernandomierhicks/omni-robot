@@ -144,6 +144,29 @@ def test_a_step_seen_only_from_far_is_suspected_and_slows_the_robot():
     assert v == hm.V_EDGE and "drop" in why
 
 
+def test_a_suspected_drop_at_an_edge_drawn_on_a_full_map_does_not_slow_it():
+    """trust_edges (Nov 27, Fast mode on a full map): the same suspected step, with the map's own edge drawn there (a
+    ramp lip, up to TRUST_H), is the drawn level change: no V_EDGE. Not trusted: an edge drawn elsewhere, one too high
+    (the den's 165 mm step), or trust_edges off."""
+    m = fresh()
+    t = drive_raised(m, [(-3.0, 1.0, -3.0, 3.0, 0.18)], np.linspace(-0.8, -0.4, 6), 0.18)
+    c = m.classes(t)
+    edge = {"points": [[1.0, -3.0], [1.0, 3.0]], "height": 0.068, "kind": "step"}
+    m.floor_limit = False                              # Fast mode on a full map: unseen floor doesn't limit either
+
+    def limit(edges, trust=True):
+        m.trust_edges = trust
+        m.set_edges(edges)
+        return m.speed_limit(c, t, 0.6, 0.0, 0.0, 2.0)
+
+    assert limit([edge]) == (2.0, "clear")
+    assert limit([edge], trust=False)[0] == hm.V_EDGE
+    assert limit([dict(edge, points=[[5.0, -3.0], [5.0, 3.0]])])[0] == hm.V_EDGE
+    assert limit([dict(edge, height=0.165)])[0] == hm.V_EDGE
+    assert limit([dict(edge, kind="wall")])[0] == hm.V_EDGE
+    assert m.set_edges([edge, dict(edge, points=[[0.0, 0.0]])]) == 1     # a single point is no edge
+
+
 def test_a_ramp_down_is_floor_and_a_step_the_same_height_is_a_drop():
     """The family room's entry seen from its raised floor, driving up to the edge: the floor past the ramp (68 mm
     lower) is floor; the same 68 mm as a sharp step is a drop."""
@@ -175,6 +198,35 @@ def test_a_ramp_up_is_a_raised_floor_not_an_obstacle():
     i, j = np.nonzero(occ)
     x, y = m.xy(i, j)
     assert np.all((x > 1.9) & (x < 2.3) & (y > 0.2) & (y < 0.6))     # only the box
+
+
+def test_a_trusted_drawn_edge_joins_a_raised_floor_whose_ramp_was_never_seen():
+    """trust_edges (Nov 27): the raised floor seen from below without its ramp (passed at speed, the camera never near
+    it: here a bare 68 mm rise) is an obstacle; with the map's own edge drawn at the rise it is a raised floor."""
+    boxes = [(1.0, 3.0, -3.0, 3.0, UP)]
+    m = fresh()
+    t = drive(m, boxes, [(x, 0.0, 0.0) for x in np.linspace(-0.4, 0.6, 10)])
+    assert cls(m, m.classes(t), 1.6, 0.0) == "obstacle"
+    m.set_edges([{"points": [[1.0, -3.0], [1.0, 3.0]], "height": UP, "kind": "step"}])
+    assert cls(m, m.classes(t), 1.6, 0.0) == "obstacle"            # trust_edges off: as before
+    m.trust_edges = True
+    assert cls(m, m.classes(t), 1.6, 0.0) == "step"
+    m.set_edges([{"points": [[1.0, -3.0], [1.0, 3.0]], "height": 0.165, "kind": "step"}])
+    assert cls(m, m.classes(t), 1.6, 0.0) == "obstacle"            # too high to trust (the den's step)
+
+
+def test_the_robots_own_trail_joins_a_raised_floor():
+    """walk (Nov 27): the raised floor seen from below without its ramp (a bare 68 mm rise: crossed at speed, the
+    camera never near) is an obstacle; once the robot has driven across the rise it is a raised floor. A trail beside
+    it, not crossing, joins nothing."""
+    boxes = [(1.0, 3.0, -3.0, 3.0, UP)]
+    m = fresh()
+    t = drive(m, boxes, [(x, 0.0, 0.0) for x in np.linspace(-0.4, 0.6, 10)])
+    assert cls(m, m.classes(t), 1.6, 0.0) == "obstacle"
+    m.walk(-0.5, -1.5, 0.5, -1.5)                                   # alongside, on the lower floor only
+    assert cls(m, m.classes(t), 1.6, 0.0) == "obstacle"
+    m.walk(0.6, 0.0, 1.4, 0.0)                                      # across the rise onto the raised floor
+    assert cls(m, m.classes(t), 1.6, 0.0) == "step"
 
 
 def _surface_pts(x0, x1, y0, y1, height, rng, res=0.05, xy=False):

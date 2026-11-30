@@ -7,6 +7,8 @@ Subscribes depth_topic                   sensor_msgs/Image, the depth camera's f
            /speed_limit_zones            nav2_msgs/SpeedLimit: the console's floor-edge zones (Nav2's SpeedFilter,
                                          remapped here by stack.with_depth_layer so the two limits combine)
            /arm/out                      std_msgs/Bool: the arm is out (omni_cpp's arm_driver)
+           /terrain/edges                std_msgs/String JSON (latched, the console's): the map's drawn floor edges;
+                                         with trust_edges a suspected drop at one doesn't slow the robot
            /floor_obstacles/label        std_msgs/String JSON {"id": a catalog entry | "x", "y", "r" (m, map frame),
                                          "label": floor | rug | step | low | toy | obstacle | drop, "note"}: an AI's or a
                                          person's word on a thing or a spot (height_map.set_label: a word that relaxes
@@ -18,7 +20,7 @@ Publishes  /floor_obstacles/grid         nav_msgs/OccupancyGrid (latched): 100 w
                                          elsewhere, on the map's cells; Nav2's StaticLayer (stack.FLOOR_LAYER)
            /floor_obstacles/classes      nav_msgs/OccupancyGrid: every cell's class x 20 (0 unknown, 20 floor, 40 step,
                                          60 low, 80 obstacle, 100 drop), for the console's map and an AI
-           /speed_limit                  nav2_msgs/SpeedLimit (absolute m/s; 0 = none) at 5 Hz: the lower of the height
+           /speed_limit                  nav2_msgs/SpeedLimit (absolute m/s; 0 = none) at 10 Hz: the lower of the height
                                          map's (height_map.speed_limit) and the zones'
            /floor_obstacles/state        std_msgs/String JSON at 2 Hz: the speed limit and why, the classes' counts,
                                          blind: null | "arm out" | "camera silent" (no drop can be seen: the console's
@@ -68,6 +70,8 @@ from omni_arm.floor_vision import DepthFrame, decode_depth
 from omni_arm.kinematics import ArmConfig, config_path
 from omni_arm.pick import MJ_TO_OPTICAL
 
+TICK = 0.1              # s: the speed limit's cycle (0.2 until Nov 27: up to 0.2 s more lag at 1.8 m/s is 0.36 m)
+
 
 def _yaw(q) -> float:
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
@@ -93,6 +97,20 @@ class HeightMapNode(Node):
         self.map_frame = p.text("map_frame", "map", "the grid's frame")
         self.vx_max = p.number("vx_max", 2.0, "m/s: Nav2's top speed, for percentage speed limits", (0.1, 5.0),
                                live=self)
+        self.map = hm.HeightMap()
+        # the speed limit's stopping law (height_map.stop_speed): before floor the camera hasn't seen and low things
+        self.map.brake = p.number("brake", hm.BRAKE, "m/s^2: the deceleration the speed limit budgets for",
+                                  (0.2, 5.0), live=self.map)
+        self.map.latency = p.number("latency", 0.0, "s: reaction time the speed limit budgets for at full speed "
+                                    "(frame, classes, controller) before braking", (0.0, 2.0), live=self.map)
+        self.map.floor_limit = p.flag("floor_limit", True, "limit the speed for floor the camera hasn't seen and low "
+                                      "things (false: a full map in Fast mode, suspected drops still slow it)",
+                                      live=self.map)
+        self.map.trust_edges = p.flag("trust_edges", False, "a suspected drop within 1.5 m of a floor edge drawn on "
+                                      "the map (a ramp, step or rug up to 80 mm) doesn't slow the robot (a full map: "
+                                      "Fast mode)", live=self.map)
+        self.map.v_min = p.number("v_unknown", hm.V_MIN, "m/s: the speed limit right at floor the camera hasn't seen",
+                                  (0.1, 2.0), live=self.map, attr="v_min")
         color_topic = p.text("color_topic", "/d435/color/image_raw" if config == "d435" else "",
                              "colour for the floor catalog's crops (\"\" = none)")
         sd = p.text("state_dir", "", "where floor_catalog.json lives (\"\" = $OMNI_STATE_DIR or ~/.omni_robot)") or \
@@ -116,7 +134,6 @@ class HeightMapNode(Node):
         self.out = False
         self.t_last = -1e9
         self.rng = np.random.default_rng(0)
-        self.map = hm.HeightMap()
         self.pending = None
         self.vel = (0.0, 0.0)                              # base frame m/s
         self.zone = 0.0                                    # the zones' limit, m/s (0 = none)
@@ -147,10 +164,11 @@ class HeightMapNode(Node):
                                  lambda m: setattr(self, "vel", (m.twist.twist.linear.x, m.twist.twist.linear.y)), 5)
         self.create_subscription(Bool, "/arm/out", self.on_out, 10)
         self.create_subscription(String, "/floor_obstacles/label", self.on_label, 10)
+        self.create_subscription(String, "/terrain/edges", self.on_edges, latched)
         if color_topic:
             self.create_subscription(Image, color_topic, self.on_color, 1)
         self.create_timer(0.05, self.process)
-        self.create_timer(0.2, self.tick)
+        self.create_timer(TICK, self.tick)
         self.create_timer(30.0, self.report)
         self.get_logger().info(f"height map from {depth_topic} ({c['name']}) at up to {1 / self.dt:g} Hz -> "
                                f"/floor_obstacles/grid, /speed_limit")
@@ -162,6 +180,14 @@ class HeightMapNode(Node):
         o = m.info.origin.position
         self.map.geometry(m.info.resolution, o.x, o.y, m.info.width, m.info.height)
         self.walls = np.asarray(m.data, np.int16).reshape(m.info.height, m.info.width) >= 65
+
+    def on_edges(self, m: String):
+        try:
+            d = json.loads(m.data)
+            n = self.map.set_edges(d.get("edges", []))
+            self.get_logger().info(f"/terrain/edges: {n} drawn edges trusted when trust_edges is on")
+        except (ValueError, TypeError, KeyError) as e:
+            self.get_logger().warn(f"/terrain/edges: {e}")
 
     def on_zone(self, m):
         if m.speed_limit <= 0:
@@ -321,6 +347,11 @@ class HeightMapNode(Node):
             self.cls, self.t_cls = self.map.classes(t, None if pose is None else pose[:2]), t
             self._grid(self.p_grid, self.map.occupancy(self.cls))
             self._grid(self.p_cls, (self.cls.astype(np.int16) * 20).astype(np.int8).ravel())
+        if pose is not None:                               # the robot's own trail: walkable (height_map.walk)
+            last = getattr(self, "_walk_last", None)
+            if last is not None and math.hypot(pose[0] - last[0], pose[1] - last[1]) < 1.0:
+                self.map.walk(last[0], last[1], pose[0], pose[1])
+            self._walk_last = (pose[0], pose[1])
         if pose is None or self.cls is None:
             return
         if self.t_cls == t:
@@ -343,7 +374,7 @@ class HeightMapNode(Node):
             msg.speed_limit = float(v) if limited else 0.0
             self.p_speed.publish(msg)
         self.limit, self.why = (v if limited else 0.0), why
-        if int(t * 2) != int((t - 0.2) * 2):
+        if int(t * 2) != int((t - TICK) * 2):
             counts = {hm.NAMES[k]: int(np.sum(self.cls == k)) for k in range(len(hm.NAMES))}
             blind = "arm out" if self.out else "camera silent" if t - self.map.t_frame > 1.0 else None
             self.p_state.publish(String(data=json.dumps({"speed_limit": round(self.limit, 2), "why": why,

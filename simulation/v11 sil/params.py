@@ -437,6 +437,8 @@ class SimParams:
                                        # great room, house_scene.py; decoration only, the same physics)
     person: bool = False               # a person (two legs and a body, mocap: the sim moves them) the lidar sees, for the
                                        # console's Follow / Tag (bridge_core.CoreConfig.person); no collisions
+    people: int = 1                    # with person: how many (person, person_2, ...): the live world's people walking
+                                       # round the house (sim_people.py, Nov 28 robustness tests)
     thrower_xy: tuple = (-2.0, 0.0)
     home_xy: tuple = (1.0, 0.0)
     floor_mu: float = 0.9             # the ball (and structure) on the floor; the wheels' grip is wheel_mu / the catalog's
@@ -452,6 +454,8 @@ class SimParams:
                                        # house from its permit drawings, home.py: walls, doors, windows, fixtures, furniture)
     home_doors: tuple = ()             # home: ((door name, open 0..1), ...) over home.DOORS' defaults (inner doors open as
                                        # drawn, outer doors shut)
+    home_furniture: int = 0            # home: 0 = its est furniture as drawn; N > 0 = a seeded rearrangement (home.
+                                       # furniture_layout: pieces shifted, taken away, chairs added; Nov 28)
     slow_zones: tuple = ()             # firmware ((x0, y0, x1, y1, v), ...): mapped areas (a threshold) crossed at <= v m/s;
                                        # the speed cap drops before the base's braking distance reaches them
     timestep: float = 0.0005

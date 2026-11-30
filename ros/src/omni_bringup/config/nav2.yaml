@@ -43,7 +43,7 @@ controller_server:
     failure_tolerance: 0.3
     progress_checker_plugins: ["progress_checker"]
     goal_checker_plugins: ["general_goal_checker"]
-    controller_plugins: ["FollowPath"]
+    controller_plugins: ["FollowPath", "FastFollow"]   # FastFollow: Go To / Patrol on a full map, any speed (below)
     speed_limit_topic: "/speed_limit"      # the global costmap's speed filter (the console's floor edges)
     use_realtime_priority: false
     progress_checker:
@@ -53,7 +53,10 @@ controller_server:
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.10              # (0.25)
+      xy_goal_tolerance: 0.05              # (0.25, 0.10 until Nov 27) once heading_node turned the face onto the
+                                           # goal's heading on the way in, the checker passed the moment the pose was
+                                           # 0.10 off (true arrivals to 0.14 m): at 0.05 every course goal within
+                                           # 0.08 m true, no slower (world:=course Go To, Nov 27, g4 / g5)
       yaw_goal_tolerance: 0.15             # (0.25)
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
@@ -64,7 +67,7 @@ controller_server:
       time_steps: 30
       model_dt: 0.05
       batch_size: 2000
-      ax_max: 2.0
+      ax_max: 2.0                          # the console's Fast mode sets 2.5 on these four (console_defs FAST_PARAMS)
       ax_min: -2.0
       ay_max: 2.0
       ay_min: -2.0
@@ -143,6 +146,49 @@ controller_server:
         enabled: true
         twirling_cost_power: 1
         twirling_cost_weight: 10.0
+    # Fast mode on a full map (Nov 27; console_defs FAST_FULL_*, picked per goal on /controller_selector): omni_cpp's
+    # holonomic path follower (omni_follow.hpp): the velocity toward a look-ahead point on NavFn's path, its speed the
+    # lowest of v_max, what each bend ahead allows sideways (a_lat) and each tight spot (the costmap's cost ->
+    # clear_speeds), braking a_brake in time, and the goal. heading_node keeps the face on the way, then the goal's
+    # heading; the lidar guard (mode_manager) stops it short of what the lidar sees. Tried first: MPPI (0.3-1 m/s in
+    # rooms and doorways whatever its critics) and Regulated Pure Pursuit (a car's follower: it steers by turning, cut
+    # corners into doorway jambs; its collision check stopped it 416 times a course tour: 205 s, 226 s without it,
+    # against MPPI's 129)
+    FastFollow:
+      plugin: "omni::OmniFollower"
+      v_max: 3.5
+      a_brake: 2.0
+      a_lat: 2.0                           # (2.5 before the line) the smoother's 2.5 less room to correct
+      la_time: 0.5
+      la_min: 0.3
+      la_max: 1.5
+      goal_kp: 2.0
+      goal_turn_dist: 1.0
+      clear_costs: [200.0, 240.0, 253.0]   # the inflation's cost on the path (0.30 / 0.24 m from a wall at scaling 3) ...
+      clear_speeds: [1.0, 0.5, 0.25]       # ... caps the speed there (m/s): doorways, tight gaps
+      # the racing line (Nov 27, racing_line.hpp): NavFn's route, the fastest line within it on the global costmap
+      # (bends at a_lat, a_acc up, a_brake down, clearance caps, the lidar guard's stopping law along the line's way)
+      line: true
+      lead_time: 0.25                      # s: the line's tangent this far ahead (the command reaches the wheels ~0.2 s on)
+      track_kp: 3.0                        # 1/s back onto the line (home, Nov 27: 0.2-0.3 m off at speed with 2.0 / 0.1 s)
+      track_max: 0.6
+      a_acc: 2.5                           # m/s^2: the velocity smoother's Fast-mode limit
+      line_clear_min: 0.40                 # m: a moved point keeps this clearance from the map's obstacle cells (or its
+                                           # plan point's, if less: doors). 0.30 left 6 cm past robot_radius: grazing
+                                           # chairs at speed put the robot in the inscribed band, NavFn then failed (home)
+      line_max_shift: 1.2                  # m off NavFn's plan
+      line_budget_ms: 80.0                 # converges in ~10-40 ms on the home (one line per goal or route change)
+      line_smooth: 100.0                   # s/m^2 on the line's squared second differences: no zig-zag (racing_line.hpp)
+      line_guard_floor: 0.5                # m/s: the guard's law never plans below this (transient costmap marks
+                                           # made 0.05 m/s points: crawls; the live guard enforces the real law)
+      line_replan: 0.5                     # m: a replanned route (or the robot) this far off the line makes a new one
+      line_check: 4.0                      # m of the line ahead checked on the local costmap each cycle: blocked
+                                           # (something the lidar marked) -> a new line from Nav2's newest plan
+      guard_radius: 0.24                   # mode_manager's guard_radius
+      guard_buffer: 0.15                   # mode_manager's guard_buffer 0.10 + 5 cm for the map's error
+      guard_decel: 2.5
+      guard_latency: 0.10
+      line_costmap_topic: /global_costmap/costmap
 
 local_costmap:
   local_costmap:
@@ -287,7 +333,7 @@ velocity_smoother:
     feedback: "OPEN_LOOP"
     max_velocity: [2.0, 2.0, 2.0]         # (0.8 to Oct 27) the console's Go To default; it sets its Go To / Patrol /
     min_velocity: [-2.0, -2.0, -2.0]      # Explore speed here (up to MPPI's 2.0; the firmware caps the vector's length)
-    max_accel: [2.0, 2.0, 3.2]
+    max_accel: [2.0, 2.0, 3.2]            # Fast mode: [2.5, 2.5, 6.0] (the firmware's adult 2.5 m/s^2)
     max_decel: [-2.0, -2.0, -3.2]
     odom_topic: "/odometry/filtered"
     odom_duration: 0.1

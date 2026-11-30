@@ -115,6 +115,8 @@ TRADE_BASES = {"drawn": "X4 + pods", "x4-rigid": "X4 rigid", "x4-rocker": "X4 ro
 def house_params(base: str = "v8", assist: bool = True, wheel_model: str = "rollers", course: bool = False,
                  world: str = "house", **kw) -> SimParams:
     """world "house": this file's v7 house; "home" (Nov 24): the real house (home.py), its doors as home_doors says."""
+    # the Python controller's top speed: the robot's own (the arm robot's: the physical top, Nov 27), else 2.0 as before
+    top = kw.pop("base_max_speed", 2.0)
     if base in TRADE_BASES:
         import base_trade
         from robot_export import V11
@@ -129,7 +131,7 @@ def house_params(base: str = "v8", assist: bool = True, wheel_model: str = "roll
                          home_xy=home.START[:2], thrower_xy=home.THROWER_PARK,
                          floor_features=home.floor_features(), floor_patches=home.tile_patches(),
                          floor_mu_field=(0.05, 0.6, 11), terrain_assist=assist,
-                         limits="firmware", base_max_speed=2.0, wall_height=0.6)
+                         limits="firmware", base_max_speed=top, wall_height=0.6)
     if world == "course":                             # Nov 26: the Nav2 / Explore stress course (course.py)
         import course as crs
         if course:
@@ -138,13 +140,13 @@ def house_params(base: str = "v8", assist: bool = True, wheel_model: str = "roll
         return SimParams(**{**BASES[base], **kw}, wheel_model=wheel_model, world="course", area_size=crs.AREA,
                          home_xy=crs.START[:2], thrower_xy=crs.THROWER_PARK, floor_features=crs.floor_features(),
                          floor_patches=(), floor_mu_field=(0.05, 0.6, 11), terrain_assist=assist,
-                         limits="firmware", base_max_speed=2.0, wall_height=0.6)
+                         limits="firmware", base_max_speed=top, wall_height=0.6)
     if world != "house":
         raise ValueError(f"world: 'house', 'home' or 'course', not {world!r}")
     return SimParams(**{**BASES[base], **kw}, wheel_model=wheel_model, area_size=(12.2, 9.2), home_xy=START[:2],
                      thrower_xy=(START[0] - 3.0, START[1]),
                      floor_features=HOUSE_FEATURES + (TERRAIN_COURSE if course else ()), floor_patches=HOUSE_PATCHES,
-                     floor_mu_field=(0.05, 0.6, 11), terrain_assist=assist, limits="firmware", base_max_speed=2.0,
+                     floor_mu_field=(0.05, 0.6, 11), terrain_assist=assist, limits="firmware", base_max_speed=top,
                      wall_height=0.6)
 
 

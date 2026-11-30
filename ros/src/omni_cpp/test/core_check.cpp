@@ -6,7 +6,8 @@
 //   link    feed <hex> <t_ns> | cmd <t_ns> <18 Request fields> | stats
 //   mux     init <mode> <kid> | set <mode> <kid 0/1, -1: keep> | arm <0/1> | fire <seq>
 //           | req <n | t vx vy wz | h tilt rpm seq | p vx vy wz>
-//   heading cfg <mode> <spin_rate> <turn_max> <lead> <period> | odom <t> <x> <y> <yaw> <wz> | plan <t> <length>
+//   heading cfg <mode> <spin_rate> <turn_max> <lead> <period> | odom <t> <x> <y> <yaw> <wz> | plan <t> <length> [<goal_yaw>|none] |
+//           edges <n> (<ax> <ay> <bx> <by> <height>) x n
 //           | cmd <t> <vx> <vy> <wz> | step <t>
 //   scan    floor <n> <tan_tilt> <azimuth> <height> <roll> <pitch> <margin> + a line of angles + a line of ranges
 //           | deskew <n> <lx> <ly> <t_ref> <angle_min> <inc> <n_key> <n_out> <vx> <vy> <w> <x0> <y0> <yaw0>
@@ -30,10 +31,15 @@
 //           | sm|fsm <v> <bit> | cal <id> <drive> <min> <max> | rad <ticks> | ticks <rad> | nominal <id> <lo> <hi>
 //           | bus ping|write|read|goals ... | play <kind> <n> + a line of times and a line of n x 6 | sample <t>
 //   mux     ... | catch <18 numbers: drive tx ty tyaw v_end t_brake coast a_brake tilt t_tilt tilt_after fly fire>
-//   guard   cfg <radius> <buffer> <decel> <latency> <touch> <self_margin> [slide 0|1] | pts <n> + a line of x y pairs
+//   guard   cfg <radius> <buffer> <decel> <latency> <touch> <self_margin> [slide 0|1 [fan_time]] | pts <n> + a line of x y pairs
 //           | scan <angle_min> <inc> <rmin> <rmax> <max_gap> <full> + a line of ranges (nan = none): the points become
 //           the guard's (prints the count and how many were filled) | free <ux> <uy> | speed <free>
 //           | limit <vx> <vy> <wz> (prints vx vy wz limit free limited) | safe <vx> <vy> <wz> (prints 1 if within the law)
+//   line    grid <w> <h> <res> <ox> <oy> + a line of w x h 0/1 (row 0 = y lowest) | at <x> <y> | free <x> <y> <ux> <uy> <r>
+//           <max> | cfg <v_max> <a_acc> <a_brake> <a_lat> <clear_min> <max_shift> <guard_radius> <guard_buffer>
+//           <budget_ms> [smooth [guard_floor]] | gspeed <free> | plan <vx0> <vy0> + a line of x y pairs (prints time time_plan n moves folded, then
+//           lines: x y pairs, vlim, v) | follow <goal_yaw> (the last plan's line into the follower) | step <x> <y>
+//           <yaw> (prints vx vy speed) | facc <a_acc> <period> (the follower's rise limit)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -57,6 +63,7 @@
 #include "omni_cpp/intercept.hpp"
 #include "omni_cpp/mode_mux.hpp"
 #include "omni_cpp/perception.hpp"
+#include "omni_cpp/racing_line.hpp"
 #include "omni_cpp/rplidar.hpp"
 #include "omni_cpp/scan.hpp"
 
@@ -510,6 +517,10 @@ int main(int argc, char** argv) {
     CatchCheck cc;
     ArmCheck arm;
     DriveGuard guard;
+    ClearGrid cgrid;
+    LineConfig lcfg;
+    Line lline;
+    OmniFollow follow;
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream is(line);
@@ -521,6 +532,8 @@ int main(int argc, char** argv) {
                 is >> c.radius >> c.buffer >> c.decel >> c.latency >> c.touch_speed >> c.self_margin;
                 int slide;
                 if (is >> slide) c.slide = slide != 0;
+                double fan;
+                if (is >> fan) c.fan_time = fan;
             } else if (op == "pts") {
                 std::vector<double> v = read_line_nums();
                 std::vector<GuardPoint> p;
@@ -555,6 +568,63 @@ int main(int argc, char** argv) {
                 double vx, vy, wz;
                 is >> vx >> vy >> wz;
                 std::printf("%d\n", guard.safe(vx, vy, wz) ? 1 : 0);
+            }
+        } else if (core == "line") {
+            if (op == "grid") {
+                int w, h;
+                double res, ox, oy;
+                is >> w >> h >> res >> ox >> oy;
+                std::vector<double> v = read_line_nums();
+                std::vector<uint8_t> occ(v.size());
+                for (size_t i = 0; i < v.size(); ++i) occ[i] = v[i] != 0.0;
+                cgrid = ClearGrid(occ, w, h, res, ox, oy);
+            } else if (op == "at") {
+                double x, y;
+                is >> x >> y;
+                nums({cgrid.at(x, y)});
+            } else if (op == "free") {
+                double x, y, ux, uy, r, mx;
+                is >> x >> y >> ux >> uy >> r >> mx;
+                nums({cgrid.free_along(x, y, ux, uy, r, mx)});
+            } else if (op == "cfg") {
+                is >> lcfg.v_max >> lcfg.a_acc >> lcfg.a_brake >> lcfg.a_lat >> lcfg.clear_min >> lcfg.max_shift >>
+                    lcfg.guard_radius >> lcfg.guard_buffer >> lcfg.budget_ms;
+                double sm, gf;
+                if (is >> sm) lcfg.smooth = sm;
+                if (is >> gf) lcfg.guard_floor = gf;
+            } else if (op == "gspeed") {
+                double f;
+                is >> f;
+                nums({guard_speed(f, lcfg)});
+            } else if (op == "plan") {
+                double vx, vy;
+                is >> vx >> vy;
+                std::vector<double> v = read_line_nums();
+                std::vector<P2> pts;
+                for (size_t i = 0; i + 1 < v.size(); i += 2) pts.push_back({v[i], v[i + 1]});
+                lline = racing_line(pts, {vx, vy}, cgrid, lcfg);
+                nums({lline.time, lline.time_plan, double(lline.pts.size()), double(lline.moves), double(lline.folded)});
+                for (size_t i = 0; i < lline.pts.size(); ++i)
+                    std::printf(i ? " %.17g %.17g" : "%.17g %.17g", lline.pts[i].x, lline.pts[i].y);
+                std::putchar('\n');
+                for (size_t i = 0; i < lline.vlim.size(); ++i) std::printf(i ? " %.17g" : "%.17g", lline.vlim[i]);
+                std::putchar('\n');
+                for (size_t i = 0; i < lline.v.size(); ++i) std::printf(i ? " %.17g" : "%.17g", lline.v[i]);
+                std::putchar('\n');
+            } else if (op == "follow") {
+                double gy;
+                is >> gy;
+                FollowConfig fc;
+                fc.v_max = lcfg.v_max, fc.a_brake = lcfg.a_brake, fc.a_lat = lcfg.a_lat;
+                follow = OmniFollow(fc);
+                follow.set_line(lline.pts, lline.vlim, gy);
+            } else if (op == "facc") {
+                is >> follow.cfg.a_acc >> follow.cfg.period;
+            } else if (op == "step") {
+                double x, y, yaw;
+                is >> x >> y >> yaw;
+                FollowCmd c = follow.step(x, y, yaw, 0.0, nullptr);
+                nums({c.vx, c.vy, c.speed});
             }
         } else if (core == "clock") {
             if (op == "cfg") {
@@ -670,8 +740,17 @@ int main(int argc, char** argv) {
                 heading.on_odom(t, x, y, yaw, wz);
             } else if (op == "plan") {
                 double t, l;
+                std::string g;
                 is >> t >> l;
-                heading.on_plan(t, l);
+                std::optional<double> gy;
+                if (is >> g && g != "none") gy = std::stod(g);
+                heading.on_plan(t, l, gy);
+            } else if (op == "edges") {
+                int n;
+                is >> n;
+                std::vector<Edge> es(n);
+                for (auto& e : es) is >> e.ax >> e.ay >> e.bx >> e.by >> e.height;
+                heading.set_edges(es);
             } else if (op == "cmd" || op == "step") {
                 double t, vx = 0, vy = 0, wz = 0;
                 is >> t;

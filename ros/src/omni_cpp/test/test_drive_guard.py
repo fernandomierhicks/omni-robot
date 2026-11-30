@@ -125,6 +125,21 @@ def test_a_turn_while_driving_sweeps_the_way_into_a_post_beside_it():
     assert out[2][5] == 0.0                                    # turning right, away from it: not
 
 
+def test_a_closed_loop_drivers_turn_sweeps_only_over_the_latency():
+    """guard_world_fan (Nov 27): Nav2 resends its world-fixed way every cycle, so the body turning under it sweeps the
+    way only until the next command (the latency), not over the whole stop as a stick held while turning does."""
+    post = "1.0 0.45"
+    body = g(["pts", post, "limit 2.0 0 2.0"])[0]
+    world = run("guard", [f"{CFG} 1 {TAU}", "pts", post, "limit 2.0 0 2.0", "limit 2.0 0 0"])
+    w_turn, w_straight = ([float(t) for t in ln.split()] for ln in world)
+    assert body[5] == 1.0                                      # the stick's fan meets the post: slowed
+    # 2 rad/s x 0.1 s sweeps 11 deg: the post 24 deg off the way, beyond the rim, stays clear
+    assert w_turn[5] == 0.0 and w_turn[:3] == [2.0, 0.0, 2.0]
+    assert w_straight[5] == 0.0
+    zero = run("guard", [f"{CFG} 1 0", "pts", post, "limit 2.0 0 2.0"])   # fan_time 0: as if not turning
+    assert [float(t) for t in zero[0].split()][5] == 0.0
+
+
 def test_blind_wedges_and_dropouts_are_filled_from_their_flanks_open_space_is_not():
     n = 360
     inc = 2 * math.pi / n

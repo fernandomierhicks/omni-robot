@@ -30,6 +30,7 @@ NODES = {
     "ball_track": SRC / "omni_arm" / "omni_arm" / "ball_track_node.py",
     "tag_slam": SRC / "omni_slam" / "omni_slam" / "tag_slam_node.py",
     "tag_detector": SRC / "omni_slam" / "omni_slam" / "tag_detector.py",
+    "loc_monitor": SRC / "omni_slam" / "omni_slam" / "loc_monitor_node.py",
     "omni_face": SRC / "omni_face" / "omni_face" / "face_node.py",
     "image_preview": SRC / "omni_perception" / "omni_perception" / "image_preview.py",
     "people": SRC / "omni_perception" / "omni_perception" / "people_node.py",

@@ -16,8 +16,8 @@ chamfered outline on the sheet: a tub or a bench).
 Floors told by Fernando (Nov 24): the family room's floor is raised above the rest: at each of its two entries (from
 the hall, from the hallway) a 0.5 in square step, then a 20 deg ramp over ~6 in, so 68 mm up (a floor.Platform and two
 floor.Ramps; the run taken as horizontal, est). A square rug in the middle of the living room, 0.375 in thick (8 x 8 ft,
-square edges: est). What stands on them (the family room's furniture, built-ins, the den's open French doors; the coffee table)
-is set down on them; the robot and the toys spawn on them (floor.height_at).
+square edges: est). What stands on them (the family room's furniture, built-ins, the den's open French doors; no coffee
+table on the rug since Nov 28) is set down on them; the robot and the toys spawn on them (floor.height_at).
 
 The den is 6.5 in (165 mm) below the family room (the sheet's "-6.5"" at its doors): off limits, the robot can't climb out
 of it or go down into it. What the cameras see is the real drop (Nov 25): in this world the physics floor plane is in
@@ -98,8 +98,11 @@ OFF_LIMITS = ("den",)
 TILE_ROOMS = ("bathroom 1", "bathroom 2", "bathroom 3", "laundry", "kitchen", "pantry", "back hall", "entry")   # est
 TILE_MU = 0.85           # rollers on tile (est, as house.py)
 
-# the doors, by their hinge on the sheet (home_plan.json "arcs"); outside: shut unless home_doors says otherwise, the
-# others open as drawn
+# the doors, by their hinge on the sheet (home_plan.json "arcs"; rooms: the rooms either side where the rectangles in ROOMS
+# can't tell, map_doors); outside and closets (shut=True): shut unless home_doors
+# says otherwise, the others open as drawn. The closets shut since Nov 27 (Fernando: remove what makes the robot stuck):
+# the coat closet's door, open, hangs across the hallway leaving a 0.39 m gap; Nav2 kept planning into it and the
+# robot wedged there (hm18-21; Nov 27, he_n: "Collision Ahead" on every spin and backup until the jam check)
 DOORS = {
     "bathroom 2 outside": dict(hinge=(-8.393, 9.685), outside=True),
     "water heater closet": dict(hinge=(-9.588, 7.856), outside=True),
@@ -114,10 +117,10 @@ DOORS = {
     "laundry": dict(hinge=(-6.438, -0.734)),
     "kitchen side": dict(hinge=(9.464, -1.288), outside=True),
     "bathroom 3": dict(hinge=(6.314, -1.339)),
-    "linen closet": dict(hinge=(-6.235, -2.004)),
-    "coat closet": dict(hinge=(2.846, -2.394)),
-    "bathroom 1": dict(hinge=(-6.412, -2.965)),
-    "bedroom 1": dict(hinge=(-5.372, -5.48)),
+    "linen closet": dict(hinge=(-6.235, -2.004), shut=True, rooms=("hall", "linen closet")),
+    "coat closet": dict(hinge=(2.846, -2.394), shut=True, rooms=("hallway", "coat closet")),
+    "bathroom 1": dict(hinge=(-6.412, -2.965), rooms=("hall", "bathroom 1")),
+    "bedroom 1": dict(hinge=(-5.372, -5.48), rooms=("hall", "bedroom 1")),
     "front": dict(hinge=(1.59, -6.076), outside=True),
 }
 # windows the extraction got wrong: (found span, replacement or None)
@@ -253,7 +256,7 @@ def doors(p=None) -> list:
         if math.dist(arc["hinge"], info["hinge"]) > 0.05:
             raise ValueError(f"home_plan.json has no swing at {name}'s hinge {info['hinge']}")
         outside = info.get("outside", False)
-        frac = float(over.get(name, 0.0 if outside else 1.0))
+        frac = float(over.get(name, 0.0 if outside or info.get("shut") else 1.0))
         out.append((name, np.array(arc["hinge"]), np.array(arc["shut"]), np.array(arc["open"]), arc["width"],
                     min(max(frac, 0.0), 1.0), outside))
     return out
@@ -284,9 +287,10 @@ class _G:
     def __init__(self):
         self.g: list[str] = []
         self.dz = 0.0                 # the floor under what's being built (the family room's platform, the rug)
+        self.dx = self.dy = 0.0       # a moved piece of furniture's shift (furniture_pieces, home_furniture)
 
     def _up(self, *pts):
-        return [(x, y, z + self.dz) for x, y, z in pts]
+        return [(x + self.dx, y + self.dy, z + self.dz) for x, y, z in pts]
 
     def _name(self, kind):
         return f'name="{kind}_{len(self.g)}"'
@@ -319,9 +323,9 @@ class _G:
         self.g.append(f'<geom {self._name("prop_home")} type="capsule" {self._attrs(decor, None)} material="{mat}" '
                       f'size="{_f(r)}" fromto="{_f(*a, *b)}"/>')
 
-    def sph(self, c, r, mat, decor=True):
+    def sph(self, c, r, mat, decor=True, kind="prop_home"):
         c = self._up(c)[0]
-        self.g.append(f'<geom {self._name("prop_home")} type="sphere" {self._attrs(decor, None)} material="{mat}" '
+        self.g.append(f'<geom {self._name(kind)} type="sphere" {self._attrs(decor, None)} material="{mat}" '
                       f'size="{_f(r)}" pos="{_f(*c)}"/>')
 
     def table(self, x0, y0, x1, y1, h, mat="hm_wood", leg=0.025, top=0.03):
@@ -447,26 +451,38 @@ def _sliders(G: _G):
                 G.box((s, y0 + dy - 0.02, 0.02), (s + 0.04, y0 + dy + 0.02, HEAD), "hm_trim")
 
 
+def door_slug(name: str) -> str:
+    return name.replace(" ", "_")
+
+
+def leaf_pose(h, e, o, width, frac, outside) -> tuple:
+    """A hinged leaf opened frac (0 shut .. 1 at 90 deg): (centre (x, y, z), yaw, half sizes, knob centres [(x, y, z)
+    x 2]) in the world, standing on the floor under its middle."""
+    us = (e - h) / np.linalg.norm(e - h)
+    uo = (o - h) / np.linalg.norm(o - h)
+    th = frac * math.pi / 2
+    d = math.cos(th) * us + math.sin(th) * uo
+    L = width - 0.01
+    t = 0.045 if outside else 0.035
+    c = h + d * L / 2
+    z0 = floor_z(c)                                       # the den's leaves stand on the family room's floor
+    n = np.array([-d[1], d[0]])
+    knob = h + d * (L - 0.06)
+    knobs = [(*(knob + sgn * n * (t / 2 + 0.03)), z0 + 0.92) for sgn in (1, -1)]
+    return ((c[0], c[1], z0 + 0.012 + (HEAD - 0.022) / 2), math.atan2(d[1], d[0]), (L / 2, t / 2, (HEAD - 0.022) / 2),
+            knobs)
+
+
 def _doors(G: _G, p):
     ds = doors(p)
     shut_ends = [e for _, _, e, _, _, _, _ in ds]
     for name, h, e, o, width, frac, outside in ds:
         us = (e - h) / np.linalg.norm(e - h)
-        uo = (o - h) / np.linalg.norm(o - h)
-        th = frac * math.pi / 2
-        d = math.cos(th) * us + math.sin(th) * uo
-        L = width - 0.01
-        t = 0.045 if outside else 0.035
-        c = h + d * L / 2
-        yaw = math.atan2(d[1], d[0])
-        G.dz = floor_z(c)                                 # the den's leaves stand on the family room's floor
-        G.obox((c[0], c[1], 0.012 + (HEAD - 0.022) / 2), yaw, (L / 2, t / 2, (HEAD - 0.022) / 2),
-               "hm_outer_door" if outside else "hm_door")
-        n = np.array([-d[1], d[0]])
-        knob = h + d * (L - 0.06)
-        for sgn in (1, -1):
-            G.sph((*(knob + sgn * n * (t / 2 + 0.03)), 0.92), 0.03, "hm_steel")
-        G.dz = 0.0
+        c, yaw, half, knobs = leaf_pose(h, e, o, width, frac, outside)
+        # named per door (prop_home_door_<name>_*): the sim swings them while it runs (SimCore.set_door, Nov 28)
+        G.obox(c, yaw, half, "hm_outer_door" if outside else "hm_door", kind=f"prop_home_door_{door_slug(name)}_leaf")
+        for k in knobs:
+            G.sph(k, 0.03, "hm_steel", kind=f"prop_home_door_{door_slug(name)}_knob")
         # the head over the opening, as thick as the wall beside it; the jambs (the frame between the wall's end and
         # the leaf, ~5 cm on the sheet), not where a French pair's leaves meet
         (lo, hi) = _head_box(h, e)
@@ -607,64 +623,181 @@ def _fixtures(G: _G):
 
 
 # est: plausible furniture in plausible places (not on the drawings); the doors' swings and the walkways kept clear
-def _furniture(G: _G):
+def furniture_pieces() -> list:
+    """[(name, floor z, footprint (x0, y0, x1, y1), movable, build(G))]: the est furniture a piece at a time, as drawn.
+    movable: furniture_layout may shift or remove it (Nov 28, the localization study: a house that no longer matches its
+    map); fixed: built-in looking things, beds, the island's stools (pulled out they closed the kitchen's walkway, hm24 /
+    hm27), the den's (off limits)."""
+    F = FAMILY_H
+    out = []
+
+    def add(name, z, box, build, movable=True):
+        out.append((name, z, box, movable, build))
     # family room (on its raised floor): sofa along the east wall facing west, armchair, the TV on the west built-in, a
     # lamp. No coffee table since Nov 25 (removed at Fernando's request: the robot wedged under its 0.42 m top, which
     # neither the lidar nor the D435 sees; it was G.table(-1.0, -0.65, -0.4, 0.45, 0.42))
-    G.dz = FAMILY_H
-    G.sofa(0.0, -1.25, 0.9, 1.05, "e")
-    G.sofa(-2.35, -1.65, -1.55, -0.85, "s", mat="hm_fabric2")
-    G.box((-5.0, -1.5, 0.9), (-4.95, -0.3, 1.6), "hm_screen")
-    G.cyl((-4.85, 1.85, 0.0), (-4.85, 1.85, 0.03), 0.15, "hm_dark")
-    G.cyl((-4.85, 1.85, 0.03), (-4.85, 1.85, 1.5), 0.012, "hm_steel")
-    G.cyl((-4.85, 1.85, 1.5), (-4.85, 1.85, 1.72), 0.16, "hm_lamp", decor=True)
-    G.dz = 0.0
-    # living room: sofa under the window facing the fireplace, two armchairs, a coffee table, a side table, a plant
-    G.sofa(-3.3, -7.55, -0.9, -6.65, "s")
-    G.dz = RUG_T                                                                 # the coffee table on the rug
-    G.table(-2.6, -6.15, -1.6, -5.55, 0.42)
-    G.dz = 0.0
-    G.sofa(-4.85, -6.2, -4.05, -5.4, "w", mat="hm_fabric3")
-    G.sofa(-0.25, -6.6, 0.55, -5.8, "e", mat="hm_fabric3")
-    G.table(-0.75, -7.55, -0.35, -7.15, 0.55)
-    G.cyl((-4.8, -7.3, 0.0), (-4.8, -7.3, 0.35), 0.16, "hm_dark")
-    G.sph((-4.8, -7.3, 0.75), 0.35, "hm_plant")
+    add("family sofa", F, (0.0, -1.25, 0.9, 1.05), lambda G: G.sofa(0.0, -1.25, 0.9, 1.05, "e"))
+    add("family armchair", F, (-2.35, -1.65, -1.55, -0.85),
+        lambda G: G.sofa(-2.35, -1.65, -1.55, -0.85, "s", mat="hm_fabric2"))
+    add("tv", F, (-5.0, -1.5, -4.95, -0.3), lambda G: G.box((-5.0, -1.5, 0.9), (-4.95, -0.3, 1.6), "hm_screen"), False)
+
+    def lamp(G):
+        G.cyl((-4.85, 1.85, 0.0), (-4.85, 1.85, 0.03), 0.15, "hm_dark")
+        G.cyl((-4.85, 1.85, 0.03), (-4.85, 1.85, 1.5), 0.012, "hm_steel")
+        G.cyl((-4.85, 1.85, 1.5), (-4.85, 1.85, 1.72), 0.16, "hm_lamp", decor=True)
+    add("family lamp", F, (-5.0, 1.7, -4.7, 2.0), lamp)
+    # living room: sofa under the window facing the fireplace, two armchairs, a side table, a plant. No coffee table since
+    # Nov 28 (removed under Fernando's Nov 26 rule for est furniture that jams: Fast Explore drove under its 0.42 m top,
+    # which neither the lidar nor the D435 sees, and wedged there in 4 of 8 home runs, ex7 ex11 fx1 fx2, the drive home
+    # failing in fx1 / fx2; it was G.table(-2.6, -6.15, -1.6, -5.55, 0.42) on the rug, G.dz = RUG_T)
+    add("living sofa", 0.0, (-3.3, -7.55, -0.9, -6.65), lambda G: G.sofa(-3.3, -7.55, -0.9, -6.65, "s"))
+    add("living armchair w", 0.0, (-4.85, -6.2, -4.05, -5.4),
+        lambda G: G.sofa(-4.85, -6.2, -4.05, -5.4, "w", mat="hm_fabric3"))
+    add("living armchair e", 0.0, (-0.25, -6.6, 0.55, -5.8),
+        lambda G: G.sofa(-0.25, -6.6, 0.55, -5.8, "e", mat="hm_fabric3"))
+    add("side table", 0.0, (-0.75, -7.55, -0.35, -7.15), lambda G: G.table(-0.75, -7.55, -0.35, -7.15, 0.55))
+
+    def plant(G):
+        G.cyl((-4.8, -7.3, 0.0), (-4.8, -7.3, 0.35), 0.16, "hm_dark")
+        G.sph((-4.8, -7.3, 0.75), 0.35, "hm_plant")
+    add("plant", 0.0, (-4.96, -7.46, -4.64, -7.14), plant)
     # dining room: table and six chairs, a sideboard
-    G.table(3.85, -4.9, 5.55, -3.9, 0.75)
+    add("dining table", 0.0, (3.85, -4.9, 5.55, -3.9), lambda G: G.table(3.85, -4.9, 5.55, -3.9, 0.75))
     for x in (4.2, 4.7, 5.2):
-        G.chair(x, -5.25, 90.0)
-        G.chair(x, -3.55, -90.0)
-    G.box((3.9, -2.95, 0.0), (5.5, -2.52, 0.85), "hm_wood_dark")
+        add(f"chair {x} s", 0.0, (x - 0.21, -5.46, x + 0.21, -5.04), lambda G, x=x: G.chair(x, -5.25, 90.0))
+        add(f"chair {x} n", 0.0, (x - 0.21, -3.76, x + 0.21, -3.34), lambda G, x=x: G.chair(x, -3.55, -90.0))
+    add("sideboard", 0.0, (3.9, -2.95, 5.5, -2.52), lambda G: G.box((3.9, -2.95, 0.0), (5.5, -2.52, 0.85), "hm_wood_dark"))
     # kitchen: three stools tucked in at the island (Nov 26: at y -5.95, pulled 0.3 m out, their legs left 0.55 m to the
     # counter runs' ends on both sides, a walkway the robot passed only before the legs were mapped and then couldn't
     # plan back through, hm24 / hm27; tucked: ~0.65 m)
     for x in (7.6, 7.93, 8.26):
-        G.stool(x, -6.06)
+        add(f"stool {x}", 0.0, (x - 0.17, -6.23, x + 0.17, -5.89), lambda G, x=x: G.stool(x, -6.06), False)
     # entry: a bench by the door
-    G.box((2.4, -5.0, 0.0), (2.85, -4.0, 0.45), "hm_wood")
+    add("bench", 0.0, (2.4, -5.0, 2.85, -4.0), lambda G: G.box((2.4, -5.0, 0.0), (2.85, -4.0, 0.45), "hm_wood"))
     # bedroom 1: queen bed between the west windows, nightstands, a dresser
-    G.bed(-9.4, -8.13, -7.37, -6.61, "w")
-    G.box((-9.4, -8.6, 0.0), (-8.95, -8.16, 0.55), "hm_wood")
-    G.box((-9.4, -6.58, 0.0), (-8.95, -6.14, 0.55), "hm_wood")
-    G.cyl((-9.17, -6.36, 0.55), (-9.17, -6.36, 0.8), 0.09, "hm_lamp", decor=True)
-    G.box((-8.9, -5.22, 0.0), (-7.5, -4.74, 0.8), "hm_wood")
+    add("bed 1", 0.0, (-9.4, -8.13, -7.37, -6.61), lambda G: G.bed(-9.4, -8.13, -7.37, -6.61, "w"), False)
+    add("nightstand 1s", 0.0, (-9.4, -8.6, -8.95, -8.16),
+        lambda G: G.box((-9.4, -8.6, 0.0), (-8.95, -8.16, 0.55), "hm_wood"), False)
+
+    def stand_lamp(G):
+        G.box((-9.4, -6.58, 0.0), (-8.95, -6.14, 0.55), "hm_wood")
+        G.cyl((-9.17, -6.36, 0.55), (-9.17, -6.36, 0.8), 0.09, "hm_lamp", decor=True)
+    add("nightstand 1n", 0.0, (-9.4, -6.58, -8.95, -6.14), stand_lamp, False)
+    add("dresser 1", 0.0, (-8.9, -5.22, -7.5, -4.74), lambda G: G.box((-8.9, -5.22, 0.0), (-7.5, -4.74, 0.8), "hm_wood"))
     # bedroom 2: king bed against the east wall, nightstands, a dresser, an armchair by the window
-    G.bed(-6.02, 3.79, -3.99, 5.72, "e")
-    G.box((-4.44, 3.3, 0.0), (-3.99, 3.75, 0.55), "hm_wood")
-    G.box((-4.44, 5.76, 0.0), (-3.99, 6.21, 0.55), "hm_wood")
-    G.box((-7.9, 2.33, 0.0), (-6.5, 2.8, 0.8), "hm_wood")
-    G.sofa(-9.35, 6.2, -8.55, 7.0, "w", mat="hm_fabric2")
+    add("bed 2", 0.0, (-6.02, 3.79, -3.99, 5.72), lambda G: G.bed(-6.02, 3.79, -3.99, 5.72, "e"), False)
+    add("nightstand 2s", 0.0, (-4.44, 3.3, -3.99, 3.75),
+        lambda G: G.box((-4.44, 3.3, 0.0), (-3.99, 3.75, 0.55), "hm_wood"), False)
+    add("nightstand 2n", 0.0, (-4.44, 5.76, -3.99, 6.21),
+        lambda G: G.box((-4.44, 5.76, 0.0), (-3.99, 6.21, 0.55), "hm_wood"), False)
+    add("dresser 2", 0.0, (-7.9, 2.33, -6.5, 2.8), lambda G: G.box((-7.9, 2.33, 0.0), (-6.5, 2.8, 0.8), "hm_wood"))
+    add("bedroom 2 armchair", 0.0, (-9.35, 6.2, -8.55, 7.0),
+        lambda G: G.sofa(-9.35, 6.2, -8.55, 7.0, "w", mat="hm_fabric2"))
     # bedroom 3: full bed against the west wall, a desk under the window and its chair
-    G.bed(1.12, -0.55, 3.02, 0.82, "w")
-    G.table(3.4, 0.86, 4.6, 1.44, 0.75)
-    G.chair(4.0, 0.5, 90.0)
+    add("bed 3", 0.0, (1.12, -0.55, 3.02, 0.82), lambda G: G.bed(1.12, -0.55, 3.02, 0.82, "w"), False)
+    add("desk", 0.0, (3.4, 0.86, 4.6, 1.44), lambda G: G.table(3.4, 0.86, 4.6, 1.44, 0.75))
+    add("desk chair", 0.0, (3.79, 0.29, 4.21, 0.71), lambda G: G.chair(4.0, 0.5, 90.0))
+
     # den (off limits; seen through its doors): sofa, TV, armchair, on its sunken floor
-    G.dz = DEN_Z
-    G.sofa(-3.75, 4.2, -2.85, 6.4, "w")
-    G.box((0.85, 4.7, 0.0), (0.94, 5.9, 0.5), "hm_wood_dark")
-    G.box((0.9, 4.75, 0.8), (0.93, 5.85, 1.45), "hm_screen")
-    G.sofa(-1.0, 7.3, -0.2, 8.1, "n", mat="hm_fabric3")
-    G.dz = 0.0
+    def den(G):
+        G.sofa(-3.75, 4.2, -2.85, 6.4, "w")
+        G.box((0.85, 4.7, 0.0), (0.94, 5.9, 0.5), "hm_wood_dark")
+        G.box((0.9, 4.75, 0.8), (0.93, 5.85, 1.45), "hm_screen")
+        G.sofa(-1.0, 7.3, -0.2, 8.1, "n", mat="hm_fabric3")
+    add("den", DEN_Z, DEN, den, False)
+    return out
+
+
+def furniture_layout(seed: int = 0) -> tuple:
+    """(pieces [(name, floor z, (dx, dy), build)], added chairs [(x, y, facing deg)]) for SimParams.home_furniture: 0 =
+    as drawn (every map made before Nov 28); N > 0 = a seeded rearrangement, the house no longer matching its map (Nov
+    28, the localization study; est like the furniture itself): each movable piece is left (~35 %), shifted 0.12-0.35 m
+    within its room (~50 %) or taken away (~15 %), and 1-2 chairs are added in the rooms the clutter uses. Nothing ends
+    within 0.55 m of a doorway's middle or on another piece."""
+    pieces = furniture_pieces()
+    if not seed:
+        return [(n, z, (0.0, 0.0), b) for n, z, _, _, b in pieces], []
+    rng = np.random.default_rng(int(seed))
+    doors = door_centres()
+
+    def clear(box, others, door_m=0.55):
+        x0, y0, x1, y1 = box
+        for cx, cy in doors:
+            if math.hypot(max(x0 - cx, 0, cx - x1), max(y0 - cy, 0, cy - y1)) < door_m:
+                return False
+        return all(box[2] + 0.1 <= o[0] or o[2] + 0.1 <= box[0] or box[3] + 0.1 <= o[1] or o[3] + 0.1 <= box[1]
+                   for o in others)
+
+    kept, out = [], []
+    for name, z, box, movable, build in pieces:
+        r = rng.random()
+        if movable and r < 0.15:
+            continue                                         # taken away
+        d = (0.0, 0.0)
+        if movable and r < 0.65:
+            room = ROOMS.get(room_at(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)) or "", None)
+            others = [o for _, _, o, _, _ in pieces if o is not box]
+            for _ in range(20):
+                dx, dy = rng.uniform(-0.35, 0.35, 2)
+                if math.hypot(dx, dy) < 0.12:
+                    continue
+                nb = (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)
+                if room is not None and (nb[0] < min(room[0], box[0]) or nb[1] < min(room[1], box[1]) or
+                                         nb[2] > max(room[2], box[2]) or nb[3] > max(room[3], box[3])):
+                    continue
+                if clear(nb, others):
+                    d, box = (float(dx), float(dy)), nb
+                    break
+        kept.append(box)
+        out.append((name, z, d, build))
+    free = _drawn_free()                                     # the fixtures and counters aren't pieces: the drawn map
+    chairs = []
+    for _ in range(int(rng.integers(1, 3))):
+        for _ in range(50):
+            room = ROOMS[CLUTTER_ROOMS[int(rng.integers(len(CLUTTER_ROOMS)))]]
+            if room == ROOMS["family room"]:
+                continue                                     # its raised floor: the added chairs stand at z 0
+            x, y = rng.uniform(room[0] + 0.45, room[2] - 0.45), rng.uniform(room[1] + 0.45, room[3] - 0.45)
+            box = (x - 0.25, y - 0.25, x + 0.25, y + 0.25)
+            if clear(box, kept, door_m=0.7) and free(x, y, 0.4):
+                kept.append(box)
+                chairs.append((float(x), float(y), float(rng.integers(0, 24)) * 15.0))
+                break
+    return out, chairs
+
+
+def _drawn_free():
+    """free(x, y, r) (world): no wall, fixture or piece within r on ros/maps/home.pgm (the drawn map, as drawn); True
+    everywhere when the map isn't there."""
+    base = HERE.parents[1] / "ros" / "maps"
+    try:
+        from PIL import Image
+        meta = {l.split(":")[0].strip(): l.split(":", 1)[1].strip()
+                for l in (base / "home.yaml").read_text().splitlines() if ":" in l}
+        img = np.array(Image.open(base / meta["image"]))[::-1]           # row 0 at the origin
+        res = float(meta["resolution"])
+        ox, oy = (float(v) for v in meta["origin"].strip("[]").split(",")[:2])
+    except (OSError, KeyError, ValueError, ImportError):
+        return lambda x, y, r: True
+
+    def free(x, y, r):
+        mx, my = x - START[0], y - START[1]                               # the map frame: the robot's START (yaw 0)
+        n = int(math.ceil(r / res))
+        i0, j0 = int((my - oy) / res), int((mx - ox) / res)
+        if i0 - n < 0 or j0 - n < 0 or i0 + n >= img.shape[0] or j0 + n >= img.shape[1]:
+            return False
+        return bool((img[i0 - n:i0 + n + 1, j0 - n:j0 + n + 1] > 250).all())
+    return free
+
+
+def _furniture(G: _G, p=None):
+    pieces, chairs = furniture_layout(int(getattr(p, "home_furniture", 0) or 0))
+    for _, z, (dx, dy), build in pieces:
+        G.dz, G.dx, G.dy = z, dx, dy
+        build(G)
+    G.dz = G.dx = G.dy = 0.0
+    for x, y, facing in chairs:
+        G.chair(x, y, facing)
 
 
 def assets_xml(p=None) -> str:
@@ -683,7 +816,7 @@ def worldbody_xml(p=None) -> str:
     _doors(G, p)
     _floors(G)
     _fixtures(G)
-    _furniture(G)
+    _furniture(G, p)
     return G.body()
 
 
@@ -739,6 +872,22 @@ def occupancy(m, d, res: float = 0.05, z: float | None = None, area: tuple = ARE
                 r = math.sqrt(s[0] ** 2 - (c[2] - z) ** 2)
                 grid |= np.hypot(X - c[0], Y - c[1]) <= r + res / 2
     return grid, x0, y0
+
+
+def map_doors(to_map) -> dict:
+    """The places file's "doors" (Nov 28, the localization study: the robot knows the house's doors): per hinged door,
+    in the map frame, its hinge, the leaf's free end when shut ("shut") and fully open ("open"), its width, whether it is
+    an outside door, and the rooms either side (rooms; None outside or in a room not in ROOMS)."""
+    out = {}
+    for name, info in DOORS.items():
+        arc = min(PLAN["arcs"], key=lambda a: math.dist(a["hinge"], info["hinge"]))
+        h, s, o = (np.asarray(arc[k], float) for k in ("hinge", "shut", "open"))
+        mid, u = (h + s) / 2, (s - h) / np.linalg.norm(s - h)
+        nrm = np.array([-u[1], u[0]])
+        sides = info.get("rooms") or [room_at(tuple(mid + k * 0.35 * nrm)) for k in (1, -1)]   # rooms: told
+        out[name] = dict(hinge=to_map(*h), shut=to_map(*s), open=to_map(*o), width=round(float(arc["width"]), 3),
+                         outside=bool(info.get("outside", False)), rooms=list(sides))
+    return out
 
 
 def write_map(out_dir: Path, name: str = "home", base: str = "drawn", res: float = 0.05):
@@ -801,11 +950,12 @@ def write_map(out_dir: Path, name: str = "home", base: str = "drawn", res: float
     a, b, c_, e = rug_rect()
     edges["living room rug"] = dict(points=[to_map(a, b), to_map(c_, b), to_map(c_, e), to_map(a, e), to_map(a, b)],
                                     height_mm=round(RUG_T * 1000, 1), speed=1.0, kind="rug")
+    doors = {k: v for k, v in map_doors(to_map).items()}
     path = out_dir / f"{name}.places.json"
     old = json.loads(path.read_text()) if path.exists() else {}
     old.setdefault("routes", {})
     old.update(rooms=rooms, places={**places, **old.get("places", {})}, zones={**old.get("zones", {}), **zones},
-               edges={**old.get("edges", {}), **edges})
+               edges={**old.get("edges", {}), **edges}, doors=doors)
     path.write_text(json.dumps(old, indent=1))
     print(f"{name}: {w} x {h} cells at {res} m (lidar plane {z:.3f} m), {inside.sum() * res * res:.0f} m2 free; "
           f"{len(rooms)} rooms, {len(places)} places, {len(edges)} floor edges, no-go: {', '.join(zones)} -> {out_dir}")

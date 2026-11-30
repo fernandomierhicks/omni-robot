@@ -1,0 +1,19 @@
+---
+summary:
+   name: "OmniGrey"
+   author: "Fernando"
+   info: "Grey/blue theme for the omni arm robot"
+colors:
+   PRIMARY1: 0x3A4250
+   PRIMARY2: 0xFFFFFF
+   PRIMARY3: 0xECEFF4
+   SECONDARY1: 0x14171C
+   SECONDARY2: 0x4FA8FF
+   SECONDARY3: 0x0B0D10
+   FOCUS: 0x2E86DE
+   EDIT: 0x1E232B
+   ACTIVE: 0xFF7A1A
+   WARNING: 0xFF4D4D
+   DISABLED: 0x8291A3
+   QM_BG: 0x0F1216
+   QM_FG: 0xFFFFFF

@@ -23,6 +23,10 @@
 // running): it passes everything and says so; scans stopped after it had them (the lidar lost): the translation is
 // capped at guard_no_scan_speed. /drive_guard/state (String JSON, 10 Hz): status (off | bypass | no_lidar |
 // lidar_lost | clear | slowing), the limit and free distance, the scan's age.
+// A turn while translating sweeps the guard's way over the whole stop (a stick held while turning keeps its body-fixed
+// twist). guard_world_fan (live; the console's Fast mode on a full map sets it, Nov 27): twists from guard_world_topic
+// (Nav2's /cmd_vel: its controller resends a world-fixed way every cycle, the body turning under it) sweep it over
+// guard_latency only, so heading_node turning the face at a corner no longer reads as driving into the wall.
 //
 // /catch/cmd (CATCH), /thrower/cmd (THROWER), /pick/cmd_vel (PICK) as before; /wheels/cmd (WHEELS, the console's
 // motor test: McuCommand a, b, c, v_end = each wheel's rad/s; older than wheels_timeout -> DRIVE_IDLE, the MCU ramps
@@ -138,6 +142,12 @@ public:
         live_->bind("pick_timeout", &pick_timeout_);
         live_->bind("wheels_timeout", &wheels_timeout_);
 
+        // the base's top speed (Nov 27, Fernando: the firmware's profile at the physical maximum, the limit set here): every
+        // CMD but the motor test carries it as speed_cap, so the firmware drives no faster whoever asks
+        speed_cap_ = P::number(*this, "speed_cap", 2.0, 0.0, 5.0,
+                               "m/s: the base's top speed asked of the firmware (0 = its profile's, the physical top)");
+        live_->bind("speed_cap", &speed_cap_);
+
         // the RC (protocol 10): its sticks from /mcu/state while the drive switch is on
         rc_priority_ = P::integer(*this, "rc_priority", 200, 0, 1000, "the RC's priority among the twist sources", true);
         rc_timeout_ = P::number(*this, "rc_timeout", 0.2, 0.02, 2.0, "s: the RC's sticks stay fresh this long (/mcu/state at 200 Hz)");
@@ -175,6 +185,12 @@ public:
                                          "m/s: the cap once the scans have stopped coming (the lidar lost)");
         guard_scan_timeout_ = P::number(*this, "guard_scan_timeout", 0.5, 0.1, 5.0, "s: a scan older than this is lost");
         std::string scan_topic = P::text(*this, "guard_scan_topic", "/scan_filtered", "the guard's scan (de-skewed)", true);
+        guard_world_fan_ = P::flag(*this, "guard_world_fan", false,
+                                   "twists from guard_world_topic sweep the turn fan over guard_latency only (a closed-loop "
+                                   "driver resends its world-fixed way); false: over the whole stop, as for a stick");
+        guard_world_topic_ = P::text(*this, "guard_world_topic", "/cmd_vel",
+                                     "the twist source guard_world_fan applies to (Nav2's)", true);
+        live_->bind("guard_world_fan", &guard_world_fan_);
         live_->bind("guard", &guard_on_);
         live_->bind("guard_buffer", &guard_.cfg.buffer);
         live_->bind("guard_decel", &guard_.cfg.decel);
@@ -344,7 +360,8 @@ private:
     }
 
     // the guard on a twist: the cap, or a pass with the reason
-    Twist2 guarded(const Twist2& tw, double t) {
+    Twist2 guarded(const Twist2& tw, double t, bool world = false) {
+        guard_.cfg.fan_time = world && guard_world_fan_ ? guard_.cfg.latency : -1.0;
         GuardResult g;
         g.vx = tw.vx, g.vy = tw.vy, g.wz = tw.wz, g.asked = std::hypot(tw.vx, tw.vy);
         std::string why;
@@ -390,6 +407,7 @@ private:
         for (const Source& src : sources_)
             if (t - src.t < src.timeout && (!best || src.priority > best->priority)) best = &src;
         announce_source(best ? best->topic : "none");
+        teleop_world_ = best && best->topic == guard_world_topic_;
         return best ? &best->twist : nullptr;
     }
 
@@ -495,9 +513,11 @@ private:
         } else {
             const Twist2* src = teleop_twist(t);           // (IDLE: named, but the mux disarms)
             Twist2 tw{};
-            if (src) tw = mux_.mode == "TELEOP" ? guarded(*src, t) : *src;
+            if (src) tw = mux_.mode == "TELEOP" ? guarded(*src, t, teleop_world_) : *src;
             r = mux_.request(src ? &tw : nullptr);
         }
+        if (speed_cap_ > 0.0 && mux_.mode != "WHEELS")      // the software limit under the firmware's physical one
+            r.speed_cap = r.speed_cap > 0.0 ? std::min(r.speed_cap, speed_cap_) : speed_cap_;
         McuCommand m = to_msg(r);
         m.header.stamp = now();
         p_cmd_->publish(m);
@@ -516,6 +536,7 @@ private:
     double catch_timeout_ = 0.3, thrower_timeout_ = 0.3, pick_timeout_ = 0.3, wheels_timeout_ = 0.3;
     // the RC
     int64_t rc_priority_ = 200, rc_bypass_ch_ = 6, joy_bypass_button_ = 2;
+    double speed_cap_ = 2.0;
     double rc_timeout_ = 0.2, rc_max_speed_ = 2.0, rc_max_turn_ = 2.0, rc_deadband_ = 0.04, rc_expo_ = 0.0;
     bool rc_ok_ = false, rc_direct_ = false;
     float rc_[8]{};
@@ -525,6 +546,8 @@ private:
     DriveGuard guard_;
     bool guard_on_ = true, guard_enable_msg_ = true, bypass_msg_ = false, joy_bypass_ = false, have_scan_ = false;
     bool guarded_now_ = false;
+    bool guard_world_fan_ = false, teleop_world_ = false;
+    std::string guard_world_topic_ = "/cmd_vel";
     double guard_max_gap_ = 30.0, guard_no_scan_speed_ = 0.3, guard_scan_timeout_ = 0.5, bypass_timeout_ = 0.3;
     double t_scan_ = -1e9, t_scan_rx_ = -1e9, t_bypass_ = -1e9, t_joy_ = -1e9, tf_age_ = 0.0;
     std::vector<GuardPoint> scan_odom_;

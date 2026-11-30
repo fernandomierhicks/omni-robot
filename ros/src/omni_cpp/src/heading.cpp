@@ -16,7 +16,9 @@ double ramp(double x, double lo, double hi) { return std::min(1.0, std::max(0.0,
 
 }  // namespace
 
-bool heading_mode_ok(const std::string& m) { return m == "agnostic" || m == "forward" || m == "spinning"; }
+bool heading_mode_ok(const std::string& m) {
+    return m == "agnostic" || m == "forward" || m == "axis" || m == "spinning";
+}
 
 void HeadingShaper::on_odom(double t, double x, double y, double yaw, double wz) {
     if (has_xy_) travelled_ += std::hypot(x - x_, y - y_);
@@ -24,16 +26,18 @@ void HeadingShaper::on_odom(double t, double x, double y, double yaw, double wz)
     odom_t_ = t, odom_yaw_ = yaw, odom_wz_ = wz, has_odom_ = true;
 }
 
-void HeadingShaper::on_plan(double t, double length) {
+void HeadingShaper::on_plan(double t, double length, std::optional<double> goal_yaw) {
     plan_t_ = t, plan_len_ = length, plan_travelled_ = travelled_, has_plan_ = true;
+    goal_yaw_ = goal_yaw;
 }
 
 Cmd3 HeadingShaper::on_cmd(double t, double vx, double vy, double wz) {
     if (cfg.mode == "agnostic" || !has_odom_) {
         has_cmd_ = false;
-        return {vx, vy, wz};
+        double k = goal_scale(t, std::hypot(vx, vy));
+        return {vx * k, vy * k, wz};
     }
-    if (!active(t)) w_out_ = wz, t_out = t;    // a new drive: take over from Nav2's rate, then ramp
+    if (!active(t)) w_out_ = wz, t_out = t, axis_q_ = NAN;   // a new drive: take over from Nav2's rate, then ramp
     double yaw = yaw_at(t), c = std::cos(yaw), s = std::sin(yaw);
     vox_ = c * vx - s * vy, voy_ = s * vx + c * vy;
     w_nav_ = wz;
@@ -43,23 +47,100 @@ Cmd3 HeadingShaper::on_cmd(double t, double vx, double vy, double wz) {
 
 double HeadingShaper::yaw_at(double t) const { return odom_yaw_ + odom_wz_ * (t - odom_t_); }
 
+double HeadingShaper::course(double t) const {
+    double c = std::atan2(voy_, vox_);
+    if (cfg.mode != "axis") return c;
+    double yaw = yaw_at(t);
+    if (std::isnan(axis_q_) || std::fabs(wrap(yaw - (c + axis_q_ * kPi / 2.0))) > kPi / 4.0 + cfg.axis_hold)
+        axis_q_ = std::floor(wrap(yaw - c) / (kPi / 2.0) + 0.5);     // the nearest axis
+    return wrap(c + axis_q_ * kPi / 2.0);
+}
+
 std::optional<double> HeadingShaper::goal_distance(double t) const {
     if (!has_plan_ || t - plan_t_ > cfg.plan_stale) return std::nullopt;
     return std::max(0.0, plan_len_ - (travelled_ - plan_travelled_));
+}
+
+double HeadingShaper::goal_scale(double t, double v) const {
+    auto d = goal_distance(t);
+    if (cfg.goal_brake <= 0.0 || !d || v <= 1e-9) return 1.0;
+    double cap = std::max(cfg.goal_v_min, std::sqrt(2.0 * cfg.goal_brake * std::max(0.0, *d - cfg.goal_margin)));
+    return std::min(1.0, cap / v);
 }
 
 bool HeadingShaper::active(double t) const {
     return cfg.mode != "agnostic" && has_cmd_ && t - t_cmd_ <= cfg.stale;
 }
 
+namespace {
+double seg_dist(double px, double py, const Edge& e) {
+    double dx = e.bx - e.ax, dy = e.by - e.ay, l2 = dx * dx + dy * dy;
+    double u = l2 > 1e-12 ? std::min(1.0, std::max(0.0, ((px - e.ax) * dx + (py - e.ay) * dy) / l2)) : 0.0;
+    return std::hypot(px - e.ax - u * dx, py - e.ay - u * dy);
+}
+}  // namespace
+
+std::optional<double> HeadingShaper::crossing_yaw(double t, double ref) const {
+    if (!cfg.cross || edges_.empty() || !has_xy_) return std::nullopt;
+    double v = std::hypot(vox_, voy_);
+    double look = v > 0.05 ? std::max(cfg.cross_min, v * cfg.cross_time) : 0.0;
+    int n = (int)std::ceil(look / 0.05);
+    double best = 1e18;
+    std::optional<double> want;
+    for (const auto& e : edges_) {
+        if (e.height < cfg.cross_height) continue;
+        bool near = seg_dist(x_, y_, e) < cfg.cross_reach;
+        for (int i = 1; !near && i <= n; ++i) {
+            double s = look * i / n;
+            near = seg_dist(x_ + vox_ / v * s, y_ + voy_ / v * s, e) < cfg.cross_reach;
+        }
+        double d = seg_dist(x_, y_, e);
+        if (!near || d >= best) continue;
+        best = d;
+        double n_ang = std::atan2(e.by - e.ay, e.bx - e.ax) + kPi / 2.0;
+        double q = std::floor(wrap(ref - n_ang) / (kPi / 2.0) + 0.5);
+        want = wrap(n_ang + q * kPi / 2.0);
+    }
+    (void)t;
+    return want;
+}
+
+std::optional<double> HeadingShaper::crossing_target(double t) const {
+    if (cfg.mode == "agnostic" || !has_odom_) return std::nullopt;
+    double ref = yaw_at(t);
+    if ((cfg.mode == "forward" || cfg.mode == "axis") && std::hypot(vox_, voy_) > cfg.slow_lo) ref = course(t);
+    return crossing_yaw(t, ref);
+}
+
 double HeadingShaper::target_rate(double t) const {
     auto d = goal_distance(t);
+    if (cfg.mode != "agnostic") {                      // a square crossing comes before every other wish
+        double yaw = yaw_at(t);
+        auto cy = crossing_target(t);
+        if (cy) {
+            double e = wrap(*cy - yaw);
+            double w = std::min({cfg.turn_max, cfg.gain * std::fabs(e), std::sqrt(2.0 * cfg.yaw_accel * std::fabs(e))});
+            return std::copysign(w, e);
+        }
+    }
+    bool fwd = cfg.mode == "forward" || cfg.mode == "axis";
+    if (fwd && d && goal_yaw_) {   // the face onto the goal's heading over the last of the path
+        double kg = 1.0 - ramp(*d, cfg.settle_lo, cfg.settle_hi);
+        double kv = ramp(std::hypot(vox_, voy_), cfg.slow_lo, cfg.slow_hi);
+        if (kv <= 0.0 && kg <= 0.0) return w_nav_;
+        double yaw = yaw_at(t);
+        double e_goal = wrap(*goal_yaw_ - yaw);
+        double e = kv > 0.0 ? wrap(course(t) - yaw) : e_goal;
+        e = wrap(e + kg * wrap(e_goal - e));
+        double w = std::min({cfg.turn_max, cfg.gain * std::fabs(e), std::sqrt(2.0 * cfg.yaw_accel * std::fabs(e))});
+        return w_nav_ + std::max(kv, kg) * (std::copysign(w, e) - w_nav_);
+    }
     double k = d ? ramp(*d, cfg.handback_lo, cfg.handback_hi) : 0.0;
     double mine;
-    if (cfg.mode == "forward") {
+    if (fwd) {
         k *= ramp(std::hypot(vox_, voy_), cfg.slow_lo, cfg.slow_hi);
         if (k <= 0.0) return w_nav_;
-        double e = wrap(std::atan2(voy_, vox_) - yaw_at(t));
+        double e = wrap(course(t) - yaw_at(t));
         // proportional, and never faster than it can stop at the heading with yaw_accel
         double w = std::min({cfg.turn_max, cfg.gain * std::fabs(e), std::sqrt(2.0 * cfg.yaw_accel * std::fabs(e))});
         mine = std::copysign(w, e);
@@ -76,7 +157,8 @@ std::optional<Cmd3> HeadingShaper::step(double t) {
     w_out_ += std::min(a, std::max(-a, w_t - w_out_));
     t_out = t;
     double yaw = yaw_at(t) + w_out_ * (cfg.lead + 0.5 * cfg.period), c = std::cos(yaw), s = std::sin(yaw);
-    return Cmd3{c * vox_ + s * voy_, -s * vox_ + c * voy_, w_out_};
+    double k = goal_scale(t, std::hypot(vox_, voy_));
+    return Cmd3{k * (c * vox_ + s * voy_), k * (-s * vox_ + c * voy_), w_out_};
 }
 
 }  // namespace omni

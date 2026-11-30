@@ -9,18 +9,20 @@ CubeMars settings: read the motor's servo-mode acceleration and ERPM limit in th
 Bom, DC-DC, presents christmas. 
 
 
+GET it DRIVING:
+-bind TX
+-Power motors
+-Install fins to put electronics on top. 
+
 
 
 
 RGBD light without killing control loop. 
 
-Door opening on the ROS stack (arm_brain `door` verb, cabinet in the ROS sim, console + omni_mcp): handoff in simulation/v11 sil/studies/results/door_open_ros_handoff_2026-11-21.md
 
 CAD:
 Arm pan datum block (proposal, Nov 20): findings and the CAD plan in simulation/v11 sil/studies/results/arm_datums_2026-11-20.md
 
-
 v15 cad "8. Bumper: five strategies are compared in the README. I recommend a light-gray TPU skirt clamped in a PLA ring, laid out so switches can be added later. Not drawn."
-
 
 "9. Service stand: four Ø24 pads with Ø8.4 holes through the deck, placed where nothing hangs or drops. A stand holds them 185 mm over the bench, so a pod or the battery lowered onto the bench slides out under the bumper.

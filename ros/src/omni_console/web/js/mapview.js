@@ -295,6 +295,23 @@ function draw(cv, v, p) {
     for (let k = 0; k < scan.xy.length; k += 2) { const [sx, sy] = S(scan.xy[k], scan.xy[k + 1]); ctx.fillRect(sx - r / 2, sy - r / 2, r, r); }
   }
 
+  // the house's doors (status.doors, Nov 28): the doorway's line, by what the lidar last saw: shut (red, a no-go strip
+  // for Nav2), ajar (orange), open (green, dashed), not yet seen (grey, dashed)
+  if (frame === "map" && st?.doors) {
+    ctx.font = "10px Segoe UI, system-ui, sans-serif";
+    for (const [name, d] of Object.entries(st.doors)) {
+      const col = { shut: c["red"], ajar: c["orange"], open: c["green"] }[d.state] || c["dim"];
+      const [ax, ay] = S(d.hinge[0], d.hinge[1]);
+      const [bx, by] = S(d.shut[0], d.shut[1]);
+      ctx.strokeStyle = col; ctx.lineWidth = d.state === "shut" ? 4 : 2;
+      ctx.setLineDash(d.state === "shut" || d.state === "ajar" ? [] : [4, 4]);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+      if (d.state !== "unknown" && v.scale > 25) {
+        ctx.fillStyle = col;
+        ctx.fillText(`${name}: ${d.state}`, (ax + bx) / 2 + 4, (ay + by) / 2 - 4);
+      }
+    }
+  }
   // the Map edit tab's no-go zones (red) and floor edges (orange: a slow band either side)
   if (frame === "map") {
     ctx.font = "11px Segoe UI, system-ui, sans-serif";

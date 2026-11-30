@@ -39,7 +39,9 @@ timing (ideal | real) and sync_gpio (none | hte | irq), house steps with the fir
 drifts and its CAN replies arrive as on the real bus; the robot computer stamps the firmware's 1 Hz SYNC_OUT on a modelled
 GPIO and mcu_link maps the MCU's clock from those pulses (/mcu/clock says how well). tags (false; house steps):
 AprilTags on the walls, the camera's detections simulated by the bridge, omni_slam's tag_slam alongside slam_toolbox
-(/tag_slam/*, /localization/health: the console slows with it). arm step: objects (toys | clutter | colours: the AI's
+(/tag_slam/*, /localization/health: the console slows with it). loc_monitor (true; robot / arm steps with Nav2, Nov 28):
+omni_slam's loc_monitor: /localization/health from the scan against the saved map (no tags), /doors/state, global
+relocalization when lost (/initialpose); off with tags (tag_slam owns the health then); false reproduces earlier runs. arm step: objects (toys | clutter | colours: the AI's
 find scene, ai_robot_architecture.md 5.2), n_objects (6),
 servo_port (5763: the arm's servo bus on localhost TCP), arm_model (simple, every earlier result | detailed: the
 detailed arm under emulated STS3215s, design.md 4.5, its truth drawn from seed; the arm load calibration's sim), arm_camera
@@ -58,7 +60,8 @@ world (house; house steps, Nov 24): house (the v7 house above) | home (the real 
 simulation/v11 sil/home.py: walls, doors, windows, fixtures, furniture; the den off limits, a no-go zone on maps/home);
 map then defaults to home (maps/home.yaml: the drawings' own map, for localizer:=amcl; slam_toolbox's localization needs
 a session mapped and saved as home). doors (home): its doors opened 0..1 over the defaults (inner open, outer shut),
-e.g. doors:="front=1,bedroom 1=0". terrain needs world house; props doesn't apply to the home (always furnished).
+e.g. doors:="front=1,bedroom 1=0". furniture (home, Nov 28): 0 its est furniture as drawn | N a seeded
+rearrangement (home.furniture_layout), a house that no longer matches its map. terrain needs world house; props doesn't apply to the home (always furnished).
 course (Nov 26): simulation/v11 sil/course.py, a compact made-up course that stresses Nav2 and Explore (a 16 m hall,
 dead ends, a spiral, loops, a 24 in door, the home's ramp doorway); map then defaults to course.
 The arm robot's arm: omni_cpp's arm_driver (the servo bus, joint states and TF at 50 Hz) beside omni_arm's arm_brain
@@ -165,6 +168,9 @@ def describe(kind: str) -> LaunchDescription:
             DeclareLaunchArgument("timing", default_value="ideal"),
             DeclareLaunchArgument("sync_gpio", default_value="none"),
             DeclareLaunchArgument("tags", default_value="false"),
+            # Nov 28: omni_slam's loc_monitor (robot / arm steps with Nav2): the scan against the saved map as the
+            # localization's health, the doors' states, relocalization when lost; false reproduces earlier runs
+            DeclareLaunchArgument("loc_monitor", default_value="true"),
             DeclareLaunchArgument("objects", default_value="toys"),
             DeclareLaunchArgument("n_objects", default_value="6"),
             DeclareLaunchArgument("servo_port", default_value="5763"),
@@ -182,6 +188,8 @@ def describe(kind: str) -> LaunchDescription:
             DeclareLaunchArgument("depth_layer", default_value="height"),
             # the sim's D435 depth errors (simulation/v11 sil/depth_noise.py): realistic (since Nov 5) | ideal (Nov 4's)
             DeclareLaunchArgument("d435_noise", default_value="realistic"),
+            # the sim's D435 depth frames a second (the real camera streams 15-30; the sim renders 5 to save its CPU)
+            DeclareLaunchArgument("d435_hz", default_value="5.0"),
             # design.md 4.12 (proposal): none | imx662, the forward camera on the nose, and the people node with it
             DeclareLaunchArgument("front_cam", default_value="none"),
             DeclareLaunchArgument("robot", default_value="v7" if kind in ("tour", "auto_map", "goals") else "drawn"),
@@ -196,6 +204,9 @@ def describe(kind: str) -> LaunchDescription:
             # Nov 24: house | home (the real house, simulation/v11 sil/home.py); the home's doors, "name=0..1,..."
             DeclareLaunchArgument("world", default_value="house"),
             DeclareLaunchArgument("doors", default_value=""),
+            # Nov 28 (localization study): the home's est furniture, 0 as drawn | N a seeded rearrangement
+            # (home.furniture_layout: pieces shifted or taken away, chairs added)
+            DeclareLaunchArgument("furniture", default_value="0"),
             DeclareLaunchArgument("lidar_mask", default_value="true"),
             # the sim's lidar (design.md 2, 4.6): a2m8 (the robot's since Nov 16) | a2m12 (earlier runs); the A2M8's
             # mode (stability, its default | boost | express | standard) and stamps (clock: omni_cpp rplidar_node's, the
@@ -361,14 +372,15 @@ def build(ctx, kind: str):
     a = {k: ctx.launch_configurations[k] for k in ("map", "seed", "rviz", "foxglove", "joy", "viewer", "fast", "flatness",
                                                    "console", "rtf", "out", "slam_range", "floor_filter", "deskew", "firmware",
                                                    "dist", "floor", "returns", "tosses", "kid", "mcu_port", "web",
-                                                   "person", "pass_game", "timing", "sync_gpio", "tags", "objects",
+                                                   "person", "pass_game", "timing", "sync_gpio", "tags", "loc_monitor", "objects",
                                                    "n_objects", "servo_port", "arm_camera", "arm_model", "robot", "catch", "lidar_mask", "clutter",
                                                    "thrower", "speed", "heading", "spin_rate", "route", "terrain", "props",
                                                    "nav_profile", "catch_sleep", "compose",
                                                    "localizer", "side", "mcu_host", "mcu_bind", "clock", "clock_period", "ghost",
                                                    "face", "ekf_hz", "arm_hz", "nav", "depth_layer", "d435_noise", "front_cam",
                                                    "lidar", "lidar_mode", "lidar_stamp", "lidar_bins", "lidar_hz", "scan_refine",
-                                                   "scan_latency", "world", "doors")}
+                                                   "scan_latency", "world", "doors", "d435_hz",
+                                                   "furniture")}
     on = lambda k: a[k].lower() in ("1", "true", "yes")          # noqa: E731
     if a["world"] not in ("house", "home", "course"):
         raise RuntimeError(f"world: house, home or course, not {a['world']!r}")
@@ -403,7 +415,7 @@ def build(ctx, kind: str):
     front = arm and a["front_cam"] == "imx662"
     arm_kw = dict(payload="arm", objects=a["objects"], n_objects=int(a["n_objects"]),
                   servo_port=int(a["servo_port"]), arm_camera=a["arm_camera"], arm_model=a["arm_model"],
-                  front_cam=a["front_cam"] if arm else "none") if arm else {}
+                  front_cam=a["front_cam"] if arm else "none", d435_hz=float(a["d435_hz"])) if arm else {}
     acts.append(Node(package=SIM, executable="bridge", name="mujoco_bridge", output="screen",
                      additional_env={"MUJOCO_GL": "egl"} if arm else None,       # the arm's cameras render in WSL
                      parameters=[{"mode": "tour" if tour else "cmd_vel", "seed": int(a["seed"]),
@@ -424,7 +436,7 @@ def build(ctx, kind: str):
                                   "catch": on("catch") and fw and not arm, "catch_dist": float(a["dist"]),
                                   "catch_returns": on("returns"), "live_world": robot, "clutter": a["clutter"],
                                   "thrower": on("thrower"), "terrain": on("terrain"), "props": on("props"),
-                                  "world": a["world"], "doors": a["doors"],
+                                  "world": a["world"], "doors": a["doors"], "furniture": int(a["furniture"]),
                                   # OMNI_CONTROL_PORT: a second stack beside Fernando's (AGENTS.md), as rosbridge's
                                   "control_port": int(os.environ.get("OMNI_CONTROL_PORT", 9873)) if robot else 0,
                                   "d435_noise": a["d435_noise"],
@@ -581,6 +593,11 @@ def build(ctx, kind: str):
                          parameters=[robot_params(), {"map": a["map"], "odom_topic": "/odometry/filtered" if ekf else "/odom",
                                       "lidar": slam_running, "publish_map_odom": not slam_running, **tag_cam,
                                       **sim_t}]))
+    if robot and nav_on and on("loc_monitor") and not on("tags"):
+        # Nov 28: the robot checks its pose against the saved map (/localization/health; tag_slam publishes it when
+        # tags run), tracks the house's doors (/doors/state) and relocalizes when lost (/initialpose)
+        acts.append(Node(package="omni_slam", executable="loc_monitor", name="loc_monitor", output="screen",
+                         parameters=[robot_params(), {"scan_topic": scan, **sim_t}]))
     if on("rviz"):
         acts.append(Node(package="rviz2", executable="rviz2", name="rviz2", output="log",
                          arguments=["-d", cfg("omni.rviz")], parameters=[sim_t]))

@@ -1,0 +1,41 @@
+{
+  "_comment": [
+    "Manifest for tools/make_sounds.py. Every file lands in",
+    "sdcard/SOUNDS/en/OMNI/ as 32 kHz 16-bit mono PCM (what OMNIHUD plays),",
+    "plus a 6-char flat copy in sdcard/SOUNDS/en/ for EdgeTX Special Functions,",
+    "whose track picker only reaches the top of the language folder.",
+    "Edit the words freely, then re-run make_sounds.py --force."
+  ],
+
+  "speech": {
+    "driveon":  "drive on",
+    "driveoff": "drive off",
+    "guardoff": "guard off",
+    "guardon":  "guard on",
+    "stsafe":   "robot safe",
+    "stauto":   "robot active",
+    "stman":    "direct drive, no guard",
+    "stestop":  "emergency stop",
+    "stfault":  "fault stop",
+    "batlow":   "robot battery 25 percent",
+    "batcrit":  "robot battery critical, park now"
+  },
+
+  "flat": {
+    "_comment": [
+      "omn-prefixed so nothing collides with stock EdgeTX sounds, the Air75's",
+      "a75 pack or the wheeled-leg robot's wlr pack on the same card."
+    ],
+    "omndon": "driveon",
+    "omndof": "driveoff",
+    "omngof": "guardoff",
+    "omngon": "guardon",
+    "omnsaf": "stsafe",
+    "omnact": "stauto",
+    "omndir": "stman",
+    "omnest": "stestop",
+    "omnflt": "stfault",
+    "omnb25": "batlow",
+    "omnb10": "batcrit"
+  }
+}

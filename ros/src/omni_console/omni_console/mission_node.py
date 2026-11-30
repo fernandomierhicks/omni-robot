@@ -72,7 +72,7 @@ from action_msgs.srv import CancelGoal
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist
 from nav2_msgs.action import NavigateToPose
 from nav2_msgs.msg import CostmapFilterInfo
-from nav2_msgs.srv import ManageLifecycleNodes
+from nav2_msgs.srv import ClearEntireCostmap, ManageLifecycleNodes
 from lifecycle_msgs.srv import GetState, ChangeState
 from lifecycle_msgs.msg import State, Transition
 from nav_msgs.msg import OccupancyGrid, Path as PathMsg
@@ -163,11 +163,11 @@ class LoadMeter:
 
 
 def load_map_extras(path) -> dict:
-    """<map>.places.json: {"places", "routes", "zones", "edges", "rooms"}; phase 1 wrote the places alone."""
+    """<map>.places.json: {"places", "routes", "zones", "edges", "rooms", "doors"}; phase 1 wrote the places alone."""
     d = load_json(path)
-    if not any(k in d for k in ("places", "routes", "zones", "edges", "rooms")):
+    if not any(k in d for k in ("places", "routes", "zones", "edges", "rooms", "doors")):
         d = dict(places=d)
-    return {k: d.get(k) or {} for k in ("places", "routes", "zones", "edges", "rooms")}
+    return {k: d.get(k) or {} for k in ("places", "routes", "zones", "edges", "rooms", "doors")}
 
 
 class Feed(Node):
@@ -412,6 +412,7 @@ class MissionNode(Node):
                             throws=ThrowLog(state_dir / "throws.jsonl"), health=Health(load_json(self.health_path)),
                             ai_tasks=load_json(self.ai_path), bringup=load_json(self.bringup_path).get("results"))
         self.core.caps["sim"] = self.log_source == "sim"
+        self.core.grid_source = self.saved_grid       # the doors check on the saved map (Nov 28)
         self.fw_expected = None                       # dict(expected, protocol_host): publish_version, for preflight
         self.ai_cleanup = self.core.ai_cleanup()      # what the interrupted tasks left moving: stopped in check_caps
         for t in self.core.ai_book.tasks.values():
@@ -481,6 +482,10 @@ class MissionNode(Node):
         self.create_subscription(String, "/goalie/ball", self.on_ball, 5)
         # Nav2's costmap filters (nav2.yaml): the Map edit tab's no-go zones and floor edges
         self.p_keep_mask = self.create_publisher(OccupancyGrid, "/keepout_filter_mask", MAP_QOS)
+        # the map's floor edges (steps, ramps' lips, rugs; the Map edit tab) for heading_node's square crossings
+        self.p_edges = self.create_publisher(String, "/terrain/edges", LATCHED)
+        # Nav2's controller for the next goals (bt_navigator's ControllerSelector reads it latched)
+        self.p_controller = self.create_publisher(String, "/controller_selector", LATCHED)
         self.p_speed_mask = self.create_publisher(OccupancyGrid, "/speed_filter_mask", MAP_QOS)
         self.p_keep_info = self.create_publisher(CostmapFilterInfo, "/keepout_filter_info", MAP_QOS)
         self.p_speed_info = self.create_publisher(CostmapFilterInfo, "/speed_filter_info", MAP_QOS)
@@ -490,6 +495,7 @@ class MissionNode(Node):
         self.create_subscription(String, "/mcu/link", self.on_link, 5)
         self.create_subscription(String, "/drive_guard/state", self.on_guard, 5)
         self.create_subscription(String, "/localization/health", self.on_loc_health, 5)     # omni_slam, 2 Hz
+        self.create_subscription(String, "/doors/state", self.on_doors, 2)                  # omni_slam, 1 Hz
         self.create_subscription(String, "/robot_mode", self.on_robot_mode, LATCHED)
         self.create_subscription(CatchStatus, "/catch/status", lm.wrap("catch", self.on_catch), 10)
         self.create_subscription(String, "/catch/perception", self.on_perception, 5)
@@ -516,8 +522,13 @@ class MissionNode(Node):
         self.c_nav_active = self.create_client(Trigger, "/lifecycle_manager_navigation/is_active")
         self.c_nav_cancel = self.create_client(CancelGoal, "/navigate_to_pose/_action/cancel_goal")
         self.c_nav_manage = self.create_client(ManageLifecycleNodes, "/lifecycle_manager_navigation/manage_nodes")
+        # Nav2's costmaps cleared (Explore's tree has no recoveries, so nothing else ever clears a stale mark)
+        self.c_clear = [self.create_client(ClearEntireCostmap, f"/{c}/clear_entirely_{c}")
+                        for c in ("global_costmap", "local_costmap")]
         self.params = {n: AsyncParameterClient(self, n) for n in ("velocity_smoother", "heading_node",
-                                                                    "catch_behavior", "slam_toolbox")}
+                                                                    "catch_behavior", "slam_toolbox", "height_map",
+                                                                    "controller_server", "mode_manager",
+                                                                    "collision_monitor")}
         from slam_toolbox.srv import SerializePoseGraph
         self.SerializePoseGraph = SerializePoseGraph
         self.c_serialize = self.create_client(SerializePoseGraph, "/slam_toolbox/serialize_map")
@@ -586,6 +597,9 @@ class MissionNode(Node):
             info_pub.publish(fi)
         self.mask_geom = (i.width, i.height, i.resolution, i.origin.position.x, i.origin.position.y)
         self.core.zones_changed = False
+        self.p_edges.publish(String(data=json.dumps(dict(frame=g.header.frame_id or "map", edges=[
+            dict(name=k, points=e.get("points", []), height=float(e.get("height_mm", 0.0)) / 1000.0, kind=e.get("kind", ""))
+            for k, e in (self.core.edges or {}).items()]))))
 
     def _start_resumed(self, map_name, t_give_up):
         """Localization at boot: where a restarted console's robot is (slam.resume_pose: the last record and the
@@ -664,6 +678,21 @@ class MissionNode(Node):
         except (ValueError, AttributeError):
             pass
 
+    def on_doors(self, m: String):
+        try:
+            self.core.on_doors(json.loads(m.data), time.monotonic())
+        except (ValueError, AttributeError):
+            pass
+
+    def saved_grid(self):
+        """The current /map as an explore.Grid, made once per map message (the core's doors check)."""
+        m = self.grid_msg
+        if m is None:
+            return None
+        if getattr(self, "_sg_msg", None) is not m:
+            self._sg_msg, self._sg = m, Grid.from_msg(m)
+        return self._sg
+
     def on_affect(self, m: String):
         """omni_face's feeling: the pace its mood allows its own driving (emotion.nav), for the core."""
         try:
@@ -729,6 +758,23 @@ class MissionNode(Node):
 
     def on_floor_grid(self, m: OccupancyGrid):
         self.floor_grid_msg = m                      # used at the next /map (Explore's fresh-map wait keys on it)
+        # the creep's floor check (Console._floor_ahead): the camera's obstacles that aren't the lidar map's walls
+        # (the camera sees every wall's foot; the drive guard stops for walls)
+        try:
+            f = Grid.from_msg(m)
+            data = (f.data >= 100)
+            g = self.grid_msg
+            if g is not None and (g.info.width, g.info.height) == (m.info.width, m.info.height) and \
+                    abs(g.info.resolution - m.info.resolution) < 1e-6:
+                walls = np.asarray(g.data, np.int8).reshape(g.info.height, g.info.width) >= 65
+                grown = walls.copy()
+                for di in (-2, -1, 0, 1, 2):
+                    for dj in (-2, -1, 0, 1, 2):
+                        grown |= np.roll(np.roll(walls, di, 0), dj, 1)
+                data &= ~grown
+            self.core.floor_grid = Grid(np.where(data, 100, 0).astype(np.int8), f.res, f.ox, f.oy)
+        except (ValueError, AttributeError) as e:
+            self.get_logger().warn(f"/floor_obstacles/grid: {e}", throttle_duration_sec=30.0)
 
     def on_map(self, m: OccupancyGrid):
         self.grid_msg, self.grid = m, None
@@ -908,11 +954,15 @@ class MissionNode(Node):
                 self.set_params("velocity_smoother", [
                     Parameter("max_velocity", Parameter.Type.DOUBLE_ARRAY, [v, v, w]),
                     Parameter("min_velocity", Parameter.Type.DOUBLE_ARRAY, [-v, -v, -w])])
+                # the holonomic follower plans its racing line for this speed (the smoother would clip each axis)
+                self.set_params("controller_server", [Parameter("FastFollow.v_max", value=float(v))])
                 self.set_params("heading_node", [Parameter("heading", value=facing),
                                                  Parameter("spin_rate", value=float(spin)),
                                                  Parameter("turn_max", value=float(w))])
             elif kind == "param":
                 self.set_params(fx[1], [Parameter(fx[2], value=fx[3])])
+            elif kind == "controller":
+                self.p_controller.publish(String(data=fx[1]))
             elif kind == "slam_start":
                 if self.slam is not None:
                     self.slam.start(fx[1], fx[2], fx[3], self.on_slam_started)
@@ -922,6 +972,10 @@ class MissionNode(Node):
                 self.publish_initial_pose(*fx[1:])
             elif kind == "masks":
                 self.publish_masks()
+            elif kind == "clear_costmaps":
+                for cli in self.c_clear:
+                    if cli.service_is_ready():
+                        cli.call_async(ClearEntireCostmap.Request())
             elif kind == "arm":
                 self.p_arm.publish(String(data=json.dumps(fx[1])))
             elif kind == "face_clip":                   # the Call page's push-to-talk (the supervisor saved it)
@@ -995,13 +1049,20 @@ class MissionNode(Node):
     def set_params(self, node: str, params):
         cli = self.params[node]
         if not cli.services_are_ready():
+            if node == "height_map":                    # no depth camera layer (depth_layer:=raw / off): nothing to set
+                return
             if node != "catch_behavior" or self.core.caps["catch"]:
                 self.emit("warn", f"{node} isn't running: setting not applied there")
             return
         cli.set_parameters(params)
 
-    def send_goal(self, x: float, y: float, yaw: float, seq: int):
+    def send_goal(self, x: float, y: float, yaw: float, seq: int, bt: str = ""):
         g = NavigateToPose.Goal()
+        if bt:                                          # a behavior tree of its own (Explore: no recoveries)
+            if not os.path.isabs(bt):
+                from ament_index_python.packages import get_package_share_directory
+                bt = os.path.join(get_package_share_directory("nav2_bt_navigator"), "behavior_trees", bt)
+            g.behavior_tree = bt
         g.pose = PoseStamped()
         g.pose.header.frame_id = "map"              # stamp 0: Nav2 takes the latest transform
         g.pose.pose.position.x, g.pose.pose.position.y = x, y

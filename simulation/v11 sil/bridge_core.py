@@ -113,6 +113,7 @@ class CoreConfig:
     # spiral, loops, a 24 in door, the home's ramp doorway)
     world: str = "house"
     home_doors: tuple = ()
+    home_furniture: int = 0            # home: 0 = as drawn, N = a seeded rearrangement (home.furniture_layout, Nov 28)
     # Nov 26: MuJoCo's air (SimParams.air_density / air_viscosity): drag on every body, which the implicitfast
     # integrator differentiates each step: 3.8x the step's cost (491 vs 129 us, the arm robot). Only a flying ball
     # needs it. "auto" = on for the catch payload, off for the arm robot (its Goalie shots then fly without drag);
@@ -183,7 +184,8 @@ def arm_kw(c: CoreConfig) -> dict:
 
 
 MODEL_FIELDS = ("base", "assist", "wheel_model", "seed", "person", "payload", "objects", "n_objects", "live_world",
-                "terrain", "arm_camera", "props", "front_cam", "arm_model", "world", "home_doors", "air")
+                "terrain", "arm_camera", "props", "front_cam", "arm_model", "world", "home_doors", "air",
+                "home_furniture")
 
 
 def model_params(c: CoreConfig):
@@ -205,10 +207,12 @@ def model_params(c: CoreConfig):
     if c.live_world:
         import sim_world
         kw["floor_objects"] = sim_world.parked_objects(c)
+        kw["people"] = sim_world.PEOPLE_MAX              # the people walking round (sim_people), parked until asked
     if c.props:
         kw["props"] = True
     if c.world == "home":
         kw["home_doors"] = tuple(tuple(x) for x in c.home_doors)
+        kw["home_furniture"] = int(c.home_furniture)
     p = house.house_params(base, assist=c.assist, wheel_model=c.wheel_model, course=c.terrain, world=c.world, **kw)
     if c.payload == "arm":
         from robot_export import study_from_env      # OMNI_SIM_STUDY (the Nov 1 motor study); unset: p as is
@@ -464,6 +468,44 @@ class SimCore:
     def world_from_odom(self):
         """The odom frame's pose in the world (x, y, yaw)."""
         return self.pose0.copy()
+
+    def set_door(self, name: str, frac: float) -> str:
+        """home: swing door `name` (home.DOORS) to frac (0 shut .. 1 open) while the sim runs (Nov 28, the localization
+        study: a door shut or opened behind the robot's back). Its leaf and knobs move; the lidar, the cameras and the
+        physics see it at once."""
+        import home
+        import mujoco
+        m = self.m
+        info = next((x for x in home.doors(self.drv.p) if x[0] == name), None)
+        if info is None:
+            raise ValueError(f"no door {name!r} (doors: {', '.join(home.DOORS)})")
+        _, h, e, o, width, _, outside = info
+        frac = min(max(float(frac), 0.0), 1.0)
+        c, yaw, _, knobs = home.leaf_pose(h, e, o, width, frac, outside)
+        pre = f"prop_home_door_{home.door_slug(name)}_"
+        leaf = [g for g in range(m.ngeom) if (m.geom(g).name or "").startswith(pre + "leaf_")]
+        kn = [g for g in range(m.ngeom) if (m.geom(g).name or "").startswith(pre + "knob_")]
+        for g in leaf:
+            m.geom_pos[g] = c
+            m.geom_quat[g] = (math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2))
+        for g, k in zip(kn, knobs):
+            m.geom_pos[g] = k
+        mujoco.mj_forward(m, self.d)
+        return f"door {name} at {frac:.2f}"
+
+    def kidnap(self, x: float, y: float, yaw_deg: float) -> str:
+        """The robot picked up and set down at rest at (x, y, yaw deg) in the world (Nov 28, the localization study: a
+        kidnap, a bad start). Nothing on the robot is told: the firmware's odometry runs on from where it was; the IMU
+        turns with the body, as a real one carried round would."""
+        import floor
+        import mujoco
+        drv, d = self.drv, self.d
+        yaw = math.radians(yaw_deg)
+        z = 0.004 + floor.height_at(drv.p, (x, y))
+        d.qpos[drv.base_adr:drv.base_adr + 7] = [x, y, z, math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]
+        d.qvel[drv.base_dof:drv.base_dof + 6] = 0.0
+        mujoco.mj_forward(self.m, d)
+        return f"robot moved to ({x:.2f}, {y:.2f}, {yaw_deg:.0f} deg) (world)"
 
 
 class Walker:

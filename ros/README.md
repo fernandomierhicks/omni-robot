@@ -43,7 +43,8 @@ ros/
 │   ├── omni_calib/        ← the calibration workflow's solvers and checks (README.md: the procedure)  → robot
 │   ├── omni_params/       ← described ROS 2 parameters for the Python nodes (omni_cpp/params.hpp's twin)  → robot
 │   ├── omni_slam/         ← tag_slam (AprilTag landmarks in a factor graph next to slam_toolbox, the
-│   │                        localization health), tag_detector                                          → robot
+│   │                        localization health), tag_detector; loc_monitor (Nov 28: health from the scan
+│   │                        against the saved map, relocalization, the doors' states)                    → robot
 │   ├── omni_face/         ← the face on the 5 in display and the voice: face_node + display.py (a window
 │   │                        with sound on Windows in the sim: tools/face_view.py)                       → robot
 │   ├── omni_catch/        ← catch_perception, catch_behavior, mode_manager + their ROS-free cores      → robot
@@ -206,6 +207,7 @@ Arguments are `name:=value` after the step:
 | `arm_hz` | arm step: omni_cpp's `arm_driver` rate (servo bus, joint states, TF; default 50 Hz) beside omni_arm's `arm_brain` (planning and the tidy). The Python `arm_node` and the `arm_impl`, `glue` and `catch_impl` switches were deleted Nov 7: every robot node runs its C++ version |
 | `nav_profile` | `lean`: Nav2 and slam_toolbox set for a smaller computer (design.md 4.9); `pi`: a Pi 4 robot computer at 0.6 m/s, slam_toolbox corrected less often, the EKF at 30 Hz, arm_node at 20 Hz, the collision monitor without its odom shift (design.md 4.10); the default when a Raspberry Pi runs the robot's nodes (`full` elsewhere) |
 | `localizer` | localization, navigation, tour, goals: `slam` (default): slam_toolbox's localization on `maps/<map>.posegraph`; `amcl`: Nav2's AMCL (omni motion model, `config/amcl.yaml`) on `maps/<map>.yaml` via map_server. In the robot and arm steps `amcl` replaces the console's slam_toolbox (no Explore or map switching); it localized worse than slam_toolbox in the house (design.md 4.10) |
+| `loc_monitor` | `true` (default; robot / arm steps with Nav2, Nov 28): omni_slam's loc_monitor: `/localization/health` from the scan against the saved map (no tags), global relocalization when LOST (`/initialpose`), `/doors/state` from the lidar (the map's places file's `doors`); the console pauses a Go To / Patrol while lost and makes shut doors no-go. Off when `tags` runs; `false` reproduces earlier runs |
 | `catch_sleep` | `true` (default): the catch nodes sleep outside CATCH (no `/mcu/state`, cameras or fast timers) and wake on `/robot_mode` |
 | `compose` | `true` (default): Nav2's servers and heading_node in one `component_container_isolated` (`nav2_container`); `all`: + mcu_link, mode_manager, scan_prep; `false`: a process each |
 
@@ -223,6 +225,7 @@ Arguments are `name:=value` after the step:
 | `/mcu/info` | mcu_link → omni_console | the MCU's INFO (`McuInfo`, 10 Hz): protocol version (6), firmware build id, RC channels, motor temperatures |
 | `/mcu/clock`, `/mcu/time_ref` | mcu_link | the clock map's state (JSON, 1 Hz); camera triggers and strobes (`TimeReference`) on the robot computer's clock (design.md 10) |
 | `/tags/detections`, `/tag_slam/*`, `/localization/health` | tag_detector (the bridge in the sim) → tag_slam → omni_console | AprilTags, the tag map and pose, the localization's level and speed scale |
+| `/localization/health`, `/doors/state`, `/localization/relocalize`, `/initialpose` | loc_monitor → omni_console (relocalize: anyone → loc_monitor; initialpose → slam_toolbox / AMCL) | without tags (Nov 28): the level from the scan against the saved map; each door's state; a search on request; an accepted relocalization |
 | `/mcu/state_10hz`, `/mcu/samples` | mcu_link → omni_console, the page | the STATE every 20th; the 200 Hz samples batched (`Float32MultiArray`, only while someone listens) |
 | `/sim/catch_result`, `/sim/ball`, `/ground_truth/odom` | catch_bridge | the truth, for scoring and views |
 
