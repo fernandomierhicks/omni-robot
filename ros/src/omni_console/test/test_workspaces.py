@@ -22,7 +22,7 @@ WEB = os.path.join(os.path.dirname(__file__), "..", "web", "js")
 def ready(**caps) -> Console:
     c = Console()
     c.on_robot_mode("TELEOP adult")
-    c.set_caps(**{"nav": True, "catch": False, "collision": False, **caps})
+    c.set_caps(**{"nav": True, "catch": False, "collision": False, "face": True, **caps})
     return c
 
 
@@ -30,7 +30,7 @@ def good_status(**kw) -> dict:
     s = dict(source="robot", caps=dict(nav=True, arm=True),
              mcu=dict(mode="TELEOP", profile="adult", faults=[], v_bus=24.1, battery_pct=80, age=0.1, sync_rtt_ms=1.2,
                       roll=0.01, pitch=-0.02, dm_err=[1, 1, 1, 1]),
-             lidar=dict(hz=10.0, age=0.05),
+             lidar=dict(hz=10.0, age=0.05), guard=dict(status="clear", on=True, bypass=None),
              fw=dict(build="abc", protocol=6), rc=dict(ok=True, manual=False, ch=[0] * 8),
              localization=dict(level="GOOD", reasons=[], sigma_xy=0.04),
              arm=dict(ok=True, torque=True, temps=[35, 36, 38, 34, 33, 30], volts=12.1),
@@ -87,7 +87,7 @@ def test_schema_lists_the_features_and_the_status_reports_control_and_cap():
     feat = {f["id"]: f for f in sch["features"]}
     assert feat["manual"]["group"] == "home" and feat["manual"]["base"] and not feat["manual"]["moves"]  # a mode
     s = c.summary()
-    assert s["caps"]["arm"] is False and s["control"]["who"] == "ready" and s["cap"]["speed"] == 1.0
+    assert s["caps"]["arm"] is False and s["control"]["who"] == "ready" and s["cap"]["speed"] == 0.8   # slow until mode_manager says
     json.dumps(s)
 
 
@@ -125,6 +125,45 @@ def test_preflight_warns_and_never_fails_on_what_it_cannot_see():
     assert by_id(checks.preflight(dict(s, source="sim"), None))["rc"]["state"] == "na"
 
 
+def test_preflight_says_when_the_lidar_guard_is_not_guarding():
+    """Dec 1, on the real robot: the RC drove in the firmware's MANUAL (straight to the base, no guard) while the guard
+    itself reported on and clear, and nothing on the page said so. Every way it isn't guarding warns, none blocks."""
+    s = good_status()
+    s["mcu"] = dict(s["mcu"], mode="MANUAL")
+    row = by_id(checks.preflight(s, FW))["guard"]
+    assert row["state"] == "warn" and "MANUAL" in row["detail"] and not row["blocks"]
+    for g, word in ((dict(status="off", on=False), "OFF"), (dict(status="bypass", on=True, bypass="rc"), "Held off"),
+                    (dict(status="no_lidar", on=True), "BLIND"), (dict(status="lidar_lost", on=True), "BLIND"),
+                    (dict(status="no_odom", on=True), "BLIND"), (None, "Unknown")):
+        row = by_id(checks.preflight(good_status(guard=g), FW))["guard"]
+        assert row["state"] == "warn" and word in row["detail"] and not row["blocks"], (g, row)
+    assert by_id(checks.preflight(good_status(guard=dict(status="slowing", on=True)), FW))["guard"]["state"] == "ok"
+    assert by_id(checks.preflight(good_status(guard=None, mcu=None), FW))["guard"]["state"] == "na"
+    assert "guard" in {r["id"] for r in checks.brief(checks.preflight(s, FW))["rows"]}      # the status bar's source
+
+
+def test_the_rc_holding_the_drive_refuses_every_other_driver_with_the_switch_to_flip():
+    """Dec 1, on the robot: SD left down gave mode_manager's RC source priority (centred sticks: stand still), so a Go
+    To planned and never moved. SD or SA down now fails the RC row for everything that drives the base, saying which
+    switch to flip; both up is ok."""
+    ch = [0.0] * 8
+    sd = list(ch)
+    sd[checks.RC_DRIVE_CH] = 1.0
+    sa = list(ch)
+    sa[checks.RC_DIRECT_CH] = 1.0
+    for chs, word in ((sd, "SD"), (sa, "SA")):
+        s = good_status(rc=dict(ok=True, manual=False, ch=chs))
+        row = by_id(checks.preflight(s, FW))["rc"]
+        assert row["state"] == "fail" and word in row["detail"] and checks.BASE in row["blocks"], row
+    assert checks.rc_holds(dict(ok=True, manual=True, ch=ch)) == "direct"            # the firmware's own SA flag
+    assert checks.rc_holds(dict(ok=False, manual=False, ch=sd)) == ""                # no link: nobody holds it
+    assert by_id(checks.preflight(good_status(), FW))["rc"]["state"] == "ok"
+    from omni_console.console_defs import FEATURES
+    why = checks.unavailable(checks.preflight(good_status(rc=dict(ok=True, manual=False, ch=sd)), FW),
+                             dict(nav=True, arm=True), FEATURES)
+    assert "SD" in why["goto"] and "SD" in why["manual"] and "explore" in why
+
+
 def test_preflight_lidar_and_imu():
     rows = by_id(checks.preflight(good_status(lidar=dict(hz=0.0, age=3.2)), FW))
     assert rows["lidar"]["state"] == "fail" and set(rows["lidar"]["blocks"]) == set(checks.LIDAR_FEATURES)
@@ -160,7 +199,8 @@ def test_missing_drive_motors_refuse_driving_but_not_the_motor_test_of_the_ones_
     s["mcu"] = dict(s["mcu"], dm_err=[1, 255, 255, 255])
     row = by_id(checks.preflight(s, FW))["drive"]
     assert row["state"] == "fail" and row["blocks"] == [checks.BASE]
-    assert "Wheels 2, 3 and 4 not answering" in row["detail"] and "turns wheel 1" in row["detail"]
+    assert "rear-left (CAN 3), rear-right (CAN 4) and front-right (CAN 2) motors not answering" in row["detail"]
+    assert "turns the front-left (CAN 1) motor" in row["detail"]
     assert "No drive motor" in checks.drive_row([255] * 4)["detail"]
     assert checks.drive_row([1, 1, 1, 1])["state"] == "ok"
     c = ready()
@@ -248,6 +288,9 @@ def test_the_robot_says_what_can_start_and_why_not():
     b = checks.brief(c.preflight)
     assert {r["id"]: r["state"] for r in b["rows"]}["drive"] == "fail" and "detail" in by_id(b["rows"])["drive"]
     assert "detail" not in by_id(b["rows"])["battery"]                       # details only where something's wrong
+    c3 = ready(face=False)                        # face_node off (the robot default since Dec 2): the Face page says how
+    c3.preflight = checks.preflight(good_status(), FW)
+    assert "Face on (Face tab)" in c3.unavailable()["face"]
     c2 = ready(nav=False)
     c2.preflight = checks.preflight(good_status(), FW)
     r = c2.command("goto", {"x": 1, "y": 0})
@@ -289,7 +332,7 @@ def test_bringup_catalog_is_well_formed_and_its_actions_are_console_verbs():
             assert a["verb"] in VERBS, a
         for w in ch["watch"]:
             assert re.match(r"^[a-z_]+(\.[a-z_]+)*$", w)
-        assert ch["auto"] in (None, "lidar")
+    assert {ch["step"] for ch in checks.BRINGUP} == {"5 Picking", "6 AI control"}     # the base's stages went Dec 2
 
 
 def test_lidar_self_test_spins_counts_and_stops_on_the_fake_lidar(tmp_path):
@@ -306,21 +349,22 @@ def test_lidar_self_test_spins_counts_and_stops_on_the_fake_lidar(tmp_path):
 def test_bringup_record_keeps_the_outcome_with_the_config():
     c = ready()
     c.robot_config = dict(source="robot", firmware="abc")
-    r = c.command("test_record", {"id": "ramped_stop", "result": "pass", "measured": {"speed": 1.0, "distance": ""},
-                                  "pre": ["Kid profile on for the first runs", "made up"], "notes": "smooth"})
+    r = c.command("test_record", {"id": "arm_stow", "result": "pass", "measured": {"max_temp": 41.0},
+                                  "pre": ["Hands clear of the arm", "made up"], "notes": "smooth"})
     assert r.ok
-    rec = c.bringup["ramped_stop"][-1]
-    assert rec["measured"] == {"speed": 1.0} and rec["pre"] == ["Kid profile on for the first runs"]
+    rec = c.bringup["arm_stow"][-1]
+    assert rec["measured"] == {"max_temp": 41.0} and rec["pre"] == ["Hands clear of the arm"]
     assert rec["config"]["firmware"] == "abc" and rec["config"]["kid"] is False
     assert c.bringup_changed and c.bringup_new
-    assert not c.command("test_record", {"id": "ramped_stop", "result": "maybe"}).ok
+    assert not c.command("test_record", {"id": "arm_stow", "result": "maybe"}).ok
     assert not c.command("test_record", {"id": "nope", "result": "pass"}).ok
-    assert not c.command("test_record", {"id": "ramped_stop", "result": "pass", "measured": {"x": 1}}).ok
-    assert not c.command("test_record", {"id": "ramped_stop", "result": "pass", "measured": {"speed": "nan"}}).ok
+    assert not c.command("test_record", {"id": "ramped_stop", "result": "pass"}).ok          # the base's checks went
+    assert not c.command("test_record", {"id": "arm_stow", "result": "pass", "measured": {"x": 1}}).ok
+    assert not c.command("test_record", {"id": "arm_stow", "result": "pass", "measured": {"max_temp": "nan"}}).ok
     t = c.command("tests").data
-    assert len(t["checks"]) == len(checks.BRINGUP) and t["results"]["ramped_stop"]
+    assert len(t["checks"]) == len(checks.BRINGUP) and t["results"]["arm_stow"]
     c2 = Console(bringup=c.bringup)
-    assert c2.bringup["ramped_stop"][-1]["result"] == "pass"
+    assert c2.bringup["arm_stow"][-1]["result"] == "pass"
 
 
 def test_preflight_verb():
@@ -356,6 +400,24 @@ def test_activity_opens_for_a_mode_the_robot_came_up_in():
 
 
 # -- control and speed cap -----------------------------------------------------------------------------------------
+def test_the_rc_taking_the_drive_stops_what_drives_the_base_and_says_which_switch():
+    """Dec 1 (Fernando): a Go To sat "running" while SD held the robot still. The RC taking the drive (SD or SA down)
+    ends a mode that drives the base (to IDLE: nothing resumes when the switch goes up), cancels Nav2's goal and says
+    why; the control badge names the switch. A mode that doesn't drive the base (none here) and IDLE are left alone."""
+    c = ready()
+    assert c.command("goto", {"x": 1, "y": 0}).ok and c.mission == "GOTO"
+    c.on_rc("drive")
+    assert c.mission == "IDLE" and c.goal is None and ("nav_cancel",) in c.fx_queue
+    assert "SD down" in c.task and "Go To stopped" in c.task
+    assert c.control(c.now)["who"] == "rc" and "SD" in c.control(c.now)["text"]
+    c.on_rc("drive")                                                   # still held: nothing more happens
+    c.on_rc("")
+    assert c.mission == "IDLE" and c.control(c.now)["who"] != "rc"
+    assert c.command("mission", {"name": "MOTORS"}).ok
+    c.on_rc("direct")
+    assert c.mission == "IDLE" and "SA" in c.task and "no lidar guard" in c.control(c.now)["text"]
+
+
 def test_control_ladder():
     c = ready()
     assert c.control(0.0)["who"] == "ready"
@@ -377,11 +439,9 @@ def test_control_ladder():
 
 def test_speed_cap_takes_the_lowest_with_its_reason():
     c = ready()
-    assert c.speed_cap() == dict(speed=1.0, reason="Drive's top speed")
-    c.command("set", {"key": "profile.kid", "value": True})
-    c.command("set", {"key": "manual.max_speed", "value": 1.5})
-    assert c.speed_cap() == dict(speed=0.8, reason="kid profile")
-    c.command("set", {"key": "profile.kid", "value": False})
+    assert c.speed_cap() == dict(speed=0.8, reason="slow speed")              # before mode_manager says: slow
+    c.on_speed_mode(json.dumps(dict(mode="medium", source="radio", caps=dict(slow=0.8, medium=2.0, fast=3.68))))
+    assert c.speed_cap() == dict(speed=2.0, reason="medium speed (radio switch C)")
     c.on_arm_state(dict(connected=True, out=True), c.now)
     assert c.speed_cap() == dict(speed=1.0, reason="arm out")
     c.slow = (0.3, "kitchen rug")

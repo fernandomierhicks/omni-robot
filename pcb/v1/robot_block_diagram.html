@@ -312,12 +312,12 @@
         <text class="tl" x="1100" y="823">not drawn</text>
       </svg>
     </div>
-    <figcaption>One latching main switch, which is also the e-stop, cuts the whole robot, the computer included. The drives take the pack straight after the 30 A fuse, with no fuses of their own because they limit their own current. The carrier carries no rail current: both current monitors sit with the converters and report to the Teensy over I2C cables. The computer's five native USB ports are all used: the D435 and the Teensy on the front USB 3 ports, the mic and the lidar on the rear USB 2 ports, and a hub on the front USB-C port for the servo bus adapter and three spares (the allocation drawn in <code>cad/v15</code>, Nov 18).</figcaption>
+    <figcaption>One latching main switch, which is also the e-stop, cuts the whole robot, the computer included. The drives take the pack straight after the 30 A fuse, with no fuses of their own because they limit their own current. The carrier carries no rail current: both current monitors sit with the converters and report to the Teensy over I2C cables. The computer's five native USB ports are all used: the D435 and the Teensy on the front USB 3 ports, the mic and the lidar on the rear USB 2 ports, and a hub on the front USB-C port for the servo bus adapter and three spares (the allocation drawn in <code>archive/cad v15</code>, Nov 18).</figcaption>
   </figure>
 
   <section class="plan">
     <h2>Blue sky: power down, logic in the middle</h2>
-    <p>A proposal for both floors of <code>cad/v15</code>, at area level. The arm keeps the front and the bin keeps its place, since the arm's drop reach fixes both. Everything else moves. Outlines are at their CAD positions (1.1 px per mm, front up); pods and fins are approximate, and dashed areas are rough.</p>
+    <p>A proposal for both floors of <code>archive/cad v15</code>, at area level. The arm keeps the front and the bin keeps its place, since the arm's drop reach fixes both. Everything else moves. Outlines are at their CAD positions (1.1 px per mm, front up); pods and fins are approximate, and dashed areas are rough.</p>
     <div class="plans">
       <figure>
         <div class="scroll">
@@ -438,7 +438,7 @@
       <li><b>Carrier on the first floor: it fits but isn't recommended.</b> It is about 30 mm tall with the CAN modules standing, but you would reach it through the lidar layer, and every lead to floor 2 would cross the scan plane.</li>
       <li><b>The computer on the first floor instead</b> (the README's idea): it lowers 430 g by about 110 mm, but its five USB/HDMI leads would cross the lidar plane and the power would have to stay up. Power down is the better trade.</li>
     </ul>
-    <h3 class="sub">As drawn in cad/v15 (Nov 18)</h3>
+    <h3 class="sub">As drawn in archive/cad v15 (Nov 18)</h3>
     <p>Fernando kept the deck unchanged, so the power parts screw into the deck's spare M3 pilots instead of filling one central bay. Where the CAD departs from the plans above:</p>
     <ul>
       <li><b>Floor 1 takes two converters, not three.</b> The deck has room for exactly two converter-sized blocks across every suspension pose, one beside each side fin: the 12 V on the left, the 5 V on the right. The anti-spark switch and the XT30 distribution block (with the INA226 on it) sit at the centre. The 19 V converter (74 × 74 mm, assumed) stays on floor 2 beside the computer it feeds.</li>
@@ -446,7 +446,7 @@
       <li><b>The carrier sits beside the arm riser</b> (x 30 to 125), not in the exact middle: the gap between the bin deck and the riser is only 44 mm.</li>
       <li><b>Two climbing slots, not one.</b> Slot S became the two floor-2 slots in the side fins' shadows. There are 6 lidar-plane crossings: slot R carries the 19 V feed, the 5 V output, the carrier's signal lead (CAN, INA226 I2C; 6 wires since the pack sense went, Nov 19) and the lidar's lead; slot L carries the 12 V output and the main button's pair. No battery or drive lead crosses.</li>
     </ul>
-    <p>The harness table (every lead, from where, to where, through where, how long) is <code>cad/v15/validation/harness/harness_table.md</code>; the review STEP is <code>cad/v15/step_export/electrical/electrical_review.step</code>.</p>
+    <p>The harness table (every lead, from where, to where, through where, how long) is <code>archive/cad v15/validation/harness/harness_table.md</code>; the review STEP is <code>archive/cad v15/step_export/electrical/electrical_review.step</code>.</p>
   </section>
 
   <section class="owners">
@@ -489,5 +489,5 @@
     </ul>
   </section>
 
-  <footer>Sources: <code>design.md</code> sections 2 and 4.7, <code>cad/v13/README.md</code> "Wiring harness", <code>pcb/v1/README.md</code>. Source file: <code>pcb/v1/robot_block_diagram.html</code>.</footer>
+  <footer>Sources: <code>design.md</code> sections 2 and 4.7, <code>archive/cad v13/README.md</code> "Wiring harness", <code>pcb/v1/README.md</code>. Source file: <code>pcb/v1/robot_block_diagram.html</code>.</footer>
 </div>

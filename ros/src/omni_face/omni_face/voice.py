@@ -332,6 +332,15 @@ def effect(a, rate: int, fx: str):
     return b * (peak / (np.abs(b).max() or 1.0))
 
 
+PLAIN_FEELINGS = ("", "neutral")   # what voice_prerender renders each fixed line in; the fallback when the server is away
+
+
+def server_copy_path(server_voice: str, emotion: str, text: str) -> Path:
+    """Where the display keeps a line the PC's voice service made (and where voice_prerender puts the ones made ahead):
+    one WAV per (voice, feeling, text)."""
+    return CACHE / "server_copy" / server_voice / (hashlib.sha1(f"{emotion}|{text}".encode()).hexdigest()[:16] + ".wav")
+
+
 class Voice:
     """speak(text) -> the cached WAV (made now if needed, None if there's no voice). style: a persona (STYLES);
     preset: who it sounds like (PRESETS), changed any time (the console's setting)."""
@@ -362,16 +371,21 @@ class Voice:
         if not text.strip():
             return None
         pr = PRESETS[self.preset]
-        if pr.get("server") and self.server is not None and self.server.up():
-            d = CACHE / "server_copy" / pr["server"]
-            d.mkdir(parents=True, exist_ok=True)
-            p = d / (hashlib.sha1(f"{emotion}|{text}".encode()).hexdigest()[:16] + ".wav")
+        if pr.get("server") and self.server is not None:
+            p = server_copy_path(pr["server"], emotion, text)
+            p.parent.mkdir(parents=True, exist_ok=True)
             if p.exists() and p.stat().st_size > 1000:
-                return p
-            tmp = p.with_suffix(".tmp.wav")
-            if self.server.synth(text, tmp, pr["server"], emotion):
-                os.replace(tmp, p)
-                return p                          # else: said here, by the local fallback below
+                return p                          # said before (or rendered ahead: voice_prerender): no server needed
+            if self.server.up():
+                tmp = p.with_suffix(".tmp.wav")
+                if self.server.synth(text, tmp, pr["server"], emotion):
+                    os.replace(tmp, p)
+                    return p                      # else: said here, by the local fallback below
+            else:                                 # the PC's voice is away: the same line in a plainer feeling, if kept
+                for e in PLAIN_FEELINGS:
+                    q = server_copy_path(pr["server"], e, text)
+                    if e != emotion and q.exists() and q.stat().st_size > 1000:
+                        return q
         if self.b.name == "none":
             return None
         sp, sr = STYLES.get(style, STYLES[""])

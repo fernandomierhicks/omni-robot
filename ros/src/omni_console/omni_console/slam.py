@@ -8,7 +8,9 @@ files with them.
 
 from __future__ import annotations
 
+import json
 import math
+import re
 from pathlib import Path
 
 # s: a pose record younger than this is a restarted console's (the robot where it was, mcu_link's odom continuous),
@@ -57,6 +59,66 @@ def saved_maps(maps_dir) -> list:
     """Names of the maps slam_toolbox can localize on (a serialized pose graph next to the image)."""
     d = Path(maps_dir)
     return sorted(p.stem for p in d.glob("*.posegraph") if (d / f"{p.stem}.data").exists())
+
+
+def read_pgm(path):
+    """(width, height, pixel bytes) of a binary PGM (P5, maxval 255), or None."""
+    try:
+        raw = Path(path).read_bytes()
+        m = re.match(rb"P5\s+(?:#[^\n]*\s+)*(\d+)\s+(\d+)\s+(\d+)\s", raw)
+        w, h = int(m.group(1)), int(m.group(2))
+        px = raw[m.end():m.end() + w * h]
+        return (w, h, px) if len(px) == w * h else None
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+def free_start(maps_dir, name, clearance_m: float = 0.30):
+    """A pose inside a saved map when nothing says where its robot started: the free cell nearest the middle of the
+    known free space with `clearance_m` of free cells all round it (else the nearest free cell). The map image's
+    own frame (its yaml's origin: a real robot's map frame follows its odometry, so it can start metres, or after a
+    long session a kilometre, from zero: Dec 1, House_all_doors_shut at (947, -430)). None if the files are unreadable."""
+    d = Path(maps_dir)
+    try:
+        y = (d / f"{name}.yaml").read_text()
+        res = float(re.search(r"resolution:\s*([-+0-9.eE]+)", y).group(1))
+        ox, oy = (float(v) for v in re.search(r"origin:\s*\[\s*([-+0-9.eE]+)\s*,\s*([-+0-9.eE]+)", y).groups())
+    except (OSError, AttributeError, ValueError):
+        return None
+    pgm = read_pgm(d / f"{name}.pgm")
+    if pgm is None or res <= 0:
+        return None
+    w, h, px = pgm
+    free = [i for i in range(w * h) if px[i] >= 250]
+    if not free:
+        return None
+    cx = sum(i % w for i in free) / len(free)
+    cy = sum(i // w for i in free) / len(free)
+    free.sort(key=lambda i: (i % w - cx) ** 2 + (i // w - cy) ** 2)
+    k = max(1, int(round(clearance_m / res)))
+    best = free[0]
+    for i in free[:4000]:
+        c, r = i % w, i // w
+        if c < k or r < k or c >= w - k or r >= h - k:
+            continue
+        if all(px[(r + dr) * w + c + dc] >= 250 for dr in range(-k, k + 1, max(1, k // 2))
+               for dc in range(-k, k + 1, max(1, k // 2))):
+            best = i
+            break
+    c, r = best % w, best // w
+    return [round(ox + (c + 0.5) * res, 3), round(oy + (h - 1 - r + 0.5) * res, 3), 0.0]   # image row 0 is the top
+
+
+def map_start(maps_dir, name) -> list:
+    """Where the robot is taken to be when a saved map is loaded and nothing says otherwise: the pose it had when the
+    map was started (<name>.start.json, written when the map is saved), else a free cell inside the map, else the
+    map frame's origin (the sim's maps start there)."""
+    try:
+        v = json.loads((Path(maps_dir) / f"{name}.start.json").read_text())["start"]
+        return [float(v[0]), float(v[1]), float(v[2])]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        pass
+    return free_start(maps_dir, name) or [0.0, 0.0, 0.0]
 
 
 def localization_params(template: str, map_base: str, pose) -> str:

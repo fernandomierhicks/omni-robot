@@ -26,6 +26,8 @@ Publishes  /console/status    std_msgs/String JSON, 10 Hz (wall clock): mission,
            /speed_filter_info (nav2_msgs/CostmapFilterInfo), latched: the no-go zones and edges for Nav2's filters
            /cmd_vel/manual    geometry_msgs/Twist: the console's stick in MANUAL (mode_manager's lidar guard shapes it)
            /drive_guard/enable (latched Bool): the "Obstacle slow-down" setting; /drive_guard/bypass (Bool) in Goalie
+           /traction/config   (latched String JSON): the Base page's traction settings, mcu_link's traction_*
+                              parameters (its /traction/state, 10 Hz, comes back as the status's `traction`)
            /thrower/cmd       omni_interfaces/McuCommand, 20 Hz in THROWER: tilt, flywheel rpm, fire_seq
            /wheels/cmd        omni_interfaces/McuCommand, 20 Hz in MOTORS while the stick is held (and 0.3 s of
                               zeros after): a, b, c, v_end = each wheel's rad/s (mode_manager WHEELS)
@@ -86,7 +88,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.parameter_client import AsyncParameterClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
-from sensor_msgs.msg import LaserScan
+from sensor_msgs.msg import CameraInfo, Image, Imu, LaserScan
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 from tf2_msgs.msg import TFMessage
@@ -95,13 +97,20 @@ from visualization_msgs.msg import Marker
 from omni_console import checks, session_log
 from omni_console import status as st
 from omni_console.ai_tasks import log_fields
-from omni_console.cdr import parse_ball_track, parse_laser_scan
+from omni_console.cdr import parse_ball_track, parse_imu, parse_laser_scan
+from omni_console.console_defs import SETTINGS_REV, migrate_settings
 from omni_console.explore import Grid, with_blocked
 from omni_console.health import Health
 from omni_console.missions import NAV_MISSIONS, NEW_MAP, VERSION, Console, load_json, save_json
 from omni_console.people import detect as detect_people
 from omni_console.people import from_tracks
-from omni_console.slam import localization_params, pose_record, resume_pose, saved_maps, write_map_image
+from omni_console.child_proc import ChildProc
+from omni_console.recorder import Recorder
+from omni_params.spin import spin
+from omni_console.nav_bringup import NavBringup
+from omni_console.nav_why import CpuSampler, explain as nav_explain
+from omni_console.slam import (localization_params, map_start, pose_record, resume_pose, saved_maps,
+                               write_map_image)
 from omni_console.tflite import TfLite
 from omni_console.throws import ThrowLog, kmh
 from omni_console.zones import covers, masks as zone_masks
@@ -115,6 +124,8 @@ NAV_OUTCOME = {4: "succeeded", 5: "canceled", 6: "aborted"}    # action_msgs/Goa
 IMAGE_TYPES = ("sensor_msgs/msg/Image", "sensor_msgs/msg/CompressedImage")
 VIDEO_PORT = int(os.environ.get("OMNI_VIDEO_PORT", 8081))   # web_video_server (camera streams as MJPEG, never rosbridge)
 QUIET_VERBS = ("ping", "schema", "fire", "thrower", "ai_lease", "task", "look", "tf", "frames")    # no schema publish after these
+# the flight recorder's verbs (recorder.py), served by the node itself: it owns the ros2 bag process
+REC_VERBS = ("record", "recordings", "recording_delete")
 
 
 def yaw_of(q) -> float:
@@ -162,12 +173,16 @@ class LoadMeter:
         self.acc, self.n, self.mx, self.t0 = {}, {}, {}, now
 
 
+MAP_EXTRAS = ("places", "routes", "zones", "edges", "rooms", "doors", "slow")
+
+
 def load_map_extras(path) -> dict:
-    """<map>.places.json: {"places", "routes", "zones", "edges", "rooms", "doors"}; phase 1 wrote the places alone."""
+    """<map>.places.json: {"places", "routes", "zones", "edges", "rooms", "doors", "slow"}; phase 1 wrote the places
+    alone."""
     d = load_json(path)
-    if not any(k in d for k in ("places", "routes", "zones", "edges", "rooms", "doors")):
+    if not any(k in d for k in MAP_EXTRAS):
         d = dict(places=d)
-    return {k: d.get(k) or {} for k in ("places", "routes", "zones", "edges", "rooms", "doors")}
+    return {k: d.get(k) or {} for k in MAP_EXTRAS}
 
 
 class Feed(Node):
@@ -191,7 +206,34 @@ class Feed(Node):
             (self.create_subscription(Marker, "/catch/target", never, 5), on_target, True),       # 10 Hz
         ]
         self.scan_sub = None
+        self.imu_sub = None
+        self.depth_subs = None
         self.never = never
+
+    def set_depth(self, on: bool, on_depth=None, on_info=None):
+        """The D435's depth and its intrinsics (the newest of each per drain), only while the sensors run needs them:
+        a 424 x 240 frame decoded in Python at 6 Hz is cheap for four minutes, not for good."""
+        if not on and self.depth_subs is not None:
+            self.subs = [s for s in self.subs if s[0] not in self.depth_subs]
+            for s in self.depth_subs:
+                self.destroy_subscription(s)
+            self.depth_subs = None
+        elif on and self.depth_subs is None:
+            d = self.create_subscription(Image, "/d435/depth/image_rect_raw", self.never, qos_profile_sensor_data)
+            i = self.create_subscription(CameraInfo, "/d435/depth/camera_info", self.never, QoSProfile(
+                depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE))
+            self.depth_subs = (d, i)
+            self.subs += [(i, on_info, True), (d, on_depth, True)]       # the intrinsics first in each drain
+
+    def set_imu(self, on: bool, handler=None):
+        """/imu as raw bytes, every message (~90 Hz), only while the Calibrate tab's sensors run needs it."""
+        if not on and self.imu_sub is not None:
+            self.subs = [s for s in self.subs if s[0] is not self.imu_sub]
+            self.destroy_subscription(self.imu_sub)
+            self.imu_sub = None
+        elif on and self.imu_sub is None:
+            self.imu_sub = self.create_subscription(Imu, "/imu", self.never, 50, raw=True)
+            self.subs.append((self.imu_sub, handler, False))
 
     def set_scan(self, topic: str | None, handler=None):
         """The lidar as raw bytes: subscribed for good (the preflight counts its rate; a raw take parsed only when a mode
@@ -280,6 +322,7 @@ class SlamSupervisor:
         self.log_path = log_dir / "slam_toolbox.log"
         self.proc = None
         self.mode = self.map = None
+        self.start_pose = None                      # where the localization was told the robot is (map frame)
         self.busy = False
         self.lock = threading.Lock()
         # at once, not at the first start: under the sim's clock a slam_toolbox left from an earlier session stamps
@@ -342,6 +385,7 @@ class SlamSupervisor:
                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True, cwd=str(self.log_path.parent))
             self._pgid_file().write_text(str(self.proc.pid))
             self.mode, self.map = mode, map_name
+            self.start_pose = [float(v) for v in (pose or (0.0, 0.0, 0.0))] if mode == "localization" else None
             self.log(f"slam_toolbox {mode}{' on ' + map_name if map_name else ''} (log {self.log_path})")
         done(mode, map_name)
 
@@ -373,12 +417,36 @@ class SlamSupervisor:
             self._stop()
 
 
+class McuBlackBox:
+    """The flight recorder's hook to mcu_link's black box (omni_cpp blackbox.hpp): the latched /mcu_link/record asks it
+    to write <root>/<name>.mcu.bin (with the minute before) until {"name": ""}; /mcu/link's "blackbox" says how it went."""
+
+    def __init__(self, node: "MissionNode"):
+        self.node = node
+
+    def start(self, name: str, root: str) -> dict:
+        self.node.p_bb.publish(String(data=json.dumps(dict(name=name, dir=root))))
+        return dict(mcu_link=self.node.link is not None)
+
+    def stop(self, name: str) -> dict:
+        self.node.p_bb.publish(String(data=json.dumps(dict(name=""))))
+        b = (self.node.link or {}).get("blackbox") or {}
+        return {k: b[k] for k in ("records", "dropped", "ring_peak", "error", "path") if k in b}
+
+
 class MissionNode(Node):
     def __init__(self):
         super().__init__("omni_console")
         P = self.declare_parameter
         state_dir = Path(os.path.expanduser(P("state_dir", "~/.omni").value))
         state_dir.mkdir(parents=True, exist_ok=True)
+        # the flight recorder (recorder.py): outside the workspace a deploy overwrites; OMNI_RECORDINGS_DIR for a
+        # parallel run
+        # parallel run. Its profile: lean (a Pi's default), full (elsewhere's) or auto; the MCU at full rate goes to
+        # mcu_link's black box (McuBlackBox) either way
+        self.recorder = Recorder(P("recordings_dir", os.environ.get("OMNI_RECORDINGS_DIR",
+                                                                     "~/omni_data/recordings")).value,
+                                 blackbox=McuBlackBox(self), profile=P("recordings_profile", "auto").value)
         self.settings_path = state_dir / "console.json"
         self.maps_dir = Path(os.path.expanduser(P("places_dir", str(state_dir)).value))
         self.scan_topic = P("scan_topic", "/scan_filtered").value
@@ -401,17 +469,20 @@ class MissionNode(Node):
         self.state_dir = state_dir
         self.programs_path = state_dir / "programs.json"
         self.calib_path = state_dir / "calibration.json"
+        self.mounts_dir = str(state_dir / "calibration")          # omni_calib's store (the Calibrate tab's sensors run)
         self.health_path = state_dir / "health.json"
         self.slam_pose_path = state_dir / "slam_pose.json"     # where it was localized: a restart resumes there
         self.ai_path = state_dir / "ai_tasks.json"
         self.bringup_path = state_dir / "bringup.json"          # the Test workspace's bring-up results (checks.py)
         self.sessions_dir = state_dir / "logs" / "sessions"
-        self.core = Console(load_json(self.settings_path).get("settings"),
+        saved = load_json(self.settings_path)
+        self.core = Console(migrate_settings(saved.get("settings"), saved.get("rev")),
                             programs=load_json(self.programs_path).get("programs"),
                             calib=load_json(self.calib_path).get("results"),
                             throws=ThrowLog(state_dir / "throws.jsonl"), health=Health(load_json(self.health_path)),
                             ai_tasks=load_json(self.ai_path), bringup=load_json(self.bringup_path).get("results"))
         self.core.caps["sim"] = self.log_source == "sim"
+        self.core.mounts_dir = self.mounts_dir           # the sensors run's store (omni_calib.results)
         self.core.grid_source = self.saved_grid       # the doors check on the saved map (Nov 28)
         self.fw_expected = None                       # dict(expected, protocol_host): publish_version, for preflight
         self.ai_cleanup = self.core.ai_cleanup()      # what the interrupted tasks left moving: stopped in check_caps
@@ -423,6 +494,10 @@ class MissionNode(Node):
         self.slam = (SlamSupervisor(mapping_params, loc_params, self.maps_dir, sim_time, state_dir,
                                     self.get_logger().info) if mapping_params and loc_params else None)
 
+        self.cpu = CpuSampler()            # how busy the computer is: a failed goal says so (nav_why)
+        self.mapping_start = None          # the odometry's pose when the map being made began (saved with it)
+        self.core.map_start_source = lambda name: map_start(self.maps_dir, name)
+        self.core.map_start_known = lambda name: (self.maps_dir / f"{name}.start.json").is_file()
         self.mcu = self.mcu_t = None
         self.mcu_us = None                 # the MCU's clock (t_mcu_us): which boot its odometry belongs to
         self.info = self.info_t = None
@@ -443,7 +518,8 @@ class MissionNode(Node):
         self.images, self.video = [], False
         self.ext_slam_mode, self.ext_slam_asked = None, False
         self.nav_active = False
-        self.t_nav_retry = time.monotonic()           # first retry no sooner than 30 s after start (bring-up is slow)
+        # Nav2's bring-up as its lifecycle manager logs it (/rosout): progress, and when to reset it (nav_bringup.py)
+        self.navb = NavBringup(time.monotonic())
         self.n_caps = 0
         self.cam_sub = None
         self.last_toss = None              # the catch code's last throw number seen (a new one is a new record)
@@ -456,6 +532,13 @@ class MissionNode(Node):
         self.grid_np = None                # (the map message, its cells as numpy), for people's furniture test
         self.t_slam_up, self.t_slam_retry = None, -1e9    # SLAM's bring-up watch (check_slam_frame)
 
+        # the face (Dec 2): face_node as the console's own child, started and stopped by the Face tab's "Face on"
+        # (face_cmd: its executable and --ros-args from the launch; empty when the launch runs it, as the sim does)
+        face_cmd = json.loads(P("face_cmd", "").value or "[]")
+        self.face_proc = (ChildProc("face_node", face_cmd, state_dir / "logs" / "face_node.log",
+                                    log=lambda m: self.get_logger().warn(m)) if face_cmd else None)
+        self.p_bb = self.create_publisher(String, "/mcu_link/record", LATCHED)     # the recorder's black box
+        self.p_bb.publish(String(data=json.dumps(dict(name=""))))  # a console that (re)starts records nothing yet
         self.p_status = self.create_publisher(String, "/console/status", 10)
         self.p_schema = self.create_publisher(String, "/console/schema", LATCHED)
         self.p_version = self.create_publisher(String, "/console/version", LATCHED)
@@ -467,10 +550,17 @@ class MissionNode(Node):
         self.p_guard_enable = self.create_publisher(Bool, "/drive_guard/enable", LATCHED)
         self.p_guard_bypass = self.create_publisher(Bool, "/drive_guard/bypass", 10)
         self.guard_enable_sent = None
+        # mcu_link's traction control: the Base page's settings as its parameters (latched: a restarted mcu_link gets them)
+        self.p_traction = self.create_publisher(String, "/traction/config", LATCHED)
+        self.traction_sent = None
         self.guard_state, self.guard_t = None, -1e9
+        # the speed mode (Dec 1): the console's choice to mode_manager (not latched: a restarted mode_manager starts at
+        # its own start mode, robot.yaml's slow), its state back on /speed_mode (latched)
+        self.p_speed_set = self.create_publisher(String, "/speed_mode/set", 5)
         self.p_thrower = self.create_publisher(McuCommand, "/thrower/cmd", 10)
         self.p_wheels = self.create_publisher(McuCommand, "/wheels/cmd", 10)
         self.p_initial = self.create_publisher(PoseWithCovarianceStamped, "/initialpose", 1)
+        self.p_reloc = self.create_publisher(String, "/localization/relocalize", 2)     # loc_monitor: search now
         self.p_throw = self.create_publisher(String, "/console/throw", LATCHED)      # the last throw, with its path
         self.p_arm = self.create_publisher(String, "/arm/request", 10)              # omni_arm (design.md 11)
         self.p_camreq = self.create_publisher(String, "/arm/camera_request", 10)    # the sim renders on request
@@ -497,6 +587,9 @@ class MissionNode(Node):
         self.create_subscription(String, "/localization/health", self.on_loc_health, 5)     # omni_slam, 2 Hz
         self.create_subscription(String, "/doors/state", self.on_doors, 2)                  # omni_slam, 1 Hz
         self.create_subscription(String, "/robot_mode", self.on_robot_mode, LATCHED)
+        self.create_subscription(String, "/speed_mode", self.on_speed_mode, LATCHED)
+        self.create_subscription(String, "/mcu/diag", self.on_diag, 20)            # protocol 11: CAN and motors
+        self.create_subscription(String, "/traction/state", self.on_traction, 5)   # mcu_link's traction control
         self.create_subscription(CatchStatus, "/catch/status", lm.wrap("catch", self.on_catch), 10)
         self.create_subscription(String, "/catch/perception", self.on_perception, 5)
         self.create_subscription(PathMsg, "/plan", lm.wrap("plan", self.on_plan), 5)
@@ -581,7 +674,7 @@ class MissionNode(Node):
             return
         i = g.info
         keep, speed = zone_masks(self.core.nav_zones(), self.core.edges, i.width, i.height, i.resolution,
-                                 i.origin.position.x, i.origin.position.y)
+                                 i.origin.position.x, i.origin.position.y, slow=self.core.slow_zones)
         for pub, data, info_pub, kind, mult in ((self.p_keep_mask, keep, self.p_keep_info, FILTER_KEEPOUT, 1.0),
                                                 (self.p_speed_mask, speed, self.p_speed_info, FILTER_SPEED_ABS, 0.01)):
             m = OccupancyGrid()
@@ -632,7 +725,10 @@ class MissionNode(Node):
         if pending is not None:
             self.c_slam_state.remove_pending_request(pending)
             pending.cancel()
-        self.core.set_slam(mode=None, map=map_name, busy=True, maps=saved_maps(self.maps_dir))
+        # a new map's frame starts at the odometry's pose now: saved with the map, it is where Load puts the robot
+        self.mapping_start = [float(v) for v in odom[:3]] if odom and mode == "mapping" else None
+        self.core.set_slam(mode=None, map=map_name, busy=True, maps=saved_maps(self.maps_dir),
+                           start=self.slam.start_pose)      # the map view draws the robot there until it is found
         self.publish_schema()
 
     # -- inputs -------------------------------------------------------------------------------------------------
@@ -663,7 +759,8 @@ class MissionNode(Node):
         try:
             self.link = json.loads(m.data)
         except ValueError:
-            pass
+            return
+        self.core.on_link(self.link)                 # why the link dropped, the MCU's restarts: the core's messages
 
     def on_guard(self, m: String):
         """mode_manager's lidar guard (/drive_guard/state, 10 Hz): status, limit, free distance, the scan's age."""
@@ -702,6 +799,22 @@ class MissionNode(Node):
 
     def on_robot_mode(self, m: String):
         self.run_effects(self.core.on_robot_mode(m.data))
+
+    def on_diag(self, m: String):
+        try:
+            self.core.on_diag(json.loads(m.data))
+        except ValueError:
+            pass
+
+    def on_traction(self, m: String):
+        try:
+            self.core.on_traction(json.loads(m.data), time.monotonic())
+        except ValueError:
+            pass
+
+    def on_speed_mode(self, m: String):
+        self.run_effects(self.core.on_speed_mode(m.data))
+        self.flush_events()
         self.publish_schema()
 
     def on_catch(self, m: CatchStatus):
@@ -806,10 +919,44 @@ class MissionNode(Node):
         """Each lidar scan (Feed.drain): counted for the preflight's rate; people found in it while Follow, Messenger
         or Fetch runs (on_scan_raw)."""
         self.scan_times.append(time.monotonic())
+        c = self.core.calib_run
+        if c is not None and hasattr(c, "feed_scan"):           # the Calibrate tab's sensors run: its still scans
+            try:
+                _, _, a0, inc, _, _, ranges = parse_laser_scan(raw)
+                c.feed_scan(time.monotonic(), a0, inc, ranges)
+            except Exception:                         # a malformed message
+                pass
         if self.core.wants_people():
             self.on_scan_raw(raw)
         else:
             self.scan_laser = None
+
+    def on_imu_raw(self, raw: bytes):
+        """Each /imu message while the Calibrate tab's sensors run drives (Feed.drain, all of them)."""
+        c = self.core.calib_run
+        if c is None or not hasattr(c, "feed_imu"):
+            return
+        try:
+            t, g, a = parse_imu(raw)
+        except Exception:                             # a malformed message
+            return
+        c.feed_imu(time.monotonic(), t, g, a)
+
+    depth_K = None
+
+    def on_depth_info(self, m: CameraInfo):
+        self.depth_K = (m.k[0], m.k[4], m.k[2], m.k[5])
+
+    def on_depth(self, m: Image):
+        """The D435's newest depth frame while the Calibrate tab's sensors run (mount_cal: the still stations keep it)."""
+        c = self.core.calib_run
+        if c is None or not hasattr(c, "feed_depth") or self.depth_K is None or m.encoding != "16UC1":
+            return
+        try:
+            d = np.frombuffer(bytes(m.data), np.uint16).reshape(m.height, m.step // 2)[:, :m.width]
+        except ValueError:                            # a malformed message
+            return
+        c.feed_depth(time.monotonic(), d, self.depth_K)
 
     def lidar_health(self):
         """{hz, age} of the lidar over the last 2 s, or None before its first scan."""
@@ -866,7 +1013,10 @@ class MissionNode(Node):
         self.consoles[cid] = time.monotonic()
 
     def on_log(self, m: Log):
-        """WARN and above from the stack, once per 10 s per message, into the console's event list."""
+        """WARN and above from the stack, once per 10 s per message, into the console's event list. Nav2's lifecycle
+        manager's own lines (INFO too) are its bring-up's progress (check_nav)."""
+        if m.name == "lifecycle_manager_navigation":
+            self.navb.feed(m.msg, time.monotonic())
         if m.level < Log.WARN or m.name == self.get_name() or any(n in m.msg for n in QUIET_WARNINGS):
             return
         now = time.monotonic()
@@ -929,6 +1079,13 @@ class MissionNode(Node):
             resp.ok, resp.message, resp.data = False, "args must be a JSON object", "{}"
             return resp
         self.core.now = time.monotonic()
+        if req.verb in REC_VERBS:
+            ok, msg, data = self.on_record(req.verb, args)
+            if msg:
+                self.emit("info" if ok else "warn", msg)
+                self.flush_events()
+            resp.ok, resp.message, resp.data = ok, msg, json.dumps(data)
+            return resp
         r = self.core.command(req.verb, args)
         self.run_effects(r.effects)
         self.save()
@@ -937,6 +1094,33 @@ class MissionNode(Node):
         self.flush_events()
         resp.ok, resp.message, resp.data = r.ok, r.message, json.dumps(r.data if r.data is not None else {})
         return resp
+
+    def on_record(self, verb: str, a: dict) -> tuple:
+        """The flight recorder: record {do: start | stop, note, profile: lean | full}, recordings (the list),
+        recording_delete {name}."""
+        rec = self.recorder
+        if verb == "recordings":
+            return True, "", dict(recordings=rec.list(), status=rec.status(), dir=str(rec.root),
+                                  free_gb=round(rec.free_bytes() / 1e9, 1))
+        if verb == "recording_delete":
+            ok, msg = rec.delete(str(a.get("name", "")))
+            return ok, msg, {}
+        do = str(a.get("do", "start" if not rec.on else "stop"))
+        if do == "stop":
+            ok, msg = rec.stop("stopped from the console")
+            return ok, msg, rec.status()
+        if do != "start":
+            return False, "record: do is start or stop", {}
+        c = self.core
+        i = self.info or {}
+        meta = dict(source=self.log_source, host=platform.node(), software=load_json(self.version_file) or None,
+                    console=VERSION, firmware=dict(build=i.get("build"), protocol=i.get("protocol")) if i else None,
+                    map=c.map_name, slam=dict(c.slam), mission=c.mission, speed_cap=self.speed_cap,
+                    settings=dict(c.values), caps=dict(c.caps), ros_domain=os.environ.get("ROS_DOMAIN_ID", "0"),
+                    session=None if self.session is None else str(self.session.path))
+        prof = a.get("profile") or c.values.get("rec.profile")       # Robot › Settings: Flight recorder (auto: the recorder's own)
+        ok, msg = rec.start(str(a.get("note", "")), meta, profile=None if prof in (None, "", "auto") else prof)
+        return ok, msg, rec.status()
 
     def run_effects(self, effects):
         for fx in effects:
@@ -961,6 +1145,10 @@ class MissionNode(Node):
                                                  Parameter("turn_max", value=float(w))])
             elif kind == "param":
                 self.set_params(fx[1], [Parameter(fx[2], value=fx[3])])
+            elif kind == "speed_mode":
+                self.p_speed_set.publish(String(data=fx[1]))
+            elif kind == "face_proc":
+                self.set_face(fx[1])
             elif kind == "controller":
                 self.p_controller.publish(String(data=fx[1]))
             elif kind == "slam_start":
@@ -970,6 +1158,8 @@ class MissionNode(Node):
                 self.save_map(fx[1])
             elif kind == "initial_pose":
                 self.publish_initial_pose(*fx[1:])
+            elif kind == "relocalize":                  # loc_monitor searches the whole map now
+                self.p_reloc.publish(String(data=""))
             elif kind == "masks":
                 self.publish_masks()
             elif kind == "clear_costmaps":
@@ -1073,14 +1263,23 @@ class MissionNode(Node):
         def accepted(f):
             h = f.result()
             if h is None or not h.accepted:
-                self.core.on_nav_done(seq, "rejected", time.monotonic())
+                why = nav_explain("rejected", 0, "", self.nav_context())
+                self.get_logger().warn(f"Nav2 refused a goal: {why}")
+                self.core.on_nav_done(seq, "rejected", time.monotonic(), why)
                 self.flush_events()
                 return
             self.nav_handle = h
 
             def result(rf):
                 res = rf.result()
-                self.core.on_nav_done(seq, NAV_OUTCOME.get(res.status if res else -1, "aborted"), time.monotonic())
+                outcome = NAV_OUTCOME.get(res.status if res else -1, "aborted")
+                why = None
+                if outcome != "succeeded":
+                    r = getattr(res, "result", None)
+                    code, msg = int(getattr(r, "error_code", 0) or 0), str(getattr(r, "error_msg", "") or "")
+                    why = nav_explain(outcome, code, msg, self.nav_context())
+                    self.get_logger().warn(f"Nav2 goal {outcome} (error {code}): {why}")
+                self.core.on_nav_done(seq, outcome, time.monotonic(), why)
                 self.flush_events()
             h.get_result_async().add_done_callback(result)
         fut.add_done_callback(accepted)
@@ -1112,6 +1311,8 @@ class MissionNode(Node):
             if old in (None, NEW_MAP) or old != name:               # its places, routes, zones and edges go with it
                 save_json(self.extras_path(name), self.core.extras())
                 self.core.map_name = name
+            if self.mapping_start is not None:
+                save_json(self.maps_dir / f"{name}.start.json", dict(start=[round(v, 4) for v in self.mapping_start]))
             self.core.set_slam(map=name, maps=saved_maps(self.maps_dir))
             self.emit("info", f"Map saved as '{name}'")
             self.publish_schema()
@@ -1131,17 +1332,22 @@ class MissionNode(Node):
 
     def check_nav(self):
         """Nav2 counts only when its lifecycle manager says it is active (an inactive bt_navigator still has its action
-        server, and rejects every goal). A failed bring-up (the map frame came late) is reset and started again."""
-        if not self.c_nav_active.service_is_ready():
-            self.nav_active = False
-            return
-        self.c_nav_active.call_async(Trigger.Request()).add_done_callback(
-            lambda f: setattr(self, "nav_active", bool(f.result() and f.result().success)))
+        server, and rejects every goal). A bring-up that failed (the map frame came late) or stalled is reset and
+        started again; one still going is left alone (Dec 2: a 30 s clock reset every bring-up on the Pi, which takes
+        ~60 s). Its progress goes to the status as "nav" (nav_bringup.py)."""
         now = time.monotonic()
-        if (not self.nav_active and now - self.t_nav_retry > 30.0 and self.c_nav_manage.service_is_ready()
-                and (self.frame_pose("base_link") or ("",))[0] == "map"):
-            self.t_nav_retry = now
-            self.emit("warn", "Navigation didn't come up (it started before the map): restarting it")
+        up = self.c_nav_active.service_is_ready()
+        in_map = (self.frame_pose("base_link") or ("",))[0] == "map"
+        if not up:
+            self.nav_active = False
+        else:
+            self.c_nav_active.call_async(Trigger.Request()).add_done_callback(
+                lambda f: setattr(self, "nav_active", bool(f.result() and f.result().success)))
+        self.core.nav_info = self.navb.state(now, up, self.nav_active, in_map)
+        if up and self.c_nav_manage.service_is_ready() and self.navb.should_reset(now, up, self.nav_active, in_map):
+            why = self.core.nav_info["text"]
+            self.navb.did_reset(now)
+            self.emit("warn", f"Navigation didn't come up ({why}): resetting and starting it again")
 
             def reset_done(f):
                 self.c_nav_manage.call_async(ManageLifecycleNodes.Request(command=ManageLifecycleNodes.Request.STARTUP))
@@ -1196,8 +1402,12 @@ class MissionNode(Node):
                 future.add_done_callback(state_done)
         if not in_map and now - self.t_slam_up > 40.0 and now - self.t_slam_retry > 60.0:
             self.t_slam_retry = now
-            self.emit("warn", f"SLAM ({self.slam.mode}) gave no map frame in 40 s: starting it again")
-            pose = self.core.pose[1:] if self.core.pose and self.core.pose[0] == "map" else (0.0, 0.0, 0.0)
+            self.emit("warn", f"SLAM ({self.slam.mode}) gave no map frame in 40 s (no lidar scans to match? Test > Lidar): "
+                              "starting it again")
+            # where the robot was told it is (Load, Set position) unless the map frame had it: a restart must not put it
+            # back at the map's start
+            pose = (self.core.pose[1:] if self.core.pose and self.core.pose[0] == "map"
+                    else self.slam.start_pose or (0.0, 0.0, 0.0))
             self.core.set_slam(busy=True)
             self.slam.start(self.slam.mode, self.slam.map, pose, self.on_slam_started)
 
@@ -1212,13 +1422,33 @@ class MissionNode(Node):
             self.ai_cleanup.discard("arm")
             self.emit("warn", "Stopped the arm's tidy left by an AI task the restart interrupted")
 
+    def nav_context(self) -> dict:
+        """The robot when a goal failed (nav_why.explain): how old SLAM's map -> odom was against the freshest odometry,
+        the scan's age, the localization's health, the computer's load."""
+        mo, ob = self.tf.lookup("map", "odom"), self.tf.lookup("odom", "base_link")
+        lid = self.lidar_health()
+        try:
+            load = os.getloadavg()[0]
+        except (OSError, AttributeError):
+            load = None
+        return dict(map_odom_age=None if mo is None or ob is None else round(max(0.0, ob[3] - mo[3]), 2),
+                    scan_age=None if lid is None else lid["age"], loc=self.core.loc_health_now(), load=load,
+                    cpus=os.cpu_count(), busy=self.cpu.busy, top=list(self.cpu.top),
+                    slam_busy=bool(self.slam is not None and self.slam.busy),
+                    scan_expected=bool(self.core.caps.get("nav")))
+
     def check_caps(self):
+        self.cpu.tick()
+        msg = self.recorder.tick()                       # the flight recorder's limits (1 Hz)
+        if msg:
+            self.emit("info", msg)
         if self.ai_cleanup:
             self.stop_interrupted()
         names = set(self.get_node_names())
         self.check_nav()
         nav = self.nav_active and self.nav.server_is_ready()
-        self.core.set_caps(nav=nav, catch="catch_behavior" in names, collision=nav and "collision_monitor" in names)
+        self.core.set_caps(nav=nav, catch="catch_behavior" in names, collision=nav and "collision_monitor" in names,
+                           face="omni_face" in names)           # face_node (off by default on the robot since Dec 2)
         self.core.now = time.monotonic()
         self.core.caps["arm"] = self.core._arm_up()
         slam_up = "slam_toolbox" in names
@@ -1238,6 +1468,15 @@ class MissionNode(Node):
                 self.ext_slam_asked, self.ext_slam_mode = False, None
             self.core.set_slam(mode=self.ext_slam_mode, managed=False, maps=saved_maps(self.maps_dir))
         self.n_caps += 1
+        # the face as the Face tab says (saved): started at the console's start, again if it died while on
+        if self.face_proc is not None and self.core.values.get("face.on") and not self.face_proc.alive():
+            if self.face_proc.died():                 # it ended by itself: say why (its log), then try again
+                self.emit("error", f"The face stopped by itself ({self.face_proc.last_line()}); trying again in 10 s"
+                                   " (log: ~/.omni/logs/face_node.log)")
+                self.face_proc.proc = None
+            elif self.n_caps % 10 == 1:
+                ok, msg = self.face_proc.start()
+                self.get_logger().info(f"face on (the Face tab): {msg}")
         if self.n_caps % 3 == 1:                     # cameras: image topics, and the video server for them
             topics = self.get_topic_names_and_types()
             have = {n for n, _ in topics}
@@ -1317,6 +1556,10 @@ class MissionNode(Node):
         if on != self.guard_enable_sent:
             self.p_guard_enable.publish(Bool(data=on))
             self.guard_enable_sent = on
+        tc = self.core.traction_config()
+        if tc != self.traction_sent:
+            self.p_traction.publish(String(data=json.dumps(tc)))
+            self.traction_sent = tc
         if self.core.mission == "GOALIE":
             self.p_guard_bypass.publish(Bool(data=True))
         if tw is None:
@@ -1354,10 +1597,15 @@ class MissionNode(Node):
         self.core.odom_pose = None if odom is None else odom[:3]
         if self.mcu is not None:
             self.core.on_mcu(st.mcu_summary(self.mcu, time.monotonic() - self.mcu_t))
-        i = self.info                                 # the RC's manual switch takes the robot back from the AI
-        self.core.on_rc(bool(i is not None and i["rc_manual"] and now - self.info_t < 1.0))
+        i = self.info                                 # the RC holding the drive (SD or SA) takes it back from the AI
+        fresh = i is not None and now - self.info_t < 1.0
+        self.core.on_rc(checks.rc_holds(dict(ok=i["rc_ok"], manual=i["rc_manual"], ch=i["rc"])) if fresh else "")
         if self.feed.scan_sub is None:                    # the lidar for good: its rate (preflight), its people
             self.feed.set_scan(self.scan_topic, self.on_scan_any)
+        c = self.core.calib_run
+        mounts_on = c is not None and getattr(c, "proc", "") == "mounts" and c.phase in ("start", "run")
+        self.feed.set_imu(mounts_on, self.on_imu_raw)
+        self.feed.set_depth(mounts_on, self.on_depth, self.on_depth_info)
         if self.n_fast % 2 == 0:
             self._status()
         self._drive()
@@ -1426,7 +1674,7 @@ class MissionNode(Node):
     def save(self):
         if self.core.settings_changed:
             self.core.settings_changed = False
-            save_json(self.settings_path, dict(settings=self.core.values))
+            save_json(self.settings_path, dict(settings=self.core.values, rev=SETTINGS_REV))
         if self.core.places_changed:
             self.core.places_changed = False
             save_json(self.extras_path(self.core.map_name), self.core.extras())
@@ -1529,11 +1777,29 @@ class MissionNode(Node):
         self.core.preflight = rows
         s["preflight"] = checks.brief(rows)
         s["avail"] = self.core.unavailable()             # {feature: why} for what can't start: the page greys these
+        s["rec"] = self.recorder.status()                # the flight recorder: the status bar's REC button
         self.p_status.publish(String(data=json.dumps(s)))
         self.save()
         self.flush_events()
 
+    def set_face(self, on: bool):
+        """The Face tab's Face on: start or stop face_node (the console's child; nothing when the launch runs it)."""
+        if self.face_proc is None:
+            if not self.core.caps.get("face"):
+                self.emit("warn", "The face can't be switched here: this launch doesn't let the console run it")
+            return
+        if on:
+            ok, msg = self.face_proc.start()
+            self.emit("info" if ok else "error", "Face on: its feelings and voice start in a few seconds" if ok else msg)
+        else:
+            self.face_proc.stop()
+            self.emit("info", "Face off: face_node stopped")
+
     def shutdown(self):
+        if self.face_proc is not None:
+            self.face_proc.stop(wait=True)
+        if self.recorder.on:                             # a step restart closes the recording cleanly
+            self.recorder.stop("the robot's software stopped")
         if self.session is not None:
             self.session.close()
             self.session = None
@@ -1546,7 +1812,7 @@ def main():
     rclpy.init()
     node = MissionNode()
     try:
-        rclpy.spin(node)                              # node.feed is drained, never spun
+        spin(node)                                    # node.feed is drained, never spun; EventsExecutor (omni_params)
     except KeyboardInterrupt:
         pass
     finally:

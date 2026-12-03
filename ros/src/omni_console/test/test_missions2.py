@@ -2,6 +2,7 @@
 settings, the firmware build id. Run from the repo root:  & $py -m pytest -q ros/src/omni_console/test
 """
 
+import json
 import math
 import os
 import sys
@@ -13,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from omni_console import status as st                                      # noqa: E402
 from omni_console.explore import ExploreParams, Grid, frontier_goal, still_open, with_blocked   # noqa: E402
+from omni_console.console_defs import FAST_EXPLORE                           # noqa: E402
 from omni_console.missions import BLOCK_AHEAD, Console                      # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
@@ -30,11 +32,19 @@ def ready(**caps) -> Console:
     c = Console()
     c.on_robot_mode("TELEOP adult")
     c.set_caps(**{"nav": True, "catch": True, "collision": False, **caps})
+    medium(c)
     return c
 
 
+def medium(c: Console):
+    """mode_manager reports the medium speed mode (the adult profile at 2 m/s: the console's driving before Dec 1)."""
+    c.on_speed_mode(json.dumps(dict(mode="medium", source="console", cap=2.0, console="medium", radio=False,
+                                    caps=dict(slow=0.8, medium=2.0, fast=3.68))))
+
+
 def kinds(fx):
-    return [f[0] for f in fx]
+    """The effects' kinds, the nav setup's parameters and controller aside (Fast's nav, pushed with a first goal)."""
+    return [f[0] for f in fx if f[0] not in ("param", "controller")]
 
 
 def test_frontier_is_the_edge_of_the_known_part():
@@ -268,7 +278,7 @@ def test_explore_mission_goes_to_frontiers_then_home():
     assert kinds(fx) == ["nav_limits", "nav_goal"] and c.explore["start"] == (1.0, 1.5, 0.0)
     assert c.tick(1.5, g) == ()                                     # driving there
     r = c.command("set", {"key": "goto.facing", "value": "spinning"})
-    assert r.effects[0][1] == c.values["explore.speed"] and r.effects[0][3] == "forward"   # a spinning lidar maps worse
+    assert r.effects[0][1] == FAST_EXPLORE and r.effects[0][3] == "forward"   # a spinning lidar maps worse
     seq = c.goal["seq"]
     c.on_nav_done(seq, "succeeded", 10.0)
     full = room(known_cols=100)
@@ -1006,6 +1016,7 @@ def test_slam_requests():
     c.set_slam(mode="localization", map="flat", busy=False)
     assert not c.command("slam_save", {"name": "flat3"}).ok          # slam_toolbox can't save while localizing
     assert c.command("initial_pose", {"x": 1, "y": 2, "yaw": 0}).effects == (("initial_pose", 1.0, 2.0, 0.0),)
+    assert c.slam["start"] == [1.0, 2.0, 0.0]                       # the map view draws the robot there until found
 
 
 def test_changing_maps_stops_a_nav_mission():
@@ -1023,6 +1034,43 @@ def test_firmware_build_id_matches_the_firmware_script():
     core = os.path.join(firmware, "lib", "omni_fw")
     assert st.firmware_build_id(core) == build_id(core)
     assert st.firmware_build_id(os.path.join(REPO, "nope")) is None
+
+
+def test_loaded_map_start(tmp_path):
+    """Load puts the robot where the map was started: the sidecar from the save, else a free cell with room round it
+    (a real robot's map frame follows its odometry: Dec 1, a map 947 m from zero)."""
+    from omni_console.slam import map_start, write_map_image
+    w, h = 40, 30
+    data = [0 if x in (0, w - 1) or y in (0, h - 1) else -1 for y in range(h) for x in range(w)]
+    for y in range(1, h - 1):                                   # a free room, 0.05 m cells, origin far from zero
+        for x in range(1, w - 1):
+            data[y * w + x] = 0
+    write_map_image(tmp_path / "far", w, h, 0.05, (946.9, -429.75, 0.0), data)
+    x, y, yaw = map_start(tmp_path, "far")
+    assert 946.9 < x < 946.9 + w * 0.05 and -429.75 < y < -429.75 + h * 0.05 and yaw == 0.0
+    assert 946.9 + 0.3 <= x <= 946.9 + w * 0.05 - 0.3          # 0.3 m off the walls
+    assert map_start(tmp_path, "nothing") == [0.0, 0.0, 0.0]    # no files: the sim's origin
+    (tmp_path / "far.start.json").write_text('{"start": [951.0, -425.5, 1.5]}')
+    assert map_start(tmp_path, "far") == [951.0, -425.5, 1.5]    # what the save recorded wins
+    c = ready()
+    c.set_slam(mode="localization", managed=True, map="a", maps=["far", "a"])
+    c.map_start_source = lambda name: map_start(tmp_path, name)
+    c.map_start_known = lambda name: (tmp_path / f"{name}.start.json").is_file()
+    r = c.command("slam_load", {"name": "far"})
+    assert r.effects[-1] == ("slam_start", "localization", "far", [951.0, -425.5, 1.5])   # slam_toolbox needs a pose
+    # Dec 2: but nothing is assumed: the console waits for the operator, and Go To waits too
+    assert c.slam["start"] is None and c.slam["await_pose"] and c.slam["has_start"]
+    c.set_slam(mode="localization", map="far", busy=False)
+    c.caps["nav"] = True
+    assert "Say where the robot is" in c.command("goto", {"x": 951, "y": -425}).message
+    r = c.command("initial_pose", {"start": True})                  # "at the map's start"
+    assert r.ok and r.effects == (("initial_pose", 951.0, -425.5, 1.5),)
+    assert not c.slam["await_pose"] and c.slam["start"] == [951.0, -425.5, 1.5]
+    c.command("slam_load", {"name": "a"})                           # a map saved without its start
+    c.set_slam(mode="localization", map="a", busy=False)
+    assert not c.slam["has_start"] and not c.command("initial_pose", {"start": True}).ok
+    r = c.command("relocalize")                                     # or: search the whole map
+    assert r.ok and r.effects == (("relocalize",),) and not c.slam["await_pose"]
 
 
 def test_slam_files(tmp_path):

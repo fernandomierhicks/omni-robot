@@ -266,6 +266,7 @@ class ConsoleFake(FakeRosbridge):
         self.c = Console()
         self.c.now = time.monotonic()
         self.c.on_robot_mode("TELEOP adult")
+        self.c.on_speed_mode(json.dumps(dict(mode="medium", source="console", caps=dict(slow=0.8, medium=2.0, fast=3.68))))
         self.c.set_caps(nav=True, catch=False, collision=False)
         self.c.odom_pose = (0.0, 0.0, 0.0)
         self.c.pose = ("map", 0.0, 0.0, 0.0)

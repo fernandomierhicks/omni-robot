@@ -29,16 +29,7 @@ export function GotoTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="goto">
-        <ol>
-          <li><b>Click the map</b> where the robot should go. To choose which way it faces when it gets there, <b>drag</b> before
-            letting go (the arrow follows). On a tablet: touch and drag.</li>
-          <li>Press <b>Go</b> (or <kbd>Enter</kbd>). The robot plans around obstacles and drives there (Nav2).</li>
-          <li><b>Cancel</b> stops it where it is; <kbd>Space</kbd> stops and disarms.</li>
-        </ol>
-        Right-click or <kbd>Esc</kbd> clears the orange goal. Saved places: give a goal a name and press Save; then
-        one click on a place sends the robot there. Pan: right-drag or two fingers; zoom: wheel, pinch or + / −.
-        <b>Driving</b> picks which way the robot faces on the way (forward, agnostic or spinning); a change applies
-        on the way too.
+        <ol><li>Tap the map where to go (drag to set the heading).</li><li>Press <b>Go</b>.</li><li><b>Cancel</b> stops it; STOP disarms. Name a goal and <b>Save place</b> to reuse it.</li></ol>
       <//>
       ${!going && html`<${Gate} a=${g} />`}
       <${DrivingPicker} />
@@ -69,9 +60,17 @@ export function GotoTab() {
     </div>
     <div class="main">
       <${MapView} goalMode=${true} pending=${pending} places=${places} zones=${s.schema?.zones} edges=${s.schema?.edges}
+        slow=${s.schema?.slow} rooms=${s.schema?.rooms}
         onGoal=${(/** @type {any} */ g) => setPending(g)} onClear=${() => setPending(null)}
-        hint=${pending ? "Go (Enter) sends it. Click again to move it; right-click clears." : "Click where to go; drag to set the heading."}
-        empty=${nav ? "Waiting for the robot's position on the map..." : "No map: start 'Navigate (Nav2)' or 'Localize on map'."} />
+        hint=${pending ? "Tap Go to send it. Tap again to move it." : "Tap where to go; drag to set the heading."}
+        empty=${nav ? "Waiting for the robot's position on the map..." : "No map: start 'Navigate (Nav2)' or 'Localize on map'."}>
+        ${(pending || going) && html`<div class="mapgo">
+          ${pending && !g.ok && html`<div class="why">${g.why}</div>`}
+          ${pending && html`<button class="btn go" onClick=${go} disabled=${!g.ok}>Go</button>
+            <button class="btn" onClick=${() => setPending(null)}>Clear</button>`}
+          ${going && !pending && html`<button class="btn danger" onClick=${() => act("cancel")}>Cancel</button>`}
+        </div>`}
+      <//>
     </div>
   </div>`;
 }

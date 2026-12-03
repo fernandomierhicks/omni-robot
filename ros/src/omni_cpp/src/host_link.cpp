@@ -47,6 +47,13 @@ std::vector<uint8_t> HostLink::encode(fw::CmdBody cmd, int64_t t_host_ns) {
     return out;
 }
 
+std::vector<uint8_t> HostLink::encode_log(const fw::LogCmdBody& c) {
+    seq_ = (uint8_t)(seq_ + 1);
+    std::vector<uint8_t> out(sizeof(fw::LogCmdBody) + 8);
+    out.resize(fw::frame_encode(fw::MSG_LOG_CMD, seq_, &c, sizeof c, out.data(), out.size()));
+    return out;
+}
+
 std::vector<Message> HostLink::feed(const uint8_t* data, size_t n, int64_t t_host_ns) {
     std::vector<Message> out;
     uint8_t body[256];
@@ -78,12 +85,33 @@ std::vector<Message> HostLink::feed(const uint8_t* data, size_t n, int64_t t_hos
             info = m.info;
             has_info = true;
             ++stats.infos;
+        } else if (type == fw::MSG_DIAG && len == sizeof(fw::DiagBody)) {
+            m.kind = Message::DIAG;
+            std::memcpy(&m.diag, body, len);
+            m.t_host = sync.to_host_s((int64_t)m.diag.t_mcu_us);
+            ++stats.diags;
         } else if (type == fw::MSG_TIME && len == sizeof(fw::TimeBody)) {
             m.kind = Message::TIME;
             std::memcpy(&m.time, body, len);
             if (m.time.kind == fw::TE_SYNC) sync.add_mcu_pulse(m.time.seq, (int64_t)m.time.t_mcu_us);
             m.t_host = sync.to_host_s((int64_t)m.time.t_mcu_us);
             ++stats.times;
+        } else if (type == fw::MSG_LOG_INFO && len == sizeof(fw::LogInfoBody)) {
+            m.kind = Message::LOG_INFO;
+            std::memcpy(&m.log_info, body, len);
+            m.t_host = sync.to_host_s((int64_t)m.log_info.t_mcu_us);
+            ++stats.log_infos;
+        } else if (type == fw::MSG_LOG_DATA && len >= sizeof(fw::LogDataHead) &&
+                   len - sizeof(fw::LogDataHead) <= fw::LOG_CHUNK) {
+            m.kind = Message::LOG_DATA;
+            std::memcpy(&m.log_head, body, sizeof m.log_head);
+            if (m.log_head.len != len - sizeof(fw::LogDataHead)) {
+                ++stats.errors;
+                continue;
+            }
+            std::memcpy(m.log_data, body + sizeof m.log_head, m.log_head.len);
+            m.t_host = 0.0;
+            ++stats.log_datas;
         } else {
             ++stats.errors;
             continue;

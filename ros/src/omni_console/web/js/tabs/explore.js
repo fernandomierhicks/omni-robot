@@ -22,20 +22,10 @@ export function ExploreTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="explore">
-        <ol>
-          <li>Put the robot somewhere open, then press <b>New map + explore</b>. It starts a fresh map and drives
-            by itself to the edges of what it has seen ("openings") until none are left, the time limit passes or
-            it gets farther than <b>How far</b> from the start.</li>
-          <li>Watch the map grow. Grey is unknown, dark blue is free floor, white is walls. Openings it couldn't
-            reach are marked "skipped".</li>
-          <li>When it's done (it drives back to the start), give it a name and press <b>Save map</b> (below; it can be saved while exploring too) so Go To and Patrol
-            can use it later.</li>
-        </ol>
-        <b>Explore this map</b> continues a map that is already being made. <kbd>Space</kbd> stops everything.
-        Close doors to rooms it shouldn't enter; it can't see glass or very low obstacles.
+        <ol><li>Put the robot somewhere open; press <b>New map + explore</b>.</li><li>Watch the map grow; it drives back when done.</li><li>Name it and press <b>Save map</b>.</li></ol>
       <//>
       ${!exploring && html`<${Gate} a=${g} />`}
-      ${nav && !slam.managed && slam.mode !== "mapping" && html`<${Banner} title="No map is being made.">'Robot (all modes)' lets the console start new maps; the 'Map the house' step maps too.<//>`}
+      ${nav && !slam.managed && slam.mode !== "mapping" && html`<${Banner} title="No map is being made.">'Arm robot' lets the console start new maps; the 'Map the house' step maps too.<//>`}
       ${exploring
         ? html`<div class="card">
             <div class="row"><b class="grow">${st.task}</b>
@@ -67,7 +57,7 @@ export function ExploreTab() {
     <div class="main">
       <${MapView} marks=${marks}
         hint=${exploring ? "Exploring: the map follows the robot (Fit shows all of it)" : "The map being made appears here"}
-        empty=${nav ? "Waiting for the robot's position..." : "Start 'Robot (all modes)' to explore."} />
+        empty=${nav ? "Waiting for the robot's position..." : "Start 'Arm robot' to explore."} />
     </div>
   </div>`;
 }

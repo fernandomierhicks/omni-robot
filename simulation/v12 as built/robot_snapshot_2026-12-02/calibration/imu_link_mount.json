@@ -1,0 +1,196 @@
+[
+ {
+  "item": "imu_link_mount",
+  "kind": "imu_link_mount",
+  "value": {
+   "frame": {
+    "child": "imu_link",
+    "parent": "base_link",
+    "xyz": [
+     0.091,
+     0.014,
+     0.11
+    ],
+    "quat": [
+     -0.051328605303333046,
+     0.006819176121564031,
+     -0.998654476921146,
+     0.0028476024986241397
+    ],
+    "rpy_deg": [
+     -0.801,
+     -5.882,
+     -179.632
+    ],
+    "from_drawing_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "moved_mm": 0.0,
+    "turned_deg": 3.713,
+    "sigma": {
+     "yaw_deg": 1.077,
+     "tilt_deg": 0.067,
+     "xy_mm": 9.24
+    },
+    "measured": {
+     "rest_rms": 0.0114,
+     "floor_slope_deg": [
+      -0.187,
+      0.094
+     ],
+     "g": 9.7059,
+     "legs_err_deg": [
+      1.909,
+      3.364,
+      -4.886,
+      -2.02,
+      4.251,
+      -2.098,
+      1.676,
+      -2.473
+     ],
+     "dv_over_speed": [
+      0.911,
+      1.073,
+      1.049,
+      1.175,
+      0.944,
+      0.985,
+      1.035,
+      1.154
+     ],
+     "xy_not_used": "the spins put it at (188, 36) mm +- 9: the drawing's x, y kept",
+     "lever_rms": 0.5338,
+     "max_rate": 2.11,
+     "lever_n": 2143,
+     "bias": [
+      -0.321,
+      -0.066
+     ],
+     "gyro_scale": 1.0118,
+     "from_drawing": "x, y, z"
+    }
+   },
+   "drawing": {
+    "xyz": [
+     0.091,
+     0.014,
+     0.11
+    ],
+    "rpy_deg": [
+     0.0,
+     -9.5,
+     180.0
+    ]
+   }
+  },
+  "metrics": {
+   "rest_rms": 0.0114,
+   "yaw_sigma_deg": 1.077,
+   "gyro_scale_err": 0.011800000000000033
+  },
+  "method": "console sensor mounts run, 37 stations",
+  "passed": true,
+  "failures": [],
+  "time": 1796230843.899456
+ },
+ {
+  "item": "imu_link_mount",
+  "kind": "imu_link_mount",
+  "value": {
+   "frame": {
+    "child": "imu_link",
+    "parent": "base_link",
+    "xyz": [
+     0.091,
+     0.014,
+     0.11
+    ],
+    "quat": [
+     0.06923193845817636,
+     -0.01149152910975833,
+     0.9968082951522856,
+     0.038053990219644916
+    ],
+    "rpy_deg": [
+     -1.021,
+     -7.984,
+     175.699
+    ],
+    "from_drawing_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "moved_mm": 0.0,
+    "turned_deg": 4.814,
+    "sigma": {
+     "yaw_deg": 1.239,
+     "tilt_deg": 0.068,
+     "xy_mm": 16.91
+    },
+    "measured": {
+     "rest_rms": 0.0115,
+     "floor_slope_deg": [
+      -0.258,
+      -0.013
+     ],
+     "g": 9.728,
+     "legs_err_deg": [
+      -0.943,
+      -0.336,
+      -1.582,
+      2.969,
+      0.153,
+      -6.837,
+      0.37,
+      6.249
+     ],
+     "dv_over_speed": [
+      0.842,
+      0.873,
+      0.986,
+      1.068,
+      1.149,
+      0.963,
+      1.055,
+      1.071
+     ],
+     "xy_not_used": "the spins put it at (265, 34) mm +- 17: the drawing's x, y kept",
+     "lever_rms": 0.7065,
+     "max_rate": 1.97,
+     "lever_n": 2139,
+     "bias": [
+      0.0323,
+      -0.0839
+     ],
+     "gyro_scale": 1.01647,
+     "from_drawing": "x, y, z"
+    }
+   },
+   "drawing": {
+    "xyz": [
+     0.091,
+     0.014,
+     0.11
+    ],
+    "rpy_deg": [
+     0.0,
+     -9.5,
+     180.0
+    ]
+   }
+  },
+  "metrics": {
+   "rest_rms": 0.0115,
+   "yaw_sigma_deg": 1.239,
+   "gyro_scale_err": 0.016469999999999985
+  },
+  "method": "console sensor mounts run, 37 stations",
+  "passed": true,
+  "failures": [],
+  "time": 1796235801.6866345
+ }
+]

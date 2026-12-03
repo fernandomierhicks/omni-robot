@@ -5,6 +5,7 @@ import { html, useEffect, useState } from "../../vendor/htm-preact-standalone.mj
 import { useGate } from "../features.js";
 import { act, command, useStore } from "../ros.js";
 import { Gate, HelpBox, SettingsForm, clock } from "../ui.js";
+import { SensorCalibration } from "./mounts.js";
 
 export function CalibrateTab() {
   const s = useStore("status");
@@ -19,11 +20,14 @@ export function CalibrateTab() {
   const res = cal?.results || {};
   return html`<div class="full">
     <${HelpBox} tab="calibrate">
-      Each check takes a minute and needs a tape measure (and for the launcher, balls and 6 m of room). Do each a few
-      times: when the results agree, put them into the robot's parameters (the firmware's fw_params via
-      robot_export.py, the launcher table). The robot drives slowly here (0.25 m/s, 45°/s); <kbd>Space</kbd> stops it.
+      <ol><li>Start with <b>Sensors and odometry</b>: it drives by itself and measures the lidar's and the IMU's mounts and
+        the odometry's scale, in that order.</li><li>The cards below are tape-measure checks (an independent check of
+        the same odometry and heading) and the arm and launcher calibrations.</li><li>Run each a few times
+        (<kbd>Space</kbd> stops); when the results agree, use them.</li></ol>
     <//>
     ${!live && html`<div style="max-width: 900px"><${Gate} a=${g} /></div>`}
+    <${SensorCalibration} />
+    <h2 style="margin: 14px 0 6px">Tape-measure checks and payloads</h2>
     <div class="calib">
       <${Proc} title="Odometry: straight line" proc="odom_line" res=${res.odom_line} live=${live} run=${run} gate=${g}
         text="Put a tape mark at the front of the robot, with the set distance of clear floor ahead. Start: it drives straight. Then measure how far the front really moved and enter it."

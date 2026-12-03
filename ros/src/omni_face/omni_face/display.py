@@ -27,7 +27,10 @@ speaker, L the microphone. In a window (the sim) the Launcher's Face buttons set
 from __future__ import annotations
 
 import argparse
+import base64
+import collections
 import heapq
+import io
 import itertools
 import json
 import math
@@ -38,7 +41,10 @@ import socket
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
+import wave
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__ in (None, ""):                         # run as a script (ros/tools/face_view.py, systemd)
@@ -51,7 +57,7 @@ import pygame  # noqa: E402
 
 from omni_face import sounds  # noqa: E402
 from omni_face.moments import Brain, BrainConfig, FaceState  # noqa: E402
-from omni_face.voice import Server, Voice, choose  # noqa: E402
+from omni_face.voice import PRESETS, Server, Voice, choose  # noqa: E402
 
 VOICE_PY = os.environ.get("OMNI_VOICE_PY", r"C:\Users\ferna\.venvs\omni-voice\Scripts\python.exe")
 
@@ -178,6 +184,107 @@ def _bump(t, t0, length):
     return math.sin(math.pi * k) if 0.0 <= k <= 1.0 else 0.0
 
 
+def PRESET_SERVER(preset: str) -> str:          # noqa: N802
+    """The PC voice a preset is made with ("" for the robot's own voices)."""
+    return str(PRESETS.get(preset, {}).get("server") or "")
+
+
+def cfg_gfx_on(link) -> bool:
+    """The Face tab's graphics switch, or its mirror: draw at the full rate (else the loop idles at 10 Hz)."""
+    return link is None or link.cfg["gfx"]
+
+
+# -- the page's mirror (the console's Face tab) ---------------------------------------------------------------------
+
+def wav_bytes(samples, rate: int, gain: float = 1.0) -> bytes:
+    """16-bit PCM WAV of an int16 array (frames, or frames x channels) at `rate`, scaled by gain."""
+    a = np.asarray(samples)
+    if gain != 1.0:
+        a = np.clip(a.astype(np.float32) * gain, -32768, 32767)
+    a = a.astype("<i2")
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1 if a.ndim == 1 else a.shape[1])
+        w.setsampwidth(2)
+        w.setframerate(int(rate))
+        w.writeframes(a.tobytes())
+    return buf.getvalue()
+
+
+class Mirror:
+    """What the console's Face tab shows and plays when the robot is far away: a small HTTP server (CORS open, the
+    page is served from another port) with the newest picture of the face (/frame.jpg) and the sounds and lines the
+    robot made (/audio?after=N). It makes nothing for nobody: a picture is drawn only while the page has asked in the
+    last 3 s and the Face tab's mirror switch is on, and sounds are kept only while its sound switch is on."""
+
+    WANT_S = 3.0
+
+    def __init__(self, bind: str, port: int):
+        self.frame = b""
+        self.t_frame_req = -1e9
+        self.clips = collections.deque(maxlen=24)          # (id, t, kind, label, wav bytes)
+        self.seq = 0
+        self.lock = threading.Lock()
+        self.cfg: dict = {}
+        self.info: dict = {}
+        mirror = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, body, ctype):
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                u = urllib.parse.urlparse(self.path)
+                if u.path == "/frame.jpg":
+                    mirror.t_frame_req = time.monotonic()
+                    self._send(200 if mirror.frame else 404, mirror.frame or b"no picture yet", "image/jpeg"
+                               if mirror.frame else "text/plain")
+                elif u.path == "/audio":
+                    after = int((urllib.parse.parse_qs(u.query).get("after") or ["0"])[0] or 0)
+                    with mirror.lock:
+                        out = [dict(id=i, t=round(t, 2), kind=k, label=lb, wav=base64.b64encode(w).decode())
+                               for i, t, k, lb, w in mirror.clips if i > after]
+                        last = mirror.seq
+                    self._send(200, json.dumps(dict(last=last, clips=out)).encode(), "application/json")
+                elif u.path == "/status":
+                    self._send(200, json.dumps(dict(cfg=mirror.cfg, last=mirror.seq, **mirror.info)).encode(),
+                               "application/json")
+                else:
+                    self._send(404, b"not found", "text/plain")
+
+        try:
+            self.srv = ThreadingHTTPServer((bind, port), H)
+            threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        except OSError as e:                              # another face on this computer has the port
+            print(f"mirror: port {port} taken ({e}); the Face tab can't mirror this display")
+            self.srv = None
+
+    def wanted(self) -> bool:
+        """The page is looking at the picture now."""
+        return self.srv is not None and time.monotonic() - self.t_frame_req < self.WANT_S
+
+    def add_audio(self, kind: str, label: str, wav: bytes):
+        with self.lock:
+            self.seq += 1
+            self.clips.append((self.seq, time.time(), kind, label, wav))
+
+
+def jpeg_of(surface) -> bytes:
+    """A JPEG of a pygame surface (pygame's own writer; the name hints the format)."""
+    buf = io.BytesIO()
+    pygame.image.save(surface, buf, "frame.jpg")
+    return buf.getvalue()
+
+
 # -- the voice and the sounds ---------------------------------------------------------------------------------------
 
 class Audio:
@@ -187,6 +294,8 @@ class Audio:
     def __init__(self, voice: Voice | None, mute: bool = False, volume: float = 0.8):
         self.ok = False
         self.mute = mute
+        self.speaker = True          # the console's Face tab: sound on the robot's own speaker (off: nothing is played)
+        self.capture = None          # the page's mirror: callable(kind, label, wav bytes) for each sound and line, or None
         try:
             pygame.mixer.init(22050, -16, 2, 512)
             self.ok = True
@@ -219,9 +328,14 @@ class Audio:
             v = self.n_chirp.get(e, random.randrange(sounds.VARIANTS))
             self.n_chirp[e] = (v + 1 + random.randrange(sounds.VARIANTS - 1)) % sounds.VARIANTS
             name = f"chirp_{e}#{v}"
-        if self.ok and not self.mute and name in self.fx:
-            self.fx[name].set_volume(self.volume * 0.7 * max(0.0, min(1.0, gain)))
-            self.fx[name].play()
+        if self.ok and name in self.fx:
+            vol = self.volume * 0.7 * max(0.0, min(1.0, gain))
+            if self.speaker and not self.mute:
+                self.fx[name].set_volume(vol)
+                self.fx[name].play()
+            if self.capture is not None:
+                self.capture("sound", name, wav_bytes(pygame.sndarray.array(self.fx[name]), pygame.mixer.get_init()[0],
+                                                      vol / 0.8))
 
     def say(self, text, prio=1, style="", emotion="", caption=True):
         """Speak text (made by the worker, in turn by priority), with a feeling (the voice's prosody). caption: show
@@ -248,7 +362,9 @@ class Audio:
     def _worker(self):
         while True:
             prio, seq, text, style, t_req, emotion, caption = self.todo.get()
-            path = self.voice.wav(text, style, emotion) if self.voice is not None else None
+            # no speaker and no mirror: nothing to make (the voice is the costly part on a small computer)
+            path = (self.voice.wav(text, style, emotion)
+                    if self.voice is not None and (self.speaker or self.capture is not None) else None)
             with self.lock:
                 heapq.heappush(self.ready, (-prio, seq, text, path, t_req, caption))
 
@@ -256,7 +372,8 @@ class Audio:
         """Start the next phrase when its turn comes (call every frame)."""
         now = time.monotonic()
         with self.lock:
-            busy = self.cur is not None and (self.ok and self.chan.get_busy() or now - self.cur[2] < self.cur[4])
+            busy = self.cur is not None and (self.ok and self.speaker and self.chan.get_busy()
+                                             or now - self.cur[2] < self.cur[4])
             if not busy:
                 self.cur = None
             while self.ready:
@@ -275,7 +392,15 @@ class Audio:
 
     def _start(self, prio, text, path, now, caption=True):
         env, dur = np.zeros(1), 0.4 + 0.06 * len(text)            # no voice: the caption stays as long as it'd take
-        if path is not None and self.ok and not self.mute:
+        if path is not None and self.capture is not None:
+            try:
+                data = Path(path).read_bytes()
+                self.capture("speech", text, data)
+                with wave.open(io.BytesIO(data), "rb") as w:                 # the caption stays as long as it speaks
+                    dur = w.getnframes() / float(w.getframerate())
+            except (OSError, wave.Error, EOFError):
+                pass
+        if path is not None and self.ok and self.speaker and not self.mute:
             try:
                 s = pygame.mixer.Sound(str(path))
                 if "omni_clip_" in str(path):                    # a caller's clip: loaded, its temp file not needed
@@ -881,6 +1006,7 @@ class Link:
         self.face, self.t_face = None, 0.0
         self.listen, self.grammar = False, []
         self.voice = ""                               # the console's voice preset ("": the display's own)
+        self.cfg = dict(gfx=True, snd=True, mirror_gfx=False, mirror_snd=False)     # the Face tab's on / off / mirror
         self.outs: queue.Queue = queue.Queue()
         self.chats: queue.Queue = queue.Queue()       # the face node's chat requests (chat_relay)
         self.sock = None
@@ -907,6 +1033,8 @@ class Link:
                                 self.listen = bool(m["listen"])
                             if m.get("voice"):
                                 self.voice = str(m["voice"])
+                            if isinstance(m.get("cfg"), dict):
+                                self.cfg.update({k: bool(v) for k, v in m["cfg"].items() if k in self.cfg})
                             if "grammar" in m:
                                 self.grammar = list(m["grammar"])
                             if isinstance(m.get("chat"), dict):
@@ -1064,10 +1192,16 @@ def main():
     ap.add_argument("--fullscreen", action="store_true")
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--mute", action="store_true")
+    ap.add_argument("--headless", action="store_true",
+                    help="the speaker and the ears only: no window, nothing drawn (a robot with no panel yet; Dec 1)")
     ap.add_argument("--voice", default=None, help="kokoro | piper | espeak | sapi | none (default: the first that works)")
     ap.add_argument("--listen", default=os.environ.get("OMNI_FACE_LISTEN", "auto"),
                     help="vosk | sapi | none | auto (the first that works); it listens only while the face node says "
                          "so (the console's Face tab: voice commands)")
+    ap.add_argument("--mirror-port", type=int, default=int(os.environ.get("OMNI_FACE_MIRROR_PORT", 9885)),
+                    help="the Face tab's mirror (picture and sound over HTTP); 0 = none")
+    ap.add_argument("--mirror-bind", default=os.environ.get("OMNI_FACE_MIRROR_BIND", "127.0.0.1"),
+                    help="its address (0.0.0.0 on the robot, so the page on another computer can reach it)")
     ap.add_argument("--demo", action="store_true", help="a scripted session, no robot needed")
     ap.add_argument("--shot", default=None, help="save a screenshot here every 2 s (tests, docs)")
     a = ap.parse_args()
@@ -1077,6 +1211,8 @@ def main():
     except OSError:
         print("the face is already running")
         return
+    if a.headless:
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     pygame.init()
     flags = pygame.FULLSCREEN if a.fullscreen else 0
     cur = dict(mute=a.mute, size=None, hidden=False)
@@ -1085,7 +1221,8 @@ def main():
         cur = face_settings(saved_face(), cur)
         ctl = control_socket()
     scale = SIZES[cur["size"]] if cur["size"] and a.scale == 1.0 else a.scale
-    win = pygame.display.set_mode((0, 0) if a.fullscreen else (int(W * scale), int(H * scale)), flags)
+    win = pygame.display.set_mode((1, 1) if a.headless else (0, 0) if a.fullscreen else (int(W * scale), int(H * scale)),
+                                  flags)
     pygame.display.set_caption("omni-robot face" + (" (demo)" if a.demo else ""))
     pygame.mouse.set_visible(not a.fullscreen)
     if cur["hidden"]:
@@ -1095,6 +1232,15 @@ def main():
     voice = Voice(choose(a.voice), server=server)
     print(ensure_voice_server(server, os.environ.get("OMNI_VOICE_WARM", "")))
     audio = Audio(voice, cur["mute"])
+    mirror = Mirror(a.mirror_bind, a.mirror_port) if a.mirror_port else None
+    if mirror is not None:                              # the Face tab says whether the PC's voice answers (every 10 s)
+        def watch_voice():
+            while True:
+                server.up()
+                mirror.info = dict(voice_server=bool(server.ok), voice_url=server.url, voice=voice.name,
+                                   preset=voice.preset, server_voice=bool(PRESET_SERVER(voice.preset)))
+                time.sleep(10.0)
+        threading.Thread(target=watch_voice, daemon=True).start()
     view = FaceView()
     link = None if a.demo else Link(a.host, a.port)
     sup = None if a.demo else Supervisor(a.supervisor or f"http://{a.host}:8080/api/state")
@@ -1105,7 +1251,7 @@ def main():
     print(f"voice: {voice.name} ({voice.preset}); listening: {ear.name if ear else 'no'}; the face node at {a.host}:{a.port}"
           + (" (demo)" if a.demo else ""))
     clock = pygame.time.Clock()
-    t0, t_shot = time.monotonic(), 0.0
+    t0, t_shot, t_mirror = time.monotonic(), 0.0, 0.0
     st = FaceState(connected=False, mood="sleepy")
     while True:
         for e in pygame.event.get():
@@ -1132,7 +1278,7 @@ def main():
             if new["hidden"] != cur["hidden"]:
                 show_window(not new["hidden"])
             cur = new
-        dt = clock.tick(30) / 1000.0
+        dt = clock.tick(10 if a.headless or not cfg_gfx_on(link) else 30) / 1000.0
         note = ""
         mic = None
         if brain is not None:                           # the demo drives the same brain the robot runs
@@ -1174,13 +1320,31 @@ def main():
                           caption=False)
             elif o.get("kind") == "clip":
                 audio.clip(str(o.get("wav", "")), str(o.get("caption") or ""), int(o.get("prio", 3)))
+        # the Face tab's switches: the panel's graphics, the speaker, and the page's mirror of each
+        cfg = link.cfg if link is not None else dict(gfx=True, snd=True, mirror_gfx=False, mirror_snd=False)
+        audio.speaker = cfg["snd"]
+        audio.capture = mirror.add_audio if mirror is not None and cfg["mirror_snd"] else None
+        if mirror is not None:
+            mirror.cfg = dict(cfg, headless=a.headless)
         audio.tick()
-        view.draw(canvas, st, dt, audio.level(), audio.caption_now(), note, mic)
-        if canvas.get_size() == win.get_size():
-            win.blit(canvas, (0, 0))
-        else:
-            win.blit(pygame.transform.smoothscale(canvas, win.get_size()), (0, 0))
-        pygame.display.flip()
+        panel = cfg["gfx"] and not a.headless                  # a picture for the panel itself
+        look = mirror is not None and cfg["mirror_gfx"] and mirror.wanted()      # and one for the page
+        if panel or look:
+            view.draw(canvas, st, dt, audio.level(), audio.caption_now(), note, mic)
+        if look and time.monotonic() - t_mirror > 0.12:
+            t_mirror = time.monotonic()
+            mirror.frame = jpeg_of(pygame.transform.smoothscale(canvas, (400, 240)))
+        if panel:
+            if canvas.get_size() == win.get_size():
+                win.blit(canvas, (0, 0))
+            else:
+                win.blit(pygame.transform.smoothscale(canvas, win.get_size()), (0, 0))
+            pygame.display.flip()
+        elif not a.headless:                                   # graphics off: a dark panel, nothing drawn
+            win.fill((0, 0, 0))
+            pygame.display.flip()
+        if a.headless:
+            continue
         if a.shot and time.monotonic() - t_shot > 2.0:
             t_shot = time.monotonic()
             pygame.image.save(canvas, a.shot)

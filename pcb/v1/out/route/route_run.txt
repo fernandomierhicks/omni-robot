@@ -1,2 +1,1 @@
-500 track segments (2308 mm), 11 vias -> omni_carrier_routed.kicad_pcb
-exit 0
+route.py 120, FR_NECKDOWN=true (Nov 30, BZ1 at 6.3 mm): 82 necks widened to 0.153 mm; 1027 track segments (3524 mm), 96 vias (41 GND stitching); DRC 0 violations, 0 unconnected

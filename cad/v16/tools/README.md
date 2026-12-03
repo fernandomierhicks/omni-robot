@@ -1,6 +1,6 @@
 # cad/v16 tools
 
-Every script here builds the v16 robot (the mid deck; a clean copy of cad/v15's baseline, Nov 19). Run them with `C:/Users/ferna/.venvs/omni-robot-sim/Scripts/python.exe -B`,
+Every script here builds the v16 robot (the mid deck; a clean copy of archive/cad v15's baseline, Nov 19). Run them with `C:/Users/ferna/.venvs/omni-robot-sim/Scripts/python.exe -B`,
 from this folder; `../regen_all.sh` runs the whole chain in order. The SolidWorks scripts run with `C:/Users/ferna/cadenv/Scripts/python.exe`.
 
 Rules kept by every module (Nov 14 cleanup):

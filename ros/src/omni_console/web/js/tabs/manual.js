@@ -20,21 +20,7 @@ export function ManualTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="manual">
-        <ol>
-          <li>Press <b>Take control</b> (the mode becomes MANUAL).</li>
-          <li><b>Gamepad</b>: hold <kbd>LB</kbd> or <kbd>RB</kbd> (dead man), left stick moves, right stick turns, <kbd>RT</kbd> boosts.
-            <b>Flight stick</b>: hold the thumb button, push to move, twist to turn, the trigger boosts.
-            Press any button once so the browser sees the controller. Every connected one is listed under Input;
-            whichever holds its dead man drives. The gamepad or flight stick works on <b>every tab</b>:
-            pressing its dead man takes control from whatever the robot was doing.</li>
-          <li><b>Keyboard</b>: hold <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move (A / D slide sideways), <kbd>Q</kbd>
-            / <kbd>E</kbd> or <kbd>←</kbd> / <kbd>→</kbd> to turn, <kbd>Shift</kbd> boosts.</li>
-          <li><b>Touch or mouse</b>: drag the round pad on the map to move, the long one to turn.</li>
-        </ol>
-        <b>Say</b>: press <kbd>Enter</kbd> to type a line for the robot to say (the gamepad still drives), Enter
-        again sends it, <kbd>Esc</kbd> goes back to the keyboard's driving. More in the Face tab.
-        Let go and the robot stops within 0.3 s. <kbd>Space</kbd> or STOP disarms it. The RC transmitter's switch
-        overrides the console. The speeds below are this tab's; the firmware caps them anyway (2 m/s, kid 0.8 m/s).
+        <ol><li>Press <b>Take control</b>.</li><li>Drive: gamepad (hold <kbd>LB</kbd> / <kbd>RB</kbd>), <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>Q</kbd> / <kbd>E</kbd>, or the pads.</li><li>Let go: it stops. <kbd>Space</kbd> or STOP disarms. The RC's SD or SA switch overrides.</li></ol>
       <//>
       ${rc && html`<${Banner} title="RC has control.">The transmitter's switch is on MANUAL: the console's commands are ignored until it's switched back.<//>`}
       ${driving
@@ -56,7 +42,7 @@ export function ManualTab() {
       <${SettingsForm} tab="manual" />
     </div>
     <div class="main">
-      <${MapView} zones=${s.schema?.zones} edges=${s.schema?.edges}
+      <${MapView} zones=${s.schema?.zones} edges=${s.schema?.edges} slow=${s.schema?.slow} rooms=${s.schema?.rooms}
         hint=${driving ? (st.slow ? `Slow zone: ${st.slow.edge}, ${st.slow.speed} m/s` : "Driving: the map follows the robot") : "Press 'Take control' to drive"}>
         ${driving && html`<${Pads} />`}
       <//>

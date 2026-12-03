@@ -1,0 +1,254 @@
+{
+ "part": {
+  "solids": 1,
+  "valid": true,
+  "volume_cm3": 56.62,
+  "bbox": [
+   109.0,
+   57.0,
+   30.0
+  ]
+ },
+ "holes": {
+  "S p2.8": {
+   "pilot_d": 2.8,
+   "wall": 3.1,
+   "d_at_z5": 2.8,
+   "d_at_z15": 2.8,
+   "d_at_z25": 2.8,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "S p2.9": {
+   "pilot_d": 2.9,
+   "wall": 3.05,
+   "d_at_z5": 2.9,
+   "d_at_z15": 2.9,
+   "d_at_z25": 2.9,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "S p3.0": {
+   "pilot_d": 3.0,
+   "wall": 3.0,
+   "d_at_z5": 3.0,
+   "d_at_z15": 3.0,
+   "d_at_z25": 3.0,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "S p3.1": {
+   "pilot_d": 3.1,
+   "wall": 2.95,
+   "d_at_z5": 3.1,
+   "d_at_z15": 3.1,
+   "d_at_z25": 3.1,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "S p3.2": {
+   "pilot_d": 3.2,
+   "wall": 2.9,
+   "d_at_z5": 3.2,
+   "d_at_z15": 3.2,
+   "d_at_z25": 3.2,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "S p3.3": {
+   "pilot_d": 3.3,
+   "wall": 2.85,
+   "d_at_z5": 3.3,
+   "d_at_z15": 3.3,
+   "d_at_z25": 3.3,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "S p3.4": {
+   "pilot_d": 3.4,
+   "wall": 2.8,
+   "d_at_z5": 3.4,
+   "d_at_z15": 3.4,
+   "d_at_z25": 3.4,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "S p3.5": {
+   "pilot_d": 3.5,
+   "wall": 2.75,
+   "d_at_z5": 3.5,
+   "d_at_z15": 3.5,
+   "d_at_z25": 3.5,
+   "thread_len": 30.0,
+   "open_top_and_bed": true
+  },
+  "R3.6 p2.8": {
+   "pilot_d": 2.8,
+   "wall": 2.7,
+   "d_at_z5": 2.8,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.4,
+   "open_top_and_bed": true
+  },
+  "R3.6 p2.9": {
+   "pilot_d": 2.9,
+   "wall": 2.7,
+   "d_at_z5": 2.9,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.35,
+   "open_top_and_bed": true
+  },
+  "R3.6 p3.0": {
+   "pilot_d": 3.0,
+   "wall": 2.7,
+   "d_at_z5": 3.0,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.3,
+   "open_top_and_bed": true
+  },
+  "R3.6 p3.1": {
+   "pilot_d": 3.1,
+   "wall": 2.7,
+   "d_at_z5": 3.1,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.25,
+   "open_top_and_bed": true
+  },
+  "R3.6 p3.2": {
+   "pilot_d": 3.2,
+   "wall": 2.7,
+   "d_at_z5": 3.2,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.2,
+   "open_top_and_bed": true
+  },
+  "R3.6 p3.3": {
+   "pilot_d": 3.3,
+   "wall": 2.7,
+   "d_at_z5": 3.3,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.15,
+   "open_top_and_bed": true
+  },
+  "R3.6 p3.4": {
+   "pilot_d": 3.4,
+   "wall": 2.7,
+   "d_at_z5": 3.4,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.1,
+   "open_top_and_bed": true
+  },
+  "R3.6 p3.5": {
+   "pilot_d": 3.5,
+   "wall": 2.7,
+   "d_at_z5": 3.5,
+   "d_at_z20": 3.6,
+   "thread_len": 10.0,
+   "cone_top_z": 10.05,
+   "open_top_and_bed": true
+  },
+  "R3.4 p2.8": {
+   "pilot_d": 2.8,
+   "wall": 2.8,
+   "d_at_z5": 2.8,
+   "d_at_z20": 3.4,
+   "thread_len": 10.0,
+   "cone_top_z": 10.3,
+   "open_top_and_bed": true
+  },
+  "R3.4 p2.9": {
+   "pilot_d": 2.9,
+   "wall": 2.8,
+   "d_at_z5": 2.9,
+   "d_at_z20": 3.4,
+   "thread_len": 10.0,
+   "cone_top_z": 10.25,
+   "open_top_and_bed": true
+  },
+  "R3.4 p3.0": {
+   "pilot_d": 3.0,
+   "wall": 2.8,
+   "d_at_z5": 3.0,
+   "d_at_z20": 3.4,
+   "thread_len": 10.0,
+   "cone_top_z": 10.2,
+   "open_top_and_bed": true
+  },
+  "R3.4 p3.1": {
+   "pilot_d": 3.1,
+   "wall": 2.8,
+   "d_at_z5": 3.1,
+   "d_at_z20": 3.4,
+   "thread_len": 10.0,
+   "cone_top_z": 10.15,
+   "open_top_and_bed": true
+  },
+  "R3.4 p3.2": {
+   "pilot_d": 3.2,
+   "wall": 2.8,
+   "d_at_z5": 3.2,
+   "d_at_z20": 3.4,
+   "thread_len": 10.0,
+   "cone_top_z": 10.1,
+   "open_top_and_bed": true
+  },
+  "R3.4 p3.3": {
+   "pilot_d": 3.3,
+   "wall": 2.8,
+   "d_at_z5": 3.3,
+   "d_at_z20": 3.4,
+   "thread_len": 10.0,
+   "cone_top_z": 10.05,
+   "open_top_and_bed": true
+  },
+  "R3.2 p2.8": {
+   "pilot_d": 2.8,
+   "wall": 2.9,
+   "d_at_z5": 2.8,
+   "d_at_z20": 3.2,
+   "thread_len": 10.0,
+   "cone_top_z": 10.2,
+   "open_top_and_bed": true
+  },
+  "R3.2 p2.9": {
+   "pilot_d": 2.9,
+   "wall": 2.9,
+   "d_at_z5": 2.9,
+   "d_at_z20": 3.2,
+   "thread_len": 10.0,
+   "cone_top_z": 10.15,
+   "open_top_and_bed": true
+  },
+  "R3.2 p3.0": {
+   "pilot_d": 3.0,
+   "wall": 2.9,
+   "d_at_z5": 3.0,
+   "d_at_z20": 3.2,
+   "thread_len": 10.0,
+   "cone_top_z": 10.1,
+   "open_top_and_bed": true
+  },
+  "R3.2 p3.1": {
+   "pilot_d": 3.1,
+   "wall": 2.9,
+   "d_at_z5": 3.1,
+   "d_at_z20": 3.2,
+   "thread_len": 10.0,
+   "cone_top_z": 10.05,
+   "open_top_and_bed": true
+  }
+ },
+ "bosses": 26,
+ "gap_between_bosses": {
+  "x": 3.0,
+  "y": 4.0
+ },
+ "fits_bed": true
+}

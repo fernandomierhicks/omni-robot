@@ -6,7 +6,7 @@
 //   link    feed <hex> <t_ns> | cmd <t_ns> <18 Request fields> | stats
 //   mux     init <mode> <kid> | set <mode> <kid 0/1, -1: keep> | arm <0/1> | fire <seq>
 //           | req <n | t vx vy wz | h tilt rpm seq | p vx vy wz>
-//   heading cfg <mode> <spin_rate> <turn_max> <lead> <period> | odom <t> <x> <y> <yaw> <wz> | plan <t> <length> [<goal_yaw>|none] |
+//   heading cfg <mode> <spin_rate> <turn_max> <lead> <period> | odom <t> <x> <y> <yaw> <wz> | plan <t> <length> [<goal_yaw>|none] | path <n> <x y>... |
 //           edges <n> (<ax> <ay> <bx> <by> <height>) x n
 //           | cmd <t> <vx> <vy> <wz> | step <t>
 //   scan    floor <n> <tan_tilt> <azimuth> <height> <roll> <pitch> <margin> + a line of angles + a line of ranges
@@ -35,15 +35,38 @@
 //           | scan <angle_min> <inc> <rmin> <rmax> <max_gap> <full> + a line of ranges (nan = none): the points become
 //           the guard's (prints the count and how many were filled) | free <ux> <uy> | speed <free>
 //           | limit <vx> <vy> <wz> (prints vx vy wz limit free limited) | safe <vx> <vy> <wz> (prints 1 if within the law)
+//           | brakes <scale> <max> <n> + n dirs + n vals (Dec 2: the braking table) | decel <ux> <uy> (prints it)
 //   line    grid <w> <h> <res> <ox> <oy> + a line of w x h 0/1 (row 0 = y lowest) | at <x> <y> | free <x> <y> <ux> <uy> <r>
 //           <max> | cfg <v_max> <a_acc> <a_brake> <a_lat> <clear_min> <max_shift> <guard_radius> <guard_buffer>
 //           <budget_ms> [smooth [guard_floor]] | gspeed <free> | plan <vx0> <vy0> + a line of x y pairs (prints time time_plan n moves folded, then
 //           lines: x y pairs, vlim, v) | follow <goal_yaw> (the last plan's line into the follower) | step <x> <y>
 //           <yaw> (prints vx vy speed) | facc <a_acc> <period> (the follower's rise limit)
+//   traction cfg <enable> <slip> <shortfall> <min_accel> <persist> <cut> <a_min> <hold> <recover> <a_free> <tau> <lag>
+//           [<margin> [<leak> <grip_tau>]]
+//           | mount <x> <y> <qx> <qy> <qz> <qw> | state <t> <vcx> <vcy> <yaw> <slip> <driving 0/1>
+//           | imu <t> <qw> <qx> <qy> <qz> <gx> <gy> <gz> <ax> <ay> <az> | for <vx> <vy> <a_cap_req> (prints the a_cap)
+//           | st (prints cap active events a_cmd a_meas shortfall imu slip). Every print is flushed (a study drives it
+//           line by line)
+//   blackbox cfg <ring_bytes> <pre_s> <flush_ms> | push <t_ns> <dir> <hex|-> (prints 1 taken, 0 dropped) | mark <t_ns> <text>
+//           | burst <n> <len> <t0_ns> <dt_ns> (prints taken dropped max_push_ns) | start <path> <max_s> <t_ros_ns>
+//           | stop | sync | sleep <ms> | stall | unstall (the writer blocks before its next file write: a stuck disk)
+//           | waitstall (until it is blocked there)
+//           | status (prints on enabled bytes records dropped dropped_bytes pushed ring_peak "error")
+//   sdfetch (sd_fetch.hpp, mcu_link's side of the MCU's SD logger) start <now> <name> <dir> <max_ms> | stop <now>
+//           | job <name> <dir> <index> <part> | info <now> <hex LogInfoBody> | data <now> <hex LogDataHead + bytes>
+//           | mode <McuMode> | poll <now> (prints the LOG_CMD bodies to send, hex, space separated, or -)
+//           | newjobs (prints each new job's path, then "end") | done (prints "<ok> <path> <bytes> <crc32> <note>" for
+//           each finished job, then "end") | status (prints logger fetching held total jobs rec_wanted done_ok
+//           done_failed). Every print is flushed (the test drives it line by line beside the SIL firmware)
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -53,6 +76,7 @@
 
 #include "omni_cpp/arm_kin.hpp"
 #include "omni_cpp/arm_motion.hpp"
+#include "omni_cpp/blackbox.hpp"
 #include "omni_cpp/clock_sync.hpp"
 #include "omni_cpp/feetech.hpp"
 #include "omni_cpp/detector.hpp"
@@ -66,6 +90,8 @@
 #include "omni_cpp/racing_line.hpp"
 #include "omni_cpp/rplidar.hpp"
 #include "omni_cpp/scan.hpp"
+#include "omni_cpp/sd_fetch.hpp"
+#include "omni_cpp/traction.hpp"
 
 using namespace omni;
 
@@ -503,6 +529,162 @@ void run_arm(ArmCheck& c, const std::string& op, std::istringstream& is) {
     }
 }
 
+// the black box (blackbox.hpp) with a writer that can be stalled, as a stuck SD card would
+struct BlackBoxCheck {
+    std::mutex m;
+    std::condition_variable cv;
+    bool stalled = false;
+    int blocked = 0;                     // the writer is waiting in a stalled write
+    std::unique_ptr<BlackBox> bb;        // last: destroyed first (its writer uses the others)
+};
+
+void run_blackbox(BlackBoxCheck& c, const std::string& op, std::istringstream& is) {
+    if (op == "cfg") {
+        BlackBoxConfig cfg;
+        is >> cfg.ring_bytes >> cfg.pre_s >> cfg.flush_ms;
+        c.bb = std::make_unique<BlackBox>(cfg);
+        c.bb->before_write = [&c] {
+            std::unique_lock<std::mutex> lk(c.m);
+            if (!c.stalled) return;
+            ++c.blocked;
+            c.cv.notify_all();
+            c.cv.wait(lk, [&c] { return !c.stalled; });
+            --c.blocked;
+        };
+    } else if (op == "waitstall") {      // until the writer is stuck in a write
+        std::unique_lock<std::mutex> lk(c.m);
+        c.cv.wait(lk, [&c] { return c.blocked > 0; });
+    } else if (op == "sleep") {
+        int ms;
+        is >> ms;
+        std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    } else if (op == "push") {
+        int64_t t;
+        int dir;
+        std::string hex;
+        is >> t >> dir >> hex;
+        auto d = hex == "-" ? std::vector<uint8_t>() : from_hex(hex);
+        std::printf("%d\n", (int)c.bb->push(t, (uint8_t)dir, d.data(), d.size()));
+    } else if (op == "mark") {
+        int64_t t;
+        std::string text;
+        is >> t >> text;
+        c.bb->mark(t, text);
+    } else if (op == "burst") {
+        long n, len;
+        int64_t t0, dt;
+        is >> n >> len >> t0 >> dt;
+        std::vector<uint8_t> d((size_t)len);
+        long taken = 0;
+        int64_t worst = 0;
+        for (long i = 0; i < n; ++i) {
+            for (long k = 0; k < len; ++k) d[(size_t)k] = (uint8_t)(i + k);
+            auto a = std::chrono::steady_clock::now();
+            taken += c.bb->push(t0 + i * dt, BB_RX, d.data(), d.size());
+            worst = std::max<int64_t>(worst, std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                 std::chrono::steady_clock::now() - a).count());
+        }
+        std::printf("%ld %ld %lld\n", taken, n - taken, (long long)worst);
+    } else if (op == "start") {
+        std::string path;
+        double max_s;
+        BlackBoxHeader h;
+        is >> path >> max_s >> h.t_ros_ns;
+        h.protocol_host = 11, h.protocol_mcu = 11, h.build = "testbuild", h.json = "{\"node\": \"core_check\"}";
+        c.bb->start(path, h, max_s);
+    } else if (op == "stop") {
+        c.bb->stop();
+    } else if (op == "sync") {
+        c.bb->sync();
+    } else if (op == "stall" || op == "unstall") {
+        {
+            std::lock_guard<std::mutex> g(c.m);
+            c.stalled = op == "stall";
+        }
+        c.cv.notify_all();
+    } else if (op == "status") {
+        auto s = c.bb->status();
+        std::printf("%d %d %llu %llu %llu %llu %llu %zu \"%s\"\n", (int)s.on, (int)s.enabled,
+                    (unsigned long long)s.bytes, (unsigned long long)s.records, (unsigned long long)s.dropped,
+                    (unsigned long long)s.dropped_bytes, (unsigned long long)s.pushed, s.ring_peak, s.error.c_str());
+    }
+}
+
+// mcu_link's SD logger side (sd_fetch.hpp)
+void run_sdfetch(SdFetch& f, const std::string& op, std::istringstream& is) {
+    auto zlib_crc = [](const std::vector<uint8_t>& d) {
+        uint32_t c = 0xFFFFFFFFu;
+        for (uint8_t b : d) {
+            c ^= b;
+            for (int k = 0; k < 8; ++k) c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+        }
+        return ~c;
+    };
+    if (op == "start") {
+        double now;
+        std::string name, dir;
+        uint32_t max_ms;
+        is >> now >> name >> dir >> max_ms;
+        f.record_start(name, dir, max_ms, now);
+    } else if (op == "stop") {
+        double now;
+        is >> now;
+        f.record_stop(now);
+    } else if (op == "job") {
+        SdJob j;
+        int idx;
+        is >> j.name >> j.dir >> idx >> j.part;
+        j.index = (uint16_t)idx;
+        j.closed = true;
+        f.add_job(j);
+    } else if (op == "info" || op == "data") {
+        double now;
+        std::string hex;
+        is >> now >> hex;
+        auto d = from_hex(hex);
+        if (op == "info" && d.size() == sizeof(fw::LogInfoBody)) {
+            fw::LogInfoBody b;
+            std::memcpy(&b, d.data(), sizeof b);
+            f.on_info(b, now);
+        } else if (op == "data" && d.size() >= sizeof(fw::LogDataHead)) {
+            fw::LogDataHead h;
+            std::memcpy(&h, d.data(), sizeof h);
+            if (h.len == d.size() - sizeof h) f.on_data(h, d.data() + sizeof h, now);
+        }
+    } else if (op == "mode") {
+        int m;
+        is >> m;
+        f.on_mode((uint8_t)m, 0.0);
+    } else if (op == "poll") {
+        double now;
+        is >> now;
+        auto v = f.poll(now);
+        std::string s;
+        for (const auto& c : v) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(&c);
+            char b[3];
+            if (!s.empty()) s += ' ';
+            for (size_t k = 0; k < sizeof c; ++k) std::snprintf(b, sizeof b, "%02x", p[k]), s += b;
+        }
+        std::printf("%s\n", s.empty() ? "-" : s.c_str());
+    } else if (op == "newjobs") {
+        for (const auto& j : f.take_new_jobs()) std::printf("%s %d %d\n", j.path().c_str(), j.index, j.part);
+        std::printf("end\n");
+    } else if (op == "done") {
+        for (const auto& d : f.take_done()) {
+            std::string note = d.note.empty() ? "-" : d.note;
+            std::replace(note.begin(), note.end(), ' ', '_');
+            std::printf("%d %s %zu %u %s\n", (int)d.ok, d.job.path().c_str(), d.data.size(), zlib_crc(d.data),
+                        note.c_str());
+        }
+        std::printf("end\n");
+    } else if (op == "status") {
+        SdFetchStatus s = f.status();
+        std::printf("%d %d %u %u %zu %d %llu %llu\n", (int)s.logger, (int)s.fetching, s.held, s.total, s.jobs,
+                    (int)s.recording_wanted, (unsigned long long)s.done_ok, (unsigned long long)s.done_failed);
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -521,11 +703,60 @@ int main(int argc, char** argv) {
     LineConfig lcfg;
     Line lline;
     OmniFollow follow;
+    Traction trac;
+    BlackBoxCheck bbc;
+    SdFetch sdf;
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream is(line);
         std::string op;
         if (!(is >> op)) continue;
+        if (core == "sdfetch") {
+            run_sdfetch(sdf, op, is);
+            std::fflush(stdout);
+            continue;
+        }
+        if (core == "blackbox") {
+            run_blackbox(bbc, op, is);
+            std::fflush(stdout);
+            continue;
+        }
+        if (core == "traction") {
+            TractionConfig& c = trac.cfg;
+            if (op == "cfg") {
+                int en;
+                is >> en >> c.slip_trigger >> c.shortfall_trigger >> c.min_accel >> c.persist >> c.cut >> c.a_min >>
+                    c.hold >> c.recover >> c.a_free >> c.filter_tau >> c.lag;
+                c.enable = en != 0;
+                double mg, lk, gt;
+                if (is >> mg) c.margin = mg;
+                if (is >> lk >> gt) c.leak = lk, c.grip_tau = gt;
+            } else if (op == "mount") {
+                double x, y, qx, qy, qz, qw;
+                is >> x >> y >> qx >> qy >> qz >> qw;
+                trac.set_imu_mount(x, y, qx, qy, qz, qw);
+            } else if (op == "state") {
+                double t, vx, vy, yaw, slip;
+                int drv;
+                is >> t >> vx >> vy >> yaw >> slip >> drv;
+                trac.on_state(t, vx, vy, yaw, slip, drv != 0);
+            } else if (op == "imu") {
+                double t, q[4], g[3], a[3];
+                is >> t >> q[0] >> q[1] >> q[2] >> q[3] >> g[0] >> g[1] >> g[2] >> a[0] >> a[1] >> a[2];
+                trac.on_imu(t, q, g, a);
+            } else if (op == "for") {
+                double vx, vy, req;
+                is >> vx >> vy >> req;
+                nums({trac.a_cap_for(vx, vy, req)});
+                std::fflush(stdout);
+            } else if (op == "st") {
+                TractionStatus s = trac.status();
+                nums({s.cap, s.active ? 1.0 : 0.0, (double)s.events, s.a_cmd, s.a_meas, s.shortfall, s.imu ? 1.0 : 0.0,
+                      s.slip});
+                std::fflush(stdout);
+            }
+            continue;
+        }
         if (core == "guard") {
             if (op == "cfg") {
                 GuardConfig& c = guard.cfg;
@@ -534,6 +765,17 @@ int main(int argc, char** argv) {
                 if (is >> slide) c.slide = slide != 0;
                 double fan;
                 if (is >> fan) c.fan_time = fan;
+            } else if (op == "brakes") {
+                GuardConfig& c = guard.cfg;
+                int nb;
+                is >> c.decel_scale >> c.decel_max >> nb;
+                c.decel_dirs.assign(nb, 0.0), c.decel_vals.assign(nb, 0.0);
+                for (int i = 0; i < nb; ++i) is >> c.decel_dirs[i];
+                for (int i = 0; i < nb; ++i) is >> c.decel_vals[i];
+            } else if (op == "decel") {
+                double ux, uy;
+                is >> ux >> uy;
+                nums({guard.cfg.decel_at(ux, uy)});
             } else if (op == "pts") {
                 std::vector<double> v = read_line_nums();
                 std::vector<GuardPoint> p;
@@ -751,6 +993,12 @@ int main(int argc, char** argv) {
                 std::vector<Edge> es(n);
                 for (auto& e : es) is >> e.ax >> e.ay >> e.bx >> e.by >> e.height;
                 heading.set_edges(es);
+            } else if (op == "path") {
+                int n;
+                is >> n;
+                std::vector<std::pair<double, double>> ps(n);
+                for (auto& p : ps) is >> p.first >> p.second;
+                heading.set_path(ps);
             } else if (op == "cmd" || op == "step") {
                 double t, vx = 0, vy = 0, wz = 0;
                 is >> t;

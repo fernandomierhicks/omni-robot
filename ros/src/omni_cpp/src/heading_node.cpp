@@ -3,6 +3,9 @@
 //
 // Subscribes cmd_vel_shape (the smoother's output), /odometry/filtered (yaw and turn rate), /plan (the path left, and its
 // last pose's orientation: the goal's heading, turned into the odom frame through TF's latest map -> odom).
+// line_topic (the follower's racing line, latched): forward / axis face the path's way (heading.cpp path_course), the
+// line when it ends at the plan's goal, else the plan, into odom at 5 Hz (Dec 2: facing each command's direction
+// wiggled on slam_toolbox's pose steps).
 // Publishes cmd_vel_smoothed: when agnostic each input unchanged, else the shaped command at `rate` Hz while Nav2's
 // command is fresh. Parameters heading (agnostic | forward | spinning), spin_rate (rad/s), turn_max (rad/s), lead (s),
 // rate (Hz), yaw_accel (rad/s^2); the console sets heading, spin_rate and turn_max at runtime. Wall time (steady clock):
@@ -55,6 +58,14 @@ public:
         grid_low_ = P::flag(*this, "grid_low", false, "and its low things (toys; noisy on a bare floor) (live)");
         c.goal_brake = P::number(*this, "goal_brake", c.goal_brake, 0.0, 5.0,
                                  "m/s^2: braking for the goal, every mode (0 = off) (live)");
+        c.course_tau = P::number(*this, "course_tau", c.course_tau, 0.0, 3.0,
+                                 "s: with no path, forward / axis face Nav2's velocity low-passed over this (0 = each command's) (live)");
+        c.course_look = P::number(*this, "course_look", c.course_look, 0.2, 3.0,
+                                  "m: forward / axis face the path's chord this far on from the nearest point (live)");
+        c.course_look_time = P::number(*this, "course_look_time", c.course_look_time, 0.0, 3.0,
+                                       "s of the speed: the chord at least this long (live)");
+        c.path_reach = P::number(*this, "path_reach", c.path_reach, 0.1, 3.0,
+                                 "m: the path gives the course while the robot is within this of it (live)");
         plan_look_ = P::number(*this, "cross_plan_look", 2.0, 0.2, 6.0, "m of Nav2's plan searched for them (live)");
         double rate = P::number(*this, "rate", 50.0, 5.0, 500.0, "Hz: the shaper's cycle", true);
         c.period = 1.0 / rate;
@@ -87,6 +98,12 @@ public:
                 } else if (p.get_name() == "cross_height" || p.get_name() == "cross_plan_look") {
                     double v = p.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER ? (double)p.as_int() : p.as_double();
                     (p.get_name() == "cross_height" ? core_.cfg.cross_height : plan_look_) = v;
+                } else if (p.get_name() == "course_tau" || p.get_name() == "course_look" ||
+                           p.get_name() == "course_look_time" || p.get_name() == "path_reach") {
+                    double v = p.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER ? (double)p.as_int() : p.as_double();
+                    auto& c = core_.cfg;
+                    (p.get_name() == "course_tau" ? c.course_tau : p.get_name() == "course_look" ? c.course_look
+                     : p.get_name() == "course_look_time" ? c.course_look_time : c.path_reach) = v;
                 } else if (p.get_name() == "yaw_accel") {
                     core_.cfg.yaw_accel = p.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER ? (double)p.as_int()
                                                                                                  : p.as_double();
@@ -121,6 +138,14 @@ public:
         });
         rclcpp::QoS latched(1);
         latched.transient_local().reliable();
+        std::string line_topic = P::text(*this, "line_topic", "/FastFollow/line",
+                                         "omni::OmniFollower's racing line (latched): the course when it is the goal's",
+                                         true);
+        s_line_ = create_subscription<nav_msgs::msg::Path>(line_topic, latched, [this](nav_msgs::msg::Path::ConstSharedPtr m) {
+            line_frame_ = m->header.frame_id.empty() ? "map" : m->header.frame_id;
+            line_.clear();
+            for (const auto& p : m->poses) line_.push_back({p.pose.position.x, p.pose.position.y});
+        });
         s_edges_ = create_subscription<std_msgs::msg::String>(
             "/terrain/edges", latched, [this](std_msgs::msg::String::ConstSharedPtr m) { on_edges(m->data); });
         s_classes_ = create_subscription<nav_msgs::msg::OccupancyGrid>(
@@ -225,6 +250,7 @@ private:
         } catch (const std::exception&) {
         }
         core_.set_edges(es);
+        update_path();
         double now = t();
         auto want = core_.crossing_target(now);
         if (!want && !was_crossing_) return;
@@ -240,6 +266,29 @@ private:
         std_msgs::msg::String m;
         m.data = j.dump();
         p_cross_->publish(m);
+    }
+
+    // the path being driven, for the course (heading.cpp): the follower's racing line when it ends at the plan's goal
+    // (the line of this goal), else NavFn's plan; into the odom frame through TF's latest map -> odom
+    void update_path() {
+        bool use_line = line_.size() >= 2 && !plan_.empty() &&
+                        std::hypot(line_.back().first - plan_.back().first, line_.back().second - plan_.back().second) < 0.1;
+        const auto& src = use_line ? line_ : plan_;
+        const std::string& frame = use_line ? line_frame_ : plan_frame_;
+        std::vector<std::pair<double, double>> pts;
+        if (src.size() >= 2) {
+            try {
+                auto tr = tf_->lookupTransform("odom", frame, tf2::TimePointZero);
+                const auto& q = tr.transform.rotation;
+                double yaw = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+                double c = std::cos(yaw), s = std::sin(yaw), tx = tr.transform.translation.x, ty = tr.transform.translation.y;
+                pts.reserve(src.size());
+                for (const auto& p : src) pts.push_back({c * p.first - s * p.second + tx, s * p.first + c * p.second + ty});
+            } catch (const std::exception&) {
+                pts.clear();
+            }
+        }
+        core_.set_path(std::move(pts));
     }
 
     static Edge to_odom(const geometry_msgs::msg::TransformStamped& tr, const Edge& e) {
@@ -282,7 +331,9 @@ private:
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr p_cross_;
     double plan_look_ = 2.0;
     std::string plan_frame_ = "map", edges_frame_ = "map";
-    std::vector<std::pair<double, double>> plan_;
+    std::vector<std::pair<double, double>> plan_, line_;
+    std::string line_frame_ = "map";
+    rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr s_line_;
     std::vector<Edge> map_edges_;
     nav_msgs::msg::OccupancyGrid::ConstSharedPtr classes_;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr s_edges_;

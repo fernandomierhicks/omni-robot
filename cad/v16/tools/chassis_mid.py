@@ -85,7 +85,14 @@ BUMPER_T, BUMPER_Z = 3.0, (40.0, 80.0)   # Nov 14 (Fernando): its top at the dec
 BTAB = dict(r_in=216.0, w=14.0, t=6.0, gusset=8.0, screw_r=222.5, screw_L=16.0, per_quarter=3, end_keep=4.0, min_sep=15.0, step=0.5)
 BTAB_CLR_MOVING, BTAB_CLR_STATIC = 3.0, 1.5      # plan clearance of a tab (and its gusset) to the pods' swept moving parts / their static parts
 CB_D = 7.2
-PED_PAD_R = F.PED_FLANGE_R + 6.0
+
+
+def ped_pad(extra=0.0):
+    """the deck's keep-out round the lidar's axis, r 37 as printed (v15's flange + 6; Nov 30: the first floor is printed, the A2's pedestal
+    fits the decks as they are, fins.PED_EARS)"""
+    return Point(F.LIDAR_X, 0).buffer(F.DECK_PED_KEEP_R + extra)
+
+
 QUAD = {'FL': (0.0, 90.0), 'RL': (90.0, 180.0), 'RR': (180.0, 270.0), 'FR': (270.0, 360.0)}   # the bumper quarters (angles)
 # ---- the battery under the deck (Nov 14 review, Fernando: "move it down there") ------------------------------------------------------------
 # Nov 16 (Fernando): the HRB 6S 3300 mAh (components/battery: 136 x 46 x 43, 558 g) replaces the OVONIC Roam 6S 5200 (157 x 47 x 46, 706 g).
@@ -270,7 +277,8 @@ def height_map():
                     hm.add_shape(s, 'moving')
                 elif a == 0.0 and k.startswith(STAYS):
                     hm.add_shape(s, 'static')
-    hm.add_shape(F.build_pedestal(), 'static')
+    hm.add_shape(F.v15_pedestal(), 'static')                           # Nov 30: the printed fins were generated round v15's pedestal (the A2's
+                                                                       # reaches outside the lidar's Ø76 only with its arms at the deck; checked)
     hm.add_shape(F.lidar_env(), 'static')
     for slot in strap_slots():                                         # the straps over the deck between their slots
         x0, _, x1, _ = slot.bounds
@@ -334,7 +342,7 @@ def layout(fp):
     lead = Point(hx, hy).buffer(hd / 2)
     bzone = battery_zone()
     deck_free = disc.difference(openings).difference(lead.buffer(2.0))
-    others = up + tw + fix + F.pedestal_screws() + battery_clip_screws()
+    others = up + tw + fix + F.deck_pedestal_pilots() + battery_clip_screws()
     slots = union_all(strap_slots())
     # Nov 15: no screw head from below over a pod's alignment boss (its counterbore would meet the boss's pocket; one over the rest of a beam is
     # an order of work, as before: the pod comes out first)
@@ -356,7 +364,7 @@ def layout(fp):
     seats = union_all([B.place2d(union_all([fp['seats'], fp['towers']]), i) for i in range(4)])
     keep = union_all([openings.buffer(OPEN_KEEP), disc.difference(Point(0, 0).buffer(r_deck - RIM_KEEP, 256)),
                       sbox(-r_deck, SEAM_O[1] - SEAM_KEEP, r_deck, SEAM_O[1] + SEAM_KEEP), sbox(SEAM_O[0] - SEAM_KEEP, -r_deck, SEAM_O[0] + SEAM_KEEP, r_deck),
-                      Point(*SEAM_O).buffer(HUB_KEEP), seats.buffer(SEAT_KEEP), Point(F.LIDAR_X, 0).buffer(PED_PAD_R),
+                      Point(*SEAM_O).buffer(HUB_KEEP), seats.buffer(SEAT_KEEP), ped_pad(),
                       foot_plans.buffer(FOOT_KEEP), battery_zone().buffer(4.0), slots.buffer(6.0),
                       lead.buffer(6.0)] + [Point(p).buffer(STAND['pad_r'] + 4.0) for p in pads]
                      + [Point(p).buffer(SCREW_KEEP) for p in up + tw + fix + feet])
@@ -365,7 +373,7 @@ def layout(fp):
     pockets = access_windows(room)                                     # Nov 15 evening: a few access windows there instead
     decks, pruned = {}, {}
     protect = union_all([seats.buffer(SEAT_KEEP), foot_plans, slots.buffer(3.0), lead.buffer(3.0)]
-                        + [Point(p).buffer(SCREW_KEEP) for p in up + tw + fix + feet + F.pedestal_screws() + battery_clip_screws()]
+                        + [Point(p).buffer(SCREW_KEEP) for p in up + tw + fix + feet + F.deck_pedestal_pilots() + battery_clip_screws()]
                         + [Point(p).buffer(STAND['pad_r']) for p in pads])
     for n in B.NAMES:
         sec = piece_box(n).buffer(-JOINT_GAP / 2, join_style=2)
@@ -377,7 +385,7 @@ def layout(fp):
         g, cut = prune_cantilevers(g, protect, sec)
         pruned[n] = cut
         decks[n] = g
-    avoid = up + tw + fix + feet + F.pedestal_screws() + battery_clip_screws() + pads + [(hx, hy)]
+    avoid = up + tw + fix + feet + F.deck_pedestal_pilots() + battery_clip_screws() + pads + [(hx, hy)]
     pod_seats = union_all([B.place2d(fp['seats'], i) for i in range(4)])   # Nov 15: no tab over a pod's seat (FR's beam lay under RR's tab)
     laps, lower = make_laps(decks, avoid + key_screws(), union_all([slots, foot_plans]),
                             no_tab=union_all([pod_seats.buffer(LAP_SEAT_KEEP), slots.buffer(3.0), key_zone]))   # Nov 15 evening: + the strap slots,
@@ -523,10 +531,10 @@ def deck_marks(g, fp):
     import labels as LB
     from shapely import affinity as AF
     keep = DECK_MARK['keep']
-    pts = (g['up'] + g['tw'] + g['fix'] + g['feet'] + F.pedestal_screws() + battery_clip_screws() + [p for lap in g['laps'] for p in lap['screws']]
+    pts = (g['up'] + g['tw'] + g['fix'] + g['feet'] + F.deck_pedestal_pilots() + battery_clip_screws() + [p for lap in g['laps'] for p in lap['screws']]
            + [xy for _, _, xy, _ in g.get('btabs', [])])
     busy = union_all([B.place2d(union_all([fp['seats'], fp['towers']]), i) for i in range(4)] + [g['foot_plans'], union_all(strap_slots()),
-                     Point(*LEAD_HOLE[:2]).buffer(LEAD_HOLE[2] / 2), Point(F.LIDAR_X, 0).buffer(PED_PAD_R), key_plan(KEY['clr'])]
+                     Point(*LEAD_HOLE[:2]).buffer(LEAD_HOLE[2] / 2), ped_pad(), key_plan(KEY['clr'])]
                      + [Point(p).buffer(CB_D / 2) for p in pts] + [Point(p).buffer(STAND['pad_r']) for p in g['pads']])
     out = {}
     for n, d in g['decks'].items():
@@ -566,8 +574,8 @@ def accessory_holes(g, fp):
     down one, under the bridge, up the other) and Ø M3_PILOT pilots, all straight through the 20 mm deck (along the print axis)"""
     from dims import TIE_SLOT_L, TIE_SLOT_W, TIE_PITCH
     seats = union_all([B.place2d(union_all([fp['seats'], fp['towers']]), i) for i in range(4)])
-    pts = g['up'] + g['tw'] + g['fix'] + g['feet'] + F.pedestal_screws() + [p for lap in g['laps'] for p in lap['screws']] + battery_clip_screws()
-    avoid = union_all([seats.buffer(ACC_KEEP), Point(F.LIDAR_X, 0).buffer(PED_PAD_R + ACC_KEEP), g['foot_plans'].buffer(ACC_KEEP),
+    pts = g['up'] + g['tw'] + g['fix'] + g['feet'] + F.deck_pedestal_pilots() + [p for lap in g['laps'] for p in lap['screws']] + battery_clip_screws()
+    avoid = union_all([seats.buffer(ACC_KEEP), ped_pad(ACC_KEEP), g['foot_plans'].buffer(ACC_KEEP),
                        battery_zone().buffer(ACC_BATTERY_KEEP), union_all(strap_slots()).buffer(ACC_BATTERY_KEEP)]
                       + [lap['tab'].buffer(ACC_KEEP + TAB['clr']) for lap in g['laps']] + [Point(p).buffer(ACC_SCREW_KEEP) for p in pts]
                       + [Point(p).buffer(STAND['pad_r'] + ACC_KEEP) for p in g['pads']]
@@ -734,9 +742,8 @@ def build(fp):
     for k, (x, y) in enumerate(g['feet']):                             # the fins' feet: M3 x 30 up through the deck (counterbored below)
         drill(parts, decks, through(M3_CLR, x, y) + W.cyl(CB_D / 2, 3.0, (x, y, Z0 + 1.45)), every=True)
         hw[f'bolt_fin_{k}'] = H.pan_screw((x, y, Z0 + 2.9), (0, 0, 1), F.FIN_SCREW_L)
-    for k, (x, y) in enumerate(F.pedestal_screws()):                   # the pedestal's screws into the deck
+    for x, y in F.deck_pedestal_pilots():                              # v15's pedestal pilots, as printed (unused since Nov 30)
         drill(parts, decks, through(M3_PILOT, x, y))                    # through the deck (every hole through its part)
-        hw[f'bolt_pedestal_{k}'] = H.pan_screw((x, y, Z1 + 4.0), (0, 0, -1), 14.0)
     g['btabs'] = bumper_tabs(g, fp)                                   # the bumper's tabs under the rim, an M3 up into the deck each
     for k, (qn, ang, (x, y), piece) in enumerate(g['btabs']):
         parts[f'deck_{piece}'] = parts[f'deck_{piece}'] - through(M3_PILOT, x, y)
@@ -786,10 +793,16 @@ def build(fp):
             parts[f'deck_{n}'] = parts[f'deck_{n}'] - b.Compound(cutters)
     g['accessory'] = acc['count']
     g['accessory_pts'] = acc['points']                                 # Nov 18: where electrical.py's cradles screw / tie down
+    pil = [p for q in acc['points'].values() for p in q['pilots']]
+    for k, (x, y) in enumerate(F.pedestal_screws()):                   # Nov 30: the A2 pedestal's screws, into accessory pilots the printed
+        if not any(math.hypot(x - px, y - py) < 0.01 for px, py in pil):   # decks already have
+            raise SystemExit(f'the pedestal screw at ({x}, {y}) is not on an accessory pilot of the decks')
+        hw[f'bolt_pedestal_{k}'] = H.pan_screw((x, y, Z1 + 4.0), (0, 0, -1), 14.0)
     rb = g['r_deck'] + 0.5
     for n in B.NAMES:                                                  # bumper quarters hung on the deck's rim (one per quarter)
         parts[f'bumper_{n}'] = bumper_quarter(n, g['btabs'], rb)
     parts['pedestal'] = F.build_pedestal()
+    hw.update(F.lidar_screw_solids())                                   # Nov 30: the A2's M3 x 8 up through the pedestal's top plate
     parts.update(g['fins'])
     bp, bb, bh = battery_parts()
     parts.update(bp)
@@ -999,7 +1012,8 @@ def hole_audit(parts, hw, fp):
         return np.array([xh[0] * u[0] + yh[0] * sg * u[1], xh[1] * u[0] + yh[1] * sg * u[1], u[2]])
     au = H.audit(recs, pool, up_of)
     th = {k: round(sum(v.values()), 1) for k, v in au['thread'].items()}
-    nutted = ('bolt_tower_',)                                          # the long tower bolts end in hex nuts in the tabs' tops
+    nutted = ('bolt_tower_', 'bolt_lidar_')                            # the long tower bolts end in hex nuts in the tabs' tops; the lidar's
+                                                                       # M3s thread into the A2's own holes (3 of their 4 mm)
     short = {k: v for k, v in th.items() if v < 5.9 and not k.split('/')[-1].startswith(nutted)}
     blind = {k: v['solid'] for k, v in H.blind_holes(recs, pool, up_of).items()}
     return dict(screws=len(recs), thread_min_mm=min(th.values()) if th else None, short_of_6mm=short, partial=au['partial'],
@@ -1028,7 +1042,7 @@ def computer_fit(fp):
     """Nov 14 review (Fernando: can the computer move down too?): where the BMAX B8A Pro (126 x 112 x 52, its plugs' 12 mm on one face) fits on
     the deck's top: 3 mm off everything of the pods above the deck (every pose) and the towers, the pedestal; under the scan plane"""
     above = union_all([B.place2d(union_all([fp['above'], fp['towers']]), i) for i in range(4)]).buffer(3.0)
-    occ = union_all([above, Point(F.LIDAR_X, 0).buffer(F.PED_TOP_R + 2.0)])
+    occ = union_all([above, F.pedestal_plan().buffer(2.0)])
     disc = Point(0, 0).buffer(229 - 8)
     hits = []
     for ang in (0, 90):

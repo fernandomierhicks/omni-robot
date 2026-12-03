@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "omni": {
+      "command": "C:/Users/ferna/.venvs/omni-mcp/Scripts/python.exe",
+      "args": [
+        "ros/tools/omni_mcp/server.py"
+      ],
+      "env": {
+        "OMNI_HOST": "192.168.1.90",
+        "OMNI_ROSBRIDGE_PORT": "9090",
+        "OMNI_VIDEO_PORT": "8081",
+        "OMNI_SNAP_PORT": "8086"
+      }
+    }
+  }
+}

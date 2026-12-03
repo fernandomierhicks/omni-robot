@@ -1,6 +1,6 @@
 # Wheel clicks and spoke "petals" at steps (Nov 11 2026)
 
-Fernando built a printed v13 wheel. Rolled by hand on a hard floor, it clicks as every roller meets the floor. He also saw the plastic spoke ends that hold the roller axles (the "petals") hold the wheel back when one meets a step. Sim only: `studies/wheel_noise.py`, `studies/petal_step.py`. Proposal CAD: `cad/v13/tools/wheel_quiet.py`. Nothing is adopted.
+Fernando built a printed v13 wheel. Rolled by hand on a hard floor, it clicks as every roller meets the floor. He also saw the plastic spoke ends that hold the roller axles (the "petals") hold the wheel back when one meets a step. Sim only: `studies/wheel_noise.py`, `studies/petal_step.py`. Proposal CAD: `archive/cad v13/tools/wheel_quiet.py`. Nothing is adopted.
 
 ## 1. Clicks: what makes them
 
@@ -84,7 +84,7 @@ Crossing fraction over the contact phases:
 
 ## 5. Round 2: the 687 prototype (same day, Fernando's brief)
 
-Round 2 supersedes section 4. `cad/v13/tools/wheel_quiet.py` now draws roller cartridges: two 687s (7 × 14 × 5, from his kit) on a printed stepped sleeve.
+Round 2 supersedes section 4. `archive/cad v13/tools/wheel_quiet.py` now draws roller cartridges: two 687s (7 × 14 × 5, from his kit) on a printed stepped sleeve.
 
 - **Sleeve:** Ø7 ends through the bearings and a Ø8.6 middle on the inner races. The same M3 × 50 clamps it between the axle blocks.
 - **No axial play:** pocket B is deeper, so the second bearing stops on the sleeve's shoulder and the pair holds the roller from the inside. In the noise model this is the "bearings + axial preload" case: −10 dB hub, −18 dB floor.

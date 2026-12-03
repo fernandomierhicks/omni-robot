@@ -10,7 +10,7 @@ namespace prm {
 constexpr float TICK_S = 0.001f;                 // the firmware's 1 kHz tick (design.md 4)
 constexpr uint64_t STATE_PERIOD_US = 5000;       // STATE to the robot computer at 200 Hz
 constexpr float CMD_TIMEOUT = 0.5f;              // s without a CMD -> ramped stop (est)
-constexpr float DM_FEEDBACK_TIMEOUT = 0.05f;     // s without a drive motor reply -> fault
+constexpr float DM_FEEDBACK_TIMEOUT = 0.15f;     // s without a drive motor reply -> fault (AK40-10: robot_export AK, Dec 1)
 constexpr float BATT_LOW = 21.0f;          // V: 3.5 V per cell (catalog pack setting)
 constexpr float MANUAL_SPEED = 1.0f;             // m/s cap on the RC sticks (est)
 constexpr bool HAS_BUMPERS = false;                   // bumper switches wired (the arm robot has none yet: todo.md); without them the inputs are ignored
@@ -68,8 +68,8 @@ constexpr float FIRE_TILT_MAX = 0.0872664626f;
 
 // Damiao drive motors on CAN1 (dm_motor.h): ids, mounting direction, feedback id = DM_MASTER_BASE + id,
 // the feedback's ranges (VERIFY: must match what is flashed into each motor)
-constexpr uint8_t DM_IDS[4] = {1, 2, 3, 4};
-constexpr float DM_DIR[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+constexpr uint8_t DM_IDS[4] = {1, 3, 4, 2};   // the AK40-10s' CAN ids at FL, RL, RR, FR (Dec 1)
+constexpr float DM_DIR[4] = {1.0f, 1.0f, 1.0f, 1.0f};   // their mounting signs (robot_export AK, measured Dec 1)
 constexpr uint32_t DM_MASTER_BASE = 0x10;
 constexpr float DM_PMAX = 12.5f;
 constexpr float DM_VMAX = 60.0f;
@@ -84,6 +84,8 @@ constexpr float AK_GEAR = 10.0f;
 constexpr float AK_MAX_ERPM = 60000.0f;
 constexpr float AK_KT = 0.48f;
 constexpr uint64_t AK_SAMPLE_TO_RX_US = 150;
+// one command frame every this many ticks, the motors in turn (Dec 1: the motors' silences; robot_export AK)
+constexpr uint32_t AK_CMD_EVERY_TICKS = 2;
 
 }  // namespace prm
 }  // namespace fw

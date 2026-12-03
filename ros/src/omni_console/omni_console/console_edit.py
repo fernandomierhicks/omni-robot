@@ -43,20 +43,24 @@ class EditMixin:
         return Reply(True, f"Running '{name}' ({len(runner.steps)} steps)", None, r.effects)
 
     def _zones(self, verb: str, a: dict) -> Reply:
-        from omni_console.zones import check_edge, check_zone
+        from omni_console.zones import check_edge, check_slow, check_zone
         if self.map_name in (None,) and self.slam.get("mode") is None:
-            return Reply(False, "No map: no-go zones and edges are drawn on a map")
+            return Reply(False, "No map: zones and edges are drawn on a map")
         if verb == "zone_save":
             name = _name(a, "A no-go zone")
             self.zones[name] = check_zone(a["points"])
             msg = f"No-go zone '{name}' saved: Nav2 plans around it"
+        elif verb == "slow_save":
+            name = _name(a, "A slow zone")
+            self.slow_zones[name] = check_slow(a["points"], a.get("speed", 0.5))
+            msg = f"Slow zone '{name}' saved: {self.slow_zones[name]['speed']:g} m/s inside it, whoever drives"
         elif verb == "edge_save":
             name = _name(a, "An edge")
             self.edges[name] = check_edge(a["points"], a.get("height_mm", 10.0), a.get("speed", 1.0),
                                           a.get("kind", "rug"))
             msg = f"Edge '{name}' saved: {self.edges[name]['speed']:g} m/s within 35 cm of it"
         else:
-            book = self.zones if verb == "zone_delete" else self.edges
+            book = {"zone_delete": self.zones, "slow_delete": self.slow_zones}.get(verb, self.edges)
             name = str(a["name"])
             if book.pop(name, None) is None:
                 return Reply(False, f"Nothing called '{name}'")

@@ -9,6 +9,8 @@ Frame:   COBS( type | seq | body | crc16 ) 0x00      crc16 = CRC-16/CCITT-FALSE 
   INFO  0x83  MCU -> host (10 Hz): protocol version, firmware build id, the RC receiver
   TIME  0x84  MCU -> host (protocol 4): an edge of a time reference: the 1 Hz sync pulse, a camera trigger, the
               left camera's measured exposure (design.md 10)
+  LOG_CMD 0x02 / LOG_INFO 0x86 / LOG_DATA 0x87 (protocol 12, Dec 2): the SD flight logger on the MCU (sd_log.h): the
+              host starts / stops it, lists, GETs a file as LOG_CHUNK-byte chunks (ACKing what it holds), deletes
 
 Time: the MCU stamps everything with its own clock (microseconds since boot), where it happened. TimeSync
 (clock_sync.ClockSync) maps it onto the host's clock: a line t_host = a t_mcu + b from the sync pulses the robot computer
@@ -24,10 +26,11 @@ from dataclasses import dataclass, fields
 
 from omni_mcu.clock_sync import ClockSync
 
-MSG_CMD, MSG_STATE, MSG_IMU, MSG_INFO, MSG_TIME = 0x01, 0x81, 0x82, 0x83, 0x84
+MSG_CMD, MSG_STATE, MSG_IMU, MSG_INFO, MSG_TIME, MSG_DIAG = 0x01, 0x81, 0x82, 0x83, 0x84, 0x85
+MSG_LOG_CMD, MSG_LOG_INFO, MSG_LOG_DATA = 0x02, 0x86, 0x87          # protocol 12: the SD flight logger
 TE_SYNC, TE_CAM_TRIGGER, TE_CAM_STROBE = 1, 2, 3
 TIME_KINDS = {TE_SYNC: "sync", TE_CAM_TRIGGER: "cam_trigger", TE_CAM_STROBE: "cam_strobe"}
-PROTOCOL_VERSION = 10          # protocol.h PROTOCOL_VERSION: bump both with any body change
+PROTOCOL_VERSION = 12          # protocol.h PROTOCOL_VERSION: bump both with any body change (12: the SD logger)
 DM_NO_REPLY = 0xFF             # protocol 8: State.dm_err for a motor that isn't answering (protocol.h)
 REQ_DISARM, REQ_AUTO = 0, 1
 PROFILE_ADULT, PROFILE_KID = 0, 1
@@ -45,6 +48,43 @@ STATE_FMT = struct.Struct("<3Q4BH4B9f3f2f3f2B2HfHH3H4f4f4f2B8h")
 IMU_FMT = struct.Struct("<Q4f3f3f")
 INFO_FMT = struct.Struct("<QH12s2B8h4B4B")
 TIME_FMT = struct.Struct("<QB3xII")
+DIAG_FMT = struct.Struct("<Q4H4H4H4H6H4B4HI2HI")     # protocol 11 (Dec 1): the drive motors' and CAN1's health, 10 Hz
+assert DIAG_FMT.size == 76, "DiagBody layout changed: update protocol.h"
+# protocol 12 (Dec 2): the SD flight logger (protocol.h LogCmdBody, LogInfoBody, LogDataHead)
+LOG_CMD_FMT = struct.Struct("<BBHI")
+LOG_INFO_FMT = struct.Struct("<QBBHIIIBBBBIIIIHH")
+LOG_DATA_HEAD = struct.Struct("<HHI")
+assert (LOG_CMD_FMT.size, LOG_INFO_FMT.size, LOG_DATA_HEAD.size) == (8, 48, 8), "protocol.h changed"
+LOG_CHUNK = 224                # file bytes per LOG_DATA frame
+LOG_START, LOG_STOP, LOG_LIST, LOG_GET, LOG_ACK, LOG_DELETE, LOG_STATUS, LOG_ABORT = range(1, 9)
+LI_STATUS, LI_ACK, LI_ENTRY, LI_LIST_END, LI_XFER_BEGIN, LI_XFER_END, LI_STARTED, LI_STOPPED = range(1, 9)
+LOG_OK, LOG_NO_CARD, LOG_BUSY, LOG_NOT_NOW, LOG_NO_FILE, LOG_CARD_ERROR, LOG_ABORTED, LOG_BAD = range(8)
+LOG_RESULTS = ("ok", "no card", "busy (recording that file)", "not now (the robot isn't at rest / disarmed)",
+               "no such file", "card error", "aborted (the robot armed)", "bad command")
+LC_NONE, LC_READY, LC_ERROR = 0, 1, 2
+LS_IDLE, LS_RECORDING, LS_STOPPING = 0, 1, 2
+LOG_CARD_NAMES = ("none", "ready", "error")
+LOG_STATE_NAMES = ("idle", "recording", "stopping")
+CAN_ERR_NAMES = ("bit 0", "bit 1", "ACK", "CRC", "form", "stuff")   # DiagBody.can_err_ticks, in order
+FLTCONF_NAMES = ("error active", "error passive", "bus off")
+# DiagBody.reset_cause bits (the Teensy's SRC_SRSR at boot), in words
+RESET_CAUSES = {0: "power-on or the reset pin", 1: "a CPU lockup or software reset (a crash: CrashReport)",
+                3: "a user reset", 4: "its watchdog (WDOG1: the loop stalled for 0.5 s)", 5: "JTAG", 6: "JTAG software",
+                7: "watchdog 3", 8: "over-temperature"}
+
+
+LOOP_STAGES = ("", "reading USB from the robot computer", "reading CAN", "polling the IMU", "reading the other inputs",
+               "the core's tick", "writing the outputs (CAN, serial buses)", "sending USB to the robot computer",
+               "idle between ticks")                     # DiagBody.reset_cause bits 16-23 (main.cpp LoopStage)
+
+
+def reset_text(bits: int) -> str:
+    """Why the MCU last reset, and where its loop was then, in words ('' if unknown)."""
+    s = ", ".join(t for b, t in RESET_CAUSES.items() if bits & (1 << b))
+    st = (bits >> 16) & 0xFF
+    if 0 < st < len(LOOP_STAGES):
+        s += ("; " if s else "") + "the loop was " + LOOP_STAGES[st]
+    return s
 assert (CMD_FMT.size, STATE_FMT.size, IMU_FMT.size, INFO_FMT.size, TIME_FMT.size) == (76, 188, 48, 48, 20), \
     "protocol.h changed"
 
@@ -243,6 +283,91 @@ class TimeEvent:
         return TIME_KINDS.get(self.kind, str(self.kind))
 
 
+@dataclass
+class Diag:
+    """The drive motors' and CAN1's health (DiagBody, protocol 11): per wheel (FL, RL, RR, FR) its frames this period
+    (100 ms), its longest silence (ms), ms since its last frame and its silent episodes since boot; the controller's
+    error flags (ticks flagged this period, CAN_ERR_NAMES), error counters, worst fault confinement, bus-off entries;
+    frames lost to an overwritten mailbox, writes that found no free mailbox, frames from other ids; the loop's longest
+    tick gap and the robot computer's last CMD's age."""
+    t_mcu_us: int
+    rx_frames: tuple
+    max_gap_ms: tuple
+    gap_now_ms: tuple
+    silent_events: tuple
+    can_err_ticks: tuple
+    tec: int
+    rec: int
+    fltconf: int
+    n_wheels: int
+    bus_off: int
+    rx_overrun: int
+    tx_full: int
+    rx_other: int
+    rx_total: int
+    tick_max_us: int
+    cmd_age_ms: int
+    reset_cause: int = 0         # the MCU's last reset (RESET_CAUSES)
+    t_host: float = math.nan
+
+    @classmethod
+    def unpack(cls, body: bytes) -> "Diag":
+        v = DIAG_FMT.unpack(body)
+        return cls(v[0], tuple(v[1:5]), tuple(v[5:9]), tuple(v[9:13]), tuple(v[13:17]), tuple(v[17:23]), *v[23:])
+
+
+@dataclass
+class LogInfo:
+    """The SD logger's status or answer (LogInfoBody, protocol 12): info LI_*, result LOG_*, the file, sizes, the
+    transfer's CRC32, the card (LC_*), its state (LS_*), whether the next file waits ready, the recording's counts."""
+    t_mcu_us: int
+    info: int
+    result: int
+    index: int
+    size: int
+    chunks: int
+    crc32: int
+    card: int
+    state: int
+    prepared: int
+    cmd: int
+    records: int
+    dropped: int
+    ring_peak: int
+    ring_cap: int
+    stall_ms: int
+    block_ms: int
+    t_host: float = math.nan
+
+    @classmethod
+    def unpack(cls, body: bytes) -> "LogInfo":
+        return cls(*LOG_INFO_FMT.unpack(body))
+
+
+@dataclass
+class LogData:
+    """One chunk of a file being transferred (LOG_DATA): its file, chunk number (offset / LOG_CHUNK) and bytes."""
+    index: int
+    chunk: int
+    data: bytes
+    t_host: float = math.nan
+
+    @classmethod
+    def unpack(cls, body: bytes) -> "LogData | None":
+        if len(body) < LOG_DATA_HEAD.size:
+            return None
+        index, n, chunk = LOG_DATA_HEAD.unpack_from(body)
+        if n > LOG_CHUNK or len(body) != LOG_DATA_HEAD.size + n:
+            return None
+        return cls(index, chunk, bytes(body[LOG_DATA_HEAD.size:]))
+
+
+def log_cmd(sub: int, index: int = 0, arg: int = 0) -> bytes:
+    """A LOG_CMD body: START (arg: the longest it may run, ms; 0 none), STOP, LIST, GET (arg: the first chunk), ACK
+    (arg: chunks held from the start, in order), DELETE, STATUS, ABORT."""
+    return LOG_CMD_FMT.pack(sub, 0, index & 0xFFFF, arg & 0xFFFFFFFF)
+
+
 TimeSync = ClockSync             # the link's clock map (clock_sync.py; offset + drift, pulses or echoes)
 
 
@@ -255,6 +380,9 @@ class LinkStats:
     infos: int = 0
     cmds: int = 0
     times: int = 0
+    diags: int = 0
+    log_infos: int = 0
+    log_datas: int = 0
 
 
 class HostLink:
@@ -267,12 +395,18 @@ class HostLink:
         self.sync = TimeSync(**sync_kw)
         self.state: State | None = None
         self.info: Info | None = None
+        self.diag: Diag | None = None
         self.stats = LinkStats()
 
     def encode(self, cmd: Command, t_host_ns: int) -> bytes:
         self.seq = (self.seq + 1) & 0xFF
         self.stats.cmds += 1
         return frame(MSG_CMD, self.seq, cmd.pack(t_host_ns))
+
+    def encode_log(self, sub: int, index: int = 0, arg: int = 0) -> bytes:
+        """A LOG_CMD frame (the SD logger: log_cmd)."""
+        self.seq = (self.seq + 1) & 0xFF
+        return frame(MSG_LOG_CMD, self.seq, log_cmd(sub, index, arg))
 
     def add_sync_edge(self, t_host_ns: int):
         """The robot computer's GPIO stamped the MCU's SYNC_OUT edge (this clock)."""
@@ -313,12 +447,26 @@ class HostLink:
                 self.info = m
                 self.stats.infos += 1
                 out.append(m)
+            elif t == MSG_DIAG and len(body) == DIAG_FMT.size:
+                m = Diag.unpack(body)
+                m.t_host = self.sync.to_host_s(m.t_mcu_us)
+                self.diag = m
+                self.stats.diags += 1
+                out.append(m)
             elif t == MSG_TIME and len(body) == TIME_FMT.size:
                 m = TimeEvent.unpack(body)
                 if m.kind == TE_SYNC:
                     self.sync.add_mcu_pulse(m.seq, m.t_mcu_us)
                 m.t_host = self.sync.to_host_s(m.t_mcu_us)
                 self.stats.times += 1
+                out.append(m)
+            elif t == MSG_LOG_INFO and len(body) == LOG_INFO_FMT.size:
+                m = LogInfo.unpack(body)
+                m.t_host = self.sync.to_host_s(m.t_mcu_us)
+                self.stats.log_infos += 1
+                out.append(m)
+            elif t == MSG_LOG_DATA and (m := LogData.unpack(body)) is not None:
+                self.stats.log_datas += 1
                 out.append(m)
             else:
                 self.stats.errors += 1

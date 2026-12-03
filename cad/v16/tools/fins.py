@@ -44,13 +44,39 @@ cyl, box = W.cyl, P.box
 # ---- the deck's height (pod_mid.DECK_Z + R_WHEEL; repeated here so upper.py need not build the pod) ---------------------------------------
 Z0, Z1 = 80.0, 100.0                       # the deck's underside and top (robot z)
 
-# ---- lidar (A2M12) and its pedestal ----------------------------------------------------------------------------------------------------------
+# ---- lidar (RPLIDAR A2M8) and its pedestal ---------------------------------------------------------------------------------------------------
+# Nov 30 (Fernando: "update cad/v16 with components/lidar/RPLIDAR A2.STEP, change mount too, the current mount doesn't fit the lidar"): the
+# numbers below are read off that STEP (reference/parts/RPLIDAR A2.STEP; part frame Y up, base at Y -9.3, the front (+Z) robot +x):
+# base Ø76 x 18.6, the turning head Ø72.5 over it, 41 tall in all; 4 x M3 threaded holes in the base's underside (Fernando; Ø2.5 in the
+# STEP, the tap drill), 4 deep (0.75 countersunk), on a 41.72 mm square (r 29.5, at 45 deg); a Ø3 x 2 locating hole at the front on r 29.5
+# (not used: no pins). Its lead leaves from one of the base's side edges (Fernando): no cut-outs for it. v15's pedestal had the holes on
+# r 26 (a placeholder) and a Ø73 top.
 LIDAR = dict(d=76.0, h=41.0, plane=163.0, plane_above_base=31.3)        # Nov 4: 31.3 from the vendor RPLIDAR model's Laser_link; VERIFY on the unit
 LIDAR_BASE_Z = LIDAR['plane'] - LIDAR['plane_above_base']               # 131.7
 LIDAR_X = 120.0                            # forward, where the scans matter
-LIDAR_HOLES_R = 26.0                       # A2M12 base mounting holes: 4 x M2.5 on this circle (PLACEHOLDER, VERIFY on the unit)
-PED_FLANGE_R, PED_R, PED_WALL, PED_TOP_R, PED_SCREW_R = 31.0, 20.0, 3.0, 36.5, 25.5   # the pedestal: flange on the deck, tube, top plate;
-                                           # its four M3 x 14 down into the deck on r 25.5
+LIDAR_HOLE_XY = 20.86                      # the A2's M3 holes at (+-20.86, +-20.86) from its axis (r 29.5), 4 deep
+LIDAR_HOLES_R = LIDAR_HOLE_XY * math.sqrt(2.0)
+LIDAR_SCREW_L = 8.0                        # M3 x 8 pan heads up through the 5 mm top plate: 3 mm into the A2's 4 mm holes
+# The pedestal (Nov 30): the lidar is screwed to it on the bench (a driver up through the open tube), then the pedestal goes on the deck
+# with four M3 x 14 down through ears outside the lidar's footprint (a straight driver from above clears the lidar's base by 1.5 mm)
+PED_TOP_R = LIDAR['d'] / 2                 # the top plate: flush with the A2's base
+PED_TOP_T = 5.0
+PED_TOP_IN = 24.0                          # the top plate is a ring (the screws' heads, Ø6.5, on r 26.25..32.75 under it)
+PED_R = 34.0                               # the tube: the front wheels' rollers come up through their deck openings to r ~37.4 at
+                                           # +-55..75 deg (at r 36.5 they came within 1.47 mm, at 34.5 2.93; the A2's own base keeps 5.9)
+PED_BORE_R = 30.0                          # its bore, open below; plus a Ø7.2 lobe up the whole tube to each M3 head (Ø6.5) for the
+PED_LOBE_R = 3.6                           # head and a driver from below, in a boss r 5.2 (1.6 wall) that stands out of the tube to r 34.7
+PED_BOSS_R = 5.2                           # at +-45 / +-135 deg (the wall is 4.0 elsewhere)
+PED_FLANGE_T = 4.0                         # the flange on the deck: the tube's outline plus an arm out to an ear round each deck screw
+PED_EAR_R = 6.5
+# Nov 30 (Fernando: the first floor - decks, suspensions, pods, fins - is printed; find a pedestal that works with the decks' existing holes, it
+# may be asymmetric with its mounts spread): the four M3 x 14 go down into accessory pilots the printed decks already have (Ø2.8 through),
+# outside the lidar's footprint for a straight driver from above, clear of the front wheels' openings (+-45..105 deg) and the fins
+PED_EARS = ((157.5, 22.5), (165.0, -30.0), (82.5, 37.5), (85.0, -40.0))   # FL r 43.7 at 31 deg, FR r 54.1 at -34, FL r 53.0 at 135, FR r 53.2 at -131
+# The printed decks were cut round v15's pedestal: four Ø2.8 pilots on r 25.5 at +-45 / +-135 deg (now unused, inside the A2 pedestal's bore)
+# and nothing else within r 37 of the lidar's axis. The deck and the fins are still generated from those (deck_pedestal_pilots,
+# DECK_PED_KEEP_R, v15_pedestal in the height map), so they come out as printed
+DECK_PED_PILOTS_R, DECK_PED_KEEP_R = 25.5, 37.0
 
 # ---- the second floor (upper.py) ------------------------------------------------------------------------------------------------------------
 FLOOR2_UNDER = 176.5                       # second floor underside (layout F; v14's height, kept)
@@ -118,25 +144,83 @@ def lidar_env():
 
 
 def pedestal_screws():
-    return [tuple(np.array([LIDAR_X, 0.0]) + U_(a) * PED_SCREW_R) for a in (45, 135, 225, 315)]
+    """the pedestal's four M3 x 14 down into the deck's existing accessory pilots (plan)"""
+    return [tuple(map(float, p)) for p in PED_EARS]
+
+
+def deck_pedestal_pilots():
+    """the printed decks' four pilots for v15's pedestal (plan; unused since Nov 30, kept so the deck comes out as printed)"""
+    return [tuple(np.array([LIDAR_X, 0.0]) + U_(a) * DECK_PED_PILOTS_R) for a in (45, 135, 225, 315)]
+
+
+def v15_pedestal():
+    """v15's pedestal exactly as the printed fins were generated round it (the height map only; all of it inside the lidar's Ø76 envelope)"""
+    z0, z1 = Z1, LIDAR_BASE_Z
+    c = (LIDAR_X, 0.0)
+    fr, r, wall, tr = 31.0, 20.0, 3.0, 36.5
+    p = cyl(fr, 4.0, (*c, z0 + 2.0)) + cyl(r, z1 - z0, (*c, (z0 + z1) / 2)) + cyl(tr, 5.0, (*c, z1 - 2.5))
+    h = tr - r
+    p = p + b.Solid.make_cone(r, tr, h, b.Plane(origin=(*c, z1 - 5.0 - h), z_dir=(0, 0, 1)))
+    p = p - cyl(r - wall, z1 - z0 - 5.0 + 0.1, (*c, (z0 + z1 - 5.0) / 2))
+    for x, y in deck_pedestal_pilots():
+        p = p - cyl(M3_CLR / 2, 4.2, (x, y, z0 + 2.0))
+    for a in (45, 135, 225, 315):
+        x, y = np.array(c) + U_(a) * 26.0
+        p = p - cyl(1.35, 5.2, (x, y, z1 - 2.5))
+    p = p - box(c[0] - tr - 1, c[0] - r + wall + 1, -6, 6, z1 - 30, z1 - 5)
+    p = p - cyl(8.0, 5.2, (*c, z1 - 2.5))
+    return p
+
+
+def lidar_screws():
+    """the A2's four M3 holes (plan, robot frame: the STEP's part X is robot y, its Z robot x; the square is symmetric either way)"""
+    return [(LIDAR_X + sx * LIDAR_HOLE_XY, sy * LIDAR_HOLE_XY) for sx in (1, -1) for sy in (1, -1)]
+
+
+def pedestal_plan():
+    """the pedestal's footprint on the deck (the flange with its four arms and ears; the top plate is inside it), shapely"""
+    c = Point(LIDAR_X, 0.0)
+    ears = []
+    for x, y in pedestal_screws():                                     # each ear joined to the tube by an arm (the hull with a circle inside it)
+        u = (np.array([x, y]) - (LIDAR_X, 0.0)) / math.hypot(x - LIDAR_X, y)
+        e = Point(x, y).buffer(PED_EAR_R, 64)
+        i = Point(*(np.array([LIDAR_X, 0.0]) + u * (PED_R - 4.0))).buffer(4.0, 64)
+        ears.append(union_all([e, i]).convex_hull)
+    bosses = [Point(x, y).buffer(PED_BOSS_R, 64) for x, y in lidar_screws()]
+    return union_all([c.buffer(PED_R, 128)] + ears + bosses).buffer(2.0, 64).buffer(-2.0, 64)   # rounded where the ears join
 
 
 def build_pedestal():
-    """flange on the deck (4 x M3 down into it), a tube, the lidar's top plate (its 4 x M2.5 pilots), the lead's slot out of the back"""
+    """Nov 30, for the RPLIDAR A2 (fit to its STEP): a flange with four arms out to ears on the deck (4 x M3 x 14 down from above into
+    accessory pilots the printed decks already have, PED_EARS: outside the lidar's footprint, clear of the front wheels and the fins), a tube (r 34, bore r 30 with a Ø7.2
+    lobe up to each M3 head, in a boss), a ring top plate flush with the A2's Ø76 base (4 x Ø3.4 for the M3 x 8 that come up into the A2; a
+    45 deg cone carries the ring over the bore, a 45 deg chamfer out to the plate's rim). No cut-outs for the lead: it leaves the A2 from a
+    side edge of its base (Fernando). Prints on its flange, no supports"""
     z0, z1 = Z1, LIDAR_BASE_Z
     c = (LIDAR_X, 0.0)
-    p = cyl(PED_FLANGE_R, 4.0, (*c, z0 + 2.0)) + cyl(PED_R, z1 - z0, (*c, (z0 + z1) / 2)) + cyl(PED_TOP_R, 5.0, (*c, z1 - 2.5))
-    h = PED_TOP_R - PED_R                                              # Nov 14 audit: a 45 deg cone under the top plate (it printed as a
-    p = p + b.Solid.make_cone(PED_R, PED_TOP_R, h, b.Plane(origin=(*c, z1 - 5.0 - h), z_dir=(0, 0, 1)))   # 16.5 mm overhang ring all round)
-    p = p - cyl(PED_R - PED_WALL, z1 - z0 - 5.0 + 0.1, (*c, (z0 + z1 - 5.0) / 2))
+    zt = z1 - PED_TOP_T                                                # the top plate's underside
+    p = B.prism(pedestal_plan(), z0, z0 + PED_FLANGE_T)
+    p = p + cyl(PED_R, zt - z0, (*c, (z0 + zt) / 2)) + cyl(PED_TOP_R, PED_TOP_T, (*c, z1 - PED_TOP_T / 2))
+    for x, y in lidar_screws():                                        # the bosses round the head lobes
+        p = p + cyl(PED_BOSS_R, zt - z0, (x, y, (z0 + zt) / 2))
+    h = PED_TOP_R - PED_R                                              # the plate's 4 mm overhang outside the tube: a 45 deg chamfer
+    p = p + b.Solid.make_cone(PED_R, PED_TOP_R, h, b.Plane(origin=(*c, zt - h), z_dir=(0, 0, 1)))
+    hc = PED_BORE_R - PED_TOP_IN                                       # the ring over the bore: a 45 deg cone under it (Nov 14 audit rule)
+    p = p - cyl(PED_BORE_R, zt - hc - z0 + 0.2, (*c, (z0 + zt - hc) / 2))   # the bore (open below)
+    p = p - b.Solid.make_cone(PED_BORE_R, PED_TOP_IN, hc, b.Plane(origin=(*c, zt - hc), z_dir=(0, 0, 1)))
+    p = p - cyl(PED_TOP_IN, PED_TOP_T + 0.2, (*c, z1 - PED_TOP_T / 2))  # the ring's middle
     for x, y in pedestal_screws():
-        p = p - cyl(M3_CLR / 2, 4.2, (x, y, z0 + 2.0))
-    for a in (45, 135, 225, 315):
-        x, y = np.array(c) + U_(a) * LIDAR_HOLES_R
-        p = p - cyl(1.35, 5.2, (x, y, z1 - 2.5))
-    p = p - box(c[0] - PED_TOP_R - 1, c[0] - PED_R + PED_WALL + 1, -6, 6, z1 - 30, z1 - 5)  # the lidar's lead out of the back (tube and cone)
-    p = p - cyl(8.0, 5.2, (*c, z1 - 2.5))
+        p = p - cyl(M3_CLR / 2, PED_FLANGE_T + 0.2, (x, y, z0 + PED_FLANGE_T / 2))
+    for x, y in lidar_screws():                                        # M3 clearance + the head's lobe, open below
+        p = p - cyl(M3_CLR / 2, PED_TOP_T + 0.2, (x, y, z1 - PED_TOP_T / 2)) - cyl(PED_LOBE_R, zt - z0 + 0.2, (x, y, (z0 + zt) / 2))
     return p
+
+
+def lidar_screw_solids():
+    """{name: solid}: the M3 x 8 pan heads up through the top plate into the A2's threaded holes"""
+    import hardware as H
+    return {f'bolt_lidar_{k}': H.solid(H.pan((x, y, LIDAR_BASE_Z - PED_TOP_T), (0, 0, 1), LIDAR_SCREW_L, f'bolt_lidar_{k}'))
+            for k, (x, y) in enumerate(lidar_screws())}
 
 
 # ---- height map: the top of everything that stands on the deck, on a 1 mm grid ------------------------------------------------------------

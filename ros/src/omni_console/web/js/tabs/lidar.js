@@ -142,6 +142,47 @@ function drawStrip(ctx, w, h, t, zoom) {
   }
 }
 
+/** camera_snap's lidar self-test (run at boot; the preflight's lidar row uses it when no ROS scan comes) and Test again
+ *  (GET /lidar/test: it spins the lidar a few seconds, then stops it). On Test › Bring-up until Dec 2.
+ *  @param {{url: string, st: any, running: boolean, free: boolean, onDone: () => void}} p */
+function SelfTest({ url, st, running, free, onDone }) {
+  const [res, setRes] = useState(/** @type {any} */ (null));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    fetch(`${url}/lidar?quiet=1`, { cache: "no-store" }).then((r) => r.json())
+      .then((j) => { if (j.self_test) setRes(j.self_test); }).catch(() => {});      // the page's own status says why
+  }, [url]);
+  const run = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch(`${url}/lidar/test`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      setRes(j);
+    } catch (e) { setErr(/** @type {Error} */ (e).message); }
+    setBusy(false);
+    onDone();
+  };
+  const t = res || st?.lidar_test;
+  const cls = !t ? "dim" : t.ok ? "ok" : t.ok === null ? "warn" : "err";
+  const when = t?.t ? new Date(t.t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  return html`<div class="card" style="min-width: 260px; max-width: 360px">
+    <h2>Self-test</h2>
+    ${t ? html`<div class="kv">
+        <span class="k">result</span><span class=${cls}><b>${t.ok ? "passed" : t.ok === null ? "skipped" : "failed"}</b> · ${when}</span>
+        ${t.hz != null && html`<span class="k">turns</span><span>${t.hz} /s, ${t.samples} samples a turn${t.range_m ? `, median ${t.range_m} m` : ""}</span>`}
+        ${t.detail && html`<span class="k">detail</span><span>${t.detail}</span>`}</div>`
+      : html`<p class="dim">No self-test yet (camera_snap runs one at boot).</p>`}
+    <div class="row" style="margin-top: 8px">
+      <button class="btn small" disabled=${busy || running || !free} title=${running ? "Stop scanning first"
+        : !free ? "The lidar isn't free (the robot's ROS driver has it, or it isn't connected: see above)"
+        : "Spins it ~4 s, counts turns, stops it"}
+        onClick=${run}>${busy ? "Testing (~4 s)..." : "Test again"}</button>
+      <span class="err" style="font-size: 12px">${err}</span></div>
+  </div>`;
+}
+
 export function LidarTab() {
   const [url, setUrl] = usePref("url", defaultUrl());              // the Cameras tab's server: one address for both
   const [draft, setDraft] = useState(url);
@@ -256,29 +297,7 @@ export function LidarTab() {
 
   return html`<div class="full">
     <${HelpBox} tab="lidar">
-      The lidar straight from its serial port on the robot computer (today the Pi's RPLIDAR A2M8), not through ROS: what
-      the device says it is, its health and scan modes, and each turn as it comes. <b>Start</b> spins the motor and
-      scans in the chosen mode; <b>Stop</b> stops both. <b>Spin motor</b> runs the motor alone, without a scan. The
-      motor starts gently and ramps up to its <b>PWM</b> (0–1023, 660 the default; fewer turns a second gives more
-      samples a turn). The motor also stops, and the port is let go, about 20 s after this page closes. The plot is the
-      lidar's own frame seen from above: its 0° (front) up, angles clockwise, the turn bright and earlier turns faded.
-      Hover over a point to read it. The strip below unrolls the turn by angle: red ticks are angles with no return
-      (too far, too dark, too close: under ~0.15 m, or blocked). <b>Events</b> lists what happened, newest first.<br />
-      Nothing has to be started first: the server (camera_snap) starts by itself when the Pi boots, and the lidar opens
-      when this page asks. The page needs neither the robot's ROS stack nor any other step.<br />
-      <b>Troubleshooting, in order:</b> (1) "no answer from the Pi": the Pi is off or booting, the Server address is
-      wrong, or the server was stopped. The box under the Server field says what to try for each. (2) "no lidar serial port" means the USB adapter isn't seen (its USB cable).
-      (3) "only 0x00 bytes" or "nothing came back" means the adapter is fine but the lidar behind it isn't talking:
-      reseat the cable between the lidar and the adapter, and check its power. (4) "is open in ..." means another
-      program (the ROS driver) has the port, so stop it. (5) The device answers but won't turn: press <b>Spin
-      motor</b>. If Events then says the lidar was lost a moment after the motor started, the 5 V supply dips at
-      spin-up and the adapter resets. Plug it into a Pi port or a powered hub, or connect the adapter's second (power)
-      micro-USB. If it stays connected but doesn't turn, the motor or its cable is at fault. (6) A health warning or
-      error with a code means the device found a fault: <b>Reset device</b> reboots it. (7) <b>Reconnect</b> lets the
-      port go and opens it again; the page also reconnects by itself after a USB reset. Framing errors that keep
-      rising point to a bad cable or the wrong baud rate. A turn rate well under the PWM's usual rate (~12 Hz at 660)
-      points to a dragging or underpowered motor. The ROS row at the bottom is the robot stack's own <span
-      class="mono">/scan</span>; only one program can read the lidar at a time.
+      <ol><li><b>Start</b> spins the lidar and scans; <b>Stop</b> stops.</li><li>The plot: its front up, angles clockwise.</li><li>Port busy: switch the robot step's Lidar off (Robot › System).</li><li>No data: reseat the lidar–adapter cable, then <b>Reconnect</b>.</li></ol>
     <//>
     <div class="card">
       <div class="row">
@@ -342,6 +361,7 @@ export function LidarTab() {
           <span class="k">baud</span><span class="mono">${dev.baud}</span>
         </div>` : html`<p class="dim">${dev?.error ? "Not connected." : "Asking the device..."}</p>`}
       </div>
+      <${SelfTest} url=${url} st=${st} running=${running} free=${!!dev?.open} onDone=${poll} />
       <div class="card grow">
         <h2>Now</h2>
         ${running ? html`<div class="kv">

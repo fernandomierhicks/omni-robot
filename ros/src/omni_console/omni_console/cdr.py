@@ -122,6 +122,18 @@ def parse_laser_scan(data: bytes):
     return t, frame, angle_min, inc, rmin, rmax, ranges
 
 
+def parse_imu(data: bytes):
+    """sensor_msgs/Imu -> (t, gyro (x, y, z), accel (x, y, z)): rad/s and m/s^2 in the message's frame."""
+    r = CdrReader(data)
+    t, _ = r.header()
+    r.f64s(4)                                   # orientation
+    r.f64s(9)
+    gyro = r.f64s(3)
+    r.f64s(9)
+    acc = r.f64s(3)
+    return t, gyro, acc
+
+
 def parse_ball_track(data: bytes) -> dict:
     """omni_interfaces/BallTrack -> the fields the console shows (no covariance)."""
     r = CdrReader(data)

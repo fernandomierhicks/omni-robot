@@ -1,8 +1,8 @@
 # SolidWorks and CAD: the main working reference for agents
 
 The single reference for a Claude session doing CAD for Fernando: native SolidWorks parts through the API (sections 1-14), STEP exports and
-purchased-part rules (15-16), the build123d → STEP → SolidWorks assembly pipeline plus printed-part design rules (17-18, from cad/v11), and how
-to organise a version's build123d scripts (19, from cad/v15).
+purchased-part rules (15-16), the build123d → STEP → SolidWorks assembly pipeline plus printed-part design rules (17-18, from archive/cad v11), and how
+to organise a version's build123d scripts (19, from archive/cad v15).
 Read this first, then `cad/AGENTS.md` and the active version's README (which holds that version's geometry, rounds and open items, not general rules).
 It is part-agnostic. Sections 1-14 were verified on SolidWorks 2023 SP5 (API revision 31.5) by building a 40-feature part whose
 geometry matched an independently built Fusion 360 twin exactly (boolean difference 0.0 mm³ both ways) and its reference STEP.
@@ -746,7 +746,7 @@ Expected: volumes 12,440.7 (one hole) → 12,063.7 (four holes) → 11,435.4 mm�
 
 - **Assembly STEPs show the bearings and fasteners, in magenta (Fernando, Nov 13; replaces "printed parts only" for assemblies).** Every bearing,
   screw, nut, washer and plunger bolt goes into an assembly STEP as a real model in magenta, not left out and not as a plain envelope: screws as
-  their library part (pan / flat head with its hex socket, cad/v14 `hardware.part_solid`), bearings as inner + outer ring with recessed shields
+  their library part (pan / flat head with its hex socket, archive/cad v14 `hardware.part_solid`), bearings as inner + outer ring with recessed shields
   (`hardware.bearing_model`, or the vendor STEP where there is one, e.g. the 6804). Create the model when a part has none yet. The checks keep
   their plain envelopes. Per-part **print** STEPs (`parts/`, the files that go to the slicer) stay printed parts only.
 - **When asked to export STEP files of parts to print, export only the 3D printed parts.** No fasteners (screws, nuts), no washers, no bearings, no shafts or other purchased parts, unless he names them.
@@ -758,20 +758,20 @@ Expected: volumes 12,440.7 (one hole) → 12,063.7 (four holes) → 11,435.4 mm�
 
 - **Every purchased part with a connector is modelled with its mating plug in place, and with the leads leaving the plug, before any packaging around it is drawn.** Use the real STEP of the plug (vendor or measured), not a guessed box, and find its mating direction from the model. Model the leads from the plug's rear: their OD (VERIFY if not measured), a short straight and then the tightest allowed bend (sharp 90 deg is acceptable unless the part says otherwise).
 - Keep about **4 mm clearance all round** the plug and leads to anything that moves, and route the leads to where they leave the assembly. Report the outermost radius/extent of plug + leads and the clearance in the version's checks; an overlap or a missing clearance is a clash, not an open item.
-- Why: cad/v11 drew a compact hub around the AK40-10 assuming a tangential XT30 plug of guessed size. The real XT30(2+2) mates radially and with its leads reaches r 36 against a hub bore of r 30, which broke the motor-in-hub packaging after the hub had been designed around it.
+- Why: archive/cad v11 drew a compact hub around the AK40-10 assuming a tangential XT30 plug of guessed size. The real XT30(2+2) mates radially and with its leads reaches r 36 against a hub bore of r 30, which broke the motor-in-hub packaging after the hub had been designed around it.
 - This applies to build123d STEP stages as well as native SolidWorks work, and also to sensors, cameras, servos, boards and batteries.
-- **A cable slot has a capacity (cad/v15, Nov 14).** Leads that cross the lidar's scan plane through a slot lie one behind another inside a fin's
+- **A cable slot has a capacity (archive/cad v15, Nov 14).** Leads that cross the lidar's scan plane through a slot lie one behind another inside a fin's
   shadow, each at an assigned position along the slot. A new lead needs a free slot and a position in it, not just a route. v15's battery
   lead used the full right slot unassigned and added 2.6° of blind angle; it now has the spare left slot.
 - **A lead's vertical run through the scan band must cover the band plus its bends:** at least band ± (3 mm + the lead's radius + its bend
   radius). A shorter run lets the R16 bends at its ends round off into the band, outside the fin's shadow (v15: 1.8° added by one bundle).
 
-## 17. Assemblies from build123d STEPs (the cad/v11 pipeline)
+## 17. Assemblies from build123d STEPs (the archive/cad v11 pipeline)
 
 Lessons from building the v11 pod and the whole proposed robot (660 components) in SolidWorks from imported STEPs. The bodies are imported, not native features.
 
-- **Everything comes from the version's own folder** (the rule at the top of this file). v13's assembly reads `cad/v13/reference/` (vendor and reused STEPs in `parts/`, the SO-101 link table,
-  meshes) and its own `tools/` (`subasm.py`, `mate_api.py`, `sw_native.py` are copies of cad/v10's, trimmed), and writes `cad/v13/solidworks/`. v11 and v12 still import cad/v10's helpers; do not copy that into a new version.
+- **Everything comes from the version's own folder** (the rule at the top of this file). v13's assembly reads `archive/cad v13/reference/` (vendor and reused STEPs in `parts/`, the SO-101 link table,
+  meshes) and its own `tools/` (`subasm.py`, `mate_api.py`, `sw_native.py` are copies of cad/v10's, trimmed), and writes `archive/cad v13/solidworks/`. v11 and v12 still import cad/v10's helpers; do not copy that into a new version.
 
 - **Pipeline:** build123d scripts (`omni-robot-sim` venv, every dimension through `dims.py`) write STEPs and checks → `sw_parts.py` / `sw_robot_parts.py` write per-part STEPs and a `manifest.json`
   → cadenv `sw_build.py` / `sw_robot.py` run named stages (`import`, then component groups, then `test`). Reuse cad/v10's helpers (`subasm`, `mate_api`, `sw_native`) unchanged.
@@ -796,7 +796,7 @@ Lessons from building the v11 pod and the whole proposed robot (660 components) 
   A screw without a record, or a record that does not land, is a finding.
 - **Interference with a harness in:** SolidWorks lists at most ~2000 interferences, and leads sharing paths add more than a thousand. Run the
   robot without the harness (`sw_robot.py interference_base`), then each lead alone against everything (`interference_harness`).
-- **Long runs as a background chain (cad/v15, Nov 14):** one process per step, each step writing its own log (`logs/<step>.log`), the chain
+- **Long runs as a background chain (archive/cad v15, Nov 14):** one process per step, each step writing its own log (`logs/<step>.log`), the chain
   stopping on the first failure. When a fix lands upstream, stop the chain and restart it from the first step the fix reaches. Run the
   SolidWorks stages only once the build123d checks are clean, so a defective STEP never goes in.
 - **Ask before the long system checks (Fernando, Nov 15).** Do not start a SolidWorks assembly regeneration, the robot reach tests (arm
@@ -807,7 +807,7 @@ Lessons from building the v11 pod and the whole proposed robot (660 components) 
   design while they run. Say which checks are still pending, so he knows the STEP is not yet validated.
 - **Not modelled means said so:** cables and the harness, strength, printing. A viewing assembly inherits the status of the proposals it shows; do not present it as an adopted or validated design.
 
-## 18. Designing printed parts (rules and lessons from cad/v11)
+## 18. Designing printed parts (rules and lessons from archive/cad v11)
 
 - **Choose the print orientation first** and write it down with the part. Load in the layer planes, not across them: pivots, arms, spring seats and side-loaded walls lie so the bending is in-plane
   (print the part on its outer face, an L with its plane in the layer plane, a bar standing upright with bolts pre-compressing its layers across it). Compression members can print on end. Walls that bend across layers only locate; screws must hold.
@@ -819,10 +819,10 @@ Lessons from building the v11 pod and the whole proposed robot (660 components) 
   feature, such as a square boss in a matching cavity, so they line up as they go together. Not a small peg in a pin hole. Complexity is free.
 - **Mark what can go together more than one way (Fernando, Nov 15).** Where a part, a plug or a lead fits more than one way, add labels,
   arrows or small raised text (which way is up or front, which connector goes where), so it is not fastened wrong. Complexity is free.
-  - **Numbered parts are per-instance files (cad/v15, Nov 15).** Wheel numbers (seen from the top, front up): 1 front left, 2 front right,
+  - **Numbered parts are per-instance files (archive/cad v15, Nov 15).** Wheel numbers (seen from the top, front up): 1 front left, 2 front right,
     3 back left, 4 back right. A part carrying its pod's number is one file per pod, and so are the sub-assemblies that hold it.
   - **Text on a mirrored hand:** a part mirrored after it is built carries its engraving back to front. Build the mark readable in the
-    mirrored part's frame and mirror it back before cutting it (cad/v15 `tools/labels.py`).
+    mirrored part's frame and mirror it back before cutting it (archive/cad v15 `tools/labels.py`).
 - **Avoid supports.** Overhang beyond 45° is the metric: report the overhang area as printed (mm², per part, with the hole roofs listed) in the checks, and fix large ones with 45° cones, gables and chamfered roofs.
   Fernando prefers plain round holes over teardrop points; small round-hole roofs are accepted bridges. Split big parts on a plane so each half prints flat on a big face without support.
 - **Fit the 256 × 256 mm bed (Fernando, Nov 16: a hard rule, checked in every build's `check`, not by eye).** Every printed part is one valid
@@ -832,26 +832,26 @@ Lessons from building the v11 pod and the whole proposed robot (660 components) 
   - **Measure the real solid, not a plan outline.** Tabs, lugs and flanges stick out past the outline a part was drawn from: v15's
     `deck_FL` read 234.5 × 238.6 on its plan and passed, while its dovetail tabs made the solid 243 × 258.6. A split piece that is the
     "lower" piece on two seams carries tabs past two edges; budget their depth into its size.
-  - **One function** (cad/v15 `print_beds.bed_fit(shape, up)`; `pod_rx.bed_fit` calls it): the tessellated solid's convex hull turned in
+  - **One function** (archive/cad v15 `print_beds.bed_fit(shape, up)`; `pod_rx.bed_fit` calls it): the tessellated solid's convex hull turned in
     0.5° steps, so it covers the diagonal fit of a long thin part ((length + width) / √2) without a special case. It reports the footprint
     as exported (how the part lands in the slicer), the best one and its angle, `fits`, `fits_as_exported` and the spare mm. Each check lists
     `bed_fit_failures` (must be empty) and prints `BED FIT FAIL` lines; a chain stops on them.
   - When a part fits only turned, say by how much in the print notes (Bambu Studio's arrange does not rotate by default); prefer a part
     that fits as exported. Quote the spare mm: 0.4 mm of spare is a pass on paper, not a comfortable print.
-- **A printed-parts table in every check (cad/v15):** per printed part, its print orientation (from `print_beds.py`: every new part needs an
+- **A printed-parts table in every check (archive/cad v15):** per printed part, its print orientation (from `print_beds.py`: every new part needs an
   entry), the overhang area as printed, the bed fit and one valid solid. **Check validity after meshing:** `is_valid` can pass before
   tessellation and fail after (v15's `deck_FR`).
-- **Fasteners:** M3 thread-forming into a Ø2.8 pilot, ≥ 6 mm engagement (count it per screw, between the pilot and clearance radii, in the check), Ø3.4 through, flush counterbores for pan or flat heads, and ≥ 2.2 mm of wall between a counterbore and a bearing seat.
-  A long bolt that must clamp two parts passes the first in Ø3.4 and threads the second; a bolt that holds a layered part pre-compressed threads into a Ø2.9 pilot its whole length. Drive screws from where a driver reaches: check the access from the assembled side, not just the fit.
+- **Fasteners:** **M3 thread-forming pilot by the length of thread in the part (Fernando, Dec 1): under 10 mm Ø2.85; 10-30 mm Ø2.9; over 30 mm Ø3.0; a pilot printed sideways (more than 45° off the part's print axis) Ø2.8 whatever its length.** Within 0.5 mm of 10 or 30 either size is accepted (keep the printed part's). Named exceptions: the hub's roller-axle pilots Ø2.7 (Nov 14, sideways, they print large) and the droop lug's M3 x 50 in the deck Ø3.0 (Dec 1). (v17 `dims.m3_pilot`; the hole audit measures every pilot and lists those off the rule.) (Nov 30: "2.8 mm is too tight to thread on and screws keep stripping".) ≥ 6 mm engagement (count it per screw, between the pilot and clearance radii, in the check), Ø3.4 through, flush counterbores for pan or flat heads, and ≥ 2.2 mm of wall between a counterbore and a bearing seat.
+  A long bolt that must clamp two parts passes the first in Ø3.4 and threads the second; a bolt that holds a layered part pre-compressed threads into a pilot its whole length (Ø3.0 when over 30 mm, as the fork's tie bolts). Drive screws from where a driver reaches: check the access from the assembled side, not just the fit.
   **Snug fit (Fernando, Nov 13): Ø3.2 for any M3 that must sit snug in a printed part it does not thread into**, e.g. where the screw acts as a
   shaft or steel core in a PLA sleeve, stub or spigot (the roller sleeve on its M3 x 50, the outer pivot's sleeve, the fork's axle stub, the 6804
   retainer's spigot). Ø3.2 prints about 3.05-3.1: snug on the screw, no play. Ø3.4 stays the clearance hole where a part must slide on the screw
-  or be clamped by it; Ø2.8 / 2.9 are thread-forming pilots. (cad/v14 `dims.M3_SNUG`; the hole audit's thread probe ends at r 1.58, so a snug
+  or be clamped by it; Ø2.8 / 2.9 are thread-forming pilots. (archive/cad v14 `dims.M3_SNUG`; the hole audit's thread probe ends at r 1.58, so a snug
   hole does not count as thread.)
-  **Pilot size by thread length (Fernando, Nov 13):** a **long thread (over 10 mm) meant to compress or grab along its whole length** (the fork's tie bolts, a column bolt, a pin's M3 core) gets a **Ø2.9** pilot, easier to drive that far; a **short, regular thread (10 mm or less)** gets **Ø2.8** for a firmer grab. A pilot across the print layers is Ø2.9 whatever its length (round 14).
+  **Superseded Dec 1 by the rule above (Nov 30: Ø2.9 for every pilot, Ø2.85 under 5 mm of thread); kept for history:** **Pilot size by thread length (Fernando, Nov 13):** a **long thread (over 10 mm) meant to compress or grab along its whole length** (the fork's tie bolts, a column bolt, a pin's M3 core) gets a **Ø2.9** pilot, easier to drive that far; a **short, regular thread (10 mm or less)** gets **Ø2.8** for a firmer grab. A pilot across the print layers is Ø2.9 whatever its length (round 14).
 - **Service access is a requirement:** ask whether each module (a pod, battery, computer) can be removed without taking the robot apart, and sweep the part out along its path. v11's pods could not, because every vertical screw was under the second floor; that is a finding to fix, not a note to leave.
   Members and pocket walls are clipped about 1 mm off the path a pod's parts sweep going out.
-  - **Check a straight drop in plan, not with 3D booleans (cad/v15, Nov 14).** Cut the moving part into 5 mm slabs of triangle footprints; a
+  - **Check a straight drop in plan, not with 3D booleans (archive/cad v15, Nov 14).** Cut the moving part into 5 mm slabs of triangle footprints; a
     part that stays blocks it where its own faces lie wholly below a slab, inside that slab's footprint. That takes minutes; extruding each
     slab down and intersecting it with every solid took hours.
   - Leave out of a drop check the fasteners that come out before the part drops (they otherwise "block" it).
@@ -863,32 +863,32 @@ Lessons from building the v11 pod and the whole proposed robot (660 components) 
   **A wheel's clearance is to its revolved envelope** (every roller angle), not to the rollers at the one angle the CAD shows them.
 - **Hard stops and locating features:** a stop that acts near the pivot turns 0.2 mm of print error into a larger error at the end of travel (0.2 mm at a 23-26 mm lever moved the axle by about 0.6 mm). Put clearances (0.1-0.2 mm) where the fit matters, a seat 0.1 mm under the bearing OD, and note what was never tested (snap fits, TPU walking, how hard a part is to press on).
 - **Fillets in OCC:** the kernel often refuses fillets on a finished solid (tangent seams, joins). Fillet each feature before it joins the body, exclude the print and mating faces, and report how many edges took (R0.8 on 15 of 29, R1 on 36 of 48). Do not claim all edges rounded.
-- **Solid geometry that stays valid (cad/v15, Nov 14-15):**
+- **Solid geometry that stays valid (archive/cad v15, Nov 14-15):**
   - **Snap a plan outline to a 0.01 mm grid before extruding it** (`shapely.set_precision(g, 0.01)`). A chain of shapely booleans can leave a
     sub-micron hole or needle, which becomes zero-area faces in the solid (v15: a 0.0003 mm hole in `deck_FR`).
   - **Pick the part to cut by exact overlap, not by bounding box.** A split part's dovetail tabs stretch its bounding box across the seam,
     so a box test let one deck piece take another's pilots.
   - **The bounding box of a turned B-spline part is padded** (v15's rollers read 11 mm below the floor). For heights and extents use the
     meshed part or the analytic envelope.
-- **Generate geometry from a rule where its neighbours keep changing (cad/v15 fins).** A part that has to fit round others (fins over pods,
+- **Generate geometry from a rule where its neighbours keep changing (archive/cad v15 fins).** A part that has to fit round others (fins over pods,
   towers and straps) is built from what is actually there, such as a height map of everything it must clear, instead of a hand-drawn
   outline that breaks silently when a neighbour moves. Keep its interface fixed (the fins' floor screw points), so whatever it connects to
   stays put.
 - **Mark the status honestly:** nominal CAD, not printed; estimates and assumed rates (a spring rate, a thread depth in a vendor part) are VERIFY items, not measured. Proposals stay proposals until Fernando adopts them ("go with F"), and the parts that follow a changed part (the chassis follows the pod) must be regenerated and re-checked.
 - **Holes (Fernando, Nov 4, v12 round 13):** no hole may be a partial circle in a part (one straddling a split between two parts, or running off an edge).
   Thread-forming pilots go along a part's print-up axis where possible; a pilot in the layer plane splits the layers when the screw wedges it.
-  Otherwise use a hex nut in a slot or pocket, ideally one covered by the mating part once assembled. `cad/v12/tools/hardware.audit()` checks both per screw.
+  Otherwise use a hex nut in a slot or pocket, ideally one covered by the mating part once assembled. `archive/cad v12/tools/hardware.audit()` checks both per screw.
   **Run the hole audit on every split structural part, with every screw that ends in it, including other modules' screws** (v15: the
   pods' screws into the deck). The audit found five pilots that v15's deck script had never cut.
   **No other feature may cross a screw's pilot:** keep tie slots, pockets and cut-outs a margin away from every screw position (v15: zip-tie
   slots across three fin pilots made half holes).
   Vendor holes are their own (check them, but they are not ours to fix). Also take mounting holes from the vendor model: the SO-101 base has four countersunk teardrop holes for M4 flat heads.
-- **Nuts, holes, countersinks and shafts (Fernando, Nov 13; general rules, applied from cad/v14).** Any place that cannot follow one of these is an exception: say so and ask Fernando to approve it before treating it as done.
+- **Nuts, holes, countersinks and shafts (Fernando, Nov 13; general rules, applied from archive/cad v14).** Any place that cannot follow one of these is an exception: say so and ask Fernando to approve it before treating it as done.
   - **No captive nuts.** A nut slot or pocket inside a part needs support that is hard to remove. Where a nut is needed, put it on an **external face** of the part in a hex recess that holds it from turning: **5.5 mm across flats, 2.5 mm deep** (an M3 nut is 5.5 x 2.4). On a vertical face, set the hex with a corner up so its roof is self-supporting. Where no external face is available, a thread-forming pilot can replace the nut, e.g. a Ø2.9 pilot across the layers (round 14).
   - **Every hole goes through the whole part**, so that support can be pushed out: pilots, clearance holes and bores run on out of the far face (or into an open cavity), not to a blind floor. A pilot extended past the screw tip is only a hole.
   - **Countersinks for flat heads are 0.5 mm deeper** than the nominal head (a straight bore of the head's diameter, 0.5 deep, above the cone), so the printed head ends up flush, not proud.
   - **No dowels or special shaft hardware.** Pins and pivots are an M3 screw and printed PLA, e.g. a printed pin with an M3 threaded along its axis as the steel core; Fernando: an M3 running in PLA is strong enough. Bought bearings, washers and nuts are still fine.
-  - Tools (cad/v14 `hardware.py`): `hex_recess()` cuts the nut recess; `blind_holes()` lists every screw whose hole stops inside its printed part, and `make_through()` drills those with ≤ 20 mm of plastic left (the build scripts call it and list the rest). It sees only holes that have a screw record; check other bores by hand.
+  - Tools (archive/cad v14 `hardware.py`): `hex_recess()` cuts the nut recess; `blind_holes()` lists every screw whose hole stops inside its printed part, and `make_through()` drills those with ≤ 20 mm of plastic left (the build scripts call it and list the rest). It sees only holes that have a screw record; check other bores by hand.
 - **Interlock structural joints (Fernando, Nov 4):** where it is easy and does not hinder assembly or removal, give split structural parts an interlock (dovetail half-laps, dovetail tabs, shiplaps) so the joint carries load, not only the screws.
   Make faces that could be one face actually one face (a pocket wall flush with the member it stands on), and round generously.
 - **Interference across everything:** check every pair of parts within a script as well as across scripts, and run SolidWorks interference detection on the whole assembly (`sw_robot.py interference`).
@@ -898,10 +898,10 @@ Lessons from building the v11 pod and the whole proposed robot (660 components) 
   - The long runs are the chassis / deck build, `upper.py`, `harness_route.py` / `harness.py check` (minutes each), the service checks
     (driver access to every screw ~20-25 min; the drop-out paths), `arm_sweep.py`, and SolidWorks `import` / `interference`. The version's
     `tools/README.md` names its scripts.
-  - Copying a version forward, renaming files or moving helpers, and minor or local edits need no geometry rechecks. Run only the checks whose geometry the change reaches. Example: the cad/v14 wheel change needed `wheel_motor.py check` and `pod_lean.py check`, not the chassis, upper floor, harness, arm sweep or screw access, all unchanged from cad/v13.
+  - Copying a version forward, renaming files or moving helpers, and minor or local edits need no geometry rechecks. Run only the checks whose geometry the change reaches. Example: the archive/cad v14 wheel change needed `wheel_motor.py check` and `pod_lean.py check`, not the chassis, upper floor, harness, arm sweep or screw access, all unchanged from archive/cad v13.
   - Say which checks you skipped and why. Run the whole set before a print or a review that relies on it, not after every change.
 
-## 19. Organising a version's build123d scripts (lessons from cad/v15, Nov 14-15)
+## 19. Organising a version's build123d scripts (lessons from archive/cad v15, Nov 14-15)
 
 - **No module changes another module's constants when it is imported.** Each value lives in the module that uses it, or in `dims.py`. v15's
   wheel layout was right only when `first_floor.py` happened to be imported (it overwrote `base.D_WHEEL` / `SLIDE`), and `harness.py`

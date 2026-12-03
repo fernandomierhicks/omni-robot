@@ -84,6 +84,8 @@ constexpr float AK_GEAR = 10.0f;
 constexpr float AK_MAX_ERPM = 60000.0f;
 constexpr float AK_KT = 0.48f;
 constexpr uint64_t AK_SAMPLE_TO_RX_US = 150;
+// one command frame every this many ticks, the motors in turn (Dec 1: the motors' silences; robot_export AK)
+constexpr uint32_t AK_CMD_EVERY_TICKS = 2;
 
 }  // namespace prm
 }  // namespace fw

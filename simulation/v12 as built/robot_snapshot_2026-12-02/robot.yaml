@@ -1,0 +1,265 @@
+# The robot's tunable values, one section per node (design.md 2.1). Each is a ROS 2 parameter its node declares with a
+# description, a range and whether it is read-only (set at start) or live (changes at once):
+#   ros2 param describe /mode_manager pick_timeout      what it is, its range, read-only or not
+#   ros2 param set /mode_manager pick_timeout 0.4       live ones only; ROS refuses values out of range
+#   ros2 param dump /mode_manager                       to copy tuned values back here
+# stack.py loads this file into each node, then its launch-specific values (ports, modes, sim time, the arm's config)
+# on top, so those are not here. omni_bringup/test/test_robot_params.py checks every name below is declared by its node.
+# Not here: Nav2 / slam_toolbox / EKF (nav2.yaml, slam_*.yaml, ekf.yaml), the console's operator settings (the page's
+# Settings: missions.SETTINGS, ~/.omni/console.json), the firmware's limits (compiled in: fw_params*.h, the safety
+# ceiling a host can only ask under).
+
+mode_manager:
+  ros__parameters:
+    rate: 100.0                    # Hz: /mcu/cmd, also the MCU's heartbeat (read-only)
+    # the speed mode (Dec 1, Fernando): all driving, set by the RC's switch C while the radio is linked, else the console
+    speed_mode: slow               # at every start (read-only)
+    speed_slow: 0.8                # m/s: slow, under the firmware's kid profile (gentle accel, jerk, turns) (live)
+    speed_medium: 2.0              # m/s: medium, adult profile (the robot's top speed Nov 27-30) (live)
+    speed_fast: 3.68               # m/s: fast, adult profile: its physical top straight ahead (live)
+    rc_speed_channel: 7            # the speed switch's RC channel: TX15 SC, up slow, middle medium, down fast (live)
+    arm_out_timeout: 0.5           # s: /arm/out older than this counts as arm out (live)
+    lock_timeout: 1.0              # s: a true /cmd_vel/lock holds this long (live)
+    catch_timeout: 0.3             # s: CATCH without a fresh /catch/cmd -> ramped stop (live)
+    thrower_timeout: 0.3           # s: THROWER without a fresh /thrower/cmd -> flywheels down (live)
+    pick_timeout: 0.3              # s: PICK without a fresh /pick/cmd_vel -> ramped stop (live)
+    wheels_timeout: 0.3            # s: WHEELS (motor test) without a fresh /wheels/cmd -> wheels ramp to rest (live)
+    twist_topics: ["/cmd_vel/joy", "/cmd_vel/manual", "/cmd_vel"]    # TELEOP's sources (read-only)
+    twist_priorities: [100, 90, 50]                                   # the highest fresh one drives
+    twist_timeouts: [0.5, 0.5, 0.5]                                   # s each stays fresh
+    # the RC through the robot computer (protocol 10): its sticks from /mcu/state while the drive switch (ch 5) is on
+    rc_priority: 200               # above every twist source: a person at the sticks wins (read-only)
+    rc_timeout: 0.2                # s: the sticks stay fresh this long (/mcu/state at 200 Hz) (live)
+    # rad/s at full yaw stick by speed mode (Dec 2, Fernando: 2.0 suited slow only; the firmware's MANUAL / RAW use
+    # the same, compiled in: firmware.h MANUAL_TURNS) (live)
+    rc_turn_slow: 2.0              # the kid profile's cap
+    rc_turn_medium: 3.0
+    rc_turn_fast: 4.0              # the adult profile's cap
+    rc_deadband: 0.04              # of full travel, each stick (live)
+    rc_expo: 0.0                   # 0 linear .. 1 cubic (live)
+    rc_bypass_channel: 6           # the RC channel holding the guard off while high (1-8, 0 = none) (live)
+    joy_bypass_button: 2           # the flight stick's button (/joy) holding the guard off while pressed (-1 = none) (live)
+    bypass_timeout: 0.3            # s: a true /drive_guard/bypass holds the guard off this long (live)
+    # the drive guard (Nov 23, design.md 2): every TELEOP / PICK twist capped by the lidar, no SLAM or Nav2 needed
+    guard: true                    # on (the console's switch is /drive_guard/enable) (live)
+    guard_radius: 0.24             # m: the robot as a circle, its outermost part (cad/v16's bumper r 0.2325; the
+                                   # sim's stowed arm reaches 0.24 ahead, its body ring 0.225); 0 = the arm config's
+                                   # robot_radius, the deck's 0.217 (read-only)
+    guard_buffer: 0.10             # m: a full-speed stop ends this far short of what the lidar sees (live)
+    guard_decel: 2.5               # m/s^2: the braking the speed law assumes when guard_brake_table is off (live)
+    # Dec 2: the law brakes as the robot does: the firmware's direction table (2.8-4.3 m/s^2, est; every profile since
+    # the Dec 2 firmware) x guard_brake_scale, capped by the arm-out a_cap while the arm is out
+    guard_brake_table: true        # (live)
+    guard_brake_scale: 0.8         # the share of the firmware's braking counted on (live)
+    guard_kid_brake: 1.0           # slow: braking as a share of the table; 0.6 on firmware before Dec 2 (live)
+    guard_latency: 0.10            # s: a lower limit to the wheels braking: tick, link, jerk ramp, motor (est) (live)
+    guard_touch_speed: 0.05        # m/s: the creep at the buffer, falling to 0 at contact (live)
+    guard_self_margin: 0.01        # m: returns this far inside the rim are the robot itself (live)
+    guard_slide: true              # cut only the part of the motion into an obstacle, glide along it (Nov 24) (live)
+    guard_max_gap: 30.0            # deg: empty scan runs narrower than this filled from their flanks: blind wedges (live)
+    guard_no_scan_speed: 0.3       # m/s: the cap once the scans stop coming (the lidar lost) (live)
+    guard_scan_timeout: 0.5        # s: a scan older than this is lost (live)
+    guard_scan_topic: /scan_filtered   # the de-skewed, floor-filtered scan (read-only)
+    guard_world_fan: false         # Nav2's twists sweep the turn fan over guard_latency only (Fast mode on a full map sets it) (live)
+    guard_world_topic: /cmd_vel    # the source guard_world_fan applies to: Nav2's, a world-fixed closed loop (read-only)
+
+mcu_link:
+  ros__parameters:
+    rate: 100.0                    # Hz: CMDs to the MCU (read-only)
+    cmd_timeout: 0.3               # s: no /mcu/cmd -> a ramped stop request; under the MCU's own 0.5 s (live)
+    edge_latency_us: 0.0           # us: the SYNC pulse's GPIO stamping latency (read-only; VERIFY on the robot)
+    # traction control (Dec 1, omni_cpp traction.hpp): while the wheels slip speeding up, a lower a_cap on the CMDs that
+    # speed the base up (never on slowing). The console's Test > Base settings override the first five (all live).
+    # Sim-tuned estimates (studies/traction_control.py), VERIFY on the robot's floors
+    traction: true                 # on
+    traction_slip: 0.08            # m/s: STATE.slip (the wheels' disagreement) that is a wheel slipping
+    traction_shortfall: 0.2        # m/s: the wheels this far ahead of the body by the IMU is all four slipping (0 = no IMU)
+    traction_a_min: 0.8            # m/s^2: the lowest the cap goes
+    traction_recover: 2.0          # m/s^2 per s: the cap's rise after a cut has held
+    traction_min_accel: 0.6        # m/s^2: the triggers count only while the command asks this much
+    traction_persist: 0.02         # s: a trigger must hold this long (a rug edge's bump doesn't)
+    traction_cut: 0.7              # a slip cuts the cap to this x the acceleration asked
+    traction_margin: 0.9           # ... and with the IMU to at most this x the acceleration the body reaches (the grip)
+    traction_hold: 0.3             # s: a cut holds this long (cuts at least this far apart)
+    traction_a_free: 4.5           # m/s^2: a cap above this is none (the firmware's adult 2.8-4.3)
+    traction_filter_tau: 0.02      # s: both accelerations' low-pass
+    traction_leak: 0.5             # s: the wheels' lead over the body leaks away over this (drift, the IMU's bias)
+    traction_grip_tau: 0.1         # s: the body's acceleration (the grip a cut caps to) measured over this
+    traction_lag: 0.02             # s: the body follows the command this late (the bump study's speed-loop fit)
+    # the black box (Dec 2, omni_cpp blackbox.hpp): every byte to and from the MCU beside each flight recording
+    # (<dir>/<name>.mcu.bin; ros/tools/mcu_log.py reads it), all read-only
+    blackbox: true                 # on
+    blackbox_dir: "~/omni_data/recordings"     # the console's recordings_dir
+    blackbox_ring_kb: 1024         # kB between the link's threads and the writer: ~25 s of a stalled SD card at ~40 kB/s
+    blackbox_pre_s: 60.0           # s kept in memory (~2.5 MB) and written first: the minute before Rec or a fault stop
+    blackbox_pre_mb: 16            # MB: the pre-roll's ceiling
+    blackbox_flush_ms: 100         # ms between the writer's drains
+    blackbox_max_s: 360.0          # s: a recording's file closes by itself (the console's recorder stops at 300)
+    blackbox_fault_s: 10.0         # s after a fault stop with no recording, beside the pre-roll, in <dir>/faults (0 = off)
+    blackbox_fault_keep: 20        # fault dumps kept (~3 MB each)
+
+scan_prep:
+  ros__parameters:
+    margin: 0.3                    # m: returns this far short of the predicted floor hit are kept (live)
+    deskew_keys: 11                # odom poses per scan for the de-skew (live)
+    self_radius: 0.25              # m: returns closer than this to base_link are the robot's own body (fins, pedestal,
+                                   # riser, arm), dropped from every scan (Dec 1, Fernando: they kept Nav2 from driving).
+                                   # The v16 bumper is r 0.2325; 0 = off. VERIFY against the real scan (live)
+    time_order: -1                 # -1: the A2M8 turns clockwise, so /scan's array runs against time (rplidar_node and
+                                   # the sim's A2M8; the sim's lidar:=a2m12 runs with it: stack.py sets 1) (read-only)
+    refine_stamps: false           # re-time scans from their spacing: for sllidar-style stamps only (read-only)
+    latency: 0.0                   # s: the lidar's stamp latency with refine_stamps (read-only)
+
+rplidar:                           # omni_cpp rplidar_node: the A2M8, stamped from its sample clock (design.md 4.6)
+  ros__parameters:
+    mode: Stability                # the device's typical: 4 k samples/s (read-only)
+    pwm: 660                       # the motor: 12.5 Hz warm, open loop (live)
+    bins: 320                      # about the turn's samples at pwm 660 (320-340): few empty bins. slam_toolbox scores a
+                                   # match over all bins, empty ones too, so empty bins lower every score against its
+                                   # loop-closure thresholds; 720 bins mapped worse (sim, Nov 17, design.md 4.6; the
+                                   # sim's A2M8 bins as this) (read-only)
+    latency: 0.0005                # s: a packet's fastest delivery beyond its transmission (est; omni_calib) (live)
+
+heading_node:
+  ros__parameters:
+    rate: 50.0                     # Hz (read-only)
+    spin_rate: 2.0943951           # rad/s (120 deg/s): spinning's turn rate; the console's Go To sets it (live)
+    turn_max: 1.5707963            # rad/s (90 deg/s): forward's top turn rate (live)
+    lead: 0.03                     # s from the shaper to the firmware acting (live)
+    yaw_accel: 3.2                 # rad/s^2: the turn rate's ramp (live)
+    cross: true                    # turn the body square to floor edges on the way (live)
+    cross_height: 0.008            # m: edges at least this high: the map's, and the height map's steps on the plan (live)
+    grid_low: false                # the height map's low things too (its noise kept crossings busy, Nov 27) (live)
+    goal_brake: 1.5                # m/s^2: braking for the goal, every mode, 0 = off (live)
+    # the course forward faces (Dec 2: facing each command's direction wiggled 10-40 deg on slam_toolbox's pose steps):
+    course_look: 0.6               # m: the path's chord this far on from the nearest point (the line, else NavFn's) (live)
+    course_look_time: 0.6          # s of the speed: the chord at least this long (live)
+    path_reach: 0.75               # m: the path gives the course while the robot is within this of it (live)
+    course_tau: 0.5                # s: with no path, Nav2's velocity low-passed over this, 0 = each command's (live)
+    line_topic: /FastFollow/line   # the follower's racing line (read-only)
+
+arm_driver:
+  ros__parameters:
+    tf_hz: 0.0                     # Hz: the arm's TF, 0 = every cycle (read-only)
+    arm_torque: 1000               # the arm joints' torque limit, 0.1 % of stall, at each torque-on (live)
+    grip_torque: 500               # the gripper's (est; LeRobot's SO-101 follower uses ~50 %) (live)
+    bus_timeout: 0.02              # s: the wait for each servo's reply (read-only)
+    retry_s: 2.0                   # s between attempts to open the bus (live)
+    # design.md 4.5: the servo settings written at connect where a servo differs (EEPROM; est, LeRobot's follower)
+    servo_write_settings: true
+    servo_p_gain: 16               # the position P (factory 32 jitters on the gearbox's play)
+    servo_d_gain: 32
+    servo_max_temp: 65             # C: a servo unloads past this (factory 70)
+    servo_protect_current: 500     # 6.5 mA: 3.25 A for the arm joints
+    servo_grip_protect_current: 250
+    servo_overload_torque: 80      # %: held this long (protection time) it drops to the protective torque
+    servo_grip_overload_torque: 25
+    # the strain detector and its reflex (design.md 4.5): thresholds come from the arm load calibration
+    strain_tau: 0.04               # s: the outside torque's low-pass (read-only)
+    strain_cycles: 4               # cycles over the threshold in a row (read-only)
+    reflex: true                   # a strained joint stops a guarded motion and gives (live)
+    reflex_nominal: false          # ... on the nominal model too, before the arm load calibration (live)
+    reflex_backoff: 0.05           # rad (live)
+    reflex_soft_torque: 350        # 0.1 %: the strained joints' torque limit until the next command (live)
+    hold_trim: true                # holding still: nudge the goals until the encoders read them (the droop) (live)
+    hold_trim_rate: 3.0            # 1/s (live)
+    hold_trim_max: 0.07            # rad (live)
+    deflect: true                  # settled, a joint pushed off its goal is strained (live)
+    deflect_angle: 0.012           # rad (~0.7 deg) (live)
+    deflect_settle: 1.0            # s after a motion: the trim settles the droop, then the cue watches (live)
+
+arm_node:                          # omni_arm's arm_brain
+  ros__parameters:
+    health_grace: 0.5              # s of unhealthy servo feedback a tidy rides through (live)
+    hw_stale: 2.0                  # s without /arm/hw: the driver isn't running (live)
+
+catch_perception:
+  ros__parameters:
+    calib_rot_deg: 0.1             # deg: the stereo calibration's rotation uncertainty (read-only)
+    ball_size_rel: 0.015           # the ball's apparent-size noise, relative (read-only)
+
+floor_obstacles:                   # omni_arm (depth_layer:=floor)
+  ros__parameters:
+    rate: 5.0                      # Hz: depth frames used at most (live)
+    stride: 1                      # every n-th depth pixel: CPU against detail (live)
+    forget_radius: 0.5             # m: marks this near the robot forgotten after a pick (live)
+    publish_rate: 2.0              # Hz: the grid to Nav2 at most (live)
+
+ball_track:                        # omni_arm: the Goalie's ball (asleep until the console's Goalie plays)
+  ros__parameters:
+    color: red                     # the ball's colour (read-only)
+    diameter_m: 0.22               # m: a play ball (est; set it to the ball you use) (live)
+    min_pixels: 40                 # fewer ball-coloured pixels with depth: not seen (live)
+    max_range_m: 4.5               # m (live)
+    stride: 2                      # every n-th pixel: CPU against range (live)
+
+realsense:                         # omni_arm: the real D435's driver (hardware.launch.py depth:=true)
+  ros__parameters:
+    width: 424                     # px, depth (read-only)
+    height: 240                    # px
+    fps: 6                         # Hz: the height map's rate; the Pi 4 keeps up (read-only)
+    color: false                   # also publish the colour image (not registered to depth)
+    serial: ""                     # "": the first D435
+    emitter: true                  # the IR dot projector
+    frame: d435_depth_optical_frame
+
+height_map:                        # omni_arm (depth_layer:=height)
+  ros__parameters:
+    rate: 5.0                      # Hz (live)
+    stride: 1                      # (live)
+    forget_radius: 0.5             # m (live)
+    publish_rate: 2.0              # Hz (live)
+    brake: 0.8                     # m/s^2 the speed limit budgets for before unseen floor and low things (live)
+    latency: 0.0                   # s of reaction it budgets for at full speed before braking (live)
+    v_unknown: 0.25                # m/s right at floor the camera hasn't seen (live)
+    floor_limit: true              # the limits for unseen floor and low things; Fast mode on a full map: off (live)
+    trust_edges: false             # a suspected drop at a drawn ramp / step / rug edge doesn't slow it; Fast mode on a full map: on (live)
+
+tag_slam:                          # omni_slam
+  ros__parameters:
+    lidar_sigma_m: 0.03            # m: a lidar pose fix's position sigma (live)
+    lidar_sigma_deg: 1.0           # deg: its heading sigma (live)
+    refine_camera_deg: 0.5         # deg: the camera mount prior for online refinement, 0 = off (read-only)
+    tag_size: 0.16                 # m: the tags' black square (read-only)
+    dock_tag_id: -1                # the dock's tag id, -1 = none (read-only)
+
+loc_monitor:                       # omni_slam (Nov 28): the scan against the saved map, the doors, relocalization
+  ros__parameters:
+    rate: 4.0                      # Hz: scans checked (live)
+    ok_explained: 0.5              # the map explains this share of the scan: OK (live; sim-tuned Nov 28)
+    lost_explained: 0.33           # below it for lost_after_s: LOST (live; sim: changed house >= 0.45, lost <= 0.27)
+    lost_after_s: 1.5              # s (live)
+    window_s: 2.0                  # s: the median's window (live)
+    jump_m: 1.0                    # m: the localizer's correction moving this far in jump_window_s: DEGRADED (live; sim:
+                                   # AMCL slid 2.3 m in a corridor; slam_toolbox's ramp corrections reach ~0.5 m)
+    jump_window_s: 5.0             # s (live)
+    reloc_explained: 0.5           # a relocalization counts when the map explains this share there (live; est)
+    reloc_margin: 0.08             # and it beats the best pose elsewhere by this (live; est)
+    auto_relocalize: true          # search the whole map when LOST (live)
+    reloc_local_r: 2.0             # m: of two near-equal fits, the one this near the last good pose wins (live)
+    door_range: 6.0                # m: doors judged within this (read-only)
+
+tag_detector:                      # omni_slam (on the robot; the sim's bridge detects its own)
+  ros__parameters:
+    rate: 10.0                     # Hz: frames searched at most (live)
+    tag_size: 0.16                 # m (read-only)
+    decimate: 2.0                  # quad search on a 2x smaller picture: ~3x faster on the Pi 4 (live)
+    threads: 2                     # the C apriltag detector's threads (read-only)
+
+omni_face:
+  ros__parameters:
+    facing_deg: 0.0                # deg: which way the face looks on the body (read-only)
+
+image_preview:                     # omni_perception: the console's camera previews
+  ros__parameters:
+    rate: 5.0                      # Hz per camera at most (live)
+    width: 320                     # px (live)
+    quality: 60                    # JPEG quality (live)
+
+people:                            # omni_perception: people from the lidar and the forward camera (design.md 4.12)
+  ros__parameters:
+    model: yolox_nano              # the person detector (read-only): yolox_tiny | yolox_s (design.md 4.12)
+    threads: 2                     # onnxruntime threads (read-only)
+    rate: 5.0                      # Hz: camera frames searched at most (live)
+    min_score: 0.35                # a person box's least score (live)
+    floating_score: 0.5            # ... of a box with no feet on the floor in view: behind furniture, or a sign (live)

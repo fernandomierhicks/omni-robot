@@ -1,50 +1,65 @@
 // @ts-check
-/* Map edit: no-go zones (Nav2 plans around them: its keepout filter) and floor edges (rug edges, thresholds: a slow
-   band either side, for Nav2 and for the stick), drawn on the map and kept with it (omni_console/zones.py). */
+/* Map edit: draw on the map and keep it with the map (omni_console/zones.py, the map's places file):
+   - no-go zones (Nav2's keepout filter: it plans around them)
+   - slow zones (an area with a top speed: Nav2's speed filter and the stick's cap, whoever drives)
+   - floor edges (rug edges, thresholds: a slow band either side)
+   - rooms (named areas: "go to the kitchen", Message's room search, labels on the map)
+   Tap the points on the map; Save / Undo sit on the map too (an iPad has no right-click). */
 import { html, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { MapView } from "../mapview.js";
 import { act, useStore } from "../ros.js";
 import { Banner, HelpBox } from "../ui.js";
 
 const KINDS = ["rug", "threshold", "step", "other"];
+/** @typedef {"zone" | "slow" | "edge" | "room"} Tool */
+/** @type {Record<Tool, {label: string, what: string, need: number, closed: boolean, eg: string, verb: string}>} */
+const TOOLS = {
+  zone: { label: "No-go zone", what: "no-go zone", need: 3, closed: true, eg: "stairs", verb: "zone_save" },
+  slow: { label: "Slow zone", what: "slow zone", need: 3, closed: true, eg: "kitchen", verb: "slow_save" },
+  edge: { label: "Floor edge", what: "floor edge", need: 2, closed: false, eg: "hall rug", verb: "edge_save" },
+  room: { label: "Room / area", what: "room", need: 3, closed: true, eg: "kitchen", verb: "room_save" },
+};
 
 export function MapEditTab() {
   const s = useStore("status", "schema", "map");
   const st = s.status;
   const sc = s.schema;
-  const zones = sc?.zones || {}, edges = sc?.edges || {};
-  const [tool, setTool] = useState(/** @type {"zone" | "edge" | null} */ (null));
+  const zones = sc?.zones || {}, edges = sc?.edges || {}, slow = sc?.slow || {}, rooms = sc?.rooms || {};
+  const [tool, setTool] = useState(/** @type {Tool | null} */ (null));
   const [draft, setDraft] = useState(/** @type {number[][]} */ ([]));
   const [name, setName] = useState("");
   const [kind, setKind] = useState("rug");
   const [height, setHeight] = useState(12);
   const [speed, setSpeed] = useState(1.0);
+  const [slowSpeed, setSlowSpeed] = useState(0.5);
   const onMap = st?.pose?.frame === "map" || !!s.map;
-  const need = tool === "zone" ? 3 : 2;
-  const begin = (/** @type {"zone" | "edge"} */ t) => { setTool(t); setDraft([]); setName(""); };
+  const T = tool ? TOOLS[tool] : null;
+  const ready = !!T && !!name.trim() && draft.length >= T.need;
+  const begin = (/** @type {Tool} */ t) => { setTool(t); setDraft([]); setName(""); };
+  const cancel = () => { setTool(null); setDraft([]); };
   const save = async () => {
-    const r = tool === "zone" ? await act("zone_save", { name: name.trim(), points: draft })
-      : await act("edge_save", { name: name.trim(), points: draft, kind, height_mm: height, speed });
+    if (!T) return;
+    const a = { name: name.trim(), points: draft };
+    const extra = tool === "edge" ? { kind, height_mm: height, speed } : tool === "slow" ? { speed: slowSpeed } : {};
+    const r = await act(T.verb, { ...a, ...extra });
     if (r.ok) { setTool(null); setDraft([]); setName(""); }
   };
+  /** @param {string} title @param {Record<string, any>} book @param {string} del @param {(v: any) => string} info */
+  const list = (title, book, del, info) => html`<h3>${title}</h3>
+    ${Object.keys(book).length ? html`<ul class="list">${Object.entries(book).map(([n, v]) => html`<li>
+      <span class="grow">${n} <span class="dim">${info(v)}</span></span>
+      <button class="btn small danger" onClick=${() => { if (confirm(`Delete '${n}'?`)) act(del, { name: n }); }}>✕</button></li>`)}</ul>`
+      : html`<p class="dim">None.</p>`}`;
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="mapedit">
-        <ul>
-          <li><b>No-go zone</b>: a place the robot must never drive into (the stairs, the kitchen while cooking, the
-            dog's bowl). Click its corners on the map, name it, Save. Go To, Explore, Patrol and programs plan around
-            it.</li>
-          <li><b>Floor edge</b>: a rug edge or a door threshold. Click along it, give its height and the speed to cross
-            it at (1 m/s or less for a threshold), Save. Within 35 cm of it the robot slows down, in every mode,
-            Manual included. The heights are kept for the robot's terrain assist later.</li>
-        </ul>
-        They belong to the map they're drawn on. Right-click removes the last point.
+        <ol><li>Pick what to draw.</li><li>Tap its points on the map (<b>Undo</b> removes the last).</li><li>Name it and press <b>Save</b>.</li></ol>
       <//>
-      ${!onMap && html`<${Banner} title="No map.">Zones and edges are drawn on a map: load one in the SLAM tab (or start mapping).<//>`}
-      ${tool ? html`<div class="card">
-          <div class="row"><b class="grow">New ${tool === "zone" ? "no-go zone" : "floor edge"}: ${draft.length} points</b>
+      ${!onMap && html`<${Banner} title="No map.">Draw on a map: load one in SLAM, or start mapping.<//>`}
+      ${T ? html`<div class="card">
+          <div class="row"><b class="grow">New ${T.what}: ${draft.length} points</b>
             <button class="btn small" disabled=${!draft.length} onClick=${() => setDraft(draft.slice(0, -1))}>Undo</button>
-            <button class="btn small" onClick=${() => { setTool(null); setDraft([]); }}>Cancel</button></div>
+            <button class="btn small" onClick=${cancel}>Cancel</button></div>
           ${tool === "edge" && html`<div class="kv" style="margin: 8px 0">
             <span class="k">kind</span><select value=${kind} onChange=${(/** @type {any} */ e) => setKind(e.currentTarget.value)}>
               ${KINDS.map((k) => html`<option value=${k}>${k}</option>`)}</select>
@@ -52,30 +67,31 @@ export function MapEditTab() {
               onChange=${(/** @type {any} */ e) => setHeight(+e.currentTarget.value)} /> mm</span>
             <span class="k">cross at</span><span><input type="number" min="0.1" max="2" step="0.1" value=${speed}
               onChange=${(/** @type {any} */ e) => setSpeed(+e.currentTarget.value)} /> m/s</span></div>`}
-          <div class="row"><input type="text" class="grow" placeholder=${tool === "zone" ? "Name, e.g. stairs" : "Name, e.g. hall rug"}
+          ${tool === "slow" && html`<div class="kv" style="margin: 8px 0">
+            <span class="k">top speed</span><span><input type="number" min="0.1" max="2" step="0.1" value=${slowSpeed}
+              onChange=${(/** @type {any} */ e) => setSlowSpeed(+e.currentTarget.value)} /> m/s</span></div>`}
+          <div class="row"><input type="text" class="grow" placeholder=${`Name, e.g. ${T.eg}`}
             value=${name} onInput=${(/** @type {any} */ e) => setName(e.currentTarget.value)} />
-            <button class="btn primary small" disabled=${!name.trim() || draft.length < need} onClick=${save}>Save</button></div></div>`
-        : html`<div class="row" style="gap: 8px; margin-bottom: 10px">
-          <button class="btn grow" disabled=${!onMap} onClick=${() => begin("zone")}>New no-go zone</button>
-          <button class="btn grow" disabled=${!onMap} onClick=${() => begin("edge")}>New floor edge</button></div>`}
-      <h3>No-go zones${sc?.map ? ` on '${sc.map}'` : ""}</h3>
-      ${Object.keys(zones).length ? html`<ul class="list">${Object.entries(zones).map(([n, z]) => html`<li>
-        <span class="grow">${n} <span class="dim">(${z.length} corners)</span></span>
-        <button class="btn small danger" onClick=${() => { if (confirm(`Delete no-go zone '${n}'?`)) act("zone_delete", { name: n }); }}>✕</button></li>`)}</ul>`
-        : html`<p class="dim">None.</p>`}
-      <h3>Floor edges</h3>
-      ${Object.keys(edges).length ? html`<ul class="list">${Object.entries(edges).map(([n, e]) => html`<li>
-        <span class="grow">${n} <span class="dim">${e.kind}, ${e.height_mm} mm, ${e.speed} m/s</span></span>
-        <button class="btn small danger" onClick=${() => { if (confirm(`Delete edge '${n}'?`)) act("edge_delete", { name: n }); }}>✕</button></li>`)}</ul>`
-        : html`<p class="dim">None.</p>`}
-      ${st?.slow && html`<div class="card warn">Slow zone now: ${st.slow.edge}, ${st.slow.speed} m/s</div>`}
+            <button class="btn primary small" disabled=${!ready} onClick=${save}>Save</button></div></div>`
+        : html`<div class="toolgrid">${(/** @type {Tool[]} */ (Object.keys(TOOLS))).map((t) => html`
+            <button class=${`btn tool-${t}`} disabled=${!onMap} onClick=${() => begin(t)}>${TOOLS[t].label}</button>`)}</div>`}
+      ${list(`Rooms${sc?.map ? ` on '${sc.map}'` : ""}`, rooms, "room_delete", (v) => `(${v.length} corners)`)}
+      ${list("No-go zones", zones, "zone_delete", (v) => `(${v.length} corners)`)}
+      ${list("Slow zones", slow, "slow_delete", (v) => `${v.speed} m/s`)}
+      ${list("Floor edges", edges, "edge_delete", (v) => `${v.kind}, ${v.height_mm} mm, ${v.speed} m/s`)}
+      ${st?.slow && html`<div class="card warn">Slow now: ${st.slow.edge}, ${st.slow.speed} m/s</div>`}
     </div>
     <div class="main">
-      <${MapView} zones=${zones} edges=${edges} draft=${tool ? draft : null} draftClosed=${tool === "zone"}
-        pointMode=${!!tool} onPoint=${(/** @type {any} */ q) => setDraft(draft.concat([[q.x, q.y]]))}
+      <${MapView} zones=${zones} edges=${edges} slow=${slow} rooms=${rooms} draft=${tool ? draft : null}
+        draftClosed=${!!T?.closed} pointMode=${!!tool} onPoint=${(/** @type {any} */ q) => setDraft(draft.concat([[q.x, q.y]]))}
         onClear=${() => setDraft(draft.slice(0, -1))}
-        hint=${tool ? `Click to add point ${draft.length + 1}${draft.length >= need ? ", then name it and Save" : ""}; right-click removes the last`
-          : "Pick 'New no-go zone' or 'New floor edge'"} />
+        hint=${T ? `Tap to add point ${draft.length + 1}${draft.length >= T.need ? ", then name it and Save" : ""}`
+          : "Pick what to draw"}>
+        ${T && html`<div class="mapgo">
+          <button class="btn go" disabled=${!ready} title=${ready ? "" : "Name it and add enough points first"} onClick=${save}>Save</button>
+          <button class="btn" disabled=${!draft.length} onClick=${() => setDraft(draft.slice(0, -1))}>Undo</button>
+          <button class="btn" onClick=${cancel}>Cancel</button></div>`}
+      <//>
     </div>
   </div>`;
 }

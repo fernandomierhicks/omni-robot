@@ -12,8 +12,12 @@
 mode_manager:
   ros__parameters:
     rate: 100.0                    # Hz: /mcu/cmd, also the MCU's heartbeat (read-only)
-    speed_cap: 2.0                 # m/s: the base's top speed (the firmware's adult profile is the physical top, 3.68
-                                   # straight ahead, since Nov 27); the console's Fast mode raises it (live)
+    # the speed mode (Dec 1, Fernando): all driving, set by the RC's switch C while the radio is linked, else the console
+    speed_mode: slow               # at every start (read-only)
+    speed_slow: 0.8                # m/s: slow, under the firmware's kid profile (gentle accel, jerk, turns) (live)
+    speed_medium: 2.0              # m/s: medium, adult profile (the robot's top speed Nov 27-30) (live)
+    speed_fast: 3.68               # m/s: fast, adult profile: its physical top straight ahead (live)
+    rc_speed_channel: 7            # the speed switch's RC channel: TX15 SC, up slow, middle medium, down fast (live)
     arm_out_timeout: 0.5           # s: /arm/out older than this counts as arm out (live)
     lock_timeout: 1.0              # s: a true /cmd_vel/lock holds this long (live)
     catch_timeout: 0.3             # s: CATCH without a fresh /catch/cmd -> ramped stop (live)
@@ -26,8 +30,11 @@ mode_manager:
     # the RC through the robot computer (protocol 10): its sticks from /mcu/state while the drive switch (ch 5) is on
     rc_priority: 200               # above every twist source: a person at the sticks wins (read-only)
     rc_timeout: 0.2                # s: the sticks stay fresh this long (/mcu/state at 200 Hz) (live)
-    rc_max_speed: 2.0              # m/s at full stick: the adult profile's cap (the firmware caps it anyway) (live)
-    rc_max_turn: 2.0               # rad/s at full yaw stick (the firmware's own MANUAL used 2.0) (live)
+    # rad/s at full yaw stick by speed mode (Dec 2, Fernando: 2.0 suited slow only; the firmware's MANUAL / RAW use
+    # the same, compiled in: firmware.h MANUAL_TURNS) (live)
+    rc_turn_slow: 2.0              # the kid profile's cap
+    rc_turn_medium: 3.0
+    rc_turn_fast: 4.0              # the adult profile's cap
     rc_deadband: 0.04              # of full travel, each stick (live)
     rc_expo: 0.0                   # 0 linear .. 1 cubic (live)
     rc_bypass_channel: 6           # the RC channel holding the guard off while high (1-8, 0 = none) (live)
@@ -39,7 +46,12 @@ mode_manager:
                                    # sim's stowed arm reaches 0.24 ahead, its body ring 0.225); 0 = the arm config's
                                    # robot_radius, the deck's 0.217 (read-only)
     guard_buffer: 0.10             # m: a full-speed stop ends this far short of what the lidar sees (live)
-    guard_decel: 2.5               # m/s^2: the braking the speed law assumes; the firmware brakes at 2.8-4.3 (est) (live)
+    guard_decel: 2.5               # m/s^2: the braking the speed law assumes when guard_brake_table is off (live)
+    # Dec 2: the law brakes as the robot does: the firmware's direction table (2.8-4.3 m/s^2, est; every profile since
+    # the Dec 2 firmware) x guard_brake_scale, capped by the arm-out a_cap while the arm is out
+    guard_brake_table: true        # (live)
+    guard_brake_scale: 0.8         # the share of the firmware's braking counted on (live)
+    guard_kid_brake: 1.0           # slow: braking as a share of the table; 0.6 on firmware before Dec 2 (live)
     guard_latency: 0.10            # s: a lower limit to the wheels braking: tick, link, jerk ramp, motor (est) (live)
     guard_touch_speed: 0.05        # m/s: the creep at the buffer, falling to 0 at contact (live)
     guard_self_margin: 0.01        # m: returns this far inside the rim are the robot itself (live)
@@ -56,11 +68,46 @@ mcu_link:
     rate: 100.0                    # Hz: CMDs to the MCU (read-only)
     cmd_timeout: 0.3               # s: no /mcu/cmd -> a ramped stop request; under the MCU's own 0.5 s (live)
     edge_latency_us: 0.0           # us: the SYNC pulse's GPIO stamping latency (read-only; VERIFY on the robot)
+    # traction control (Dec 1, omni_cpp traction.hpp): while the wheels slip speeding up, a lower a_cap on the CMDs that
+    # speed the base up (never on slowing). The console's Test > Base settings override the first five (all live).
+    # Sim-tuned estimates (studies/traction_control.py), VERIFY on the robot's floors
+    traction: true                 # on
+    traction_slip: 0.08            # m/s: STATE.slip (the wheels' disagreement) that is a wheel slipping
+    traction_shortfall: 0.2        # m/s: the wheels this far ahead of the body by the IMU is all four slipping (0 = no IMU)
+    traction_a_min: 0.8            # m/s^2: the lowest the cap goes
+    traction_recover: 2.0          # m/s^2 per s: the cap's rise after a cut has held
+    traction_min_accel: 0.6        # m/s^2: the triggers count only while the command asks this much
+    traction_persist: 0.02         # s: a trigger must hold this long (a rug edge's bump doesn't)
+    traction_cut: 0.7              # a slip cuts the cap to this x the acceleration asked
+    traction_margin: 0.9           # ... and with the IMU to at most this x the acceleration the body reaches (the grip)
+    traction_hold: 0.3             # s: a cut holds this long (cuts at least this far apart)
+    traction_a_free: 4.5           # m/s^2: a cap above this is none (the firmware's adult 2.8-4.3)
+    traction_filter_tau: 0.02      # s: both accelerations' low-pass
+    traction_leak: 0.5             # s: the wheels' lead over the body leaks away over this (drift, the IMU's bias)
+    traction_grip_tau: 0.1         # s: the body's acceleration (the grip a cut caps to) measured over this
+    traction_lag: 0.02             # s: the body follows the command this late (the bump study's speed-loop fit)
+    # the black box (Dec 2, omni_cpp blackbox.hpp): every byte to and from the MCU beside each flight recording
+    # (<dir>/<name>.mcu.bin; ros/tools/mcu_log.py reads it), all read-only
+    blackbox: true                 # on
+    blackbox_dir: "~/omni_data/recordings"     # the console's recordings_dir
+    blackbox_ring_kb: 1024         # kB between the link's threads and the writer: ~25 s of a stalled SD card at ~40 kB/s
+    blackbox_pre_s: 60.0           # s kept in memory (~2.5 MB) and written first: the minute before Rec or a fault stop
+    blackbox_pre_mb: 16            # MB: the pre-roll's ceiling
+    blackbox_flush_ms: 100         # ms between the writer's drains
+    blackbox_max_s: 360.0          # s: a recording's file closes by itself (the console's recorder stops at 300)
+    blackbox_fault_s: 10.0         # s after a fault stop with no recording, beside the pre-roll, in <dir>/faults (0 = off)
+    blackbox_fault_keep: 20        # fault dumps kept (~3 MB each)
+    # the MCU's SD flight log (Dec 2, protocol 12; omni_cpp sd_fetch.hpp, firmware sd_log.h): started and stopped with
+    # each recording, pulled over USB once the robot is disarmed, written as <name>.sd.bin beside it
+    sd_log: true
 
 scan_prep:
   ros__parameters:
     margin: 0.3                    # m: returns this far short of the predicted floor hit are kept (live)
     deskew_keys: 11                # odom poses per scan for the de-skew (live)
+    self_radius: 0.25              # m: returns closer than this to base_link are the robot's own body (fins, pedestal,
+                                   # riser, arm), dropped from every scan (Dec 1, Fernando: they kept Nav2 from driving).
+                                   # The v16 bumper is r 0.2325; 0 = off. VERIFY against the real scan (live)
     time_order: -1                 # -1: the A2M8 turns clockwise, so /scan's array runs against time (rplidar_node and
                                    # the sim's A2M8; the sim's lidar:=a2m12 runs with it: stack.py sets 1) (read-only)
     refine_stamps: false           # re-time scans from their spacing: for sllidar-style stamps only (read-only)
@@ -87,6 +134,12 @@ heading_node:
     cross_height: 0.008            # m: edges at least this high: the map's, and the height map's steps on the plan (live)
     grid_low: false                # the height map's low things too (its noise kept crossings busy, Nov 27) (live)
     goal_brake: 1.5                # m/s^2: braking for the goal, every mode, 0 = off (live)
+    # the course forward faces (Dec 2: facing each command's direction wiggled 10-40 deg on slam_toolbox's pose steps):
+    course_look: 0.6               # m: the path's chord this far on from the nearest point (the line, else NavFn's) (live)
+    course_look_time: 0.6          # s of the speed: the chord at least this long (live)
+    path_reach: 0.75               # m: the path gives the course while the robot is within this of it (live)
+    course_tau: 0.5                # s: with no path, Nav2's velocity low-passed over this, 0 = each command's (live)
+    line_topic: /FastFollow/line   # the follower's racing line (read-only)
 
 arm_driver:
   ros__parameters:
@@ -142,6 +195,16 @@ ball_track:                        # omni_arm: the Goalie's ball (asleep until t
     min_pixels: 40                 # fewer ball-coloured pixels with depth: not seen (live)
     max_range_m: 4.5               # m (live)
     stride: 2                      # every n-th pixel: CPU against range (live)
+
+realsense:                         # omni_arm: the real D435's driver (hardware.launch.py depth:=true)
+  ros__parameters:
+    width: 424                     # px, depth (read-only)
+    height: 240                    # px
+    fps: 6                         # Hz: the height map's rate; the Pi 4 keeps up (read-only)
+    color: false                   # also publish the colour image (not registered to depth)
+    serial: ""                     # "": the first D435
+    emitter: true                  # the IR dot projector
+    frame: d435_depth_optical_frame
 
 height_map:                        # omni_arm (depth_layer:=height)
   ros__parameters:

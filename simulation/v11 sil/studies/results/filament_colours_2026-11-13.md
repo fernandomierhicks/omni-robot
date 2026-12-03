@@ -1,6 +1,6 @@
 # The arm robot in its filament colours: perception before and after (Nov 13)
 
-Fernando baselined the print colours on Nov 13 (cad/v13 README "Filament colours"): Bambu PLA Basic Jade White, Dark Gray and Orange plus
+Fernando baselined the print colours on Nov 13 (archive/cad v13 README "Filament colours"): Bambu PLA Basic Jade White, Dark Gray and Orange plus
 black TPU treads. The sim's arm robot now uses them (`filament.py`, `SimParams.colours`):
 
 - **Jade White:** the deck and its top, the payload plate, the lidar pedestal, the bin, the arm's riser and adapter.

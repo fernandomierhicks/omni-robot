@@ -1,8 +1,8 @@
 """How fast can the robot navigate and map before its pose breaks? A driver and logger for the console's Go To and
 Explore against a running arm step (WSL, the ROS environment sourced), on the sim's ground truth.
 
-  python3 nav_speed.py goto    --out DIR [--legs "hall east,back room,..."] [--set goto.speed=2.0 ...] [--param n:k=v]
-  python3 nav_speed.py explore --out DIR [--set explore.speed=1.0 ...] [--minutes 20] [--truth-map course]
+  python3 nav_speed.py goto    --out DIR [--legs "hall east,back room,..."] [--speed fast] [--set goto.turn=120 ...] [--param n:k=v]
+  python3 nav_speed.py explore --out DIR [--speed medium] [--set explore.no_drops=true ...] [--minutes 20] [--truth-map course]
   python3 nav_speed.py report  DIR...
 
 --teleport IDX=x,y,yaw (world m, deg; repeatable): before Go To leg IDX (0 = before the first goal) the sim moves the
@@ -31,9 +31,10 @@ map's coverage of the drawn map (--truth-map) and the pose error.
 The places are the course's (ros/maps/course.places.json, the map frame; --places home for the home's). Settings (--set) go through the console's
 set verb, parameters (--param node:name=value) straight to the node (a study's override, not kept).
 
-The console saves its settings in its state folder ($OMNI_STATE_DIR): a run inherits whatever the run before set there
-(Fast mode, Explore's speed). Start each run with a fresh state folder, or --set every setting it depends on (Nov 27:
-"normal" runs after a Fast one were Fast).
+The console saves its settings in its state folder ($OMNI_STATE_DIR): a run inherits whatever the run before set there.
+Start each run with a fresh state folder, or --set every setting it depends on (Nov 27: "normal" runs after a Fast one
+were Fast). Navigation drives as Fast mode did since Dec 1, capped by the speed mode: --speed slow | medium | fast (the
+console's speed verb; the sim starts at medium, kid:=true slow).
 """
 
 from __future__ import annotations
@@ -237,6 +238,8 @@ def run(a):
         if s.get("caps", {}).get("nav", True) and s.get("robot_mode") in ("TELEOP", "IDLE", None):
             break
         spin_for(1.0)
+    if a.speed:
+        print("speed", a.speed, cmd("speed", {"mode": a.speed}), flush=True)
     for kv in a.set:
         k, v = kv.split("=", 1)
         try:
@@ -592,6 +595,7 @@ def main():
     ap.add_argument("--dwell", type=float, default=1.0)
     ap.add_argument("--leg-timeout", type=float, default=180.0, help="s wall")
     ap.add_argument("--minutes", type=float, default=25.0, help="Explore's wall limit")
+    ap.add_argument("--speed", choices=("slow", "medium", "fast"), help="the speed mode (default: the step's)")
     ap.add_argument("--set", action="append", default=[], help="console setting key=value")
     ap.add_argument("--param", action="append", default=[], help="node:name=json_value")
     ap.add_argument("--truth-map", default="course")

@@ -1,10 +1,11 @@
 // @ts-check
 // Face: what the robot's screen shows and its voice says (omni_face), the Say box, its tricks, how often it does its
 // antics, and the voice commands (what it heard, a typed test).
-import { html, useState } from "../../vendor/htm-preact-standalone.mjs";
+import { html, useEffect, useRef, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { act, useStore, useTopic } from "../ros.js";
 import { SayBox } from "../say.js";
-import { HelpBox, SettingsForm, clock } from "../ui.js";
+import { useGate } from "../features.js";
+import { Banner, HelpBox, SettingsForm, clock } from "../ui.js";
 
 const TRICKS = [["sing", "Sing"], ["hum", "Hum"], ["whistle", "Whistle"], ["dance", "Dance"], ["giggle", "Giggle"],
   ["smile", "Smile"], ["wink", "Wink"], ["love", "Love"], ["yawn", "Yawn"], ["nap", "Nap"], ["sneeze", "Sneeze"],
@@ -14,40 +15,140 @@ const EXAMPLES = ["omni follow me", "omni stop", "hey omni tell me a joke", "omn
   "omni what's your battery", "omni go to the kitchen", "omni let's play catch", "omni be quiet",
   "omni humor sixty percent"];
 
+const MIRROR_PORT = 9885;                      // omni_face display.py's Mirror (HTTP; CORS open)
+const MIRROR_KEYS = ["face.gfx", "face.snd", "face.mirror_gfx", "face.mirror_snd"];
+
+/** The robot's screen and speaker, here: the face's picture while "Mirror" is on (the robot draws a small JPEG only
+ *  while this asks), and the robot's sounds and lines played in this browser while "Hear" is on.
+ *  @param {{mirrorGfx: boolean, mirrorSnd: boolean}} p */
+function Mirror({ mirrorGfx, mirrorSnd }) {
+  const base = `http://${location.hostname}:${MIRROR_PORT}`;
+  const [n, setN] = useState(0);
+  const [err, setErr] = useState("");
+  const [log, setLog] = useState(/** @type {string[]} */ ([]));
+  const [blocked, setBlocked] = useState(false);
+  const img = useRef(/** @type {HTMLImageElement | null} */ (null));
+  const busy = useRef(false);
+  // the picture: ask for the next one when the last has arrived (about 6 a second at most)
+  useEffect(() => {
+    if (!mirrorGfx) return undefined;
+    const id = setInterval(() => {
+      if (busy.current) return;
+      busy.current = true;
+      const im = new Image();
+      im.onload = () => { if (img.current) img.current.src = im.src; setErr(""); busy.current = false; setN((v) => v + 1); };
+      im.onerror = () => { setErr(`The robot's display doesn't answer at ${base} (the omni-face-audio service on the Pi, or its face window). It makes the picture only while this page asks; the first one takes a second.`); busy.current = false; };
+      im.src = `${base}/frame.jpg?t=${Date.now()}`;
+    }, 160);
+    return () => clearInterval(id);
+  }, [mirrorGfx, base]);
+  // the sound: clips since the last poll, played here (the first poll only learns where the robot's count is)
+  useEffect(() => {
+    if (!mirrorSnd) return undefined;
+    // one request at a time (a slow robot's answers overlapped and each clip played two or three times, Dec 2), each
+    // clip id played once, and the first answer only says where the robot's count is (old clips aren't replayed)
+    let last = -1, alive = true, inflight = false;
+    const played = new Set();
+    /** @type {HTMLAudioElement[]} */
+    const speech = [];
+    let speaking = false;
+    const next = () => {
+      const a = speech.shift();
+      if (!a) { speaking = false; return; }
+      speaking = true;
+      a.onended = next;
+      a.play().catch(() => { setBlocked(true); speaking = false; });
+    };
+    const tick = async () => {
+      if (inflight) return;
+      inflight = true;
+      try {
+        const r = await fetch(`${base}/audio?after=${Math.max(last, 0)}`, { cache: "no-store" });
+        const j = await r.json();
+        if (!alive) return;
+        setErr("");
+        if (last >= 0) {
+          for (const c of j.clips) {
+            if (c.id <= last || played.has(c.id)) continue;
+            played.add(c.id);
+            const a = new Audio(`data:audio/wav;base64,${c.wav}`);
+            setLog((l) => [`${c.kind === "speech" ? "says" : "sound"}: ${c.label}`, ...l].slice(0, 8));
+            if (c.kind === "speech") { speech.push(a); if (!speaking) next(); }
+            else a.play().catch(() => setBlocked(true));
+          }
+        }
+        last = Math.max(last, j.last);
+      } catch (e) {
+        if (alive) setErr(`The robot's display doesn't answer at ${base}`);
+      }
+      inflight = false;
+    };
+    const id = setInterval(tick, 500);
+    tick();
+    return () => { alive = false; clearInterval(id); };
+  }, [mirrorSnd, base]);
+  if (!mirrorGfx && !mirrorSnd) {
+    return html`<div class="card"><h2>The robot's screen and speaker</h2>
+      <p class="dim">Switch on <b>Mirror the face to this page</b> to see what the robot's face shows, and <b>Hear the robot on this page</b> to listen to what it says, when it is far away.</p></div>`;
+  }
+  return html`<div class="card"><h2>The robot's screen and speaker</h2>
+    ${location.protocol === "https:" && html`<p class="warn">This page is https: the browser won't load the robot's picture and sound over http. Open the console at http://${location.hostname}:8080.</p>`}
+    ${err && html`<p class="warn">${err}</p>`}
+    ${mirrorGfx && html`<img ref=${img} alt="the robot's face" style="width: 400px; max-width: 100%; border-radius: 8px; background: #000; display: block" />`}
+    ${mirrorSnd && html`<div style="margin-top: 8px">
+      ${blocked && html`<button class="btn" onClick=${() => { setBlocked(false); new Audio().play().catch(() => {}); }}>Click to allow sound in this browser</button>`}
+      <div class="dim" style="font-size: 12px">Listening to the robot. ${log.length ? "Last:" : "Nothing played yet."}</div>
+      ${log.map((l) => html`<div class="mono" style="font-size: 12px">${l}</div>`)}</div>`}
+  </div>`;
+}
+
+/** Which voice the robot speaks new lines in: the PC's voice service (the picked voice) when its display reaches it,
+ *  else espeak (the fixed lines stay in the picked voice from its saved copies). The service starts from the PC's
+ *  Launcher (Face > Voice server for the robot): a page served by the robot can't start programs on the PC. */
+function VoiceStatus() {
+  const base = `http://${location.hostname}:${MIRROR_PORT}`;
+  const [st, setSt] = useState(/** @type {any} */ (null));
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const get = () => fetch(`${base}/status`, { cache: "no-store" }).then((r) => r.json())
+      .then((j) => { if (alive) { setSt(j); setErr(false); } }).catch(() => { if (alive) setErr(true); });
+    get();
+    const id = setInterval(get, 5000);
+    return () => { alive = false; clearInterval(id); };
+  }, [base]);
+  const up = st?.voice_server;
+  return html`<div class="card">
+    <div class="kv">
+      <span class="k">PC voice</span>
+      <span class=${err || !st ? "dim" : up ? "ok" : "warn"}>${err ? "the robot's display doesn't answer" : !st ? "…"
+        : up ? `reachable (${st.voice_url}): new lines in the picked voice (${st.preset})`
+        : `not reachable: new lines in ${st.voice || "the robot's own voice"}; the ~175 fixed lines stay in the picked voice`}</span>
+    </div>
+    <div class="hint dim" style="font-size: 12px; margin-top: 4px">To start the PC voice server, use the <b>Launcher</b> on the PC (Launcher.cmd): Face › <b>Voice server for the robot</b>. Leave the PC on while the robot talks; this page can't start it.</div>
+  </div>`;
+}
+
 export function FaceTab() {
   const s = useStore("events");
   const [face, setFace] = useState(/** @type {any} */ (null));
   const [hear, setHear] = useState("");
   useTopic("/face/state", setFace);
+  const sch = useStore("schema");
+  const val = (/** @type {string} */ k) => !!(sch.schema?.settings || []).find((/** @type {any} */ x) => x.key === k)?.value;
   const heard = s.events.filter((/** @type {any} */ e) => e.source === "voice").slice(-12).reverse();
   /** @param {string} t */
   const test = (t) => { if (t.trim()) act("hear", { text: t.trim() }, true); };
+  const gate = useGate("face");                 // face_node down: nothing on this page reaches the robot
   return html`<div class="cols">
     <div class="side">
+      ${!gate.ok && html`<${Banner} title="Face off." red=${true}>${gate.why}
+        <button class="btn small" style="margin-left: 8px" onClick=${() => act("set", { key: "face.on", value: true })}>Turn the face on</button><//>`}
       <${HelpBox} tab="face">
-        The robot's face is the 5 in screen at its front (on the arm robot, over the bin); its voice is the speaker in
-        the audio box. In the sim both are the face window on this PC.
-        <ul>
-          <li><b>Say</b>: type a line, pick a face, press Enter. It is said at once (a fault still interrupts it).
-            The Manual tab has the same box: press <kbd>Enter</kbd> while driving to type, <kbd>Esc</kbd> to drive again.</li>
-          <li><b>Tricks</b> play one of its antics now. On its own it does them now and then when nothing else is going
-            on (<b>Antics</b> below), never during a throw or a fault.</li>
-          <li><b>Voice commands</b>: say its name first, "Omni, follow me" (or "Omni?", wait for the chime, then the
-            command). It stops, follows, plays catch, goes to a saved place, explores, tells jokes, sings, says its
-            battery. Stop always works unless voice commands are off. In the sim it listens through this PC's
-            microphone (Windows' recognizer, the mic icon on the face window; <kbd>L</kbd> there switches it off).</li>
-          <li><b>Humor</b> is how often it picks the dry, funny version of a line over the plain one (0: strictly
-            business, no jokes). "Omni, humor sixty percent" sets it too. <b>Voice</b> is who it sounds like:
-            deadpan (low and dry), bright (light and clean) or cute (the earlier one); the others are made on the
-            main PC with each line's feeling.</li>
-          <li><b>Emotion</b>: it feels what happens to it (praise, a pick that works, a grab that slips, a push, a
-            flat battery) and shows it. Each channel is a 0-10 dial: <b>Talk</b>, <b>Chirps and sounds</b>,
-            <b>Face motion</b>, <b>Wheel gestures</b> (only resting in Drive, nobody at the stick) and <b>Arm
-            gestures</b> (only with the arm free). 0 turns a channel off, 5 is as designed. <b>Mood sets driving
-            pace</b> off keeps navigation exactly as set. A sentence after its name that isn't a command
-            ("Omni, what do you think of cats?") is answered by its chat.</li>
-        </ul>
+        <ul><li><b>Say</b>: type a line, pick a face, press Say.</li><li><b>Tricks</b>: play an antic now.</li><li><b>Voice</b>: "Omni, …" then the command.</li><li>Settings: humor, voice, emotion levels 0–10.</li></ul>
       <//>
+      <${SettingsForm} tab="face" title="The robot's screen and speaker" only=${MIRROR_KEYS} />
+      <${VoiceStatus} />
       <h3>Say</h3>
       <${SayBox} />
       <h3>Tricks</h3>
@@ -71,6 +172,7 @@ export function FaceTab() {
       </div>
     </div>
     <div class="main full">
+      <${Mirror} mirrorGfx=${val("face.mirror_gfx")} mirrorSnd=${val("face.mirror_snd")} />
       <div class="card">
         <h2>On the screen now</h2>
         ${face ? html`<div class="kv">

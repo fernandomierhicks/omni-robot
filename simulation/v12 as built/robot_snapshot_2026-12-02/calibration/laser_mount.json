@@ -1,0 +1,197 @@
+[
+ {
+  "item": "laser_mount",
+  "kind": "laser_mount",
+  "value": {
+   "frame": {
+    "child": "laser",
+    "parent": "base_link",
+    "xyz": [
+     0.1853,
+     -0.00172,
+     0.163
+    ],
+    "quat": [
+     0.0,
+     0.0,
+     -0.05203271178607247,
+     0.9986453809557162
+    ],
+    "rpy_deg": [
+     0.0,
+     0.0,
+     -5.965
+    ],
+    "from_drawing_mm": [
+     65.3,
+     -1.7,
+     0.0
+    ],
+    "moved_mm": 65.3,
+    "turned_deg": 5.965,
+    "sigma": {
+     "xy_mm": 2.0,
+     "yaw_deg": 0.094,
+     "z_mm": null,
+     "tilt_deg": null
+    },
+    "measured": {
+     "spins": [
+      {
+       "centre_in_lidar_mm": [
+        -185.7,
+        -18.2
+       ],
+       "circle_rms_mm": 5.62,
+       "stations": 13
+      },
+      {
+       "centre_in_lidar_mm": [
+        -183.3,
+        -16.9
+       ],
+       "circle_rms_mm": 6.61,
+       "stations": 13
+      }
+     ],
+     "centre_spread_mm": 1.4,
+     "legs_yaw_deg": [
+      -5.7,
+      -6.126,
+      -5.902,
+      -6.365,
+      -5.689,
+      -6.126,
+      -6.217,
+      -5.591
+     ],
+     "legs_spread_deg": 0.774,
+     "plane": null,
+     "from_drawing": "z, roll, pitch",
+     "icp_rms_mm": 15.14
+    }
+   },
+   "drawing": {
+    "xyz": [
+     0.12,
+     0.0,
+     0.163
+    ],
+    "rpy_deg": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "metrics": {
+   "circle_rms_mm": 6.61,
+   "centre_spread_mm": 1.4,
+   "legs_spread_deg": 0.774,
+   "icp_rms_mm": 15.14
+  },
+  "method": "console sensor mounts run, 37 stations",
+  "passed": false,
+  "failures": [
+   "circle_rms_mm 6.61 > 5.0",
+   "icp_rms_mm 15.1 > 15.0"
+  ],
+  "time": 1796230843.897665
+ },
+ {
+  "item": "laser_mount",
+  "kind": "laser_mount",
+  "value": {
+   "frame": {
+    "child": "laser",
+    "parent": "base_link",
+    "xyz": [
+     0.1877,
+     -0.00192,
+     0.163
+    ],
+    "quat": [
+     0.0,
+     0.0,
+     -0.053699182709568666,
+     0.9985571579916317
+    ],
+    "rpy_deg": [
+     0.0,
+     0.0,
+     -6.156
+    ],
+    "from_drawing_mm": [
+     67.7,
+     -1.9,
+     0.0
+    ],
+    "moved_mm": 67.7,
+    "turned_deg": 6.156,
+    "sigma": {
+     "xy_mm": 2.42,
+     "yaw_deg": 0.201,
+     "z_mm": null,
+     "tilt_deg": null
+    },
+    "measured": {
+     "spins": [
+      {
+       "centre_in_lidar_mm": [
+        -186.2,
+        -16.5
+       ],
+       "circle_rms_mm": 5.27,
+       "stations": 13
+      },
+      {
+       "centre_in_lidar_mm": [
+        -187.4,
+        -19.9
+       ],
+       "circle_rms_mm": 8.0,
+       "stations": 13
+      }
+     ],
+     "centre_spread_mm": 1.8,
+     "legs_yaw_deg": [
+      -5.19,
+      -6.191,
+      -6.771,
+      -6.729,
+      -5.844,
+      -6.715,
+      -6.343,
+      -5.446
+     ],
+     "legs_spread_deg": 1.581,
+     "plane": null,
+     "from_drawing": "z, roll, pitch",
+     "icp_rms_mm": 15.57
+    }
+   },
+   "drawing": {
+    "xyz": [
+     0.12,
+     0.0,
+     0.163
+    ],
+    "rpy_deg": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "metrics": {
+   "circle_rms_mm": 8.0,
+   "centre_spread_mm": 1.8,
+   "legs_spread_deg": 1.581,
+   "icp_rms_mm": 15.57
+  },
+  "method": "console sensor mounts run, 37 stations",
+  "passed": true,
+  "failures": [],
+  "time": 1796235801.6815894
+ }
+]

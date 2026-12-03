@@ -1,0 +1,64 @@
+{
+ "tag": "stiff_v11",
+ "overrides": {
+  "roller_mesh": [
+   13,
+   64
+  ],
+  "tread_hz": 0.0
+ },
+ "static_N": 14.56,
+ "by_speed": {
+  "0.3-0.7": {
+   "n": 2758,
+   "off_each": [
+    18.9,
+    20.4,
+    24.7,
+    20.1
+   ],
+   "any_off": 51.5,
+   "n_min": 0.0,
+   "n_p99_over_static": 3.92
+  },
+  "0.7-1.1": {
+   "n": 2227,
+   "off_each": [
+    26.7,
+    30.5,
+    35.5,
+    29.3
+   ],
+   "any_off": 67.3,
+   "n_min": 0.0,
+   "n_p99_over_static": 5.47
+  },
+  "1.1-1.6": {
+   "n": 2500,
+   "off_each": [
+    38.4,
+    38.8,
+    50.0,
+    40.1
+   ],
+   "any_off": 83.6,
+   "n_min": 0.0,
+   "n_p99_over_static": 6.84
+  },
+  "1.6-2.3": {
+   "n": 471,
+   "off_each": [
+    48.0,
+    54.8,
+    72.4,
+    52.2
+   ],
+   "any_off": 96.0,
+   "n_min": 0.0,
+   "n_p99_over_static": 6.45
+  }
+ },
+ "drop_rate": 14.4,
+ "p_lift_given_drop": 37.0,
+ "p_drop_given_lift": 15.8
+}

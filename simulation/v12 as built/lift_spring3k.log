@@ -1,0 +1,7 @@
+[spring3k] {'pod_rate': 3000.0}  static wheel load 14.7 N
+  0.3-0.7 m/s: off {'FL': 41.4, 'RL': 48.7, 'RR': 55.7, 'FR': 44.8} %, some wheel off 89.9% of the time; peak load 5.69x static
+  0.7-1.1 m/s: off {'FL': 44.5, 'RL': 48.0, 'RR': 54.9, 'FR': 49.5} %, some wheel off 90.1% of the time; peak load 6.83x static
+  1.1-1.6 m/s: off {'FL': 49.2, 'RL': 53.2, 'RR': 61.1, 'FR': 57.0} %, some wheel off 93.2% of the time; peak load 8.05x static
+  1.6-2.3 m/s: off {'FL': 50.1, 'RL': 65.0, 'RR': 76.1, 'FR': 65.5} %, some wheel off 96.6% of the time; peak load 6.39x static
+  current drop-outs (|i| < 0.1 A, > 5 rad/s, > 0.5 m/s): 19.9% of samples (real 14-18%); of those, wheel off 79.1%; of the off samples, a drop-out 30.3%
+  vibration z rms by speed [('0.0-0.02', 0.16), ('0.3-0.7', 3.03), ('0.7-1.1', 3.59), ('1.1-1.6', 3.25), ('1.6-2.3', 2.24)]; body held 4.83 m/s^2; grip ceiling (10-30 bin) 3.93

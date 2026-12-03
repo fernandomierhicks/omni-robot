@@ -475,6 +475,11 @@ static int opCompleted(sh2_t *pSh2, int status)
     return SH2_OK;
 }
 
+// omni-robot (Dec 1): the fallback below, settable. setup() needs the 3 s (sh2_getProdIds takes ~690 ms) and runs
+// before the MCU's watchdog starts; afterwards the firmware lowers it, so a sensor that doesn't answer a runtime
+// reconfiguration (after it reset itself) can't hold the 1 kHz loop past the watchdog's 0.5 s and reboot the MCU
+uint32_t sh2_op_timeout_us = 3000000UL;
+
 static int opProcess(sh2_t *pSh2, const sh2_Op_t *pOp)
 {
     int status = SH2_OK;
@@ -491,8 +496,7 @@ static int opProcess(sh2_t *pSh2, const sh2_Op_t *pOp)
     // and silently timed out every real connection attempt before the sensor
     // finished responding. 3 s gives a healthy sensor comfortable margin
     // while still bounding a truly dead/disconnected one.
-    static const uint32_t DEFAULT_OP_TIMEOUT_US = 3000000UL;
-    uint32_t timeout_us = (pOp->timeout_us != 0) ? pOp->timeout_us : DEFAULT_OP_TIMEOUT_US;
+    uint32_t timeout_us = (pOp->timeout_us != 0) ? pOp->timeout_us : sh2_op_timeout_us;
 
     start_us = pSh2->pHal->getTimeUs(pSh2->pHal);
 

@@ -22,17 +22,9 @@ export function PatrolTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="patrol">
-        <ol>
-          <li><b>Make a route</b>: press <b>New route</b>, then click the map at each point in order. Drag before
-            letting go to set which way the robot faces there. Right-click removes the last point.</li>
-          <li>Name it and press <b>Save</b>. Routes belong to the map they were made on.</li>
-          <li>Press <b>Run</b> next to a route. The robot drives point to point, waits at each (setting below), and
-            goes round as set in <b>Order</b> and <b>Laps</b>.</li>
-        </ol>
-        <b>Stop</b> ends the patrol where the robot is; <kbd>Space</kbd> also disarms. A point it can't reach is
-        skipped; three in a row stop the patrol.
+        <ol><li><b>New route</b>: tap the points in order (<b>Undo</b> removes the last).</li><li>Name it and press <b>Save</b>.</li><li>Press <b>Run</b> beside a route; <b>Stop</b> ends it.</li></ol>
       <//>
-      ${!nav && html`<${Banner} title="Navigation isn't running.">Start 'Robot (all modes)' (or 'Navigate') in the Launcher.<//>`}
+      ${!nav && html`<${Banner} title="Navigation isn't running.">Start 'Arm robot' (or 'Navigate') in the Launcher.<//>`}
       <${DrivingPicker} />
       ${pat && html`<div class="card">
         <div class="row"><b class="grow">${st.task}</b><button class="btn danger small" onClick=${() => act("cancel")}>Stop</button></div>
@@ -58,7 +50,8 @@ export function PatrolTab() {
       <${SettingsForm} tab="patrol" />
     </div>
     <div class="main">
-      <${MapView} goalMode=${editing} route=${route} marks=${marks}
+      <${MapView} goalMode=${editing} route=${route} marks=${marks} zones=${s.schema?.zones} slow=${s.schema?.slow}
+        rooms=${s.schema?.rooms}
         onGoal=${(/** @type {any} */ g) => setDraft((draft || []).concat([[g.x, g.y, g.yaw]]))}
         onClear=${() => setDraft((draft || []).slice(0, -1))}
         hint=${editing ? `Click to add point ${draft.length + 1} (drag sets its heading); right-click removes the last` :

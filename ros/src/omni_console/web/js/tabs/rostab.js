@@ -50,9 +50,7 @@ export function RosTab() {
   const f = filter.toLowerCase();
   return html`<div class="full">
     <${HelpBox} tab="ros">
-      This tab is for debugging; driving and playing never need it. For plots, 3D, camera images and recordings,
-      open <b>Foxglove</b> (the desktop app connects to <span class="mono">ws://${location.hostname || "localhost"}:${store.foxglovePort}</span>;
-      import <span class="mono">ros/foxglove/omni_layout.json</span> once). <b>Rate</b> listens to a topic for 3 s.
+      <ul><li>For debugging only.</li><li><b>Rate</b> listens to a topic for 3 s.</li><li>Foxglove: <span class="mono">ws://${location.hostname || "localhost"}:${store.foxglovePort}</span></li></ul>
     <//>
     <div class="row" style="align-items: stretch; gap: 10px">
       <div class="card grow">

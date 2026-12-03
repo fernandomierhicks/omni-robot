@@ -1,5 +1,5 @@
 {
- "source": "cad/v14 validation/chassis/checks.json lidar.supports (Nov 13): the fins webs in the scan band are unchanged in v15",
+ "source": "archive/cad v14 validation/chassis/checks.json lidar.supports (Nov 13): the fins webs in the scan band are unchanged in v15",
  "supports": [
   {
    "support": "support_spine",

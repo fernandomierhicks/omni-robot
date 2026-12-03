@@ -31,11 +31,87 @@ FAULT_HINTS = {
     "FAULT_STOP": "The MCU stopped and disarmed the base on a fault (battery or drive motor). The mode ended: fix the "
                   "fault, then start a mode again.",
 }
+# STATE dm_err (firmware dm_motor.h DmErr; the AK40-10's own errors mapped onto them by firmware.cpp ak_as_dm_err)
+DM_CODES = {
+    0: "disabled", 1: "enabled",
+    8: "over-voltage", 9: "under-voltage (the pack sagged, or its power lead)", 10: "over-current",
+    11: "driver over-temperature", 12: "motor over-temperature", 13: "lost its CAN link (its own timeout)",
+    14: "a fault of its own (encoder, stall, or a newer CubeMars code)",
+    255: "not answering on CAN (no status for 50 ms: its CAN cable or connector, its power, or CAN bus errors)",
+}
+
+
+def dm_text(code) -> str:
+    return DM_CODES.get(code, f"error code {code}")
+
+
+CAN_ERRS = ("bit-0", "bit-1", "ACK", "CRC", "form", "stuff")     # DiagBody.can_err_ticks, in order
+FLTCONF = ("error active", "error passive", "bus off")
+
+
+def can_context(diags: list, labels) -> str:
+    """The CAN bus and the motors over the DIAGs given (mcu_link /mcu/diag, 10 Hz, oldest first), in words: who went
+    quiet and for how long, whether the others kept answering, what the controller saw, and that the MCU's loop and its
+    link to the robot computer were alive. '' without DIAGs (firmware before protocol 11)."""
+    if not diags:
+        return ""
+    n = len(diags[-1].get("rx_frames") or [])
+    gap = [max(d["max_gap_ms"][i] for d in diags) for i in range(n)]
+    frames = [sum(d["rx_frames"][i] for d in diags) for i in range(n)]
+    per = 1000.0 / (100.0 * len(diags))                 # frames per second from the periods covered
+    quiet = [i for i in range(n) if gap[i] > 20]
+    fine = [i for i in range(n) if i not in quiet]
+    parts = []
+    if quiet:
+        parts.append("; ".join(f"the {labels(i)} motor went quiet for {gap[i]} ms" for i in quiet))
+        if fine:
+            parts.append(f"the other{'s' if len(fine) > 1 else ''} kept answering ("
+                         + ", ".join(f"{labels(i)} {frames[i] * per:.0f}/s" for i in fine) + ")")
+    errs = [sum(d["can_err_ticks"][k] for d in diags) for k in range(6)]
+    worst = max(d.get("fltconf", 0) for d in diags)
+    bus = ", ".join(f"{e} {CAN_ERRS[k]}" for k, e in enumerate(errs) if e)
+    lost = sum(d.get("rx_overrun", 0) for d in diags)
+    full = sum(d.get("tx_full", 0) for d in diags)
+    tec = max(d.get("tec", 0) for d in diags)
+    rec = max(d.get("rec", 0) for d in diags)
+    if bus or worst or lost or full:
+        parts.append("the CAN bus " + (f"flagged errors in {bus} ticks, " if bus else "had no bus errors, ")
+                     + f"was {FLTCONF[min(worst, 2)]} (error counters TX {tec}, RX {rec})"
+                     + (f", {lost} frames lost to full mailboxes" if lost else "")
+                     + (f", {full} sends queued (no free mailbox)" if full else ""))
+    else:
+        parts.append("the CAN bus showed no errors (error active, counters TX {}, RX {})".format(tec, rec))
+    loop = max(d.get("tick_max_us", 0) for d in diags) / 1000.0
+    cmd = diags[-1].get("cmd_age_ms", 65535)
+    parts.append(f"the MCU's loop ran (longest tick {loop:.1f} ms) and "
+                 + (f"heard the robot computer {cmd} ms before" if cmd < 65535 else "had no command yet"))
+    return "; ".join(parts)
+
+
+def stop_cause(mcu: dict, labels) -> str:
+    """Why the MCU's fault stop latched, in words: from the cause the firmware holds while it latches (its fault bit,
+    and the motor's code in dm_err: firmware.h F_FAULT_STOP). labels(i): a wheel's name (console_defs.wheel_label)."""
+    names = {f["name"] if isinstance(f, dict) else f for f in mcu.get("faults") or []}
+    codes = list(mcu.get("dm_err") or [])
+    why = []
+    if "LOW_BATT" in names:
+        why.append(f"the pack was under {BATT_LOW_V:g} V for 1 s ({mcu.get('v_bus', 0):.1f} V now)")
+    bad = [(i, c) for i, c in enumerate(codes) if c is not None and c >= 8]
+    for i, c in bad:
+        why.append(f"the {labels(i)} motor {'is ' if c == 255 else 'reported '}{dm_text(c)}")
+    if not why and "MOTOR_SILENT" in names:
+        why.append("a drive motor stopped answering on CAN")
+    if not why and "MOTOR_ERR" in names:
+        why.append("a drive motor reported an error")
+    if not why:
+        return "a battery or drive-motor fault the MCU didn't name (firmware before Dec 1 doesn't hold the cause)"
+    return "; ".join(why)
 MCU_MODE_HINTS = {
     "BOOT": "The MCU is starting.",
     "DISARMED": "Motors off. Start a mode to arm them.",
     "AUTO": "Armed: the robot computer drives, within the firmware's limits.",
-    "MANUAL": "The RC transmitter has taken over (its switch). The console can't drive until it's switched back.",
+    "MANUAL": "The RC drives the base straight through the firmware (its fallback): no lidar guard, and the console "
+              "can't drive. Turn the RC's drive switch off, then on again, to drive through the robot computer.",
     "ESTOP": "Emergency stop: motors unpowered.",
 }
 CATCH_TEXT = {

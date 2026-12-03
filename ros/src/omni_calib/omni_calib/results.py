@@ -33,6 +33,21 @@ LIMITS = {
     # weight's force, the ruler's heights. (weight_err_n was 1.0 until Nov 20: the detailed sim arm's four runs gave
     # 1.08-1.19 N against 2.4-2.9 N nominal, so 1.0 refused clear gains; est until a real arm says)
     "arm_load": dict(static_rms_nm=0.15, weight_err_n=1.5, ruler_rms_mm=2.5),
+    # the sensor mounts from driving (mounts.py, the console's Sensor mounts tab, Dec 1; est): the lidar's stations on
+    # one circle, the two spins' centres agreeing, the legs' yaws agreeing, scans matching; the IMU at rest explained by
+    # one up and a floor slope, its lever arm's sigma, its legs' directions
+    # Dec 2: circle 5 -> 10 mm, ICP 15 -> 25 mm after the first real run (6.6 / 15.1 mm, with the fit itself at
+    # +-2 mm / 0.09 deg): the sim's scans are cleaner and its spin centre steadier than the real robot's
+    "laser_mount": dict(circle_rms_mm=10.0, centre_spread_mm=10.0, legs_spread_deg=3.0, icp_rms_mm=25.0),
+    "imu_link_mount": dict(rest_rms=0.05, yaw_sigma_deg=2.0, gyro_scale_err=0.02),
+    # the D435 from the same run (mounts.solve_camera, Dec 2; est, synthetic only): the floor flat in each view and the
+    # same tilt at every heading (the slope fitted out), its height the same, the walls on the lidar's lines and the two
+    # halves of the views agreeing
+    "d435_link_mount": dict(floor_rms_mm=10.0, tilt_rms_deg=1.0, height_spread_mm=15.0, wall_rms_mm=25.0,
+                            halves_apart_mm=10.0, halves_apart_deg=1.0),
+    # the odometry against the lidar (mounts.odometry_fit, Dec 2; est): the legs' and turns' factors agreeing (spread of
+    # true / odometry between legs along one axis), the legs explained by the factors
+    "odometry": dict(k_x_spread=0.05, k_y_spread=0.05, k_turn_spread=0.03, rms_mm=40.0),
 }
 
 

@@ -52,6 +52,7 @@ import rclpy
 from omni_interfaces.msg import McuState
 from omni_interfaces.srv import ConsoleCommand
 from omni_params import Params
+from omni_params.spin import spin
 from rclpy.node import Node
 from std_msgs.msg import String
 
@@ -77,6 +78,7 @@ class FaceNode(Node):
         self.clips: list = []                       # {"kind": "clip", "wav": base64, "caption"} for the next tick
         self.places: dict = {}
         self.voice = "on"
+        self.cfg = dict(gfx=True, snd=True, mirror_gfx=False, mirror_snd=False)   # the Face tab: panel, speaker, mirror
         self.preset = ""                            # who it sounds like (the console's face.preset; "": the display's)
         self.grammar: list = phrases()
         self.n_tick = 0
@@ -144,6 +146,10 @@ class FaceNode(Node):
             self.brain.c = replace(self.brain.c, humor=float(vals["face.humor"]))
         if vals.get("face.preset"):
             self.preset = str(vals["face.preset"])
+        for k, key in (("gfx", "face.gfx"), ("snd", "face.snd"), ("mirror_gfx", "face.mirror_gfx"),
+                       ("mirror_snd", "face.mirror_snd")):
+            if isinstance(vals.get(key), bool):
+                self.cfg[k] = vals[key]
         if vals.get("face.voice") in VOICE_LEVELS:
             self.voice = vals["face.voice"]
         self.brain.levels = Levels.from_settings(vals, self.brain.levels)     # the console's Emotion settings
@@ -283,7 +289,7 @@ class FaceNode(Node):
         self.accept()
         self.read_displays()
         self.send_all(dict(face=d, out=[o.as_dict() for o in outs] + self.clips,
-                           listen=self.voice != "off" and status is not None, voice=self.preset))
+                           listen=self.voice != "off" and status is not None, voice=self.preset, cfg=self.cfg))
         self.clips = []
         self.n_tick += 1
         if self.n_tick % 5 == 0:
@@ -377,7 +383,7 @@ def main():
     rclpy.init()
     node = FaceNode()
     try:
-        rclpy.spin(node)
+        spin(node)                                    # EventsExecutor (omni_params)
     except KeyboardInterrupt:
         pass
     finally:

@@ -2,7 +2,8 @@
 bumper, lidar pedestal and the generated fins on the deck, the battery under it; the upper robot, the D435 on the arm riser), built from sw_robot_parts.py's STEPs (imported
 parts: not native features). Only the suspension has real mates; everything else is fixed where build123d put it.
 Every file it reads or writes is inside cad/v16 (cad/solidworks.md section 17): the SolidWorks helpers are this folder's own subasm.py /
-mate_api.py / sw_native.py, the vendor RPLIDAR part is reference/parts/RPLIDAR.SLDPRT, and the D435 is a STEP part (reference/parts/d435_source.step).
+mate_api.py / sw_native.py, the lidar is a STEP part (Nov 30: reference/parts/RPLIDAR A2.STEP, Fernando's A2) and so is the D435
+(reference/parts/d435_source.step).
 
     C:/Users/ferna/cadenv/Scripts/python.exe sw_robot.py import
     C:/Users/ferna/cadenv/Scripts/python.exe sw_robot.py roller wheel motor unsprung static plunger
@@ -64,10 +65,11 @@ MAN = json.loads((RSW / 'manifest.json').read_text(encoding='utf-8'))
 X = np.array([1.0, 0, 0])
 HANDS = ('', '_m')
 STATIC, FORK = tuple(MAN['pod']['static']), tuple(MAN['pod']['fork'])   # v15 (sw_robot_parts.POD_STATIC / POD_FORK)
-# vendor SolidWorks parts, copied into parts/ as V16_<key>.SLDPRT and placed in V16_reference at the manifest's pose
-# (the lidar is the A2-size RPLIDAR from the Roomba project: Ø76 x 41, as chassis.py's A2M12 envelope)
-VENDOR = dict(rplidar=HERE.parent / 'reference' / 'parts' / 'RPLIDAR.SLDPRT')   # v13: the D435 on the riser is a STEP part (upper.py), not a vendor SLDPRT
-VENDOR_POSE = dict(rplidar='lidar')                                     # vendor key -> manifest['vendor'] key
+# vendor SolidWorks parts, copied into parts/ as V16_<key>.SLDPRT and placed in V16_reference at the manifest's pose. Nov 30: none left:
+# the lidar is now Fernando's RPLIDAR A2 STEP (reference/parts/RPLIDAR A2.STEP), which sw_robot_parts.py copies to step_parts/rplidar.step,
+# so `import` makes V16_rplidar.SLDPRT from it like any other part (it was the A2-size RPLIDAR.SLDPRT from the Roomba project)
+VENDOR = {}                                                             # v13: the D435 on the riser is a STEP part (upper.py), not a vendor SLDPRT
+VENDOR_POSE = dict(rplidar='lidar')                                     # placed part key -> manifest['vendor'] key
 WHEEL, MOTOR = tuple(MAN['pod']['wheel']), tuple(MAN['pod']['motor'])
 PLUNGERS = MAN['plungers']['axes']
 # robot frame (x forward, z up) -> SolidWorks' Y-up views: robot z -> Y, x -> Z (the front faces the Front view), y -> X. Only the top

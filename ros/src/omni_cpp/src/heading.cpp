@@ -37,9 +37,16 @@ Cmd3 HeadingShaper::on_cmd(double t, double vx, double vy, double wz) {
         double k = goal_scale(t, std::hypot(vx, vy));
         return {vx * k, vy * k, wz};
     }
-    if (!active(t)) w_out_ = wz, t_out = t, axis_q_ = NAN;   // a new drive: take over from Nav2's rate, then ramp
+    bool fresh = !active(t);
+    if (fresh) w_out_ = wz, t_out = t, axis_q_ = NAN;   // a new drive: take over from Nav2's rate, then ramp
     double yaw = yaw_at(t), c = std::cos(yaw), s = std::sin(yaw);
     vox_ = c * vx - s * vy, voy_ = s * vx + c * vy;
+    if (fresh || !has_course_ || cfg.course_tau <= 0.0) {
+        vcx_ = vox_, vcy_ = voy_, has_course_ = true;
+    } else {
+        double a = std::min(1.0, std::max(0.0, t - t_cmd_) / cfg.course_tau);
+        vcx_ += a * (vox_ - vcx_), vcy_ += a * (voy_ - vcy_);
+    }
     w_nav_ = wz;
     t_cmd_ = t, has_cmd_ = true;
     return *step(t);
@@ -47,8 +54,37 @@ Cmd3 HeadingShaper::on_cmd(double t, double vx, double vy, double wz) {
 
 double HeadingShaper::yaw_at(double t) const { return odom_yaw_ + odom_wz_ * (t - odom_t_); }
 
+std::optional<double> HeadingShaper::path_course() const {
+    if (path_.size() < 2 || !has_xy_) return std::nullopt;
+    size_t seg = 0;
+    double best = 1e18, fu = 0.0;
+    for (size_t j = 0; j + 1 < path_.size(); ++j) {      // the nearest point on the path's segments
+        double ax = path_[j].first, ay = path_[j].second;
+        double ex = path_[j + 1].first - ax, ey = path_[j + 1].second - ay, l2 = ex * ex + ey * ey;
+        double u = l2 > 1e-12 ? std::min(1.0, std::max(0.0, ((x_ - ax) * ex + (y_ - ay) * ey) / l2)) : 0.0;
+        double d = std::hypot(ax + u * ex - x_, ay + u * ey - y_);
+        if (d < best) best = d, seg = j, fu = u;
+    }
+    if (best > cfg.path_reach) return std::nullopt;
+    double fx = path_[seg].first + fu * (path_[seg + 1].first - path_[seg].first);
+    double fy = path_[seg].second + fu * (path_[seg + 1].second - path_[seg].second);
+    double look = std::max(cfg.course_look, std::hypot(vox_, voy_) * cfg.course_look_time), left = look;
+    double px = fx, py = fy;
+    for (size_t j = seg + 1; j < path_.size() && left > 0.0; ++j) {   // look m on along the path
+        double dx = path_[j].first - px, dy = path_[j].second - py, l = std::hypot(dx, dy);
+        if (l >= left) {
+            px += dx * left / l, py += dy * left / l, left = 0.0;
+        } else {
+            px = path_[j].first, py = path_[j].second, left -= l;
+        }
+    }
+    if (std::hypot(px - fx, py - fy) < 0.15) return std::nullopt;   // the path's end: nothing ahead to face
+    return std::atan2(py - fy, px - fx);
+}
+
 double HeadingShaper::course(double t) const {
-    double c = std::atan2(voy_, vox_);
+    auto pc = path_course();
+    double c = pc ? *pc : std::atan2(vcy_, vcx_);
     if (cfg.mode != "axis") return c;
     double yaw = yaw_at(t);
     if (std::isnan(axis_q_) || std::fabs(wrap(yaw - (c + axis_q_ * kPi / 2.0))) > kPi / 4.0 + cfg.axis_hold)

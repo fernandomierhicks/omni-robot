@@ -28,7 +28,7 @@ import numpy as np
 
 # how far a calibrated sensor may sit from its drawn pose (est: printed mounts, +/- 1 mm parts, a hand-fitted bar)
 BOUNDS = {"xyz_m": 0.02, "rot_deg": 3.0}
-SENSOR_FRAMES = ("laser", "imu_link", "cam_left", "cam_right", "cam_left_optical", "cam_right_optical")
+SENSOR_FRAMES = ("laser", "imu_link", "d435_link", "cam_left", "cam_right", "cam_left_optical", "cam_right_optical")
 BODY_TO_OPTICAL = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])   # columns: optical x, y, z in body
 
 
@@ -60,6 +60,14 @@ def R_to_quat(R) -> list:
     return [float(c) for c in q]
 
 
+def _rpy_quat(r: float, p: float, y: float) -> list:
+    """ROS fixed-axis roll, pitch, yaw -> [x y z w]."""
+    cr, sr, cp, sp, cy, sy = (math.cos(r / 2), math.sin(r / 2), math.cos(p / 2), math.sin(p / 2), math.cos(y / 2),
+                              math.sin(y / 2))
+    return [sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy,
+            cr * cp * cy + sr * sp * sy]
+
+
 def angle_between(Ra, Rb) -> float:
     """rad: the rotation from Ra to Rb."""
     c = (np.trace(np.asarray(Ra).T @ np.asarray(Rb)) - 1) / 2
@@ -89,7 +97,10 @@ def load_frames(path: str | Path) -> list:
 
 def apply_calibration(frames: list, cal: dict, bounds: dict = BOUNDS) -> tuple:
     """cal: child -> {"xyz": [...], "quat": [x y z w], "sigma": {...}} (omni_calib's results, already validated).
-    Returns (frames, report): each result inside the bounds replaces the drawn pose; one outside is refused."""
+    Returns (frames, report): each result inside the bounds replaces the drawn pose; one outside is refused.
+    A result may carry "drawing": {"xyz", "rpy_deg"}, the CAD pose a person entered for the robot as built (the
+    console's Sensor mounts tab, Dec 1: the sim's drawing may be another robot's); the bounds are then measured from
+    it, and the report says how far it is from the sim's drawing."""
     out, report = [], []
     for f in frames:
         c = cal.get(f.child)
@@ -97,9 +108,17 @@ def apply_calibration(frames: list, cal: dict, bounds: dict = BOUNDS) -> tuple:
             out.append(f)
             continue
         xyz, R = np.array(c["xyz"], float), quat_to_R(c["quat"])
-        dx, da = float(np.linalg.norm(xyz - f.xyz)), math.degrees(angle_between(f.R, R))
+        ref_xyz, ref_R, extra = f.xyz, f.R, {}
+        d = c.get("drawing")
+        if d:
+            r, p, y = (math.radians(v) for v in d["rpy_deg"])
+            ref_xyz = np.array(d["xyz"], float)
+            ref_R = quat_to_R(_rpy_quat(r, p, y))
+            extra = dict(drawing="given", drawing_from_sim_mm=round(1000 * float(np.linalg.norm(ref_xyz - f.xyz)), 1),
+                         drawing_from_sim_deg=round(math.degrees(angle_between(f.R, ref_R)), 3))
+        dx, da = float(np.linalg.norm(xyz - ref_xyz)), math.degrees(angle_between(ref_R, R))
         ok = dx <= bounds["xyz_m"] and da <= bounds["rot_deg"]
-        report.append(dict(frame=f.child, moved_mm=round(1000 * dx, 1), turned_deg=round(da, 3), applied=ok))
+        report.append(dict(frame=f.child, moved_mm=round(1000 * dx, 1), turned_deg=round(da, 3), applied=ok, **extra))
         out.append(Frame(f.parent, f.child, xyz, R, f.note, "calibration", c.get("sigma", {})) if ok else f)
     return out, report
 

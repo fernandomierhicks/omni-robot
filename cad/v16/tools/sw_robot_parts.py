@@ -86,6 +86,7 @@ def m3_springs(xs, y):
 # vendor part frame -> robot frame: part Z -> robot x, X -> y, Y -> z (the RPLIDAR is Y-up; its Laser_link has its x along part +Z)
 PERM = np.array([[0, 0, 1.0, 0], [1.0, 0, 0, 0], [0, 1.0, 0, 0], [0, 0, 0, 1.0]])
 LIDAR_FOOT_Y = -9.3                                                    # vendor RPLIDAR: base Y -9.3, Laser_link (scan plane) Y 22
+LIDAR_STEP = 'RPLIDAR A2.STEP'                                          # Nov 30: the A2 (same part frame: Y up, base Y -9.3, front +Z)
 
 
 def mirror(s):
@@ -245,6 +246,12 @@ def main(only=None):
             elif PB.bed(stem):
                 beds[stem] = bed_of(stem, s.moved(U.mat_loc(np.eye(4))))
         vend_inst[k] = (stem, np.asarray(T, float).tolist())
+    # Nov 30: the lidar is Fernando's RPLIDAR A2 STEP (reference/parts, from components/lidar), copied as it is (its own colours) and
+    # imported like the other parts; sw_robot.py places V16_rplidar at manifest['vendor']['lidar'] (was the old vendor RPLIDAR.SLDPRT)
+    src, dst = W.ROOT / 'reference' / 'parts' / LIDAR_STEP, STEPS / 'rplidar.step'
+    WRITTEN['rplidar'] = not dst.exists() or dst.read_bytes() != src.read_bytes()
+    if WRITTEN['rplidar']:
+        dst.write_bytes(src.read_bytes())
     # fasteners: library parts and instances
     lib = {}
     fst = dict(robot=[], static=[], static_m=[], unsprung=[], unsprung_m=[], wheel=[], wheel_m=[])

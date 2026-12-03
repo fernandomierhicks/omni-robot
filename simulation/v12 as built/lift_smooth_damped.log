@@ -1,0 +1,7 @@
+[smooth_damped] {'roller_mesh': (13, 64), 'tread_zeta': 0.3}  static wheel load 14.6 N
+  0.3-0.7 m/s: off {'FL': 17.1, 'RL': 19.1, 'RR': 21.9, 'FR': 17.5} %, some wheel off 45.8% of the time; peak load 4.0x static
+  0.7-1.1 m/s: off {'FL': 24.3, 'RL': 28.1, 'RR': 31.9, 'FR': 28.2} %, some wheel off 61.2% of the time; peak load 5.08x static
+  1.1-1.6 m/s: off {'FL': 33.5, 'RL': 35.8, 'RR': 45.1, 'FR': 36.0} %, some wheel off 77.6% of the time; peak load 6.11x static
+  1.6-2.3 m/s: off {'FL': 40.3, 'RL': 49.6, 'RR': 65.6, 'FR': 47.6} %, some wheel off 91.1% of the time; peak load 4.42x static
+  current drop-outs (|i| < 0.1 A, > 5 rad/s, > 0.5 m/s): 14.9% of samples (real 14-18%); of those, wheel off 42.0%; of the off samples, a drop-out 20.6%
+  vibration z rms by speed [('0.0-0.02', 0.11), ('0.3-0.7', 1.53), ('0.7-1.1', 1.86), ('1.1-1.6', 1.87), ('1.6-2.3', 1.41)]; body held 4.15 m/s^2; grip ceiling (10-30 bin) 3.63

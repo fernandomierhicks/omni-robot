@@ -71,27 +71,16 @@ SIM_STEPS = {
     "stop_all": ["bash", "{omni_sh}", "stop"],
     "power": None,
     "steps": [
-        {"id": "robot", "label": "Robot (all modes)", "group": "robot", "cmd": ["bash", "{omni_sh}", "robot", "web:=false"],
-         "hint": "Everything at once: Manual, Go To, Explore, Patrol, Catch, Follow, Program, Thrower and SLAM switch "
-                 "from their tabs. The house world; in Catch a thrower steps up in front of the robot.",
-         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "house"},
-                  {"key": "map", "label": "map", "kind": "text", "default": "house"},
-                  {"key": "kid", "label": "Kid profile", "kind": "bool", "default": "false"},
-                  {"key": "person", "label": "A person walking (Follow)", "kind": "bool", "default": "false"},
-                  {"key": "clutter", "label": "clutter (off, toys, all)", "kind": "text", "default": "off"},
-                  {"key": "thrower", "label": "A thrower (Catch)", "kind": "bool", "default": "true"},
-                  {"key": "terrain", "label": "Terrain course (kitchen)", "kind": "bool", "default": "false"},
-                  {"key": "props", "label": "Furnished house (signs, a person)", "kind": "bool", "default": "false"}]
-         + VIEW_ARGS},
-        {"id": "arm", "label": "Arm robot: tidy up", "group": "robot", "cmd": ["bash", "{omni_sh}", "arm", "web:=false"],
-         "hint": "The arm robot (an SO-101 on the nose instead of the catch module) in the house with toys on the "
-                 "floor: everything 'Robot' does but Catch and Thrower, plus the Tidy tab (find them, pick them up, "
-                 "drop them in the bin; move the arm by hand).",
-         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "house"},
-                  {"key": "map", "label": "map", "kind": "text", "default": "house"},
+        # the arm robot first: the baseline, the step the page starts by default (Nov 30)
+        {"id": "arm", "label": "Arm robot (all modes, tidy up)", "group": "robot", "cmd": ["bash", "{omni_sh}", "arm", "web:=false"],
+         "hint": "The arm robot, the baseline (an SO-101 on its riser, the D435 on the riser's front) in the home "
+                 "(the testing world) on its saved map, toys on the floor: every mode of the catch robot's step but Catch and "
+                 "Thrower, plus the Tidy tab (find them, pick them up, drop them in the bin; move the arm by hand).",
+         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "home"},
+                  {"key": "map", "label": "map (home_loc: the home's saved map; house: the world's own)", "kind": "text", "default": "home_loc"},
                   {"key": "objects", "label": "things", "kind": "text", "default": "toys"},
                   {"key": "n_objects", "label": "how many", "kind": "number", "default": "6"},
-                  {"key": "kid", "label": "Kid profile", "kind": "bool", "default": "false"},
+                  {"key": "kid", "label": "Start slow (kid)", "kind": "bool", "default": "false"},
                   {"key": "person", "label": "A person walking (Follow)", "kind": "bool", "default": "false"},
                   {"key": "clutter", "label": "clutter (off, toys, all)", "kind": "text", "default": "toys"},
                   {"key": "terrain", "label": "Terrain course (kitchen)", "kind": "bool", "default": "false"},
@@ -100,21 +89,33 @@ SIM_STEPS = {
                   # calibration; simple = every earlier result
                   {"key": "arm_model", "label": "arm model (simple, detailed)", "kind": "text", "default": "simple"}]
          + VIEW_ARGS},
+        {"id": "robot", "label": "Catch robot (parked, all modes)", "group": "robot", "cmd": ["bash", "{omni_sh}", "robot", "web:=false"],
+         "hint": "The parked catch robot, everything at once: Manual, Go To, Explore, Patrol, Catch, Follow, Program, "
+                 "Thrower and SLAM switch from their tabs; in Catch a thrower steps up in front of the robot.",
+         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "home"},
+                  {"key": "map", "label": "map (home_loc: the home's saved map; house: the world's own)", "kind": "text", "default": "home_loc"},
+                  {"key": "kid", "label": "Start slow (kid)", "kind": "bool", "default": "false"},
+                  {"key": "person", "label": "A person walking (Follow)", "kind": "bool", "default": "false"},
+                  {"key": "clutter", "label": "clutter (off, toys, all)", "kind": "text", "default": "off"},
+                  {"key": "thrower", "label": "A thrower (Catch)", "kind": "bool", "default": "true"},
+                  {"key": "terrain", "label": "Terrain course (kitchen)", "kind": "bool", "default": "false"},
+                  {"key": "props", "label": "Furnished house (signs, a person)", "kind": "bool", "default": "false"}]
+         + VIEW_ARGS},
         {"id": "catch", "label": "Play catch", "group": "robot", "cmd": ["bash", "{omni_sh}", "catch", "web:=false"],
          "hint": "The open field: a thrower 6-7 m away, the stereo cameras, the robot's own catch code; return throws "
-                 "and the two-thrower pass game. (Catch in the house is a mode of 'Robot'.)",
+                 "and the two-thrower pass game. (Catch in the house is a mode of the catch robot's step.)",
          "args": [{"key": "dist", "label": "thrower m", "kind": "number", "default": "6.5"},
                   {"key": "returns", "label": "Throw back", "kind": "bool", "default": "true"},
                   {"key": "pass_game", "label": "Two throwers (pass game)", "kind": "bool", "default": "false"},
-                  {"key": "kid", "label": "Kid profile", "kind": "bool", "default": "false"}] + VIEW_ARGS},
+                  {"key": "kid", "label": "Start slow (kid)", "kind": "bool", "default": "false"}] + VIEW_ARGS},
         {"id": "nav", "label": "Navigate (Nav2)", "group": "sim", "cmd": ["bash", "{omni_sh}", "nav", "web:=false"],
          "hint": "Localization on a saved map + Nav2 (no console-run SLAM).",
-         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "house"}, {"key": "map", "label": "map", "kind": "text", "default": "house"}] + VIEW_ARGS},
-        {"id": "map", "label": "Map the house", "group": "sim", "cmd": ["bash", "{omni_sh}", "map", "web:=false"],
+         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "home"}, {"key": "map", "label": "map (home_loc: the home's saved map; house: the world's own)", "kind": "text", "default": "home_loc"}] + VIEW_ARGS},
+        {"id": "map", "label": "Map the world", "group": "sim", "cmd": ["bash", "{omni_sh}", "map", "web:=false"],
          "hint": "slam_toolbox mapping alone; drive it from Manual. (The Robot step's SLAM tab does this too.)",
-         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "house"}] + VIEW_ARGS},
+         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "home"}] + VIEW_ARGS},
         {"id": "sim", "label": "Drive (sim only)", "group": "sim", "cmd": ["bash", "{omni_sh}", "sim", "web:=false"],
-         "hint": "The bridge and its wheel odometry; no localization.", "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "house"}] + VIEW_ARGS},
+         "hint": "The bridge and its wheel odometry; no localization.", "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "home"}] + VIEW_ARGS},
         {"id": "catch-score", "label": "Catch score", "group": "scored",
          "cmd": ["bash", "{omni_sh}", "catch-score", "web:=false", "console:=false"], "ends": True,
          "hint": "Throws through the whole ROS stack with the firmware in the loop; writes ros_catch.json.",

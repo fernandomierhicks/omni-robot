@@ -184,11 +184,11 @@ the tower (`pod_mount`) is a separate part held only by the deck, so the pod is 
 **Hub A cavity filled (Nov 2, `62_hub_a_fill_cavity.py`).** The closed annular pocket between hub A's end plate and output flange plate (r 16.5 to 30, x -36.6 to -26.5)
 is now solid (`Cavity Fill Revolve`, +18.9 cm3). The Ø33 driver-access bore, the flange screw holes and the three cartridge pilots (10 deep) are unchanged. Pod check passes.
 
-**Compact wheel + motor round 1, STEP review only (Nov 2, `tools/human/70_wheel_motor_v2.py`; superseded by `cad/v11/`).** One printed hub instead of A/B/C, M3 x 50 axles into 2.8 pilots (no nuts),
+**Compact wheel + motor round 1, STEP review only (Nov 2, `tools/human/70_wheel_motor_v2.py`; superseded by `archive/cad v11/`).** One printed hub instead of A/B/C, M3 x 50 axles into 2.8 pilots (no nuts),
 flush cartridge, wheel ends at x -39.5 .. +37 (was -51 .. +44), larger motor-cable cut-outs with a modelled Ø4 cable (assumed, VERIFY), M2.5 clearance 2.9 -> 2.7.
 STEP in `step_export/wheel_motor_v2/`, checks and sections in `validation/wheel_motor_v2/`. Not yet in SolidWorks; forks and pod are not adapted.
 
-**Wheel + motor round 2, STEP review only (Nov 2): moved to `cad/v11/` (see its README; STEP in `v11/step_export/wheel_motor/`).**
+**Wheel + motor round 2, STEP review only (Nov 2): moved to `archive/cad v11/` (see its README; STEP in `v11/step_export/wheel_motor/`).**
 Spoke webs 16 mm thick and built so the roller bands cannot cut through them (thinnest tangential width 3.75 mm at r about 40, set by neighbouring roller ends); journals 0.75 mm,
 flat roller ends, TPU end fillets R2, rows at +-17.25 mm (1.23 mm between rows), roller threads Ø2.9, real AK40-10 STEP, cup slot 75 deg. Root fillets and the harness plug/lead sizes are open;
 the XT30 plug assumed 15 x 5.1 x 6.8 mm pokes about 1.5 mm into the Ø60 bore. Not in SolidWorks yet.

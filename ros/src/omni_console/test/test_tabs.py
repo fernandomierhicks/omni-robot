@@ -230,8 +230,38 @@ def test_console_edges_cap_the_stick_and_zones_go_to_nav2():
     assert math.hypot(vx, vy) == pytest.approx(0.5) and c.summary()["slow"]["edge"] == "rug"
     c.pose = ("map", 3.0, 0.0, 0.0)
     c.manual_input(1.0, 0.0, 0.0, False, 1.1)
-    assert c.drive_output(1.15)[0] == pytest.approx(1.0)
+    assert c.drive_output(1.15)[0] == pytest.approx(c.speed_top())        # full stick: the speed mode's top
     assert c.extras()["zones"]["stairs"] and c.command("edge_delete", {"name": "rug"}).ok
+
+
+def test_slow_zones_cap_the_stick_inside_and_go_into_nav2s_speed_mask():
+    """Dec 1 (Fernando): an area drawn on the map with a top speed. The stick is capped inside it (as an edge's band),
+    it lands in the speed filter's mask over its cells (the lowest of overlapping limits), it is kept with the map and
+    can be deleted; a bad speed or too few corners is refused."""
+    from omni_console.zones import masks
+    c = Console()
+    c.on_robot_mode("TELEOP adult")
+    c.set_slam(mode="localization", managed=True, map="house", maps=["house"])
+    c.map_name = "house"
+    sq = [[0, 0], [2, 0], [2, 2], [0, 2]]
+    r = c.command("slow_save", {"name": "kitchen", "points": sq, "speed": 0.4})
+    assert r.ok and ("masks",) in r.effects and r.data["slow"]["kitchen"]["speed"] == 0.4
+    assert not c.command("slow_save", {"name": "x", "points": sq, "speed": 5}).ok
+    assert not c.command("slow_save", {"name": "x", "points": sq[:2], "speed": 0.5}).ok
+    c.command("mission", {"name": "MANUAL"})
+    c.pose = ("map", 1.0, 1.0, 0.0)
+    c.manual_input(1.0, 0.0, 0.0, False, 1.0)
+    vx, vy, _ = c.drive_output(1.05)
+    assert math.hypot(vx, vy) == pytest.approx(0.4) and c.summary()["slow"]["edge"] == "kitchen"
+    c.pose = ("map", 3.0, 1.0, 0.0)
+    c.manual_input(1.0, 0.0, 0.0, False, 1.1)
+    assert c.drive_output(1.15)[0] == pytest.approx(c.speed_top())
+    assert c.extras()["slow"]["kitchen"]["points"] == [[float(x), float(y)] for x, y in sq]
+    c.command("edge_save", {"name": "rug", "points": [[1, -1], [1, 3]], "speed": 0.2})
+    _, speed = masks({}, c.edges, 40, 40, 0.1, -1.0, -1.0, slow=c.slow_zones)
+    assert speed[20, 30] == 0 and speed[15, 15] == 40       # outside: no limit; inside the zone: 0.4 m/s
+    assert speed[20, 20] == 20                               # on the rug's band inside the zone: the lower, 0.2
+    assert c.command("slow_delete", {"name": "kitchen"}).ok and "kitchen" not in c.slow_zones
 
 
 def test_console_program_run_with_a_goto_and_the_follow_mission():

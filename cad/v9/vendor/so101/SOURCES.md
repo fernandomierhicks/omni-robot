@@ -2,7 +2,7 @@
 
 TheRobotStudio's SO-ARM100 repository (github.com/TheRobotStudio/SO-ARM100) at commit 5f6d2b876a53a4872e405b991dd925556c9e38a4 (the commit `simulation/v11 sil/arm_so101.py` pins for the sim's meshes), downloaded Oct 27 2026. Licence: Apache-2.0 (`LICENSE` here, from the same commit). Unmodified.
 
-Each file is the follower arm's printed part (or the Feetech STS3215 servo) in the same frame as the sim's STL of it (checked to 0.1 mm), so `cad/v8/build.py` places them with the sim's poses (`simulation/v11 sil/studies/layout_trade.py arm-poses`). The STS3215 STEP has its horn; the sim's wrist servo mesh has none (there's no STEP without it). To change a part: edit its STEP here (or in SolidWorks), rebuild (`python build.py` or `python step_export.py --kit arm`); for the sim, export the same part as STL in metres to `simulation/v11 sil/assets/so101/`.
+Each file is the follower arm's printed part (or the Feetech STS3215 servo) in the same frame as the sim's STL of it (checked to 0.1 mm), so `archive/cad v8/build.py` places them with the sim's poses (`simulation/v11 sil/studies/layout_trade.py arm-poses`). The STS3215 STEP has its horn; the sim's wrist servo mesh has none (there's no STEP without it). To change a part: edit its STEP here (or in SolidWorks), rebuild (`python build.py` or `python step_export.py --kit arm`); for the sim, export the same part as STL in metres to `simulation/v11 sil/assets/so101/`.
 
 | File | Source path | sha256 (16) |
 | --- | --- | --- |

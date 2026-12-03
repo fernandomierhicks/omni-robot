@@ -39,7 +39,7 @@ def router():
     pads (neck_width_um is not honoured), and NECK_MIN below widens those after import."""
     jar = os.environ.get("FREEROUTING_JAR")
     if jar:
-        neck = os.environ.get("FR_NECKDOWN", "false")        # Nov 29 (rev D, no bias columns): routes without it
+        neck = os.environ.get("FR_NECKDOWN", "true")         # Nov 30 (rev D with GND routed): off leaves TX1 (U1.3-J17.3) unrouted
         return [os.environ.get("JAVA") or shutil.which("java") or "java", "-jar", jar, "--gui.enabled=false",
                 f"--router.automatic_neckdown={neck}"]
     exe = os.environ.get("FREEROUTING") or shutil.which("freerouting-cli.exe")
@@ -78,8 +78,10 @@ def shrink_boundary(dsn):
     return dsn[:m.start(1)] + path + dsn[m.end(1):]
 
 
-POUR_ONLY = ("GND",)                        # Nov 29: left to the two GND pours (every GND pad is through-hole: both pours reach it), so the
-                                            # router spends itself on the signals; without this it stalled at 33 unrouted
+POUR_ONLY = ()                              # nets left to the pours alone. Nov 29 this was ("GND",) (routing GND stalled at 33 unrouted
+                                            # with the bias columns); on the Nov 30 rev D that left 5 GND pads walled off from both pours by
+                                            # tracks (J21.2 on the bottom edge, U2.2, C6, D3, J11.1), past a via's repair. Routed with the
+                                            # signals, GND reaches every pad and the pours and stitching join the rest
 
 
 def drop_nets(dsn, names=POUR_ONLY):
@@ -90,8 +92,8 @@ def drop_nets(dsn, names=POUR_ONLY):
     return dsn
 
 
-NECK_MIN = 0.16                           # no track under this (OSH Park: 0.1524); the router kept CLEAR around the narrow one, so
-                                            # widening a 0.12 to 0.16 leaves >= CLEAR - 0.02 = 0.18 to its neighbours
+NECK_MIN = 0.153                          # no track under this (OSH Park: 0.1524). Nov 30: 0.16 left an SP_D16 neck 0.1967 from an
+                                            # SP_D15 via (rule 0.2); the router's necks are ~0.15, so 0.153 keeps CLEAR
 
 
 def widen_necks(board):

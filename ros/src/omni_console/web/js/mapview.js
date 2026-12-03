@@ -27,6 +27,8 @@ const ROBOT_R = 0.217;              // m: the bumper ring (cad/v7)
  *   catchView?: boolean,
  *   zones?: Record<string, number[][]>,
  *   edges?: Record<string, {points: number[][], speed: number, height_mm: number, kind: string}>,
+ *   slow?: Record<string, {points: number[][], speed: number}>,
+ *   rooms?: Record<string, number[][]>,
  *   draft?: number[][] | null,
  *   draftClosed?: boolean,
  *   pointMode?: boolean,
@@ -42,10 +44,12 @@ export function MapView(p) {
   const props = useRef(p);
   props.current = p;
   const [follow, setFollow] = useState(true);
-  const view = useRef({ cx: 0, cy: 0, scale: 50, fitted: false, follow: true, dirty: true, mapSeq: -1,
+  const view = useRef({ cx: 0, cy: 0, scale: 50, fitted: false, follow: true, dirty: true, mapSeq: -1, mapKey: "",
+    refitUntil: 0, fitSeq: -1, setFollow: /** @type {any} */ (null),
     img: /** @type {HTMLCanvasElement | null} */ (null), w: 0, h: 0, drag: /** @type {any} */ (null),
     pointers: new Map(), colors: /** @type {Record<string, string>} */ ({}) });
   view.current.follow = follow;
+  view.current.setFollow = setFollow;
   const s = useStore("map", "status");
 
   useEffect(() => {
@@ -53,7 +57,8 @@ export function MapView(p) {
     const cv = /** @type {HTMLCanvasElement} */ (canvas.current);
     const css = getComputedStyle(document.documentElement);
     for (const k of ["map-bg", "map-unknown", "map-free", "map-wall", "map-grid", "map-scan", "map-robot", "map-plan",
-      "map-goal", "map-pending", "map-place", "map-ball", "text", "dim", "blue", "green", "red", "orange", "surface"]) {
+      "map-goal", "map-pending", "map-place", "map-ball", "text", "dim", "blue", "green", "red", "orange", "yellow",
+      "surface"]) {
       v.colors[k] = css.getPropertyValue(`--${k}`).trim();
     }
     const ro = new ResizeObserver(() => {
@@ -174,12 +179,12 @@ export function MapView(p) {
     stopFollow();
     v.dirty = true;
   };
-  const stopFollow = () => { if (view.current.follow) { view.current.follow = false; setFollow(false); } };
+  const stopFollow = () => { view.current.refitUntil = 0; if (view.current.follow) { view.current.follow = false; setFollow(false); } };
   const fit = () => { view.current.fitted = false; view.current.dirty = true; setFollow(false); view.current.follow = false; fitMap(view.current); };
   /** @param {number} k */
   const zoom = (k) => { const v = view.current; v.scale = clampScale(v.scale * k); v.dirty = true; };
 
-  const hasPose = !!s.status?.pose;
+  const hasPose = !!s.status?.pose || ((s.status?.slam?.mode === "localization" || s.status?.slam?.busy) && Array.isArray(s.status?.slam?.start));
   return html`<div class="map" ref=${wrap}>
     <canvas ref=${canvas} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}
       onWheel=${wheel} onContextMenu=${(/** @type {any} */ e) => e.preventDefault()}></canvas>
@@ -250,10 +255,22 @@ function draw(cv, v, p) {
   const dpr = window.devicePixelRatio || 1;
   const c = v.colors;
   const st = store.status;
-  const pose = st?.pose;
+  const slam = st?.slam;
+  // Localizing on a loaded map before slam_toolbox has matched a scan (no map -> odom yet): the map is still drawn, and
+  // the robot is shown where it was told it is (the map's start, or Set position), dashed, until the match comes
+  const assumed = (slam?.mode === "localization" || slam?.busy) && st?.pose?.frame !== "map" && Array.isArray(slam.start);
+  const pose = assumed ? { x: slam.start[0], y: slam.start[1], yaw: slam.start[2], frame: "map", assumed: true } : st?.pose;
   const frame = pose?.frame || "map";
   if (store.map && v.mapSeq !== store.mapSeq) { v.img = mapImage(store.map, c); v.mapSeq = store.mapSeq; }
-  if (!v.fitted && store.map && frame === "map") fitMap(v);
+  // a different map (New map, Load): show all of it, for the 20 s its first messages take to arrive
+  const key = `${slam?.mode}|${slam?.map}`;
+  if (key !== v.mapKey) {
+    v.mapKey = key; v.fitted = false;
+    if (slam?.mode === "localization") { v.refitUntil = performance.now() + 20000; v.follow = false; v.setFollow?.(false); }
+  }
+  if (store.map && frame === "map" && (!v.fitted || (v.refitUntil > performance.now() && v.fitSeq !== store.mapSeq))) {
+    fitMap(v); v.fitSeq = store.mapSeq;
+  }
   if (v.follow && pose) { v.cx = pose.x; v.cy = pose.y; }
   else if (!v.fitted && pose && !store.map) { v.cx = pose.x; v.cy = pose.y; v.fitted = true; }
 
@@ -312,9 +329,33 @@ function draw(cv, v, p) {
       }
     }
   }
-  // the Map edit tab's no-go zones (red) and floor edges (orange: a slow band either side)
+  // the Map edit tab's rooms (blue, named), slow zones (yellow), no-go zones (red) and floor edges (orange: a slow band
+  // either side)
   if (frame === "map") {
+    /** @param {number[][]} poly */
+    const outline = (poly) => {
+      ctx.beginPath();
+      poly.forEach((q, k) => { const [sx, sy] = S(q[0], q[1]); k ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      ctx.closePath();
+    };
+    /** @param {number[][]} poly @returns {number[]} */
+    const middle = (poly) => S(poly.reduce((a, q) => a + q[0], 0) / poly.length, poly.reduce((a, q) => a + q[1], 0) / poly.length);
+    for (const [name, poly] of Object.entries(p.rooms || {})) {
+      outline(poly);
+      ctx.fillStyle = c["blue"]; ctx.globalAlpha = 0.07; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = c["blue"]; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+      const [mx, my] = middle(poly);
+      ctx.font = "600 13px Segoe UI, system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillStyle = c["blue"]; ctx.fillText(name, mx, my); ctx.textAlign = "left";
+    }
     ctx.font = "11px Segoe UI, system-ui, sans-serif";
+    for (const [name, z] of Object.entries(p.slow || {})) {
+      outline(z.points);
+      ctx.fillStyle = c["yellow"]; ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = c["yellow"]; ctx.lineWidth = 2; ctx.stroke();
+      const [lx, ly] = S(z.points[0][0], z.points[0][1]);
+      ctx.fillStyle = c["yellow"]; ctx.fillText(`slow ${z.speed} m/s: ${name}`, lx + 4, ly - 4);
+    }
     for (const [name, poly] of Object.entries(p.zones || {})) {
       ctx.beginPath();
       poly.forEach((q, k) => { const [sx, sy] = S(q[0], q[1]); k ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
@@ -408,6 +449,11 @@ function draw(cv, v, p) {
     const [sx, sy] = S(pose.x, pose.y);
     const r = Math.max(6, ROBOT_R * v.scale);
     ctx.lineWidth = 2; ctx.strokeStyle = c["map-robot"];
+    if (pose.assumed) {                     // where it was told, not yet found by the scan matcher
+      ctx.setLineDash([3, 5]); ctx.globalAlpha = 0.7;
+      ctx.fillStyle = c["yellow"]; ctx.font = "11px Segoe UI, system-ui, sans-serif";
+      ctx.fillText("assumed position: finding it...", sx + r + 4, sy - r);
+    }
     if (pose.stale) {                       // no odometry from the MCU: where the estimate guesses, not where it is
       ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.5;
       ctx.fillStyle = c["red"]; ctx.font = "11px Segoe UI, system-ui, sans-serif";

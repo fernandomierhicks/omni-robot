@@ -4,6 +4,7 @@ pace touches navigation only when emotion.nav is on, and never speeds it up. Run
   & $py -m pytest -q ros/src/omni_console/test/test_express.py
 """
 
+import json
 import math
 import os
 import sys
@@ -129,12 +130,13 @@ def test_the_mood_sets_the_pace_only_with_the_switch_on_and_never_faster():
     c = ready()
     c.now = 120.0
     c.on_affect(dict(emotion="tired", tempo=0.85), 120.0)
-    assert c._nav_limits(1.0, 90.0)[1] == pytest.approx(0.85)                   # tired: 15 % slower
+    base = c.speed_top()                                                          # slow (unreported): 0.8 m/s
+    assert c._nav_limits(90.0)[1] == pytest.approx(0.85 * base)                   # tired: 15 % slower
     c.command("set", {"key": "emotion.nav", "value": False})
-    assert c._nav_limits(1.0, 90.0)[1] == pytest.approx(1.0)                    # off: exactly as set
+    assert c._nav_limits(90.0)[1] == pytest.approx(base)                          # off: exactly as set
     c.command("set", {"key": "emotion.nav", "value": True})
     c.on_affect(dict(emotion="excited", tempo=1.4), 120.0)
-    assert c._nav_limits(1.0, 90.0)[1] == pytest.approx(1.0)                    # never faster than set
+    assert c._nav_limits(90.0)[1] == pytest.approx(base)                          # never faster than set
     c.on_affect(dict(emotion="tired", tempo=0.85), 120.0)
     c.now = 130.0
-    assert c._nav_limits(1.0, 90.0)[1] == pytest.approx(1.0)                    # a stale feeling: as set
+    assert c._nav_limits(90.0)[1] == pytest.approx(base)                          # a stale feeling: as set

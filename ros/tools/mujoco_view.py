@@ -6,7 +6,7 @@ OpenGL. It builds the same model from the same sim folder, and the bridge (omni_
 (qpos) and the last lidar scan's hit points over localhost TCP at ~30 Hz.
 
   & $py ros\\tools\\mujoco_view.py                          (the bridge also starts it by itself when viewer:=true)
-  & $py ros\\tools\\mujoco_view.py --sim "simulation\\v10 ros bridge" --port 9871
+  & $py ros\\tools\\mujoco_view.py --sim "archive\\sim v10 ros bridge" --port 9871
 
 The camera follows the robot; drag to orbit, scroll to zoom, double-click a body to track it. Red dots = the lidar.
 The Launcher's camera buttons switch the view (UDP 9872, localhost): follow, chase, free, top, robot (set_view).

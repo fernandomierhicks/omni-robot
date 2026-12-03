@@ -1,0 +1,14 @@
+{
+ "chosen": {
+  "wheel_mu": 0.5,
+  "tread_hz": 20.0,
+  "tread_zeta": 0.05,
+  "roller_mesh": [
+   9,
+   14
+  ]
+ },
+ "score": 0.9313291471436733,
+ "recording": "C:/Users/ferna/robot_data/recordings/2026-12-02_170510_mcu",
+ "grid": "r2"
+}

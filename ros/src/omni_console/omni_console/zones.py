@@ -1,15 +1,17 @@
-"""No-go zones and floor edges drawn on the map (the console's Map edit tab), ROS-free.
+"""No-go zones, slow zones and floor edges drawn on the map (the console's Map edit tab), ROS-free.
 
   zone  a polygon the robot must not enter: Nav2's keepout filter (its costmaps treat it as a wall), so Go To,
         Explore, Patrol and Program's goto plan around it
+  slow  a polygon the robot drives through at no more than its speed (Dec 1, Fernando): the same speed filter and
+        stick cap as an edge's band, over an area (the kitchen while people cook, a cluttered corner)
   edge  a rug edge or a threshold, as a line with its height: a slow band either side of it (design.md 2: <= 1 m/s
         over mapped thresholds). Nav2's speed filter limits its controller there, and the console caps the stick in
         Manual (and Follow / Program) to the edge's speed while the robot is inside the band. Kept with the height for
         the terrain assist (design.md 7: "where the edge map comes from: app markup")
 
-Both are kept per map in <map>.places.json, in the map's frame. masks() turns them into the two OccupancyGrids Nav2's
-filters read (the map's own geometry): keepout 100 inside a zone, else 0; speed in cm/s inside a band (absolute
-speed filter: limit = 0.01 * value m/s), 0 = no limit.
+All are kept per map in <map>.places.json, in the map's frame. masks() turns them into the two OccupancyGrids Nav2's
+filters read (the map's own geometry): keepout 100 inside a zone, else 0; speed in cm/s inside a band or a slow zone
+(absolute speed filter: limit = 0.01 * value m/s; the lowest where they overlap), 0 = no limit.
 """
 
 from __future__ import annotations
@@ -44,6 +46,17 @@ def check_edge(points, height_mm=10.0, speed=EDGE_SPEED, kind="rug") -> dict:
     return dict(points=pts, height_mm=h, speed=v, kind=kind)
 
 
+def check_slow(points, speed=0.5) -> dict:
+    """A slow zone: its corners and its top speed (m/s)."""
+    v = float(speed)
+    if not 0.1 <= v <= 2.0:
+        raise ValueError("slow zone speed: 0.1 to 2 m/s")
+    pts = [[float(p[0]), float(p[1])] for p in points]
+    if len(pts) < 3 or not all(math.isfinite(c) for p in pts for c in p):
+        raise ValueError("a slow zone needs at least three corners")
+    return dict(points=pts, speed=v)
+
+
 def inside(poly, x: float, y: float) -> bool:
     """Even-odd rule."""
     n, c = len(poly), False
@@ -64,12 +77,16 @@ def dist_to_line(pts, x: float, y: float) -> float:
     return best
 
 
-def speed_cap(edges, x: float, y: float):
-    """The lowest edge speed at (x, y) (map frame), with its edge, or (None, None) outside every band."""
+def speed_cap(edges, x: float, y: float, slow=()):
+    """The lowest speed at (x, y) (map frame) of the edges' bands and the slow zones, with the edge or zone that sets
+    it, or (None, None) outside all of them."""
     cap, which = None, None
     for e in edges:
         if dist_to_line(e["points"], x, y) <= EDGE_BAND and (cap is None or e["speed"] < cap):
             cap, which = e["speed"], e
+    for z in slow:
+        if inside(z["points"], x, y) and (cap is None or z["speed"] < cap):
+            cap, which = z["speed"], z
     return cap, which
 
 
@@ -87,7 +104,27 @@ def covers(mask_geom, map_geom) -> bool:
             and y1 + h1 * r1 <= y0 + h0 * r0 + r0)
 
 
-def masks(zones: dict, edges: dict, width: int, height: int, res: float, ox: float, oy: float):
+def _poly_cells(p, X, Y, res, ox, oy, width, height):
+    """The window (r0, r1, c0, c1) round polygon p and the cells inside it there (even-odd), or None off the grid."""
+    p = np.asarray(p)
+    x0, y0 = p.min(axis=0)
+    x1, y1 = p.max(axis=0)
+    c0, c1 = max(0, int((x0 - ox) / res)), min(width, int((x1 - ox) / res) + 1)
+    r0, r1 = max(0, int((y0 - oy) / res)), min(height, int((y1 - oy) / res) + 1)
+    if c1 <= c0 or r1 <= r0:
+        return None
+    sx, sy = X[r0:r1, c0:c1], Y[r0:r1, c0:c1]
+    ins = np.zeros(sx.shape, dtype=bool)
+    n = len(p)
+    for i in range(n):
+        (ax, ay), (bx, by) = p[i], p[(i + 1) % n]
+        if ay == by:
+            continue
+        ins ^= ((ay > sy) != (by > sy)) & (sx < ax + (sy - ay) * (bx - ax) / (by - ay))
+    return (r0, r1, c0, c1), ins
+
+
+def masks(zones: dict, edges: dict, width: int, height: int, res: float, ox: float, oy: float, slow: dict = None):
     """(keepout int8[h, w], speed int8[h, w]) on the map's grid (row 0 at the origin, as OccupancyGrid.data). The
     keepout mask is unknown (-1) outside the zones: Nav2's KeepoutFilter skips a mask's unknown cells but writes any
     other value over a costmap cell that is unknown, so a 0 background made all unknown space free and NavFn
@@ -98,24 +135,18 @@ def masks(zones: dict, edges: dict, width: int, height: int, res: float, ox: flo
     X, Y = np.meshgrid(xs, ys)
     keep = np.full((height, width), -1, dtype=np.int8)
     for poly in zones.values():
-        p = np.asarray(poly)
-        x0, y0 = p.min(axis=0)
-        x1, y1 = p.max(axis=0)
-        c0, c1 = max(0, int((x0 - ox) / res)), min(width, int((x1 - ox) / res) + 1)
-        r0, r1 = max(0, int((y0 - oy) / res)), min(height, int((y1 - oy) / res) + 1)
-        if c1 <= c0 or r1 <= r0:
-            continue
-        sx, sy = X[r0:r1, c0:c1], Y[r0:r1, c0:c1]
-        ins = np.zeros(sx.shape, dtype=bool)
-        n = len(p)
-        for i in range(n):
-            (ax, ay), (bx, by) = p[i], p[(i + 1) % n]
-            if ay == by:
-                continue
-            cross = ((ay > sy) != (by > sy)) & (sx < ax + (sy - ay) * (bx - ax) / (by - ay))
-            ins ^= cross
-        keep[r0:r1, c0:c1][ins] = 100
+        got = _poly_cells(poly, X, Y, res, ox, oy, width, height)
+        if got is not None:
+            (r0, r1, c0, c1), ins = got
+            keep[r0:r1, c0:c1][ins] = 100
     speed = np.zeros((height, width), dtype=np.int16)
+    for z in (slow or {}).values():                      # slow zones: the whole area at its speed (the lowest wins)
+        got = _poly_cells(z["points"], X, Y, res, ox, oy, width, height)
+        if got is not None:
+            (r0, r1, c0, c1), ins = got
+            v = int(round(100 * z["speed"]))
+            cur = speed[r0:r1, c0:c1]
+            cur[ins] = np.where(cur[ins] == 0, v, np.minimum(cur[ins], v))
     for e in edges.values():
         pts = np.asarray(e["points"])
         v = int(round(100 * e["speed"]))

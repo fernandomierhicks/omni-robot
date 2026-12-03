@@ -20,6 +20,14 @@ import build_sil  # noqa: E402
 
 CAN_MAX = 16
 IMU_MAX = 4
+IMU_RAW_MAX = 24
+IMU_ACCEL, IMU_GYRO, IMU_RV = 1, 2, 3          # ImuRaw.kind (hw_io.h)
+
+
+class ImuRaw(C.Structure):
+    """One BNO085 report as it came (the SD log), at its own time: accel m/s^2 / gyro rad/s in v[0:3], RV w x y z."""
+    _fields_ = [("t_us", C.c_uint64), ("kind", C.c_uint8), ("_pad", C.c_uint8 * 3), ("v", C.c_float * 4),
+                ("_pad2", C.c_uint32)]
 
 
 class CanFrame(C.Structure):
@@ -44,6 +52,11 @@ class HwInputs(C.Structure):
         ("rc_ok", C.c_uint32), ("rc", C.c_float * 8),
         ("sync_fired_us", C.c_uint64), ("cam_fired_us", C.c_uint64), ("strobe_rise_us", C.c_uint64),
         ("strobe_width_us", C.c_uint32),
+        # CAN1's health (Dec 1, protocol 11's DIAG): the sim's bus is clean, so these stay 0
+        ("can_err_flags", C.c_uint32), ("can_fltconf", C.c_uint32), ("can_tec", C.c_uint32), ("can_rec", C.c_uint32),
+        ("can_rx_overrun", C.c_uint32), ("can_tx_full", C.c_uint32), ("reset_cause", C.c_uint32),
+        # Dec 2, the SD log: the BNO085's reports as they came; the board's last loop (us, 0 = not measured)
+        ("imu_raw_n", C.c_uint32), ("imu_raw", ImuRaw * IMU_RAW_MAX), ("loop_us", C.c_uint32), ("_pad3", C.c_uint32),
     ]
 
 
@@ -73,6 +86,11 @@ def lib(variant: str = ""):
         L.fw_rx.argtypes = [C.c_void_p, C.c_char_p, C.c_uint32, C.c_uint64]
         L.fw_sh2_samples.argtypes = [C.c_char_p, C.c_uint32, C.c_uint64, C.POINTER(C.c_double), C.c_uint32]
         L.fw_sh2_samples.restype = C.c_uint32
+        L.fw_crsf_new.restype = C.c_void_p
+        L.fw_crsf_free.argtypes = [C.c_void_p]
+        L.fw_crsf_feed.argtypes = [C.c_void_p, C.c_char_p, C.c_uint32, C.c_uint64]
+        L.fw_crsf_feed.restype = C.c_uint32
+        L.fw_crsf_state.argtypes = [C.c_void_p, C.c_uint64, C.POINTER(C.c_float), C.POINTER(C.c_int32)]
         L.fw_tx.argtypes = [C.c_void_p, C.c_char_p, C.c_uint32]
         L.fw_tx.restype = C.c_uint32
         L.fw_mode.argtypes = [C.c_void_p]
@@ -90,7 +108,21 @@ def lib(variant: str = ""):
         L.fw_board_report.restype = C.c_uint32
         L.fw_param.argtypes = [C.c_char_p]
         L.fw_param.restype = C.c_double
-        for k, st in ((0, HwInputs), (1, HwOutputs), (5, CanFrame), (7, ImuSample)):
+        # the SD card and logger (Dec 2)
+        L.fw_card_new.restype = C.c_void_p
+        L.fw_card_free.argtypes = [C.c_void_p]
+        L.fw_card_set.argtypes = [C.c_void_p, C.c_int, C.c_int, C.c_int, C.c_int]
+        L.fw_card_busy_until.argtypes = [C.c_void_p, C.c_uint64]
+        L.fw_card_counts.argtypes = [C.c_void_p, C.POINTER(C.c_uint32)]
+        L.fw_card_files.argtypes = [C.c_void_p, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32), C.c_uint32]
+        L.fw_card_files.restype = C.c_uint32
+        L.fw_card_read.argtypes = [C.c_void_p, C.c_uint32, C.c_uint32, C.c_char_p, C.c_uint32]
+        L.fw_card_read.restype = C.c_int
+        L.fw_log_attach.argtypes = [C.c_void_p, C.c_void_p, C.c_uint32, C.c_int, C.c_uint64]
+        L.fw_log_status.argtypes = [C.c_void_p, C.POINTER(C.c_uint32)]
+        L.fw_crc32.argtypes = [C.c_char_p, C.c_uint32]
+        L.fw_crc32.restype = C.c_uint32
+        for k, st in ((0, HwInputs), (1, HwOutputs), (5, CanFrame), (7, ImuSample), (9, ImuRaw)):
             if L.fw_sizeof(k) != C.sizeof(st):
                 raise RuntimeError(f"{st.__name__}: {C.sizeof(st)} bytes here, {L.fw_sizeof(k)} in hw_io.h")
         _libs[variant] = L
@@ -132,6 +164,29 @@ def sh2_samples(payload: bytes, t_int_us: int) -> list:
              tuple(out[11 * i + 8:11 * i + 11])) for i in range(n)]
 
 
+class CrsfRx:
+    """The firmware's RC receiver parser (crsf.h): feed(bytes, t_us) -> channel frames completed; state(now_us) ->
+    (link up, 16 channels -1..1, frames, bad_crc, lq)."""
+
+    def __init__(self):
+        self._L = lib()
+        self._h = self._L.fw_crsf_new()
+
+    def __del__(self):
+        if getattr(self, "_h", None):
+            self._L.fw_crsf_free(self._h)
+            self._h = None
+
+    def feed(self, data: bytes, t_us: int) -> int:
+        return self._L.fw_crsf_feed(self._h, data, len(data), t_us)
+
+    def state(self, now_us: int):
+        ch = (C.c_float * 16)()
+        info = (C.c_int32 * 3)()
+        ok = self._L.fw_crsf_state(self._h, now_us, ch, info)
+        return bool(ok), list(ch), info[0], info[1], info[2]
+
+
 def dm_decode(frame: CanFrame):
     o = (C.c_float * 5)()
     if not lib().fw_dm_decode(C.byref(frame), o):
@@ -153,6 +208,57 @@ def ak_decode_command(frame: CanFrame, variant: str = "arm"):
     if not lib(variant).fw_ak_decode_command(C.byref(frame), o):
         return None
     return int(o[0]), int(o[1]), int(o[2])
+
+
+class Card:
+    """The SIL's SD card (sil_api.cpp RamCard): files in RAM that outlive a firmware (an MCU reset keeps them). A
+    preallocated file reads as old contents until erased or written; busy_until() holds the card busy (a write stall);
+    set(fail_writes=True) makes writes fail (a card pulled)."""
+
+    def __init__(self, variant: str = ""):
+        self._L = lib(variant)
+        self.h = self._L.fw_card_new()
+
+    def set(self, present=True, fail_writes=False, erase_works=True, erased_byte=0xFF):
+        self._L.fw_card_set(self.h, int(present), int(fail_writes), int(erase_works), int(erased_byte))
+
+    def busy_until(self, t_us: int):
+        self._L.fw_card_busy_until(self.h, int(t_us))
+
+    def counts(self) -> dict:
+        o = (C.c_uint32 * 5)()
+        self._L.fw_card_counts(self.h, o)
+        return dict(zip(("create", "erase", "write", "close", "busy"), list(o)))
+
+    def files(self) -> dict:
+        """{index: size} of the LOG files on the card."""
+        idx, size = (C.c_uint32 * 256)(), (C.c_uint32 * 256)()
+        n = self._L.fw_card_files(self.h, idx, size, 256)
+        return {int(idx[i]): int(size[i]) for i in range(n)}
+
+    def read(self, index: int, offset: int = 0, n: int | None = None) -> bytes:
+        """A file's bytes as the card holds them (its whole size by default)."""
+        if n is None:
+            n = self.files()[index] - offset
+        buf = C.create_string_buffer(max(n, 1))
+        got = self._L.fw_card_read(self.h, index, offset, buf, n)
+        return buf.raw[:max(got, 0)]
+
+    def close(self):
+        if self.h:
+            self._L.fw_card_free(self.h)
+            self.h = None
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+def crc32(data: bytes) -> int:
+    """The firmware's CRC32 (sd_log.cpp: zlib's)."""
+    return lib().fw_crc32(data, len(data))
 
 
 class Firmware:
@@ -179,6 +285,18 @@ class Firmware:
     def tx(self) -> bytes:
         n = self.L.fw_tx(self.h, self._txbuf, len(self._txbuf))
         return self._txbuf.raw[:n]
+
+    def attach_log(self, card: "Card | None", ring_bytes: int = 128 * 1024, boot: bool = True, t_us: int = 0):
+        """The SD logger: a card (None: no card) and its RAM ring; boot: the board's setup step (trims a file a reset
+        cut, creates the next one). Keep the Card object alive as long as the firmware."""
+        self._card = card
+        self.L.fw_log_attach(self.h, card.h if card is not None else None, int(ring_bytes), int(boot), int(t_us))
+
+    def log_status(self) -> dict:
+        o = (C.c_uint32 * 8)()
+        self.L.fw_log_status(self.h, o)
+        return dict(zip(("card", "state", "index", "records", "dropped", "prepared", "transferring", "stall_max_us"),
+                        list(o)))
 
     @property
     def mode(self) -> int:

@@ -48,19 +48,23 @@ add_library(omni_cpp_cores STATIC src/clock_sync.cpp src/host_link.cpp src/mode_
             src/scan.cpp src/gpio_edges.cpp ${FW_DIR}/protocol.cpp
             src/json_value.cpp src/flight.cpp src/robot_config.cpp src/tracker.cpp src/detector.cpp src/perception.cpp
             src/intercept.cpp src/game.cpp src/feetech.cpp src/arm_kin.cpp src/arm_motion.cpp src/arm_load.cpp src/arm_driver_core.cpp
-            src/rplidar.cpp src/drive_guard.cpp src/omni_follow.cpp src/racing_line.cpp)
+            src/rplidar.cpp src/drive_guard.cpp src/omni_follow.cpp src/racing_line.cpp src/traction.cpp
+            src/blackbox.cpp)
 target_include_directories(omni_cpp_cores PUBLIC include ${FW_DIR})
 set_target_properties(omni_cpp_cores PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 set(DEPS rclcpp rclcpp_components rcl_interfaces builtin_interfaces std_msgs geometry_msgs nav_msgs sensor_msgs tf2
     tf2_ros tf2_msgs omni_interfaces visualization_msgs ament_index_cpp)
 
-# each node: a component library plus its own executable (the name the Python node had)
+# each node: a component library plus its own executable (the name the Python node had), spun by OMNI_EXECUTOR:
+# rclcpp's EventsExecutor since Dec 2 (the default executor rebuilds its wait set on every wake-up: most of mode_manager's
+# CPU on the Pi, as it was ~80% of the Python nodes'); -DOMNI_EXECUTOR=SingleThreadedExecutor builds the old one
+set(OMNI_EXECUTOR "EventsExecutor" CACHE STRING "the executor each node's executable spins on")
 function(omni_node lib src plugin exe)
   add_library(${lib} SHARED ${src})
   target_link_libraries(${lib} omni_cpp_cores)
   ament_target_dependencies(${lib} ${DEPS})
-  rclcpp_components_register_node(${lib} PLUGIN ${plugin} EXECUTABLE ${exe})
+  rclcpp_components_register_node(${lib} PLUGIN ${plugin} EXECUTABLE ${exe} EXECUTOR ${OMNI_EXECUTOR})
   install(TARGETS ${lib} ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 endfunction()
 

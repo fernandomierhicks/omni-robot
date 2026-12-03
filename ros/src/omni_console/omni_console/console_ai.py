@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import math
 
-from omni_console.console_defs import (AI_MOVE_MAX, AI_TIMEOUT, AI_TTL, ARM_POSES, FAULTS_STOP_AI, FIND_SHAPES,
-                                       FIND_STALE, FW_LIMITS, HUMAN_HOLD, Reply)  # noqa: F401
+from omni_console.console_defs import (AI_MOVE_MAX, AI_TIMEOUT, AI_TTL, ARM_POSES, FAULTS_STOP_AI, FEATURES,
+                                       FIND_SHAPES, FIND_STALE, FW_LIMITS, HUMAN_HOLD, Reply)  # noqa: F401
+
+# the missions that drive the base (FEATURES base, the motor test too): the RC taking the drive (SD or SA) stops them
+RC_STOPS = frozenset(f["mission"] for f in FEATURES if f.get("base") and f.get("mission")) | {"MOTORS"}
 
 
 class AiMixin:
@@ -25,7 +28,7 @@ class AiMixin:
 
     def _human_owner(self, now: float) -> str:
         if self.rc_manual:
-            return "The RC transmitter has manual control"
+            return "The RC transmitter holds the drive (its SD or SA switch is down)"
         if now - self.human_t < HUMAN_HOLD:
             return (f"A person took control {now - self.human_t:.0f} s ago: the AI waits {HUMAN_HOLD:g} s before "
                     f"moving the robot again")
@@ -110,11 +113,23 @@ class AiMixin:
             return ()
         return tuple(self._ai_stop("CANCELLED", why))
 
-    def on_rc(self, manual: bool):
-        """The RC transmitter's manual switch (/mcu/info), from the node."""
-        if manual and not self.rc_manual:
-            self.fx_queue += list(self._ai_takeover("the RC transmitter took manual control"))
-        self.rc_manual = manual
+    def on_rc(self, held):
+        """The RC holding the drive (the node, from /mcu/info: checks.rc_holds): "drive" (SD down), "direct" (SA middle or down),
+        or "" / False (free); True counts as "drive". When it takes the drive, everything that drives the base stops
+        (Dec 1, Fernando: a Go To under SD sat "running" while the RC's centred sticks held the robot): the AI's task
+        ends, and a mode that drives the base goes to IDLE with a message that says which switch, so nothing resumes by
+        surprise when the switch goes up."""
+        held = "drive" if held is True else (held or "")
+        if held and not self.rc_manual:
+            sw = "SA: direct, no guard" if held == "direct" else "SD"
+            fx = list(self._ai_takeover(f"the RC took the drive ({sw})"))
+            if self.mission in RC_STOPS:
+                name = self.mission.title().replace("Goto", "Go To")
+                fx += list(self._enter("IDLE", f"The RC took the drive ({sw} down): {name} stopped. Switch it up, then "
+                                               "start again", "warn").effects)
+            self.fx_queue += fx
+        self.rc_manual = bool(held)
+        self.rc_held = held
 
     def _ai_tick(self, now: float) -> list:
         """The lease, the deadlines and the mission under each AI task: what ended them, and the stop."""
@@ -188,8 +203,9 @@ class AiMixin:
         if self._arm_out():
             return self._err("arm_out", "The arm is out: stow it first (robot_arm_pose stow); turning with it out "
                                         "hits things")
-        prof = "kid" if self.values["profile.kid"] else "adult"
+        prof = "kid" if self.speed_mode() == "slow" else "adult"
         v_fw, w_fw, a_fw = FW_LIMITS[prof]
+        v_fw = min(v_fw, self.speed_top())               # the speed mode's cap (Dec 1)
         v_cap = min(self.values["ai.max_speed"], v_fw)
         w_cap = min(self.values["ai.max_turn"], math.degrees(w_fw))
         v, v_capped = self._ceiling(a.get("speed"), v_cap, self.values["program.speed"], "speed")

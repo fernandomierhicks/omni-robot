@@ -32,6 +32,9 @@ once per pod, so print the file with the pod's number. Everything else that is n
 | `Agnostic\retainer_6804` | 6804 retainer | 1 | 1 | 4 |
 | `Agnostic\wheel_cartridge_cup` | Wheel cartridge cup | 1 | 1 | 4 |
 | `Agnostic\roller_sleeve` | Roller sleeve | 1 | 12 | 48 |
+| `Agnostic\plunger_cap` | Plunger cap (PETG) | 1 | 4 | 16 |
+| `Agnostic\plunger_sleeve` | Plunger slider (PETG) | 1 | 4 | 16 |
+| `Agnostic\plunger_shim` | Plunger preload shim (PETG) | 1 | 0 | 0 |
 
 **First floor (one of each):**
 

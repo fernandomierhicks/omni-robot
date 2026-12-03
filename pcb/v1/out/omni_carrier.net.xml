@@ -2,7 +2,7 @@
 <export version="E">
   <design>
     <source>C:\Dropbox\Personal Projects\Robotics\omni-robot\pcb\v1\omni_carrier.kicad_sch</source>
-    <date>2026-11-29T20:15:48</date>
+    <date>2026-11-30T19:45:58</date>
     <tool>Eeschema 10.0.7</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
@@ -26,9 +26,9 @@
   <components>
     <comp ref="BZ1">
       <value>12085 passive 42R</value>
-      <footprint>omni_carrier:Buzzer_D12_P6.5-7.6_Slot</footprint>
+      <footprint>omni_carrier:Buzzer_D11.75_P6.3</footprint>
       <fields>
-        <field name="Footprint">omni_carrier:Buzzer_D12_P6.5-7.6_Slot</field>
+        <field name="Footprint">omni_carrier:Buzzer_D11.75_P6.3</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -111,6 +111,31 @@
       <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
       <sheetpath names="/" tstamps="/"/>
       <tstamps>4a81f7dd-59cf-5359-9b18-9dd334473142</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D2">
+      <value>1N5819 (DNI)</value>
+      <footprint>Diode_THT:D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp</footprint>
+      <fields>
+        <field name="Footprint">Diode_THT:D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Device" part="D" description="Diode"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="dnp"/>
+      <property name="ki_keywords" value="diode"/>
+      <property name="ki_fp_filters" value="TO-???* *_Diode_* *SingleDiode* D_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>c1475029-ee38-5d9d-98f1-547ecc661c8d</tstamps>
       <units>
         <unit name="A">
           <pins>
@@ -230,9 +255,9 @@
     </comp>
     <comp ref="J3">
       <value>XH6</value>
-      <footprint>Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -242,7 +267,7 @@
       <property name="ki_keywords" value="connector"/>
       <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
       <sheetpath names="/" tstamps="/"/>
-      <tstamps>aa340fba-647e-5e13-9ace-2ae791647554</tstamps>
+      <tstamps>4f8df2f6-81e7-530c-aae7-1919931f088b</tstamps>
       <units>
         <unit name="A">
           <pins>
@@ -258,9 +283,9 @@
     </comp>
     <comp ref="J4">
       <value>XH2</value>
-      <footprint>Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -270,7 +295,7 @@
       <property name="ki_keywords" value="connector"/>
       <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
       <sheetpath names="/" tstamps="/"/>
-      <tstamps>01bb13a6-dbfc-5499-8a6a-e2e814896c1b</tstamps>
+      <tstamps>e1da7cb7-9156-5c9e-825e-5c955901ac86</tstamps>
       <units>
         <unit name="A">
           <pins>
@@ -282,9 +307,9 @@
     </comp>
     <comp ref="J5">
       <value>XH4</value>
-      <footprint>Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -294,7 +319,7 @@
       <property name="ki_keywords" value="connector"/>
       <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
       <sheetpath names="/" tstamps="/"/>
-      <tstamps>b7e80162-0c0e-58c1-b0eb-834f77f7408d</tstamps>
+      <tstamps>49a4a74e-7785-57ef-bdd8-bf768599ac29</tstamps>
       <units>
         <unit name="A">
           <pins>
@@ -308,9 +333,9 @@
     </comp>
     <comp ref="J6">
       <value>XH2</value>
-      <footprint>Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -332,9 +357,9 @@
     </comp>
     <comp ref="J10">
       <value>XH2</value>
-      <footprint>Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -356,9 +381,9 @@
     </comp>
     <comp ref="J11">
       <value>XH6</value>
-      <footprint>Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -384,9 +409,9 @@
     </comp>
     <comp ref="J12">
       <value>XH4</value>
-      <footprint>Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -410,9 +435,9 @@
     </comp>
     <comp ref="J13">
       <value>XH4</value>
-      <footprint>Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -422,7 +447,7 @@
       <property name="ki_keywords" value="connector"/>
       <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
       <sheetpath names="/" tstamps="/"/>
-      <tstamps>ae34c71f-5d75-5d81-8654-426c516a602e</tstamps>
+      <tstamps>f40f4baf-da6d-560a-944e-945ebc47f692</tstamps>
       <units>
         <unit name="A">
           <pins>
@@ -436,9 +461,9 @@
     </comp>
     <comp ref="J15">
       <value>XH4</value>
-      <footprint>Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -462,9 +487,9 @@
     </comp>
     <comp ref="J16">
       <value>XH6</value>
-      <footprint>Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -490,9 +515,9 @@
     </comp>
     <comp ref="J17">
       <value>XH6</value>
-      <footprint>Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -502,7 +527,7 @@
       <property name="ki_keywords" value="connector"/>
       <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
       <sheetpath names="/" tstamps="/"/>
-      <tstamps>61258083-b761-564b-b4ae-152840e4bb27</tstamps>
+      <tstamps>eb606ec7-d8c3-5e48-812f-67af7c76e514</tstamps>
       <units>
         <unit name="A">
           <pins>
@@ -575,9 +600,9 @@
     </comp>
     <comp ref="J20">
       <value>XH3</value>
-      <footprint>Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -600,9 +625,9 @@
     </comp>
     <comp ref="J21">
       <value>XH4</value>
-      <footprint>Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</footprint>
+      <footprint>omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</footprint>
       <fields>
-        <field name="Footprint">Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</field>
+        <field name="Footprint">omni_carrier:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_Edge</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -620,6 +645,58 @@
             <pin num="2"/>
             <pin num="3"/>
             <pin num="4"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J22">
+      <value>XH4</value>
+      <footprint>Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</footprint>
+      <fields>
+        <field name="Footprint">Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector_Generic" part="Conn_01x04" description="Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="dnp"/>
+      <property name="ki_keywords" value="connector"/>
+      <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f0418312-8eb6-5b52-82fe-745d307e2f92</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="4"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J23">
+      <value>XH2</value>
+      <footprint>omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical_Edge</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector_Generic" part="Conn_01x02" description="Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="dnp"/>
+      <property name="ki_keywords" value="connector"/>
+      <property name="ki_fp_filters" value="Connector*:*_1x??_*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>747b22ed-19a8-5e06-9f81-132488b4b79b</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
           </pins>
         </unit>
       </units>
@@ -816,6 +893,198 @@
         </unit>
       </units>
     </comp>
+    <comp ref="TP1">
+      <value>5V</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>0c8b1bc0-b5ad-5f08-9f7b-322ac4637c31</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP2">
+      <value>3V3</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>71a4d1ac-3fe6-5301-968c-53607edacb17</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP3">
+      <value>GND</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>6412d41d-05fd-5c15-b79e-a7e7c896d290</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP4">
+      <value>GND</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a08a532b-2324-5698-99bf-1691fd44d930</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP5">
+      <value>CAN1_TX</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>b8051e1b-29a2-57c6-8bac-a639652ca928</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP6">
+      <value>CAN1_RX</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f669f33c-eb97-533b-8520-82bb30d8067d</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP7">
+      <value>I2C_SDA</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>ece8a7e2-5548-5dc4-8116-62006f15ecfe</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="TP8">
+      <value>I2C_SCL</value>
+      <footprint>omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</footprint>
+      <fields>
+        <field name="Footprint">omni_carrier:TestPoint_THTPad_D1.5mm_Drill0.7mm_NoSilk</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="Connector" part="TestPoint" description="test point"/>
+      <property name="Sheetname" value="omni_carrier"/>
+      <property name="Sheetfile" value="omni_carrier.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="ki_keywords" value="test point tp"/>
+      <property name="ki_fp_filters" value="Pin* Test*"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>61258083-b761-564b-b4ae-152840e4bb27</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
     <comp ref="U1">
       <value>Teensy 4.1</value>
       <footprint>omni_carrier:Teensy41_Socket</footprint>
@@ -939,6 +1208,23 @@
     </comp>
   </components>
   <libparts>
+    <libpart lib="Connector" part="TestPoint">
+      <description>test point</description>
+      <footprints>
+        <fp>Pin*</fp>
+        <fp>Test*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">TP</field>
+        <field name="Value">TestPoint</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">test point</field>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+      </pins>
+    </libpart>
     <libpart lib="Connector_Generic" part="Conn_01x02">
       <description>Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)</description>
       <footprints>
@@ -1241,6 +1527,9 @@
     </libpart>
   </libparts>
   <libraries>
+    <library logical="Connector">
+      <uri>${KICAD10_SYMBOL_DIR}/Connector.kicad_sym</uri>
+    </library>
     <library logical="Connector_Generic">
       <uri>${KICAD10_SYMBOL_DIR}/Connector_Generic.kicad_sym</uri>
     </library>
@@ -1267,8 +1556,10 @@
       <node ref="J18" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
       <node ref="J19" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
       <node ref="J21" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
-      <node ref="J4" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="J22" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="J4" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
       <node ref="R15" pin="1" pintype="passive"/>
+      <node ref="TP2" pin="1" pinfunction="1_1" pintype="passive"/>
       <node ref="U1" pin="15" pinfunction="3V3_15" pintype="power_out"/>
       <node ref="U1" pin="27" pinfunction="3V3_27" pintype="passive"/>
       <node ref="U2" pin="1" pinfunction="3V3_1" pintype="power_in"/>
@@ -1278,8 +1569,10 @@
       <node ref="BZ1" pin="1" pinfunction="+_1" pintype="passive"/>
       <node ref="C5" pin="1" pintype="passive"/>
       <node ref="D1" pin="1" pinfunction="K_1" pintype="passive"/>
+      <node ref="D2" pin="1" pinfunction="K_1" pintype="passive"/>
       <node ref="J20" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
-      <node ref="J5" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="J5" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+      <node ref="TP1" pin="1" pinfunction="1_1" pintype="passive"/>
       <node ref="U1" pin="25" pinfunction="VIN_25" pintype="power_out"/>
     </net>
     <net code="3" name="/BUZZER" class="Default">
@@ -1309,10 +1602,12 @@
       <node ref="U2" pin="6" pinfunction="CANL_6" pintype="bidirectional"/>
     </net>
     <net code="9" name="/CAN1_RX" class="Default">
+      <node ref="TP6" pin="1" pinfunction="1_1" pintype="passive"/>
       <node ref="U1" pin="28" pinfunction="23/CRX1_28" pintype="bidirectional"/>
       <node ref="U2" pin="4" pinfunction="CRX_4" pintype="output"/>
     </net>
     <net code="10" name="/CAN1_TX" class="Default">
+      <node ref="TP5" pin="1" pinfunction="1_1" pintype="passive"/>
       <node ref="U1" pin="29" pinfunction="22/CTX1_29" pintype="bidirectional"/>
       <node ref="U2" pin="3" pinfunction="CTX_3" pintype="input"/>
     </net>
@@ -1332,174 +1627,182 @@
       <node ref="U1" pin="23" pinfunction="31/CTX3_23" pintype="bidirectional"/>
       <node ref="U3" pin="3" pinfunction="CTX_3" pintype="input"/>
     </net>
-    <net code="15" name="/I2C_SCL" class="Default">
+    <net code="15" name="/EXT_5V" class="Default">
+      <node ref="D2" pin="2" pinfunction="A_2" pintype="passive"/>
+      <node ref="J23" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+    </net>
+    <net code="16" name="/I2C_SCL" class="Default">
       <node ref="J12" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="J21" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
+      <node ref="J22" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
+      <node ref="TP8" pin="1" pinfunction="1_1" pintype="passive"/>
       <node ref="U1" pin="32" pinfunction="19/SCL_32" pintype="bidirectional"/>
     </net>
-    <net code="16" name="/I2C_SDA" class="Default">
+    <net code="17" name="/I2C_SDA" class="Default">
       <node ref="J12" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="J21" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+      <node ref="J22" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+      <node ref="TP7" pin="1" pinfunction="1_1" pintype="passive"/>
       <node ref="U1" pin="33" pinfunction="18/SDA_33" pintype="bidirectional"/>
     </net>
-    <net code="17" name="/IMU_CS" class="Default">
-      <node ref="J3" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
+    <net code="18" name="/IMU_CS" class="Default">
+      <node ref="J3" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="U1" pin="12" pinfunction="10/CS_12" pintype="bidirectional"/>
     </net>
-    <net code="18" name="/IMU_INT" class="Default">
-      <node ref="J3" pin="5" pinfunction="Pin_5_5" pintype="passive"/>
+    <net code="19" name="/IMU_INT" class="Default">
+      <node ref="J3" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
       <node ref="U1" pin="11" pinfunction="9_11" pintype="bidirectional"/>
     </net>
-    <net code="19" name="/IMU_MISO" class="Default">
-      <node ref="J3" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+    <net code="20" name="/IMU_MISO" class="Default">
+      <node ref="J3" pin="5" pinfunction="Pin_5_5" pintype="passive"/>
       <node ref="U1" pin="14" pinfunction="12/MISO_14" pintype="bidirectional"/>
     </net>
-    <net code="20" name="/IMU_MOSI" class="Default">
-      <node ref="J3" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+    <net code="21" name="/IMU_MOSI" class="Default">
+      <node ref="J3" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="U1" pin="13" pinfunction="11/MOSI_13" pintype="bidirectional"/>
     </net>
-    <net code="21" name="/IMU_RST" class="Default">
-      <node ref="J3" pin="6" pinfunction="Pin_6_6" pintype="passive"/>
+    <net code="22" name="/IMU_RST" class="Default">
+      <node ref="J3" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
       <node ref="U1" pin="8" pinfunction="6_8" pintype="bidirectional"/>
     </net>
-    <net code="22" name="/IMU_SCK" class="Default">
-      <node ref="J3" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+    <net code="23" name="/IMU_SCK" class="Default">
+      <node ref="J3" pin="6" pinfunction="Pin_6_6" pintype="passive"/>
       <node ref="U1" pin="38" pinfunction="13/SCK_38" pintype="bidirectional"/>
     </net>
-    <net code="23" name="/LED_B" class="Default">
+    <net code="24" name="/LED_B" class="Default">
       <node ref="R22" pin="1" pintype="passive"/>
       <node ref="U1" pin="7" pinfunction="5_7" pintype="bidirectional"/>
     </net>
-    <net code="24" name="/LED_B_OUT" class="Default">
+    <net code="25" name="/LED_B_OUT" class="Default">
       <node ref="J15" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="R22" pin="2" pintype="passive"/>
     </net>
-    <net code="25" name="/LED_G" class="Default">
+    <net code="26" name="/LED_G" class="Default">
       <node ref="R21" pin="1" pintype="passive"/>
       <node ref="U1" pin="21" pinfunction="29_21" pintype="bidirectional"/>
     </net>
-    <net code="26" name="/LED_G_OUT" class="Default">
+    <net code="27" name="/LED_G_OUT" class="Default">
       <node ref="J15" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="R21" pin="2" pintype="passive"/>
     </net>
-    <net code="27" name="/LED_R" class="Default">
+    <net code="28" name="/LED_R" class="Default">
       <node ref="R20" pin="1" pintype="passive"/>
       <node ref="U1" pin="20" pinfunction="28_20" pintype="bidirectional"/>
     </net>
-    <net code="28" name="/LED_R_OUT" class="Default">
+    <net code="29" name="/LED_R_OUT" class="Default">
       <node ref="J15" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
       <node ref="R20" pin="2" pintype="passive"/>
     </net>
-    <net code="29" name="/NEO_3V3" class="Default">
+    <net code="30" name="/NEO_3V3" class="Default">
       <node ref="R26" pin="1" pintype="passive"/>
       <node ref="U1" pin="46" pinfunction="35_46" pintype="bidirectional"/>
     </net>
-    <net code="30" name="/NEO_DIN" class="Default">
+    <net code="31" name="/NEO_DIN" class="Default">
       <node ref="J20" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
       <node ref="R26" pin="2" pintype="passive"/>
     </net>
-    <net code="31" name="/PWR_LED_A" class="Default">
+    <net code="32" name="/PWR_LED_A" class="Default">
       <node ref="D3" pin="2" pinfunction="A_2" pintype="passive"/>
       <node ref="R15" pin="2" pintype="passive"/>
     </net>
-    <net code="32" name="/Q1_B" class="Default">
+    <net code="33" name="/Q1_B" class="Default">
       <node ref="Q1" pin="2" pinfunction="B_2" pintype="input"/>
       <node ref="R12" pin="1" pintype="passive"/>
       <node ref="R13" pin="2" pintype="passive"/>
     </net>
-    <net code="33" name="/RC_RX" class="Default">
-      <node ref="J5" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
+    <net code="34" name="/RC_RX" class="Default">
+      <node ref="J5" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
       <node ref="U1" pin="9" pinfunction="7/RX2_9" pintype="bidirectional"/>
     </net>
-    <net code="34" name="/RC_TX" class="Default">
-      <node ref="J5" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
+    <net code="35" name="/RC_TX" class="Default">
+      <node ref="J5" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
       <node ref="U1" pin="10" pinfunction="8/TX2_10" pintype="bidirectional"/>
     </net>
-    <net code="35" name="/SP_A15" class="Default">
+    <net code="36" name="/SP_A15" class="Default">
       <node ref="J11" pin="5" pinfunction="Pin_5_5" pintype="passive"/>
       <node ref="U1" pin="42" pinfunction="39/A15_42" pintype="bidirectional"/>
     </net>
-    <net code="36" name="/SP_A16" class="Default">
+    <net code="37" name="/SP_A16" class="Default">
       <node ref="J19" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="U1" pin="41" pinfunction="40/A16_41" pintype="bidirectional"/>
     </net>
-    <net code="37" name="/SP_A17" class="Default">
+    <net code="38" name="/SP_A17" class="Default">
       <node ref="J19" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="U1" pin="40" pinfunction="41/A17_40" pintype="bidirectional"/>
     </net>
-    <net code="38" name="/SP_D0" class="Default">
+    <net code="39" name="/SP_D0" class="Default">
       <node ref="J17" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="U1" pin="2" pinfunction="0/RX1_2" pintype="bidirectional"/>
     </net>
-    <net code="39" name="/SP_D1" class="Default">
+    <net code="40" name="/SP_D1" class="Default">
       <node ref="J17" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="U1" pin="3" pinfunction="1/TX1_3" pintype="bidirectional"/>
     </net>
-    <net code="40" name="/SP_D2" class="Default">
+    <net code="41" name="/SP_D2" class="Default">
       <node ref="J18" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="U1" pin="4" pinfunction="2_4" pintype="bidirectional"/>
     </net>
-    <net code="41" name="/SP_D3" class="Default">
+    <net code="42" name="/SP_D3" class="Default">
       <node ref="J18" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="U1" pin="5" pinfunction="3_5" pintype="bidirectional"/>
     </net>
-    <net code="42" name="/SP_D14" class="Default">
+    <net code="43" name="/SP_D14" class="Default">
       <node ref="J16" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="U1" pin="37" pinfunction="14/TX3_37" pintype="bidirectional"/>
     </net>
-    <net code="43" name="/SP_D15" class="Default">
+    <net code="44" name="/SP_D15" class="Default">
       <node ref="J16" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="U1" pin="36" pinfunction="15/RX3_36" pintype="bidirectional"/>
     </net>
-    <net code="44" name="/SP_D16" class="Default">
+    <net code="45" name="/SP_D16" class="Default">
       <node ref="J16" pin="6" pinfunction="Pin_6_6" pintype="passive"/>
       <node ref="U1" pin="35" pinfunction="16/RX4_35" pintype="bidirectional"/>
     </net>
-    <net code="45" name="/SP_D17" class="Default">
+    <net code="46" name="/SP_D17" class="Default">
       <node ref="J16" pin="5" pinfunction="Pin_5_5" pintype="passive"/>
       <node ref="U1" pin="34" pinfunction="17/TX4_34" pintype="bidirectional"/>
     </net>
-    <net code="46" name="/SP_D20" class="Default">
+    <net code="47" name="/SP_D20" class="Default">
       <node ref="J17" pin="5" pinfunction="Pin_5_5" pintype="passive"/>
       <node ref="U1" pin="31" pinfunction="20/TX5_31" pintype="bidirectional"/>
     </net>
-    <net code="47" name="/SP_D21" class="Default">
+    <net code="48" name="/SP_D21" class="Default">
       <node ref="J17" pin="6" pinfunction="Pin_6_6" pintype="passive"/>
       <node ref="U1" pin="30" pinfunction="21/RX5_30" pintype="bidirectional"/>
     </net>
-    <net code="48" name="/SP_D27" class="Default">
+    <net code="49" name="/SP_D27" class="Default">
       <node ref="J11" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="U1" pin="19" pinfunction="27_19" pintype="bidirectional"/>
     </net>
-    <net code="49" name="/SP_D32" class="Default">
+    <net code="50" name="/SP_D32" class="Default">
       <node ref="J19" pin="5" pinfunction="Pin_5_5" pintype="passive"/>
       <node ref="U1" pin="24" pinfunction="32_24" pintype="bidirectional"/>
     </net>
-    <net code="50" name="/SP_D33" class="Default">
+    <net code="51" name="/SP_D33" class="Default">
       <node ref="J18" pin="5" pinfunction="Pin_5_5" pintype="passive"/>
       <node ref="U1" pin="48" pinfunction="33_48" pintype="bidirectional"/>
     </net>
-    <net code="51" name="/SP_D34" class="Default">
+    <net code="52" name="/SP_D34" class="Default">
       <node ref="J19" pin="6" pinfunction="Pin_6_6" pintype="passive"/>
       <node ref="U1" pin="47" pinfunction="34_47" pintype="bidirectional"/>
     </net>
-    <net code="52" name="/SP_D36" class="Default">
+    <net code="53" name="/SP_D36" class="Default">
       <node ref="J18" pin="6" pinfunction="Pin_6_6" pintype="passive"/>
       <node ref="U1" pin="45" pinfunction="36_45" pintype="bidirectional"/>
     </net>
-    <net code="53" name="/SP_D37" class="Default">
+    <net code="54" name="/SP_D37" class="Default">
       <node ref="J18" pin="7" pinfunction="Pin_7_7" pintype="passive"/>
       <node ref="U1" pin="44" pinfunction="37_44" pintype="bidirectional"/>
     </net>
-    <net code="54" name="/SP_D38" class="Default">
+    <net code="55" name="/SP_D38" class="Default">
       <node ref="J11" pin="6" pinfunction="Pin_6_6" pintype="passive"/>
       <node ref="U1" pin="43" pinfunction="38/A14_43" pintype="bidirectional"/>
     </net>
-    <net code="55" name="/SYNC_OUT" class="Default">
+    <net code="56" name="/SYNC_OUT" class="Default">
       <node ref="J13" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="U1" pin="17" pinfunction="25_17" pintype="bidirectional"/>
     </net>
-    <net code="56" name="GND" class="Power,Default">
+    <net code="57" name="GND" class="Power,Default">
       <node ref="C5" pin="2" pintype="passive"/>
       <node ref="C6" pin="2" pintype="passive"/>
       <node ref="D3" pin="1" pinfunction="K_1" pintype="passive"/>
@@ -1513,10 +1816,14 @@
       <node ref="J19" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
       <node ref="J20" pin="3" pinfunction="Pin_3_3" pintype="passive"/>
       <node ref="J21" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
-      <node ref="J4" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
-      <node ref="J5" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="J22" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="J23" pin="2" pinfunction="Pin_2_2" pintype="passive"/>
+      <node ref="J4" pin="1" pinfunction="Pin_1_1" pintype="passive"/>
+      <node ref="J5" pin="4" pinfunction="Pin_4_4" pintype="passive"/>
       <node ref="Q1" pin="1" pinfunction="E_1" pintype="passive"/>
       <node ref="R12" pin="2" pintype="passive"/>
+      <node ref="TP3" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="TP4" pin="1" pinfunction="1_1" pintype="passive"/>
       <node ref="U1" pin="1" pinfunction="GND_1" pintype="passive"/>
       <node ref="U1" pin="26" pinfunction="GND_26" pintype="passive"/>
       <node ref="U1" pin="39" pinfunction="GND_39" pintype="passive"/>

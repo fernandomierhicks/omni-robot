@@ -51,7 +51,7 @@ FW_DIR = Path(os.environ.get("OMNI_FIRMWARE_DIR", HERE.parents[1] / "firmware"))
 sys.path.insert(0, str(FW_DIR / "sil"))
 
 from models import FlywheelDrive, _clip  # noqa: E402
-from omni_fw_sil import CanFrame, Firmware, param  # noqa: E402
+from omni_fw_sil import IMU_ACCEL, IMU_GYRO, IMU_RV, CanFrame, Card, Firmware, param  # noqa: E402
 from robot import Robot  # noqa: E402
 from sensors import Sensors, SensorConfig  # noqa: E402
 
@@ -262,7 +262,7 @@ class SilRobot(Robot):
                  boot_offset: float = 12.345, dm_comm_timeout: float = 0.1, sensor_kw: dict | None = None,
                  ak_timeout: float = 0.1, ak_latency: float = AK_LATENCY,
                  timing: str = "ideal", clock_ppm: float = 20.0, exposure: float = 0.003, trig_to_exp: float = 20e-6,
-                 lidar_part: str = "A2M8", lidar_mode: str = "Stability"):
+                 lidar_part: str = "A2M8", lidar_mode: str = "Stability", sd_card: bool = True):
         super().__init__(model, data, p)
         if p.n_wheels != 4 or p.is_swerve:
             raise ValueError("the firmware core is built for the X4 base")
@@ -273,6 +273,10 @@ class SilRobot(Robot):
         self.fw = Firmware(p.fw_variant or firmware_variant(p))
         self.fw_div = max(1, int(round(0.001 / model.opt.timestep)))
         self.boot_offset = boot_offset            # s: the MCU booted this long before sim time 0
+        # the SD flight log (Dec 2, firmware sd_log.h): a RAM card (sil_api.cpp RamCard, at most 256 MB kept), so the
+        # console's ● Rec gives mcu_link a <name>.sd.bin in the sim too; sd_card=False: the board without a card
+        self.sd_card = Card(self.fw.variant) if sd_card else None
+        self.fw.attach_log(self.sd_card, 128 * 1024, boot=True, t_us=int(boot_offset * 1e6))
         # design.md 10: the MCU's clock and the edges it makes (see the module docstring)
         self.timing = timing
         self.real = timing == "real"
@@ -293,11 +297,17 @@ class SilRobot(Robot):
         rng = (param("DM_PMAX"), param("DM_VMAX"), param("DM_TMAX"))
         v = self.fw.variant
         self.cubemars = param("DRIVE_DAMIAO", v) < 0.5          # the arm robot's AK40-10s (servo mode)
+        # each wheel's motor answers to the CAN id the firmware gives that wheel (fw_params DM_IDS: the arm robot's run
+        # in reading order, FL 1, FR 2, RL 3, RR 4, Dec 1)
+        ids = [int(param(f"DM_ID{i}", v)) for i in range(self.nw)]
         if self.cubemars:
-            self.dm = [AkMotor(i + 1, param("AK_POLE_PAIRS", v), param("AK_GEAR", v), param("AK_KT", v),
+            self.dm = [AkMotor(ids[i], param("AK_POLE_PAIRS", v), param("AK_GEAR", v), param("AK_KT", v),
                                param("AK_MAX_ERPM", v), ak_timeout, latency=ak_latency) for i in range(self.nw)]
         else:
-            self.dm = [DmMotor(i + 1, int(param("DM_MASTER_BASE")), rng, dm_comm_timeout) for i in range(self.nw)]
+            self.dm = [DmMotor(ids[i], int(param("DM_MASTER_BASE")), rng, dm_comm_timeout) for i in range(self.nw)]
+        # each motor as mounted (fw_params DM_DIR): its shaft turns mount x the wheel joint, so a motor the firmware
+        # drives reversed is reversed here too (the arm robot's wheels 2 and 3, measured Nov 30)
+        self.mount = [param(f"DM_DIR{i}", v) for i in range(self.nw)]
         self.j_drive_q = [model.jnt_qposadr[model.joint(f"drive{i}").id] for i in range(1, self.nw + 1)]
         self.fly = [EscMotor(p.fly_motor, p.esc_spec) for _ in range(2)]
         self.pole_pairs = int(param("FLY_POLE_PAIRS"))
@@ -309,7 +319,7 @@ class SilRobot(Robot):
         self.tilt_cmd = 0.0
         self.estop = False
         self.bumper = False
-        self.rc = None                   # the RC receiver: None = no link, else 8 channels in -1..1 (ch 5 > 0.5: MANUAL)
+        self.rc = None                   # the RC receiver: None = no link, else 8 channels in -1..1 (ch 5 > 0.5: drive through the computer; ch 8 > 0.5: MANUAL)
         self.imu_pending = None
         self.readings = None                      # the last Sensors.step() (scans for the bridge)
         self._k = 0
@@ -386,9 +396,18 @@ class SilRobot(Robot):
             for i in range(3):
                 s.gyro[i] = g[i]
                 s.accel[i] = a[i]
+            # the same sample as the BNO085's three reports, for the SD log (the real one's run at 500 / 400 / 100 Hz)
+            for k, (kind, v) in enumerate(((IMU_ACCEL, a), (IMU_GYRO, g), (IMU_RV, q))):
+                r = inp.imu_raw[k]
+                r.t_us = s.t_us if s.t_us else inp.t_us
+                r.kind = kind
+                for i in range(len(v)):
+                    r.v[i] = v[i]
+            inp.imu_raw_n = 3
             self.imu_pending = None
         else:
             inp.imu_n = 0
+            inp.imu_raw_n = 0
         self._time_refs(inp, inp.t_us)
         w_fly = self.flywheel_speeds()
         for k in range(2):                       # telemetry every 0.5 ms: always a fresh frame at the 1 ms tick
@@ -432,7 +451,8 @@ class SilRobot(Robot):
                     q, w = float(d.qpos[self.j_drive_q[k]]), float(d.qvel[self.j_drive_v[k]])
                     if sched is not None:
                         q += w * (sched[i][1] - t)          # the position when the motor sampled it
-                    r = mot.on_frame(f, t, q, w, float(d.actuator_force[a]), self.drives[k].thermal.t_w)
+                    s = self.mount[k]
+                    r = mot.on_frame(f, t, s * q, s * w, s * float(d.actuator_force[a]), self.drives[k].thermal.t_w)
                     if r is not None:
                         if sched is not None:
                             r.t_rx_us = self.mcu_time_us(sched[i][2])
@@ -443,7 +463,8 @@ class SilRobot(Robot):
                     continue
                 a = self.a_wheel[k]
                 q, w = float(d.qpos[self.j_drive_q[k]]), float(d.qvel[self.j_drive_v[k]])
-                r = mot.status(t, q, w, float(d.actuator_force[a]), self.drives[k].thermal.t_w)
+                s = self.mount[k]
+                r = mot.status(t, s * q, s * w, s * float(d.actuator_force[a]), self.drives[k].thermal.t_w)
                 if r is not None:
                     if self.real:                                # its end on the wire: ~150 us after the sample
                         r.t_rx_us = self.mcu_time_us(t + can_frame_time(8) + 20e-6)
@@ -479,7 +500,7 @@ class SilRobot(Robot):
             a = self.a_wheel[k]
             w = d.qvel[self.j_drive_v[k]]
             if mot.enabled:
-                ctrl, (lo, hi) = drv.command(mot.setpoint, w, v_bus, dt)
+                ctrl, (lo, hi) = drv.command(self.mount[k] * mot.setpoint, w, v_bus, dt)
                 d.ctrl[a] = ctrl
                 m.actuator_forcerange[a] = (lo, hi)
             else:                                   # disabled: no torque, the wheel is back-driven freely

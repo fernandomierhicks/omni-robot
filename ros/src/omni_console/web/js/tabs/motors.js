@@ -96,7 +96,11 @@ function Gauge({ cmd, vel, max }) {
 export function MotorsTab() {
   useInputTick();
   const { bufs, cur, raw } = useWheelSamples();
-  const s = useStore("status");
+  const s = useStore("status", "schema");
+  // each wheel's corner and CAN id (the robot's schema; the firmware's order is FL, RL, RR, FR)
+  const W = /** @type {any[]} */ (s.schema?.wheels ?? []);
+  const short = (/** @type {number} */ i) => W[i]?.short ?? `${i + 1}`;
+  const long = (/** @type {number} */ i) => (W[i] ? `${W[i].name} (CAN ${W[i].can})` : `wheel ${i + 1}`);
   const st = s.status;
   const g = useGate("motors");
   const m = st?.mcu;
@@ -119,22 +123,7 @@ export function MotorsTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="motors">
-        Drive each wheel motor by itself. <b>Lift the wheels off the ground first</b>: one wheel turning on its own drags
-        the robot round.
-        <ol>
-          <li>Press <b>Take control</b> (mode WHEELS: the base controller rests, each wheel gets its own speed).</li>
-          <li>Pick the wheel(s). They all get the same speed.</li>
-          <li>Hold a dead man and push forward / back: <b>gamepad</b> LB or RB + left stick, <b>flight stick</b> thumb
-            button + stick, <b>W / S</b> on this tab, or drag the bar.</li>
-        </ol>
-        Full stick is <b>Top wheel speed</b> (below), up to the firmware's cap (37.2 rad/s, 355 rpm on the AK40-10:
-        0.95 of its own top speed on 24 V). Every change is a ramp at <b>Ramp</b> (20 rad/s²: rest to full speed in about
-        2 s; up to 2000, a step for a bare wheel); letting go ramps the wheels to rest at 20, and so do STOP and any
-        other mode. <b>Profiles</b> play timed speeds on the chosen wheels at that ramp and top speed: <i>Steps</i>
-        (rest, +, rest, −, + reversal, rest) shows how the motor speeds the wheel up and stops it; <i>Sweep</i> holds
-        steady speeds both ways (friction against speed). Holding a dead man takes over. The charts show each chosen
-        wheel's speed (<b>orange dashed</b> asked, <b>blue</b> measured) and its motor's current, the last 10 s at the
-        MCU's 200 Hz; <b>Save CSV</b> writes the last 60 s.
+        <ol><li><b>Wheels off the ground.</b></li><li><b>Take control</b>; pick the wheel(s).</li><li>Hold a dead man and push, or drag the bar.</li><li><b>Profiles</b> play test speeds; <b>Save CSV</b> keeps 60 s.</li></ol>
       <//>
       ${m?.mode === "MANUAL" && html`<${Banner} title="RC has control.">The transmitter's switch is on MANUAL.<//>`}
       ${on ? html`<div class="card"><b class="ok">Motor test.</b> <span class="dim">${mo?.active && cmd
@@ -143,11 +132,12 @@ export function MotorsTab() {
       <h3>Wheels</h3>
       <div class="seg">${[...Array(N).keys()].map((i) => html`<button class=${sel.includes(i) ? "btn on" : "btn"}
         disabled=${!on || gone.includes(i)} onClick=${() => toggle(i)}
-        title=${gone.includes(i) ? `CAN id ${i + 1}: not answering (not connected?)` : `CAN id ${i + 1}`}>${i + 1}</button>`)}
+        title=${gone.includes(i) ? `${long(i)}: not answering (not connected?)` : long(i)}>${short(i)}</button>`)}
         <button class=${sel.length === here.length ? "btn on" : "btn"} disabled=${!on || !here.length}
           onClick=${() => choose(here)}>${gone.length ? "all here" : "all"}</button></div>
-      <div class="hint">Wheel <i>n</i> is the motor with CAN id <i>n</i> (the firmware's order).
-        ${gone.length > 0 && html`<br /><span class="warn">Not answering on CAN: wheel ${gone.map((i) => i + 1).join(", ")}.</span>${" "}
+      <div class="hint">FL front-left, RL rear-left, RR rear-right, FR front-right (front: the arm's end); hover for
+        each one's CAN id. A positive speed turns a wheel so the robot would go counter-clockwise round its centre.
+        ${gone.length > 0 && html`<br /><span class="warn">Not answering on CAN: ${gone.map(long).join(", ")}.</span>${" "}
           Driving needs all four; this test turns the ones that answer.`}</div>
       <div class="row" style="align-items: center; gap: 14px; margin: 12px 0">
         <${Bar} />
@@ -175,7 +165,7 @@ export function MotorsTab() {
           const e = m.dm_err?.[i];
           const d = /** @type {any} */ (DM)[e];
           return html`<div class="wheelrow" title=${d?.[1] ?? ""} style=${gone.includes(i) ? "opacity: .35" : ""}>
-            <b class=${sel.includes(i) && on ? "" : "dim"}>${i + 1}</b>
+            <b class=${sel.includes(i) && on ? "" : "dim"} title=${long(i)}>${short(i)}</b>
             <${Gauge} cmd=${c} vel=${v} max=${scale} />
             <span class="mono">${v.toFixed(2)} / ${c.toFixed(2)} rad/s</span>
             <span class="mono dim">${(m.wheel_cur?.[i] ?? 0).toFixed(2)} A</span>
@@ -187,9 +177,9 @@ export function MotorsTab() {
           · drive mode ${m.drive_mode === 4 ? "wheels" : m.drive_mode}</div>
       </div>` : html`<p class="dim">No MCU state yet.</p>`}
       <div class="charts">${sel.slice().sort().map((i) => html`<div class="card" key=${i}>
-        <${Chart} title=${`Wheel ${i + 1}: asked vs measured`} unit="rad/s" span=${2} buf=${bufs[i]} series=${[
+        <${Chart} title=${`${long(i)}: asked vs measured`} unit="rad/s" span=${2} buf=${bufs[i]} series=${[
           { label: "measured", color: "blue" }, { label: "asked", color: "orange", dash: true }]} />
-        <${Chart} title=${`Wheel ${i + 1}: motor current`} unit="A" span=${2} buf=${cur[i]} series=${[
+        <${Chart} title=${`${long(i)}: motor current`} unit="A" span=${2} buf=${cur[i]} series=${[
           { label: "current", color: "green" }]} /></div>`)}</div>
     </div>
   </div>`;

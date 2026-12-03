@@ -33,6 +33,15 @@ edge's normal lies on a body axis, the one nearest the mode's own wish (forward:
 at 45 deg, half rolling. It comes before every other wish (forward, spinning, the goal's heading); agnostic passes
 Nav2 through untouched. The sim's Python base controller does the same with mapped edges (robot.py _terrain).
 
+The course is the path's, not the command's (Dec 2): with the path being driven given (set_path, the odom frame:
+heading_node gives the follower's racing line for the current goal, else NavFn's plan) and the robot within
+`path_reach` of it, forward and axis face the path's chord from the nearest point `course_look` m on; without one,
+Nav2's velocity low-passed in the odom frame (`course_tau`). The follower's velocity carries its correction back onto
+the line, and the pose it corrects from steps with every slam_toolbox match (map -> odom: median 1.6 cm, p95 8 cm,
+every ~0.16 s in the home at 0.8 m/s), so its direction swung 10-40 deg within a second and the face chased it at
+1-2 rad/s: the wiggle on the way to a goal, worst slow (the same sideways correction is a bigger angle). A chord
+0.6 m long moves ~1 deg for a 1 cm step. The translation still follows each command.
+
 Braking for the goal (Nov 27, every mode, agnostic too): the translation is capped at the speed that stops at the
 goal, sqrt(2 goal_brake (d - goal_margin)) with d the path left, never under goal_v_min. Arriving at 2 m/s down the
 course's 16 m hall in Fast mode the robot stopped 0.10 m past its own pose (Nav2's goal checker had passed).
@@ -86,12 +95,17 @@ class HeadingConfig:
     goal_margin: float = 0.05                # m short of the goal it plans to stop
     goal_v_min: float = 0.15                 # m/s: the cap never goes below (Nav2 settles the last bit)
     axis_hold: float = math.radians(10.0)    # rad: axis keeps its body axis while the course is within 45 deg + this
+    course_tau: float = 0.5                  # s: without a path, Nav2's velocity low-passed in the odom frame (0: raw)
+    course_look: float = 0.6                 # m: with a path, the course is its chord this far on from the nearest
+    course_look_time: float = 0.6            # point (or this many s of the speed, if longer) ...
+    path_reach: float = 0.75                 # m: ... while the robot is within this of the path
 
 
 class HeadingShaper:
     def __init__(self, cfg: HeadingConfig | None = None):
         self.cfg = cfg or HeadingConfig()
         self.v_odom = None              # Nav2's velocity in the odom frame (x, y), its turn rate, when it came
+        self.v_course = None            # v_odom low-passed (course_tau): the course forward and axis face
         self.w_nav = 0.0
         self.t_cmd = None
         self.odom = None                # (t, yaw, wz) of the latest odometry
@@ -100,6 +114,7 @@ class HeadingShaper:
         self.plan = None                # (t, path length, travelled at that time)
         self.goal_yaw = None            # the goal's heading (odom frame), when the plan gave it
         self.edges = []                 # [(ax, ay, bx, by, height)] in the odom frame (square crossings)
+        self.path = []                  # [(x, y)] the path being driven, odom frame (the course; empty: none)
         self.w_out = 0.0                # the turn rate last sent, and when
         self.axis_q = None              # axis: which quarter turn off the course the body holds (None: none yet)
         self.t_out = None
@@ -118,6 +133,46 @@ class HeadingShaper:
     def set_edges(self, edges):
         self.edges = [tuple(float(v) for v in e) for e in edges]
 
+    def set_path(self, pts):
+        """The path being driven (odom frame): forward and axis face its way ahead."""
+        self.path = [(float(x), float(y)) for x, y in pts]
+
+    def path_course(self) -> float | None:
+        """The path's way ahead (odom, rad): the chord from the robot's nearest point on it to course_look m (or
+        course_look_time s of the speed) on; None without a path, off it (path_reach) or at its end."""
+        P, cfg = self.path, self.cfg
+        if len(P) < 2 or self._xy is None:
+            return None
+        x, y = self._xy
+        best, seg, fu = 1e18, 0, 0.0
+        for j in range(len(P) - 1):
+            ax, ay = P[j]
+            ex, ey = P[j + 1][0] - ax, P[j + 1][1] - ay
+            l2 = ex * ex + ey * ey
+            u = min(1.0, max(0.0, ((x - ax) * ex + (y - ay) * ey) / l2)) if l2 > 1e-12 else 0.0
+            d = math.hypot(ax + u * ex - x, ay + u * ey - y)
+            if d < best:
+                best, seg, fu = d, j, u
+        if best > cfg.path_reach:
+            return None
+        fx = P[seg][0] + fu * (P[seg + 1][0] - P[seg][0])
+        fy = P[seg][1] + fu * (P[seg + 1][1] - P[seg][1])
+        vx, vy = self.v_odom if self.v_odom is not None else (0.0, 0.0)
+        left = max(cfg.course_look, math.hypot(vx, vy) * cfg.course_look_time)
+        px, py = fx, fy
+        j = seg + 1
+        while j < len(P) and left > 0.0:
+            dx, dy = P[j][0] - px, P[j][1] - py
+            ln = math.hypot(dx, dy)
+            if ln >= left:
+                px, py, left = px + dx * left / ln, py + dy * left / ln, 0.0
+            else:
+                px, py, left = P[j][0], P[j][1], left - ln
+            j += 1
+        if math.hypot(px - fx, py - fy) < 0.15:
+            return None
+        return math.atan2(py - fy, px - fx)
+
     def on_cmd(self, t: float, vx: float, vy: float, wz: float):
         """Nav2's command (body frame). Returns what to publish now: the command itself when agnostic (or before any
         odometry), else the shaped one."""
@@ -125,12 +180,19 @@ class HeadingShaper:
             self.t_cmd = None
             k = self.goal_scale(t, math.hypot(vx, vy))
             return vx * k, vy * k, wz
-        if not self.active(t):                      # a new drive: take over from Nav2's rate, then ramp
+        fresh = not self.active(t)
+        if fresh:                                   # a new drive: take over from Nav2's rate, then ramp
             self.w_out, self.t_out = wz, t
             self.axis_q = None
         yaw = self.yaw_at(t)
         c, s = math.cos(yaw), math.sin(yaw)
         self.v_odom = (c * vx - s * vy, s * vx + c * vy)
+        if fresh or self.v_course is None or self.cfg.course_tau <= 0.0:
+            self.v_course = self.v_odom
+        else:
+            a = min(1.0, max(0.0, t - self.t_cmd) / self.cfg.course_tau)
+            self.v_course = (self.v_course[0] + a * (self.v_odom[0] - self.v_course[0]),
+                             self.v_course[1] + a * (self.v_odom[1] - self.v_course[1]))
         self.w_nav = wz
         self.t_cmd = t
         return self.step(t)
@@ -194,9 +256,12 @@ class HeadingShaper:
         return self.crossing_yaw(t, self.course(t) if fwd else self.yaw_at(t))
 
     def course(self, t: float) -> float:
-        """forward: the direction of travel; axis: the body axis nearest it (held within 45 deg + axis_hold)."""
-        vx, vy = self.v_odom if self.v_odom is not None else (0.0, 0.0)
-        c = math.atan2(vy, vx)
+        """forward: the direction of travel (smoothed, course_tau); axis: the body axis nearest it (held within 45 deg
+        + axis_hold)."""
+        c = self.path_course()
+        if c is None:
+            vx, vy = self.v_course if self.v_course is not None else (0.0, 0.0)
+            c = math.atan2(vy, vx)
         if self.cfg.mode != "axis":
             return c
         yaw = self.yaw_at(t)

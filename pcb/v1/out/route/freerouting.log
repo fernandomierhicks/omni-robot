@@ -1,35 +1,36 @@
-2026-11-29 20:24:57.210 INFO   Freerouting v2.5.0 (build-date: 2026-10-05)
-2026-11-29 20:24:57.472 INFO   Hardware: 28 CPU cores, 634 CPU score, 8136 MB RAM
-2026-11-29 20:24:57.473 WARN   Deprecated settings path '-mp / --router.max_passes'; use '--router.autorouter.max_passes' instead. The old path will be removed in a future release.
-2026-11-29 20:24:57.474 WARN   GUI is disabled and you don't have a console available, so the only feedback from Freerouting is in the log.
-2026-11-29 20:24:58.511 WARN   Deprecated settings path 'router.max_passes'; use 'router.autorouter.max_passes' instead. The old path will be removed in a future release.
-2026-11-29 20:24:58.771 INFO   [DAEA78\11FF90] Loading board file 'omni_carrier.dsn'...
-2026-11-29 20:24:58.791 INFO   New version available: v2.6.0
-2026-11-29 20:24:58.835 INFO   [DAEA78\11FF90] Job 'DAEA78\11FF90' started at 2026-11-30T04:24:58.835994900Z.
-2026-11-29 20:24:58.874 INFO   [DAEA78\11FF90] Pipeline thread limits: autorouter pass is single-threaded, optimizer.max_threads=27.
-2026-11-29 20:24:58.889 INFO   [DAEA78\11FF90] Fanout stage is enabled but skipped because the board has no SMD pins.
-2026-11-29 20:24:58.897 INFO   [DAEA78\11FF90] Auto-routing stage started on board 'fd40da758c169870260a783ee0c3835b' with baseline score 0.00 for 76 unrouted items.
-2026-11-29 20:25:01.056 INFO   [DAEA78\11FF90] Auto-routing pass #1 on board 'fd40da758c169870260a783ee0c3835b' was completed in 2.14 seconds with score 578.95 (24 unrouted and 0 violations), using 0.25 CPU seconds and the job allocated 2.06 GB of memory so far.
-2026-11-29 20:25:02.152 INFO   [DAEA78\11FF90] Auto-routing pass #2 on board 'c9ca5aa00a59caf453a4b45a3a8b5e41' was completed in 1.08 seconds with score 684.21 (18 unrouted and 0 violations), using 0.45 CPU seconds and the job allocated 3.66 GB of memory so far.
-2026-11-29 20:25:03.099 INFO   [DAEA78\11FF90] Auto-routing pass #3 on board '49bcf1a1510fa5218b620b9e5e22edb6' was completed in 0.94 seconds with score 877.19 (7 unrouted and 0 violations), using 0.72 CPU seconds and the job allocated 5.31 GB of memory so far.
-2026-11-29 20:25:03.655 INFO   [DAEA78\11FF90] Auto-routing pass #4 on board '59dae7a0784e6594fc55a3b79db68296' was completed in 0.55 seconds with score 982.46 (1 unrouted and 0 violations), using 0.72 CPU seconds and the job allocated 5.31 GB of memory so far.
-2026-11-29 20:25:03.751 INFO   [DAEA78\11FF90] Auto-routing pass #5 on board '4dfc469c269a8a0293e193373e47fa0e' was completed in 0.09 seconds with score 982.46 (1 unrouted and 0 violations), using 0.72 CPU seconds and the job allocated 5.31 GB of memory so far.
-2026-11-29 20:25:03.800 INFO   [DAEA78\11FF90] Auto-routing pass #6 on board '2bf80f31e33347fdaed4bb08ae287992' was completed in 0.04 seconds with score 982.46 (1 unrouted and 0 violations), using 0.72 CPU seconds and the job allocated 5.31 GB of memory so far.
-2026-11-29 20:25:03.910 INFO   [DAEA78\11FF90] Auto-routing pass #7 on board 'bdf9ae03bbe3e6eb9ce8fabbdde39f5e' was completed in 0.10 seconds with score 982.46 (1 unrouted and 0 violations), using 0.91 CPU seconds and the job allocated 6.90 GB of memory so far.
-2026-11-29 20:25:03.962 INFO   [DAEA78\11FF90] Auto-routing pass #8 on board 'c1b5fb78be69e9e75a91136835cd3933' was completed in 0.04 seconds with score 982.46 (1 unrouted and 0 violations), using 0.91 CPU seconds and the job allocated 6.90 GB of memory so far.
-2026-11-29 20:25:04.127 INFO   [DAEA78\11FF90] Auto-routing pass #9 on board 'b3468a89bbaa1febfcb0187b6a423dae' was completed in 0.15 seconds with score 982.46 (1 unrouted and 0 violations), using 0.91 CPU seconds and the job allocated 6.90 GB of memory so far.
-2026-11-29 20:25:04.202 INFO   [DAEA78\11FF90] Auto-routing pass #10 on board 'a50cc82fcc46eb3cdec5e45f39e6e087' was completed in 0.07 seconds with score 1000.00 (0 unrouted and 0 violations), using 0.91 CPU seconds and the job allocated 6.90 GB of memory so far.
-2026-11-29 20:25:04.214 INFO   [DAEA78\11FF90] Auto-routing pass #11 on board 'bd2d3185b5b4f143606fadae703920a9' was completed in 0.00 seconds with score 1000.00 (0 unrouted and 0 violations), using 0.91 CPU seconds and the job allocated 6.90 GB of memory so far.
-2026-11-29 20:25:04.230 INFO   [DAEA78\11FF90] Auto-routing stage completed: started with 76 unrouted nets, completed in 5.35 seconds, final score: 1000.00 (0 unrouted and 0 violations), using 0.91 total CPU seconds, 6.90 GB total allocated, and 278.7 MB peak heap usage.
-2026-11-29 20:25:04.260 INFO   [DAEA78\11FF90] Optimization stage started on board '9b846528986e5e7a1600058ea6342c5c'. Baseline router score: 1000.00, optimizer score: 441.18, incomplete connections: 0, clearance violations: 0.
-2026-11-29 20:25:07.110 INFO   [DAEA78\11FF90] Stopping optimization pass #1 early after 12 consecutive items could not be improved.
-2026-11-29 20:25:07.128 INFO   [DAEA78\11FF90] Optimizer pass #1 on board 'bb56cdb0b3f95c5b9d2445dbc38a1194' was completed in 2.84 seconds with the score of 423.20 (0 unrouted and 0 violations).
-2026-11-29 20:25:07.131 INFO   [DAEA78\11FF90] Optimizer pass #1 candidate rejected: OPTIMIZER_SCORE_NOT_IMPROVED. Restoring incumbent (optimizer score 441.18, incomplete connections: 0, clearance violations: 0).
-2026-11-29 20:25:07.142 INFO   [DAEA78\11FF90] Optimizer pass #1: optimizer score 441.18 -> 423.20 (REGRESSED, -4.0741%), router score: 1000.00, incomplete connections: 0, clearance violations: 0.
-2026-11-29 20:25:09.332 INFO   [DAEA78\11FF90] Optimizer pass #2 on board '8352e69763c2e80785bb56e101df4e3a' was completed in 2.17 seconds with the score of 447.71 (0 unrouted and 0 violations).
-2026-11-29 20:25:09.338 INFO   [DAEA78\11FF90] Optimizer pass #2: optimizer score 441.18 -> 447.71 (IMPROVED, 1.4815%), router score: 1000.00, incomplete connections: 0, clearance violations: 0.
-2026-11-29 20:25:09.338 INFO   [DAEA78\11FF90] Stopping optimizer because the improvement in this pass (1.4815%) is below the threshold (2.50%).
-2026-11-29 20:25:09.345 INFO   [DAEA78\11FF90] Optimization stage completed:. Baseline router score: 1000.00, baseline optimizer score: 441.18, final router score: 1000.00, final optimizer score: 447.71, completed in 5.08 seconds, using 18.12 total CPU seconds, 24.76 GB total allocated, and 2257.4 MB peak heap usage.
-2026-11-29 20:25:09.352 INFO   [DAEA78\11FF90] Job 'DAEA78\11FF90' finished with state: COMPLETED (elapsed: 10.52 seconds, finished at UTC: 2026-11-30T04:25:09.351174100Z).
-2026-11-29 20:25:09.367 INFO   Saving output file 'C:\Dropbox\Personal Projects\Robotics\omni-robot\pcb\v1\out\route\omni_carrier.ses' (SES)...
-2026-11-29 20:25:09.368 INFO   Successfully saved output file 'C:\Dropbox\Personal Projects\Robotics\omni-robot\pcb\v1\out\route\omni_carrier.ses' (35413 bytes).
+2026-11-30 19:46:30.225 INFO   Freerouting v2.5.0 (build-date: 2026-10-05)
+2026-11-30 19:46:30.521 INFO   Hardware: 28 CPU cores, 569 CPU score, 8136 MB RAM
+2026-11-30 19:46:30.522 WARN   Deprecated settings path '-mp / --router.max_passes'; use '--router.autorouter.max_passes' instead. The old path will be removed in a future release.
+2026-11-30 19:46:30.524 WARN   GUI is disabled and you don't have a console available, so the only feedback from Freerouting is in the log.
+2026-11-30 19:46:31.580 WARN   Deprecated settings path 'router.max_passes'; use 'router.autorouter.max_passes' instead. The old path will be removed in a future release.
+2026-11-30 19:46:31.754 INFO   New version available: v2.6.0
+2026-11-30 19:46:31.844 INFO   [EE8B76\31F3E5] Loading board file 'omni_carrier.dsn'...
+2026-11-30 19:46:31.929 INFO   [EE8B76\31F3E5] Job 'EE8B76\31F3E5' started at 2026-12-01T03:46:31.929893500Z.
+2026-11-30 19:46:31.997 INFO   [EE8B76\31F3E5] Pipeline thread limits: autorouter pass is single-threaded, optimizer.max_threads=27.
+2026-11-30 19:46:32.026 INFO   [EE8B76\31F3E5] Fanout stage is enabled but skipped because the board has no SMD pins.
+2026-11-30 19:46:32.042 INFO   [EE8B76\31F3E5] Auto-routing stage started on board '90181e4c944cb864c28f28383c94d6d6' with baseline score 0.00 for 112 unrouted items.
+2026-11-30 19:46:37.950 INFO   [EE8B76\31F3E5] Auto-routing pass #1 on board '90181e4c944cb864c28f28383c94d6d6' was completed in 5.87 seconds with score 523.81 (40 unrouted and 0 violations), using 0.33 CPU seconds and the job allocated 4.45 GB of memory so far.
+2026-11-30 19:46:43.404 INFO   [EE8B76\31F3E5] Auto-routing pass #2 on board 'df32d15dec03bfb0528298b284ecd327' was completed in 5.44 seconds with score 738.10 (22 unrouted and 0 violations), using 0.56 CPU seconds and the job allocated 8.97 GB of memory so far.
+2026-11-30 19:46:46.720 INFO   [EE8B76\31F3E5] Auto-routing pass #3 on board '0df44a494c8226b3db8b6358ec479267' was completed in 3.30 seconds with score 797.62 (17 unrouted and 0 violations), using 0.67 CPU seconds and the job allocated 11.91 GB of memory so far.
+2026-11-30 19:46:50.461 INFO   [EE8B76\31F3E5] Auto-routing pass #4 on board '3733062683e62016c5f43319ff41391c' was completed in 3.73 seconds with score 892.86 (9 unrouted and 0 violations), using 0.88 CPU seconds and the job allocated 16.02 GB of memory so far.
+2026-11-30 19:46:52.233 INFO   [EE8B76\31F3E5] Auto-routing pass #5 on board 'd1c6447dad9739a49a671253cd0a735b' was completed in 1.75 seconds with score 904.76 (8 unrouted and 0 violations), using 0.92 CPU seconds and the job allocated 18.10 GB of memory so far.
+2026-11-30 19:46:56.398 INFO   [EE8B76\31F3E5] Auto-routing pass #6 on board '64acd16c545aaf1b99b24cfe109740d2' was completed in 4.14 seconds with score 952.38 (4 unrouted and 0 violations), using 1.03 CPU seconds and the job allocated 22.23 GB of memory so far.
+2026-11-30 19:46:57.299 INFO   [EE8B76\31F3E5] Auto-routing pass #7 on board 'c7f67e9f873e65e0589143acb0afb94e' was completed in 0.88 seconds with score 952.38 (4 unrouted and 0 violations), using 1.06 CPU seconds and the job allocated 23.27 GB of memory so far.
+2026-11-30 19:46:58.331 INFO   [EE8B76\31F3E5] Auto-routing pass #8 on board '3af82dbcf852de6b88dea41afa4a0fa3' was completed in 1.01 seconds with score 988.10 (1 unrouted and 0 violations), using 1.08 CPU seconds and the job allocated 24.36 GB of memory so far.
+2026-11-30 19:46:58.466 INFO   [EE8B76\31F3E5] Auto-routing pass #9 on board '794f9480cb84d93d6c7a8faaec9729b7' was completed in 0.11 seconds with score 988.10 (1 unrouted and 0 violations), using 1.08 CPU seconds and the job allocated 24.36 GB of memory so far.
+2026-11-30 19:46:58.580 INFO   [EE8B76\31F3E5] Auto-routing pass #10 on board 'cb6bf29e221e1699e7da431b30b3b733' was completed in 0.10 seconds with score 988.10 (1 unrouted and 0 violations), using 1.08 CPU seconds and the job allocated 24.36 GB of memory so far.
+2026-11-30 19:46:58.734 INFO   [EE8B76\31F3E5] Auto-routing pass #11 on board 'd68bc2bed085f164c738bcb2449edb14' was completed in 0.13 seconds with score 1000.00 (0 unrouted and 0 violations), using 1.08 CPU seconds and the job allocated 24.36 GB of memory so far.
+2026-11-30 19:46:58.764 INFO   [EE8B76\31F3E5] Auto-routing pass #12 on board 'c1fde486fcc992b0c83b032f75727639' was completed in 0.01 seconds with score 1000.00 (0 unrouted and 0 violations), using 1.08 CPU seconds and the job allocated 24.36 GB of memory so far.
+2026-11-30 19:46:58.803 INFO   [EE8B76\31F3E5] Auto-routing stage completed: started with 112 unrouted nets, completed in 26.79 seconds, final score: 1000.00 (0 unrouted and 0 violations), using 1.08 total CPU seconds, 24.36 GB total allocated, and 280.8 MB peak heap usage.
+2026-11-30 19:46:58.862 INFO   [EE8B76\31F3E5] Optimization stage started on board '6376e13b78f1c4a8cc069d38e7116c2b'. Baseline router score: 1000.00, optimizer score: 0.00, incomplete connections: 0, clearance violations: 0.
+2026-11-30 19:47:05.622 INFO   [EE8B76\31F3E5] Optimizer pass #1 on board 'cb6fd5ce8a289df5e86c3d3c8df80556' was completed in 6.70 seconds with the score of 0.00 (0 unrouted and 0 violations).
+2026-11-30 19:47:05.629 INFO   [EE8B76\31F3E5] Optimizer pass #1 candidate rejected: OPTIMIZER_SCORE_NOT_IMPROVED. Restoring incumbent (optimizer score 0.00, incomplete connections: 0, clearance violations: 0).
+2026-11-30 19:47:05.655 INFO   [EE8B76\31F3E5] Optimizer pass #1: optimizer score 0.00 -> 0.00 (UNCHANGED, n/a (baseline was 0.00)), router score: 1000.00, incomplete connections: 0, clearance violations: 0.
+2026-11-30 19:47:51.678 INFO   [EE8B76\31F3E5] Optimizer pass #2 on board 'de879aa4130c57747f168e10d0a8e3ea' was completed in 45.97 seconds with the score of 0.00 (0 unrouted and 0 violations).
+2026-11-30 19:47:51.684 INFO   [EE8B76\31F3E5] Optimizer pass #2 candidate rejected: OPTIMIZER_SCORE_NOT_IMPROVED. Restoring incumbent (optimizer score 0.00, incomplete connections: 0, clearance violations: 0).
+2026-11-30 19:47:51.712 INFO   [EE8B76\31F3E5] Optimizer pass #2: optimizer score 0.00 -> 0.00 (UNCHANGED, n/a (baseline was 0.00)), router score: 1000.00, incomplete connections: 0, clearance violations: 0.
+2026-11-30 19:47:51.713 INFO   [EE8B76\31F3E5] Stopping optimizer because the improvement in this pass (0.0000%) is below the threshold (2.50%).
+2026-11-30 19:47:51.729 INFO   [EE8B76\31F3E5] Optimization stage completed:. Baseline router score: 1000.00, baseline optimizer score: 0.00, final router score: 1000.00, final optimizer score: 0.00, completed in 52.86 seconds, using 549.59 total CPU seconds, 505.11 GB total allocated, and 2187.1 MB peak heap usage.
+2026-11-30 19:47:51.752 INFO   Saving output file 'C:\Dropbox\Personal Projects\Robotics\omni-robot\pcb\v1\out\route\omni_carrier.ses' (SES)...
+2026-11-30 19:47:51.753 INFO   [EE8B76\31F3E5] Job 'EE8B76\31F3E5' finished with state: COMPLETED (elapsed: 1 minute 19.81 seconds, finished at UTC: 2026-12-01T03:47:51.743642700Z).
+2026-11-30 19:47:51.762 INFO   Successfully saved output file 'C:\Dropbox\Personal Projects\Robotics\omni-robot\pcb\v1\out\route\omni_carrier.ses' (69047 bytes).

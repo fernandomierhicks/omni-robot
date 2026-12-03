@@ -673,7 +673,7 @@ def build_inner_frame(st):
     for xs in SPRING_X:
         for y in Y_PAIR:
             f = f - cyl((SPRING_HOLE_D + 0.6) / 2, P.Z_CEIL - P.Z_TBOT + 0.1, (xs, y, (P.Z_CEIL + P.Z_TBOT) / 2 - 0.05))
-            f = f - cyl(GUIDE_R, GUIDE_LEN + 0.2, (xs, y, P.Z_CEIL + GUIDE_LEN / 2))
+            f = f - cyl(GUIDE_R, P.GUIDE_LEN + 0.2, (xs, y, P.Z_CEIL + P.GUIDE_LEN / 2))
     # Nov 13 evening (third try): the inner 627 sits in the frame: a seat from the fork-side face (its floor faces up as the frame prints, on the outer race
     # only past a Ø18 relief), then a Ø12 bore out of the outer face round the cap and the screw head (they turn with the fork)
     f = (f - along_x(B627_SEAT_D / 2, x0 - 0.1, FBRG_X1, *PIV) - along_x(SEAT_RELIEF_D / 2, FBRG_X1 - 0.01, FBRG_X1 + SEAT_RELIEF_T, *PIV)

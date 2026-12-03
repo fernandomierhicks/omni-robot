@@ -205,6 +205,19 @@ table.t tr.me td { background: color-mix(in srgb, var(--blue) 14%, transparent);
 .map .tools .btn { padding: 4px 9px; font-size: 12px; background: color-mix(in srgb, var(--surface) 85%, transparent); }
 .map .tools .btn.on { border-color: var(--blue); color: var(--blue); }
 .map .hintline { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 220px); padding: 4px 8px; border-radius: 5px; font-size: 12px; color: var(--text); background: color-mix(in srgb, var(--surface) 85%, transparent); border: 1px solid var(--border); pointer-events: none; }
+/* Map edit's tools, each in the colour it draws */
+.toolgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.toolgrid .btn { min-height: 44px; border-left-width: 4px; }
+.toolgrid .tool-zone { border-left-color: var(--red); }
+.toolgrid .tool-slow { border-left-color: var(--yellow); }
+.toolgrid .tool-edge { border-left-color: var(--orange); }
+.toolgrid .tool-room { border-left-color: var(--blue); }
+/* a map page's own action, where a finger already is (Go To's Go / Clear / Cancel: an iPad has no Enter key) */
+.map .mapgo { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-wrap: wrap;
+  justify-content: center; gap: 10px; max-width: calc(100% - 24px); }
+.map .mapgo .btn { min-width: 110px; min-height: 48px; font-size: 17px; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.map .mapgo .why { flex-basis: 100%; text-align: center; padding: 4px 8px; border-radius: 5px; font-size: 13px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); }
 .map .empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--dim); text-align: center; pointer-events: none; max-width: 70%; }
 
 /* the on-screen stick */
@@ -227,6 +240,16 @@ table.t tr.me td { background: color-mix(in srgb, var(--blue) 14%, transparent);
 .wheelgauge .zero { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--dim); }
 
 /* status bar */
+/* the flight recorder's button (statusbar.js recButton) */
+.statusbar .btn.rec { flex: none; padding: 3px 10px; color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); }
+.statusbar .recording { color: var(--red); gap: 6px; }
+.statusbar .recording .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: recblink 1s steps(2) infinite; }
+.statusbar .recording .btn { flex: none; padding: 3px 10px; }
+@keyframes recblink { 50% { opacity: .25; } }
+/* another control has the robot (statusbar.js takeover): loud, on every page */
+.takeover { padding: 10px 14px; background: var(--orange); color: #1a1205; font-size: 15px; text-align: center;
+  line-height: 1.35; }
+.takeover.direct { background: var(--red); color: #fff; }
 .statusbar { display: flex; align-items: stretch; background: var(--surface); border-top: 1px solid var(--border); min-height: 58px; }
 .statusbar .cells { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 4px 10px; gap: 3px; }
 .statusbar .line { display: flex; align-items: center; gap: 14px; white-space: nowrap; overflow: hidden; }

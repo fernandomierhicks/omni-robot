@@ -1,5 +1,11 @@
-"""The spring plunger: the M3 set (baseline Nov 19 2026, Fernando: "make the M3 the baseline towers now"; designed Nov 18 in
-cad/v15/tools/plunger_study.py, whose M4 cap try-out stays there).
+"""The spring plunger: the M3 set with the printed slider (Dec 1 2026, Fernando: "redesign towers in v16 for 9x1x30 springs. Use an M4/M3
+with a printed slider to reduce friction"). From the pad up: the PETG cap (R8 dome on the pad), the M3 x 45 button head dome down in it, an M3
+washer on the head, the printed SLIDER (a Ø8.6 x 1.2 flange, the spring's seat, and a Ø6.0 tube up through the spring's 7.0 ID and the
+tower's Ø6.3 guide; the M3 in its Ø3.2 bore), two M3 washers and the nyloc on its top. PETG on PLA in the guide, not threads on PLA; the
+steel still takes the load (the slider is in compression between the washers). The springs are the 9 x 1.0 x 30 304 (dims), one per Ø9.5 bore.
+M3 rather than M4: the same Ø6 slider leaves a 1.4 wall round an M3 (1.0 round an M4) and the M3's cap set already existed.
+Before Dec 1: the M3 set (baseline Nov 19, Fernando: "make the M3 the baseline towers now"; designed Nov 18 in cad/v15/tools/plunger_study.py,
+whose M4 cap try-out stays there), then the bare M4 (Nov 20). The notes below are that history.
 
     python -B plunger.py        the report (validation/plunger/report.json) and the plunger + towers at droop / nominal / bump
                                 (step_export/plunger/plunger_<pose>.step: towers, plungers, coil springs)
@@ -43,9 +49,13 @@ SPRINGS = [dict(name='8.2 OD', od=8.2, L0=20.0, t=1.0, w=1.5, gap=1.5),
            # Nov 20 (Fernando): "12 mm is when spring coils touch each other": solid 12.0 MEASURED. The coil count is not: drawn as 1.0 wire
            # with a 0.72 free gap (10 active + 2 closed turns = 12 x 1.0), which gives that solid length
            dict(name='7.85 x 4.25 (Nov 20)', od=7.85, L0=20.2, t=1.0, w=1.8, gap=0.72,
-                wire='solid 12.0 measured; 12 turns of 1.0 wire ASSUMED x 1.8 radial (from the OD / ID given)')]
+                wire='solid 12.0 measured; 12 turns of 1.0 wire ASSUMED x 1.8 radial (from the OD / ID given)'),
+           # Dec 1: 304 stainless round wire 1.0, 9 OD x 30 free (Amazon DTGN). Drawn as a 1.0 x 1.0 section; 10.5 total turns ASSUMED (the
+           # listing's drawing shows 10-11; VERIFY by counting): 8.5 active + a closed turn at each end, solid 10.5
+           dict(name='9 x 1.0 x 30 (Dec 1)', od=9.0, L0=30.0, t=1.0, w=1.0, gap=(30.0 - 3.0) / 8.5 - 1.0,
+                wire='round 1.0 (drawn square); 10.5 turns ASSUMED (8.5 active), solid 10.5')]
 CLOSED = 1.0                       # closed turns at each end (pitch = the wire's thickness)
-IN_BORES = (2, 2)                  # which spring each bore holds (Nov 20: the 7.85 x 4.25, round the Ø4.0 sleeve)
+IN_BORES = (3, 3)                  # which spring each bore holds (Dec 1: the 9 x 1.0 x 30 round the Ø6.0 slider; Nov 20: the 7.85 x 4.25)
 
 
 def spring_numbers(sp):
@@ -56,16 +66,24 @@ def spring_numbers(sp):
 
 
 # ---- the plunger ----------------------------------------------------------------------------------------------------------------------------
-BORE_D = 8.3                       # the tower's spring bores (Nov 20, Fernando: 8.3, 0.45 round the 7.85 spring; was 8.8 for the 8.2 spring)
+BORE_D = 9.5                       # the tower's spring bores (Dec 1: 9.5, 0.5 round the 9.0 spring, as Nov 20's 0.45. Nov 20, Fernando: 8.3, 0.45
+                                   # round the 7.85 spring; was 8.8 for the 8.2 spring)
 # Nov 20 (Fernando: "the screw can thread onto the sleeve so sleeve inner diam can be 3.0 mm. Make the sleeve be 0.4 mm wall"; he gauges the
 # printed part): a Ø3.0 bore the whole length, the M3 threads through it; first Ø3.8 outside (0.4 wall), then as below.
 # Was Ø4.9 (Nov 18) with a Ø2.9 x 12 thread at its top and Ø3.2 snug below, in a Ø5.0 guide opened with a 13/64" drill.
 # Nov 20, second try (Fernando: "make the sleeve a little wider"; the slicer: "empty initial layer"): 0.5 wall, Ø4.0 (0.125 round inside the
 # springs' 4.25 ID), no end chamfers (the 0.2 chamfer on the 0.4 wall left a 0.2 ring on the bed, under one line's width)
-SLEEVE_BORE, SLEEVE_WALL = 3.0, 0.5
-SLEEVE_D = SLEEVE_BORE + 2 * SLEEVE_WALL   # 4.0
-GUIDE_PRINT_D, GUIDE_DRILL = 4.3, ('4.3 mm', 4.3)   # the tower's guide, printed vertical (Nov 20, Fernando: 4.3 for the M4; was 4.1 drilled
-                                                     # 4.2), cleaned out with a 4.3 drill if it prints under: 0.3 clearance on Ø4.0
+# Dec 1 (the slider): Ø6.0 outside, 0.5 round inside the 9 x 1 spring's 7.0 ID (it keeps the spring straight); a Ø3.2 bore, snug on the M3
+# (cad/solidworks.md 18: 3.2 where an M3 is the core of a printed sleeve; 3.0 would mean threading 40 mm of PETG), 1.4 wall. Its foot is a
+# Ø8.6 x 1.2 flange, the spring's seat (the M3 washer under it, Ø6.85, is smaller than the spring's 7.0 ID)
+SLEEVE_BORE, SLEEVE_WALL = 3.2, 1.4
+SLEEVE_D = SLEEVE_BORE + 2 * SLEEVE_WALL   # 6.0
+FLANGE_D, FLANGE_T = 8.6, 1.2      # the slider's foot: the spring's seat (the 9.0 / 7.0 wire ring sits on it; 0.45 round it in the Ø9.5 bore)
+SHIM = (8.6, 6.4, 1.0)             # optional printed shim ring (OD, ID, t) on the flange under the spring: +1 mm of preload each, about 2.5 mm less
+                                   # sag at the wheel (a softer spring than the 2.1 N/mm the towers are drawn for; dims.STACK_PRELOAD_AT_DROOP)
+FILLET_ROOT = 0.4                  # the tube's root on the flange
+GUIDE_PRINT_D, GUIDE_DRILL = 6.3, ('1/4"', 6.35)    # Dec 1: the tower's guide for the Ø6.0 slider, printed vertical, opened with a 1/4" drill
+                                                     # if it prints under: 0.3-0.35 clearance (Nov 20: 4.3 for the M4 / the Ø4.0 sleeve)
 SCREW_TIP_PAST_NUT = 1.0           # the screw's tip at least this far past the nyloc's top (SCREW_L below, from the tower's height)
 TOP_GAP = 1.5                      # the lower top washer over the tower's top at nominal
 
@@ -73,12 +91,12 @@ TOP_GAP = 1.5                      # the lower top washer over the tower's top a
 # on the pad (no cap: a cup round the 7.6 head would be over Ø8.3 and could not enter the bores at bump), a DIN 433 small M4 washer as the spring
 # seat (Ø8.0: it enters the Ø8.3 bore at bump; a DIN 125 Ø9 would not), the bare M4 up through the springs (0.125 round it in their 4.25 ID) and
 # the tower's guide, two DIN 125 M4 washers and an M4 nyloc on top. 'M3' (Nov 18-20): the PETG cap, the M3 button head, the printed sleeve.
-KIND = 'M4'
+KIND = 'M3'                        # Dec 1: the M3 set with the slider (Nov 20 - Dec 1: 'M4')
 SETS = dict(
     M4=dict(screw_max=50.0, head=(7.6, 2.2), hex=2.5, shaft_d=4.0, seat_washer=(8.0, 4.3, 0.5), top_washer=(9.0, 4.3, 0.8), nyloc=(7.0, 5.0), cap=False,
-            sleeve=False),
-    M3=dict(head=(5.5, 1.8), hex=2.0, shaft_d=SLEEVE_D, seat_washer=(6.85, 3.4, 0.6), top_washer=(6.85, 3.4, 0.6), nyloc=(5.5, 4.0), cap=True,
-            sleeve=True))
+            sleeve=False, flange=0.0),
+    M3=dict(screw_max=50.0, head=(5.5, 1.8), hex=2.0, shaft_d=SLEEVE_D, seat_washer=(6.85, 3.4, 0.6), top_washer=(6.85, 3.4, 0.6), nyloc=(5.5, 4.0),
+            cap=True, sleeve=True, flange=FLANGE_T))
 S = SETS[KIND]
 SIZE = 4.0 if KIND == 'M4' else 3.0
 SHAFT_D = S['shaft_d']             # what slides in the tower's guide (the M4's threads; the M3's sleeve)
@@ -97,7 +115,8 @@ NYLOC_AF, NYLOC_H = S['nyloc']
 
 Z_HEAD_APEX = PAD_Z + (CAP_M3['apex'] if S['cap'] else 0.0)   # the head's dome apex (nominal, pod z): on the pad, or in the M3 cap
 Z_HEAD_TOP = Z_HEAD_APEX + HEAD_K  # the head's bearing face
-Z_SEAT = Z_HEAD_TOP + SEAT_WASHER[2]
+Z_WASHER_TOP = Z_HEAD_TOP + SEAT_WASHER[2]   # the seat washer's top (the slider's flange on it)
+Z_SEAT = Z_WASHER_TOP + S['flange']   # the spring's seat: the slider's flange top (Dec 1), the washer for the M4 set
 Z_TOPW = P.Z_TT + TOP_GAP          # the lower top washer's underside (the M3 sleeve's top)
 Z_SLEEVE_TOP = Z_TOPW
 Z_NUT = Z_TOPW + 2 * TOP_WASHER[2]
@@ -178,11 +197,28 @@ def cap_m3():
 
 
 def sleeve():
-    """the printed sleeve, pod frame at nominal (axis x = y = 0): Z_SEAT .. Z_SLEEVE_TOP, Ø SLEEVE_D with a Ø SLEEVE_BORE bore through (the M3
-    threads through it); plain square ends: a chamfer on so thin a wall leaves the slicer an empty first layer"""
-    L = Z_SLEEVE_TOP - Z_SEAT
-    s = b.Solid.make_cylinder(SLEEVE_D / 2, L, b.Plane(origin=(0, 0, Z_SEAT)))
-    return s - b.Solid.make_cylinder(SLEEVE_BORE / 2, L + 0.2, b.Plane(origin=(0, 0, Z_SEAT - 0.1)))
+    """the printed slider, pod frame at nominal (axis x = y = 0): its Ø FLANGE_D flange on the seat washer (Z_WASHER_TOP .. Z_SEAT, the spring's
+    seat), the Ø SLEEVE_D tube from it up to Z_SLEEVE_TOP (through the spring and the guide), a Ø SLEEVE_BORE bore through for the M3.
+    Prints flange down. (Nov 18-20 the plain Ø4.0 sleeve: no flange, the washer was the seat)"""
+    z0 = Z_WASHER_TOP
+    L = Z_SLEEVE_TOP - z0
+    s = b.Solid.make_cylinder(SLEEVE_D / 2, L, b.Plane(origin=(0, 0, z0)))
+    if S['flange']:
+        s = s + b.Solid.make_cylinder(FLANGE_D / 2, S['flange'], b.Plane(origin=(0, 0, z0)))
+        try:
+            root = [e for e in s.edges() if e.geom_type.name == 'CIRCLE' and abs(e.center().Z - Z_SEAT) < 1e-3 and abs(e.radius - SLEEVE_D / 2) < 1e-3]
+            s = b.fillet(root, FILLET_ROOT)
+        except Exception:                                              # noqa: BLE001  (left square if OCC refuses)
+            pass
+        s = b.chamfer([e for e in s.edges() if e.geom_type.name == 'CIRCLE' and abs(e.center().Z - Z_SLEEVE_TOP) < 1e-3
+                       and abs(e.radius - SLEEVE_D / 2) < 1e-3], 0.4)   # a lead-in at the top, into the guide
+    return s - b.Solid.make_cylinder(SLEEVE_BORE / 2, L + 0.2, b.Plane(origin=(0, 0, z0 - 0.1)))
+
+
+def shim():
+    """an optional printed shim ring (SHIM), at the origin, flat on z = 0"""
+    od, idd, t = SHIM
+    return ring(od, idd, t, 0.0)
 
 
 def printed_parts():
@@ -282,18 +318,25 @@ def main():
               for s in SPRINGS]
     sz = f'M{SIZE:g}'
     hw = hardware()
+    sp_id = SPRINGS[IN_BORES[0]]['od'] - 2 * SPRINGS[IN_BORES[0]]['w']
     rep = dict(
         kind=KIND,
         stack_from_the_pad=([f'{sz} x {SCREW_L:g} button head ({HEAD_D:g} x {HEAD_K:g}, R{HEAD_R:.2f} dome) dome down on the pad']
                             if not S['cap'] else ['PETG cap (R8 dome on the pad)', f'{sz} x {SCREW_L:g} button head, dome down in the cap'])
                            + [f'{sz} washer {SEAT_WASHER[0]:g} x {SEAT_WASHER[2]:g} (the spring seat)']
-                           + ([f'printed sleeve Ø{SLEEVE_D:g}'] if S['sleeve'] else [f'the bare {sz} through the springs and the guide'])
+                           + ([f'printed slider: Ø{FLANGE_D:g} x {S["flange"]:g} flange (the spring seat), Ø{SLEEVE_D:g} tube in the guide']
+                              if S['sleeve'] else [f'the bare {sz} through the springs and the guide'])
                            + [f'2 x {sz} washer {TOP_WASHER[0]:g} x {TOP_WASHER[2]:g}', f'{sz} nyloc'],
         z_pod=dict(head=[round(Z_HEAD_APEX, 2), round(Z_HEAD_TOP, 2)], seat=round(Z_SEAT, 2), top_washers=round(Z_TOPW, 2),
                    nut=[round(Z_NUT, 2), round(Z_NUT + NYLOC_H, 2)], screw_tip=round(Z_TIP, 2), tip_past_nut_mm=round(Z_TIP - Z_NUT - NYLOC_H, 2)),
         in_the_guide=dict(shaft_d=SHAFT_D, what='the M4 thread (major diameter; no sleeve)' if not S['sleeve'] else 'the printed sleeve'),
         guide=dict(length=round(P.Z_TT - P.Z_CEIL, 2), printed_d=GUIDE_PRINT_D, drill=GUIDE_DRILL, clearance_mm=round(GUIDE_DRILL[1] - SHAFT_D, 3),
                    tilt_deg=round(math.degrees(math.atan((GUIDE_DRILL[1] - SHAFT_D) / (P.Z_TT - P.Z_CEIL))), 2)),
+        slider=dict(od=SLEEVE_D, bore=SLEEVE_BORE, flange=[FLANGE_D, S['flange']], radial_in_spring_id=round((sp_id - SLEEVE_D) / 2, 2),
+                    flange_radial_in_bore=round((BORE_D - FLANGE_D) / 2, 2), length=round(Z_SLEEVE_TOP - Z_WASHER_TOP, 2),
+                    guide_l_over_d=round((P.Z_TT - P.Z_CEIL) / SLEEVE_D, 2)) if S['sleeve'] else None,
+        cap_radial_clearance_in_bore_mm=round((BORE_D - (SEAT_WASHER[0] + 2 * WASHER_WALL)) / 2, 3) if S['cap'] else None,
+        screw=f'M{SIZE:g} x {SCREW_L:g} (tip {Z_TIP - Z_NUT - NYLOC_H:.2f} past the nyloc)',
         head_radial_clearance_in_bore_mm=round((BORE_D - HEAD_D) / 2, 3),
         seat_washer_radial_clearance_in_bore_mm=round((BORE_D - SEAT_WASHER[0]) / 2, 3),
         seat_washer_to_tower_at_bump_mm=round(P.Z_TBOT - (Z_SEAT + lift_max), 2),

@@ -10,6 +10,7 @@
 
 #define FW_CAN_MAX 16
 #define FW_IMU_MAX 4
+#define FW_IMU_RAW_MAX 24
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,6 +36,17 @@ typedef struct {
     float gyro[3];                 // rad/s, calibrated
     float accel[3];                // m/s^2, with gravity
 } FwImuSample;
+
+// one BNO085 report as it came (Dec 2, the SD log: the accelerometer at 500 Hz, the gyro at 400 Hz, the game rotation
+// vector at 100 Hz), at its own sample time. The 100 Hz FwImuSample the host gets is built from these by the board
+enum { FW_IMU_ACCEL = 1, FW_IMU_GYRO = 2, FW_IMU_RV = 3 };
+typedef struct {
+    uint64_t t_us;                 // when the BNO085 sampled it, MCU clock
+    uint8_t kind;                  // FW_IMU_ACCEL (m/s^2), FW_IMU_GYRO (rad/s), FW_IMU_RV (w x y z)
+    uint8_t _pad[3];
+    float v[4];
+    uint32_t _pad2;
+} FwImuRaw;
 
 typedef struct {
     uint64_t t_us;                 // MCU clock, microseconds since boot
@@ -68,6 +80,21 @@ typedef struct {
     uint64_t cam_fired_us;         // CAM_TRIG pulsed both cameras' FSIN (external-trigger mode)
     uint64_t strobe_rise_us;       // the left camera's STROBE rose: its exposure started ...
     uint32_t strobe_width_us;      // ... and lasted this long
+    // CAN1's health this tick (Dec 1; the board reads the controller, i.MX RT FlexCAN ESR1 / ECR): error flags seen
+    // (bit 0 BIT0, 1 BIT1, 2 ACK, 3 CRC, 4 FORM, 5 STUFF), fault confinement (0 active, 1 passive, 2 bus off), its error
+    // counters, frames lost to an overwritten receive mailbox, frames that found no free transmit mailbox. All 0 = fine
+    uint32_t can_err_flags;
+    uint32_t can_fltconf;
+    uint32_t can_tec, can_rec;
+    uint32_t can_rx_overrun;
+    uint32_t can_tx_full;
+    uint32_t reset_cause;          // why the MCU last reset (the board's reset status at boot; DiagBody.reset_cause)
+    // Dec 2, the SD log: the BNO085's reports since the last tick, oldest first; the board's last loop (its inputs, the
+    // tick, its outputs, USB), us (0 = not measured: the SIL)
+    uint32_t imu_raw_n;
+    FwImuRaw imu_raw[FW_IMU_RAW_MAX];
+    uint32_t loop_us;
+    uint32_t _pad3;
 } FwHwInputs;
 
 typedef struct {

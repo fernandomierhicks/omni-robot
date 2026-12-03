@@ -11,10 +11,12 @@
   <maintainer email="fernandomierhicks@gmail.com">Fernando</maintainer>
   <license>Proprietary</license>
 
+  <exec_depend>omni_params</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>omni_interfaces</exec_depend>
   <exec_depend>omni_mcu</exec_depend>
   <exec_depend>omni_catch</exec_depend>
+  <exec_depend>omni_calib</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>

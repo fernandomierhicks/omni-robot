@@ -44,8 +44,8 @@ ORDER = ('white', 'gray', 'orange', 'black', 'tpu', 'any')
 # one = a single STEP serves every pod (the part is its own mirror image: checked). per_pod = copies per pod. agnostic = nobody sees it assembled.
 POD_PARTS = (
     dict(folder='roller_core', title='Roller core', stem='roller_core', how='one', src=WHEEL / 'roller_core.step', per_pod=12),
-    dict(folder='tower_outer', title='Tower, outer', stem='rx_tower_outer', how='numbered', per_pod=1, note='the two plunger guides Ø4.3 (clean them with a 4.3 mm drill if they print under)'),
-    dict(folder='tower_inner', title='Tower, inner', stem='rx_tower_inner', how='numbered', per_pod=1, note='the two plunger guides Ø4.3 (clean them with a 4.3 mm drill if they print under)'),
+    dict(folder='tower_outer', title='Tower, outer', stem='rx_tower_outer', how='numbered', per_pod=1, note='Dec 1 (9 x 1 x 30 springs): two Ø9.5 spring bores, the two slider guides Ø6.3 (open them with a 1/4" drill if the slider binds)'),
+    dict(folder='tower_inner', title='Tower, inner', stem='rx_tower_inner', how='numbered', per_pod=1, note='Dec 1 (9 x 1 x 30 springs): two Ø9.5 spring bores, the two slider guides Ø6.3 (open them with a 1/4" drill if the slider binds)'),
     dict(folder='fork_outer', title='Fork, outer half', stem='pod_fork_outer', how='numbered', per_pod=1),
     dict(folder='fork_inner', title='Fork, inner half', stem='pod_fork_inner', how='numbered', per_pod=1),
     dict(folder='beam', title='Beam', stem='rx_beam', how='numbered', per_pod=1, note='barely seen from outside (from below only): a spare gray is fine'),
@@ -65,8 +65,11 @@ POD_PARTS = (
     # (Nov 20, the M4 set has no printed parts; pod_mid's export then removes their STEPs)
     dict(folder='plunger_cap', title='Plunger cap (PETG)', stem='plunger_cap_m3', how='one', src=POD / 'plunger_cap_m3.step', per_pod=4, any=True, optional=True,
          note='PETG; pocket down on the bed'),
-    dict(folder='plunger_sleeve', title='Plunger sleeve (PETG)', stem='plunger_sleeve_m3', how='one', src=POD / 'plunger_sleeve_m3.step', per_pod=4,
-         any=True, optional=True, note='PETG; standing, either end down; Ø4.0, 0.5 wall, the M3 threads through its Ø3.0 bore; open the tower guides with a 4.2 mm drill'),
+    dict(folder='plunger_sleeve', title='Plunger slider (PETG)', stem='plunger_sleeve_m3', how='one', src=POD / 'plunger_sleeve_m3.step', per_pod=4,
+         any=True, optional=True, note='PETG; flange down; Ø6.0 tube, Ø3.2 bore (the M3 slides in snug), Ø8.6 flange = the spring seat; open the tower '
+                                       'guides (Ø6.3) with a 1/4" drill if the slider binds'),
+    dict(folder='plunger_shim', title='Plunger preload shim (PETG)', stem='plunger_shim_m3', how='one', src=POD / 'plunger_shim_m3.step', per_pod=0,
+         any=True, optional=True, note='as needed: on the slider flange under the spring, +1 mm preload each (about 2.5 mm less sag); print a few'),
 )
 # first floor: every file is its own piece, one of each
 FLOOR_PARTS = (

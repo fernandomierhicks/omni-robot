@@ -72,7 +72,7 @@ CONN = {
     'DC5525': ((10.0, 10.0, 32.0), '5.5 / 2.5 mm DC barrel plug', 'BMAX: VERIFY the barrel size'),
     'Dupont1x8': ((20.3, 2.5, 18.0), 'Dupont 1 x 8 housing on the BNO085 header', 'drawn by upper.py'),
     'spade': ((7.6, 5.5, 19.5), "4.8 mm fully insulated receptacles on the main switch's tabs (drawn by upper.main_switch)", 'ASSUMED'),
-    'lidar': ((12.0, 6.0, 12.0), "A2M12's connector (on its base)", 'position ASSUMED (VERIFY on the unit)'),
+    'lidar': ((12.0, 6.0, 12.0), "the A2's own lead where it leaves its base (a side edge, Fernando Nov 30)", 'which edge ASSUMED (VERIFY on the unit)'),
 }
 
 # ---- ports (robot frame, mm): p = where the plug meets its device; d = the way the plug points out; dev; conn; drawn = an upper.py plug + lead
@@ -111,7 +111,8 @@ def ports():
     add('d435', (59.8, -60.8, 197.6), (-1, 0, 0), 'd435', 'USB-C', True, "the D435's USB-C lead end at the riser's rear (d435_riser.py)")
     add('sa_usb', (41.0, 75.5, 243.0), (0, 0, 1), 'servo_adapter', 'USB-C', True, 'servo bus adapter USB-C (drawn lead end)')
     add('sa_dc', (41.5, 22.5, 214.0), (0, 1, 0), 'servo_adapter', 'DC5525', False, 'servo bus adapter DC in (ASSUMED on the +y end, over its USB-C)')
-    add('lidar', (120.0 - 38.5 * 0.7071, -38.5 * 0.7071, 136.0), (-0.7071, -0.7071, 0), 'lidar', 'lidar', False, "A2M8 base, toward the right rear (its lead's exit: VERIFY)")
+    add('lidar', (120.0 - 38.5 * 0.7071, -38.5 * 0.7071, 136.0), (-0.7071, -0.7071, 0), 'lidar', 'lidar', False, "A2M8 base: its lead "
+        "leaves from a side edge (Fernando, Nov 30), drawn toward the right rear (which edge: VERIFY)")
     add('lidar_ad_in', (-80.0, -146.0, 189.0), (0, -1, 0), 'lidar_adapter', 'lidar', False, 'A2M8 USB adapter board, lidar in')
     add('lidar_ad_usb', (-80.0, -124.0, 189.0), (0, 1, 0), 'lidar_adapter', 'micro-B', False, 'A2M8 USB adapter board, USB out')
     import upper as U

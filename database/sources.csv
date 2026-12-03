@@ -39,7 +39,7 @@ S037,reseller,https://www.rotorama.com/product/pilotix-esc-4in1-pilotix-65a-am32
 S038,reseller,https://www.flyingtech.co.uk/product/sequre-blueson-a2-65a-6s-70a-8s-128k-4-in-1-esc-am32-firmware/,sequre-blueson-a2-70a-8s: GBP 29.99-44.99 (6S / 8S versions); AM32,2026-10-19,Bidirectional DShot not confirmed
 S039,project,../../wheeled-leg-robot/components/COMPONENTS.md,"Purchase records: cubemars-ak45-10 $149, maytech-mto5065-70-ha $90, odesc-3.6-dual $41; their specs as recorded there",2026-10-19,Sister project
 S040,project,../../wheeled-leg-robot/components/NewWheelMotor.md,generic-5010-360kv price and torque (unverified there too),2026-10-19,"Sister project, 2026-08-03"
-S041,project,simulation/v6 shallow throw/catalog.py; design.md 23,"Values carried from the omni-robot catalog (makers' pages, Oct 2026; per-value URLs not recorded)",2026-10-19,Its (est) marks are kept as est here
+S041,project,archive/sim v6 shallow throw/catalog.py (simulation/v6 shallow throw until Nov 30 2026); design.md 23,"Values carried from the omni-robot catalog (makers' pages, Oct 2026; per-value URLs not recorded)",2026-10-19,Its (est) marks are kept as est here
 S042,maker,https://database.tytorobotics.com/,"Propulsion dynamometer test data (121 motors, 55 ESCs): use for flywheel-motor curves",2026-10-19,Not used yet: the pages render client-side
 S043,reseller,https://aifitlab.com/products/feetech-sts3250-servo-motor,feetech-sts3250 (C001 double shaft): $97 backorder,2026-10-19,
 S044,project,"Fernando's brief, 2026-10-19","Values given in the request (moteus c1, LK MG4010E driver, Pololu 20D, Dynamixel speeds, DS3235 at 8.4 V)",2026-10-19,Not re-checked unless another source is listed

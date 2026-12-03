@@ -23,10 +23,7 @@ export function SystemTab() {
   const groups = Object.entries(sup.groups || {});
   return html`<div class="full">
     <${HelpBox} tab="system">
-      The robot's software runs as one <b>step</b> at a time (the steps share the robot). <b>Start</b> stops the running
-      one first. On the robot the step <b>Robot</b> starts at boot and is started again if it crashes; in the sim the
-      steps are the Launcher's ROS buttons. The log below is the running step's. Leaving or closing the page changes
-      nothing here.
+      <ol><li>Tick the parts to run (Navigation, Lidar, Arm, Face).</li><li>Press <b>Start</b> or <b>Restart</b>.</li><li>The log shows below.</li></ol>
     <//>
     ${sup.unreachable && html`<${Banner} red=${true} title="The page server isn't answering.">The robot (or its Wi-Fi) is down.<//>`}
     ${sup.external?.length > 0 && html`<${Banner} title="Started outside the console:">${sup.external.join("; ")}

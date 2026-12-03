@@ -37,9 +37,7 @@ export function HealthTab() {
   const c = rep?.counters || {};
   return html`<div class="full">
     <${HelpBox} tab="health">
-      How the robot has been: the last half hour of its battery, its computer and each drive motor's winding and driver
-      temperature (the AK40-10 drives report them over CAN), its lifetime counters, and a maintenance list. A reminder turns orange
-      when it's due; <b>Done</b> resets it. The intervals are guesses until the real robot has worn something.
+      <ul><li>The last half hour: battery, computer, motor temperatures.</li><li>Maintenance: <b>Done</b> resets an item.</li></ul>
     <//>
     <div class="row" style="align-items: stretch; gap: 10px">
       <div class="card grow">

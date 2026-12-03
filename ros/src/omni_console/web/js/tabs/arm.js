@@ -81,10 +81,7 @@ export function ArmTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="arm">
-        The SO-101 by hand. The poses go round the robot on a checked path; − / + move one joint by the step. A move
-        that would hit the robot, the bumper or the floor is refused (the Logbook says why). With the arm out (beyond
-        the bumper or up high) the base drives at 1 m/s and half its acceleration at most, whoever drives. The tidy
-        owns the arm while it runs: stop it first. <b>Torque off</b> drops the arm: hold it.
+        <ol><li>Pick a pose, or − / + to move one joint.</li><li>A move that would hit the robot or the floor is refused.</li><li>Stop the tidy first. <b>Torque off</b> drops the arm: hold it.</li></ol>
       <//>
       ${!a && html`<${ArmStart} />`}
       ${a && !g.ok && html`<${Gate} a=${g} />`}

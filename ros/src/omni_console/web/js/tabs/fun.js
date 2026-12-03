@@ -47,10 +47,7 @@ export function FetchTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="fetch">
-        Pick a colour and a shape and press <b>Fetch</b>. It looks for it with the D435 (turning a quarter at a time,
-        four looks at most, and driving closer to a patch of the colour), picks it up and keeps it in the gripper, comes to you (the nearest person it sees; it looks
-        round for you if nobody's in view) and puts it down in front of you. Things wider than 6.5 cm are too big.
-        By voice: "Omni, bring me the red block" when the voice commands are on.
+        <ol><li>Pick a colour and a shape.</li><li>Press <b>Fetch</b>: it finds it and brings it to you (under 6.5 cm wide).</li></ol>
       <//>
       ${!on && html`<${Gate} a=${g} />`}
       <h3>Colour</h3>
@@ -85,9 +82,7 @@ export function MessageTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="message">
-        Type a message and press <b>Send</b>. The robot looks round where it is first, then goes room by room (the map's
-        rooms, nearest first) and looks round each one until it sees someone, goes up to them and says it. Nobody in any
-        room: it tells you so. Rooms are drawn in Map › Map edit.
+        <ol><li>Type a message; press <b>Send</b>.</li><li>It searches room by room and tells the first person it finds.</li></ol>
       <//>
       <h3>Message</h3>
       <textarea rows="3" style="width: 100%" placeholder="What should it say?" value=${text}
@@ -117,9 +112,7 @@ export function TowerTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="tower">
-        Scatter some building blocks (cubes, 3-5 cm) on the floor near the robot and press <b>Build</b>. The first block
-        it finds stays where it is and becomes the base; it brings each other one over and puts it on top, checking the
-        tower with the D435 before each block. It stops at the height set below, or when it finds no more blocks.
+        <ol><li>Scatter 3–5 cm blocks near the robot.</li><li>Press <b>Build</b>.</li></ol>
       <//>
       ${!on && html`<${Gate} a=${g} />`}
       ${on ? html`<button class="btn big danger" onClick=${() => act("stop")}>Stop</button>`
@@ -157,9 +150,7 @@ export function DanceTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="dance">
-        Put some music on, set the tempo (or tap it: press <b>Tap</b> on the beat four times or more) and press
-        <b>Dance</b>. It slides, circles, spins and shimmies on the beat and sings along; every move ends where it
-        started, so it never strays more than 0.6 m. Keep a clear circle round it.
+        <ol><li>Music on; set or <b>Tap</b> the tempo.</li><li>Press <b>Dance</b>; keep a 0.6 m circle clear.</li></ol>
       <//>
       ${on ? html`<button class="btn big danger" onClick=${() => act("stop")}>Stop</button>`
         : html`<${Gate} a=${g} /><button class="btn go big" disabled=${!g.ok} onClick=${() => act("dance", {})}>Dance</button>`}
@@ -180,10 +171,7 @@ export function GoalieTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="goalie">
-        Mark two posts (the goal width below, centred on the robot), stand 3 m or more away and press <b>Play</b>. Roll
-        a ball at the goal: the D435 tracks it and the robot slides sideways to block it, facing you all the time.
-        It keeps score. The ball: a play ball, 15-25 cm, in the colour ball_track is set to (red by default:
-        omni_bringup's robot.yaml). Keep it to rolling: it can't stop a ball in the air.
+        <ol><li>Mark two posts; stand 3 m away.</li><li>Press <b>Play</b> and roll a ball at the goal.</li></ol>
       <//>
       ${on ? html`<button class="btn big danger" onClick=${() => act("stop")}>Stop</button>`
         : html`<${Gate} a=${gate} /><button class="btn go big" disabled=${!gate.ok} onClick=${() => act("goalie", {})}>Play</button>`}

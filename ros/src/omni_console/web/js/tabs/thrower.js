@@ -29,16 +29,7 @@ export function ThrowerTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="thrower">
-        Bench test of the catch module with the base parked.
-        <ol>
-          <li>Press <b>Take control</b> (mode THROWER: the base holds still).</li>
-          <li>Set the <b>flywheel speed</b>. The two flywheels spin up; <b>ready</b> lights when both are within 3%.</li>
-          <li>Set the <b>tilt</b> (−30° back to +40° forward). The ball leaves at 30° − tilt.</li>
-          <li><b>Fire</b> feeds one ball, if one is held and the flywheels are ready (the firmware checks; refusals are counted).
-            It fires only at a launch of 25° or steeper (tilt +${tiltMax}° or less): flatter shots hit the face between the cameras.</li>
-        </ol>
-        Keep hands clear: up to 6,000 rpm behind the guard. Leaving the tab doesn't stop the flywheels; STOP or another mode does.
-        The kid profile caps the flywheel speed in the firmware.
+        <ol><li><b>Take control</b>.</li><li>Set the flywheel speed and the tilt.</li><li><b>Fire</b> when ready. Hands clear.</li></ol>
       <//>
       ${m?.mode === "MANUAL" && html`<${Banner} title="RC has control.">The transmitter's switch is on MANUAL.<//>`}
       ${on ? html`<div class="card"><b class="ok">Bench mode: the base is parked.</b></div>`

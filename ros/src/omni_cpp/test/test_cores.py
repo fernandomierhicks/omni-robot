@@ -314,6 +314,11 @@ def test_heading_shaper_like_the_python(mode):
                    rnd.choice([0.005, 0.012, 0.03])) for _ in range(rnd.randint(0, 3))]
             lines.append("edges " + " ".join([str(len(es))] + [repr(v) for e in es for v in e]))
             sh.set_edges(es)
+        if i % 300 == 100:                                       # the path driven (the course): a bent line, or none
+            ps = [] if rnd.random() < 0.25 else [(x - 0.5 + 0.3 * k, y + rnd.uniform(-0.6, 0.6) + 0.05 * k * k)
+                                                 for k in range(rnd.randint(2, 12))]
+            lines.append("path " + " ".join([str(len(ps))] + [repr(v) for p in ps for v in p]))
+            sh.set_path(ps)
         out = None
         if i % 10 == 0 and not 1500 < i < 1700:                 # Nav2 at 20 Hz, a pause
             v = (rnd.uniform(-1.5, 1.5), rnd.uniform(-1.5, 1.5), rnd.uniform(-1, 1))

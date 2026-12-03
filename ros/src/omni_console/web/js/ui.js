@@ -16,12 +16,13 @@ export function HelpBox({ tab, children }) {
 }
 
 /** Settings drawn by their own control on the tab instead of in the form */
-const OWN_CONTROL = new Set(["goto.facing"]);
+const OWN_CONTROL = new Set(["goto.facing", "face.gfx", "face.snd", "face.mirror_gfx", "face.mirror_snd"]);
 
-/** @param {{tab: string, title?: string}} p */
-export function SettingsForm({ tab, title = "Settings" }) {
+/** @param {{tab: string, title?: string, only?: string[]}} p only: just these settings (a tab's own card for them) */
+export function SettingsForm({ tab, title = "Settings", only }) {
   const s = useStore("schema");
-  const rows = (s.schema?.settings || []).filter((/** @type {any} */ x) => x.tabs.includes(tab) && !OWN_CONTROL.has(x.key));
+  const rows = (s.schema?.settings || []).filter((/** @type {any} */ x) => x.tabs.includes(tab)
+    && (only ? only.includes(x.key) : !OWN_CONTROL.has(x.key)));
   if (!rows.length) return s.schema ? null : html`<p class="dim">Settings appear when the robot answers.</p>`;
   return html`${title && html`<h3>${title}</h3>`}${rows.map((/** @type {any} */ r) => html`<${SettingRow} key=${r.key} s=${r} />`)}`;
 }

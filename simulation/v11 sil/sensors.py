@@ -176,6 +176,11 @@ class SensorConfig:
     imu_orientation: bool = False           # BNO085: the game rotation vector (fused orientation) is reported
     grv_noise: float = 0.0                  # rad, white noise on the reported orientation (est)
     grv_tilt_bias: float = 0.0              # rad, roll / pitch reference error (est)
+    # Dec 1: the accelerometer reports the mean over its report period (the chip filters before it reports), not the
+    # physics step's instant: the rollers' contact spikes, point-sampled at 100 Hz, aliased into a lost 0.8 m/s over a
+    # hard sideways start (traction_control.py; the EKF fuses these too). On for the BNO085 (VERIFY its filter);
+    # accel_avg=False reproduces the runs before Dec 1
+    accel_avg: bool = False
 
     @classmethod
     def parts(cls, imu: str = "ICM-42688-P", lidar: str = "C1", lidar_mode: str = "Stability", lidar_pwm: float = 660,
@@ -192,7 +197,8 @@ class SensorConfig:
                      gyro_bias=0.5 / 60 * DEG, gyro_rw=0.001 * DEG,
                      accel_bias=0.01 * 9.81,         # m/s^2 residual after its calibration (est, as v9's)
                      gyro_scale=0.002,               # (est)
-                     grv_noise=0.1 * DEG, grv_tilt_bias=0.3 * DEG)
+                     grv_noise=0.1 * DEG, grv_tilt_bias=0.3 * DEG,
+                     accel_avg=True)                 # Dec 1: its reports are filtered (VERIFY the bandwidth)
         elif imu != "ICM-42688-P":
             raise ValueError(imu)
         if lidar == "A2M12":
@@ -264,6 +270,7 @@ class Sensors:
         self.gscale = 1 + self.rng.normal(0, c.gyro_scale)
         self.wscale = 1 + self.rng.normal(0, c.wheel_scale)
         self.t_imu = self.t_wheel = self.t_flow = 0.0
+        self._acc_sum, self._acc_n = np.zeros(3), 0          # accel_avg: the accelerometer since the last report
         # lidar: the head's angle advances at scan_hz; one sample every 1 / rate s
         self.n_scan = int(round(c.lidar_rate / c.lidar_scan_hz))
         self.n_bins = c.lidar_bins if c.lidar_packet and c.lidar_bins > 0 else self.n_scan    # the A2M8's /scan bins
@@ -298,6 +305,9 @@ class Sensors:
     def step(self) -> Readings:
         c, d, out = self.cfg, self.d, Readings()
         t = d.time
+        if c.accel_avg:
+            self._acc_sum += d.sensor("imu_accel").data
+            self._acc_n += 1
         if t - self.t_imu >= 1 / c.imu_rate - 1e-9:
             self.t_imu = t
             self.bg += self.rng.normal(0, c.gyro_rw * math.sqrt(1 / c.imu_rate))
@@ -305,9 +315,11 @@ class Sensors:
             sa = c.accel_nd * math.sqrt(c.imu_rate / 2)
             g_true = d.sensor("imu_gyro").data
             gz = self.gscale * g_true[2] + self.bg + self.rng.normal(0, sg)
-            acc = d.sensor("imu_accel").data[:2] + self.ba + self.rng.normal(0, sa, 2)
+            a3 = self._acc_sum / self._acc_n if c.accel_avg and self._acc_n else np.array(d.sensor("imu_accel").data)
+            self._acc_sum, self._acc_n = np.zeros(3), 0
+            acc = a3[:2] + self.ba + self.rng.normal(0, sa, 2)
             out.imu = (t, float(gz), float(acc[0]), float(acc[1]))
-            out.imu3 = self._imu3(t, g_true, gz, acc, sg, sa)
+            out.imu3 = self._imu3(t, g_true, gz, acc, sg, sa, float(a3[2]))
         if t - self.t_wheel >= 1 / c.wheel_rate - 1e-9:
             self.t_wheel = t
             ws = self.r.wheel_speeds() * self.wscale
@@ -331,7 +343,7 @@ class Sensors:
             out.scan = self._pending.pop(0)
         return out
 
-    def _imu3(self, t, g_true, gz, acc_xy, sg, sa):
+    def _imu3(self, t, g_true, gz, acc_xy, sg, sa, acc_z=None):
         """v10: the whole IMU report, in the IMU's frame. z rate and x, y accelerations are the ones in Readings.imu;
         the other axes draw from rng3. BNO085: plus the game rotation vector, whose yaw starts at 0 and drifts with
         the residual z-gyro bias and scale error; roll / pitch from gravity with a small reference error (est)."""
@@ -339,7 +351,8 @@ class Sensors:
         self.bg3[2] = self.bg
         self.bg3[:2] += r3.normal(0, c.gyro_rw * math.sqrt(1 / c.imu_rate), 2)
         gyro = np.array([*(self.gscale * g_true[:2] + self.bg3[:2] + r3.normal(0, sg, 2)), gz])
-        acc = np.array([*acc_xy, d.sensor("imu_accel").data[2] + self.ba3[2] + r3.normal(0, sa)])
+        az = d.sensor("imu_accel").data[2] if acc_z is None else acc_z
+        acc = np.array([*acc_xy, az + self.ba3[2] + r3.normal(0, sa)])
         q = None
         if c.imu_orientation:
             R = d.site_xmat[self.imu_site].reshape(3, 3)

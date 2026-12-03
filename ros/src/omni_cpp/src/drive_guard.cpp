@@ -89,8 +89,27 @@ double DriveGuard::free_distance(double ux, double uy, double* nx, double* ny) c
     return best;
 }
 
-double DriveGuard::allowed_speed(double free) const {
-    const double a = cfg.decel, tau = cfg.latency;
+double GuardConfig::decel_at(double ux, double uy) const {
+    const size_t n = std::min(decel_dirs.size(), decel_vals.size());
+    if (n == 0) return std::min(decel, decel_max);
+    double ang = std::abs(std::atan2(uy, ux)) * 180.0 / PI;      // 0..180, left / right mirrored
+    double a = decel_vals[n - 1];
+    if (ang <= decel_dirs[0]) {
+        a = decel_vals[0];
+    } else {
+        for (size_t i = 0; i + 1 < n; ++i) {
+            if (ang <= decel_dirs[i + 1]) {
+                double f = (ang - decel_dirs[i]) / (decel_dirs[i + 1] - decel_dirs[i]);
+                a = decel_vals[i] + f * (decel_vals[i + 1] - decel_vals[i]);
+                break;
+            }
+        }
+    }
+    return std::max(0.1, std::min(a * decel_scale, decel_max));
+}
+
+double DriveGuard::allowed_speed(double free, double a) const {
+    const double tau = cfg.latency;
     double d = free - cfg.buffer;
     double law = d > 0.0 ? -a * tau + std::sqrt(a * a * tau * tau + 2.0 * a * d) : 0.0;
     double touch = cfg.buffer > 0.0 ? cfg.touch_speed * std::clamp(free / cfg.buffer, 0.0, 1.0) : cfg.touch_speed;
@@ -104,7 +123,7 @@ DriveGuard::Way DriveGuard::way(double vx, double vy, double wz) const {
     double ux = vx / v, uy = vy / v;
     // a turn sweeps the way's heading over the stopping time: the way is fixed in the body, which turns by wz * t,
     // so in today's frame it heads wz * t further round (an arc approximated by its headings' straight ways)
-    double t_stop = cfg.fan_time >= 0.0 ? cfg.fan_time : cfg.latency + v / cfg.decel;
+    double t_stop = cfg.fan_time >= 0.0 ? cfg.fan_time : cfg.latency + v / cfg.decel_at(ux, uy);
     double lim = cfg.max_fan_deg * PI / 180.0;
     double sweep = std::clamp(wz * t_stop, -lim, lim);
     int n = std::abs(sweep) > 1e-3 ? std::max(1, (int)std::ceil(std::abs(sweep) / (10.0 * PI / 180.0))) : 0;
@@ -121,7 +140,7 @@ bool DriveGuard::safe(double vx, double vy, double wz) const {
     double v = std::hypot(vx, vy);
     if (v < 1e-9) return true;
     Way w = way(vx, vy, wz);
-    return w.free >= 1e8 || v <= allowed_speed(w.free) + 1e-9;
+    return w.free >= 1e8 || v <= allowed_speed(w.free, cfg.decel_at(vx, vy)) + 1e-9;
 }
 
 GuardResult DriveGuard::limit(double vx, double vy, double wz) const {
@@ -133,7 +152,7 @@ GuardResult DriveGuard::limit(double vx, double vy, double wz) const {
     const Way w = way(vx, vy, wz);
     out.free = w.free;
     if (w.free >= 1e8) return out;
-    out.limit = allowed_speed(w.free);
+    out.limit = allowed_speed(w.free, cfg.decel_at(vx, vy));
     if (v <= out.limit) return out;
     out.limited = true;
     double cx = vx, cy = vy;
@@ -144,7 +163,7 @@ GuardResult DriveGuard::limit(double vx, double vy, double wz) const {
         for (int pass = 0; pass < 3; ++pass) {
             if (pass) {
                 c = way(cx, cy, wz);
-                if (c.free >= 1e8 || std::hypot(cx, cy) <= allowed_speed(c.free)) break;
+                if (c.free >= 1e8 || std::hypot(cx, cy) <= allowed_speed(c.free, cfg.decel_at(cx, cy))) break;
             }
             double vn = cx * c.nx + cy * c.ny;              // > 0: into it
             if (vn <= 0.0) break;
@@ -168,7 +187,7 @@ GuardResult DriveGuard::limit(double vx, double vy, double wz) const {
     if (s > 1e-9) {
         Way f = way(cx, cy, wz);
         if (f.free < 1e8) {
-            double lim = allowed_speed(f.free);
+            double lim = allowed_speed(f.free, cfg.decel_at(cx, cy));
             if (s > lim) cx *= lim / s, cy *= lim / s;
         }
     }

@@ -1,0 +1,130 @@
+1/24 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 14)} score 0.993 (194 s)
+2/24 {'wheel_mu': 0.5, 'tread_hz': 20.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 14)} score 0.931 (194 s)
+3/24 {'wheel_mu': 0.5, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 14)} score 1.004 (194 s)
+4/24 {'wheel_mu': 0.5, 'tread_hz': 15.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 14)} score 1.098 (194 s)
+5/24 {'wheel_mu': 0.55, 'tread_hz': 20.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 14)} score 1.055 (194 s)
+6/24 {'wheel_mu': 0.55, 'tread_hz': 20.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 14)} score 1.044 (195 s)
+7/24 {'wheel_mu': 0.5, 'tread_hz': 20.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 14)} score 1.049 (195 s)
+8/24 {'wheel_mu': 0.5, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 20)} score 1.154 (195 s)
+9/24 {'wheel_mu': 0.5, 'tread_hz': 15.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 20)} score 1.116 (195 s)
+10/24 {'wheel_mu': 0.5, 'tread_hz': 20.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 20)} score 1.235 (196 s)
+11/24 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 14)} score 0.983 (196 s)
+12/24 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 20)} score 1.208 (196 s)
+13/24 {'wheel_mu': 0.55, 'tread_hz': 20.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 20)} score 1.193 (196 s)
+14/24 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 20)} score 1.144 (196 s)
+15/24 {'wheel_mu': 0.5, 'tread_hz': 20.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 20)} score 1.121 (197 s)
+16/24 {'wheel_mu': 0.55, 'tread_hz': 20.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 20)} score 1.211 (197 s)
+17/24 {'wheel_mu': 0.5, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (13, 64)} score 1.239 (198 s)
+18/24 {'wheel_mu': 0.55, 'tread_hz': 20.0, 'tread_zeta': 0.1, 'roller_mesh': (13, 64)} score 1.395 (199 s)
+19/24 {'wheel_mu': 0.5, 'tread_hz': 15.0, 'tread_zeta': 0.05, 'roller_mesh': (13, 64)} score 1.277 (199 s)
+20/24 {'wheel_mu': 0.5, 'tread_hz': 20.0, 'tread_zeta': 0.1, 'roller_mesh': (13, 64)} score 1.379 (199 s)
+21/24 {'wheel_mu': 0.55, 'tread_hz': 20.0, 'tread_zeta': 0.05, 'roller_mesh': (13, 64)} score 1.357 (199 s)
+22/24 {'wheel_mu': 0.5, 'tread_hz': 20.0, 'tread_zeta': 0.05, 'roller_mesh': (13, 64)} score 1.301 (200 s)
+23/24 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.05, 'roller_mesh': (13, 64)} score 1.312 (200 s)
+24/24 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (13, 64)} score 1.358 (201 s)
+
+score 0.931 {'wheel_mu': 0.5, 'tread_hz': 20.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 14)}
+  track_rms                          real      0.563   sim       0.41
+  amps_per_rads2                     real     0.0203   sim      0.015
+  i_p99                              real       2.76   sim       4.92
+  held_0p1s                          real        5.1   sim       4.54
+  body_a_p99                         real       4.61   sim       4.55
+  slip_p95                           real      0.029   sim      0.022
+  grip 1-2 m/s^2: body got / body a  real 0.941/1.69   sim 0.977/1.65
+  grip 2-3 m/s^2: body got / body a  real 0.858/2.32   sim 0.881/2.21
+  grip 3-4 m/s^2: body got / body a  real 0.784/2.78   sim 0.737/2.78
+  grip 4-6 m/s^2: body got / body a  real  0.659/3.1   sim 0.623/2.96
+  grip 6-10 m/s^2: body got / body a real 0.426/3.36   sim 0.406/3.04
+  grip 10-30 m/s^2: body got / body a real 0.277/3.71   sim 0.279/3.69
+  turn gyro/wheels slow              real        0.9   sim      1.001
+  turn gyro/wheels mid               real      0.768   sim      0.907
+  vib 0.0-0.02 m/s: z rms / peak Hz  real  0.13/23.4   sim  0.37/13.3
+  vib 0.3-0.7 m/s: z rms / peak Hz   real  3.52/20.1   sim  3.17/18.3
+  vib 0.7-1.1 m/s: z rms / peak Hz   real  5.86/19.0   sim  3.76/22.2
+  vib 1.1-1.6 m/s: z rms / peak Hz   real  6.89/21.8   sim  3.73/20.0
+  vib 1.6-2.3 m/s: z rms / peak Hz   real  8.55/15.6   sim  3.42/15.6
+
+score 0.983 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 14)}
+  track_rms                          real      0.563   sim      0.402
+  amps_per_rads2                     real     0.0203   sim      0.016
+  i_p99                              real       2.76   sim       4.57
+  held_0p1s                          real        5.1   sim       5.37
+  body_a_p99                         real       4.61   sim        5.0
+  slip_p95                           real      0.029   sim      0.021
+  grip 1-2 m/s^2: body got / body a  real 0.941/1.69   sim 1.008/1.69
+  grip 2-3 m/s^2: body got / body a  real 0.858/2.32   sim 0.905/2.34
+  grip 3-4 m/s^2: body got / body a  real 0.784/2.78   sim 0.787/2.89
+  grip 4-6 m/s^2: body got / body a  real  0.659/3.1   sim 0.665/3.22
+  grip 6-10 m/s^2: body got / body a real 0.426/3.36   sim 0.451/3.38
+  grip 10-30 m/s^2: body got / body a real 0.277/3.71   sim   0.3/4.03
+  turn gyro/wheels slow              real        0.9   sim        1.0
+  turn gyro/wheels mid               real      0.768   sim      0.864
+  vib 0.0-0.02 m/s: z rms / peak Hz  real  0.13/23.4   sim  0.26/12.2
+  vib 0.3-0.7 m/s: z rms / peak Hz   real  3.52/20.1   sim  3.15/22.8
+  vib 0.7-1.1 m/s: z rms / peak Hz   real  5.86/19.0   sim   3.3/20.6
+  vib 1.1-1.6 m/s: z rms / peak Hz   real  6.89/21.8   sim  3.43/26.7
+  vib 1.6-2.3 m/s: z rms / peak Hz   real  8.55/15.6   sim   2.6/15.6
+
+score 0.993 {'wheel_mu': 0.55, 'tread_hz': 15.0, 'tread_zeta': 0.05, 'roller_mesh': (9, 14)}
+  track_rms                          real      0.563   sim      0.421
+  amps_per_rads2                     real     0.0203   sim      0.016
+  i_p99                              real       2.76   sim       5.05
+  held_0p1s                          real        5.1   sim       4.93
+  body_a_p99                         real       4.61   sim       4.91
+  slip_p95                           real      0.029   sim      0.022
+  grip 1-2 m/s^2: body got / body a  real 0.941/1.69   sim 0.984/1.64
+  grip 2-3 m/s^2: body got / body a  real 0.858/2.32   sim 0.895/2.33
+  grip 3-4 m/s^2: body got / body a  real 0.784/2.78   sim 0.767/2.84
+  grip 4-6 m/s^2: body got / body a  real  0.659/3.1   sim 0.683/3.24
+  grip 6-10 m/s^2: body got / body a real 0.426/3.36   sim 0.447/3.47
+  grip 10-30 m/s^2: body got / body a real 0.277/3.71   sim  0.325/4.2
+  turn gyro/wheels slow              real        0.9   sim      0.998
+  turn gyro/wheels mid               real      0.768   sim      0.902
+  vib 0.0-0.02 m/s: z rms / peak Hz  real  0.13/23.4   sim  0.28/12.2
+  vib 0.3-0.7 m/s: z rms / peak Hz   real  3.52/20.1   sim  3.18/21.1
+  vib 0.7-1.1 m/s: z rms / peak Hz   real  5.86/19.0   sim  3.59/21.1
+  vib 1.1-1.6 m/s: z rms / peak Hz   real  6.89/21.8   sim  3.22/24.4
+  vib 1.6-2.3 m/s: z rms / peak Hz   real  8.55/15.6   sim  2.91/15.6
+
+score 1.004 {'wheel_mu': 0.5, 'tread_hz': 15.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 14)}
+  track_rms                          real      0.563   sim      0.407
+  amps_per_rads2                     real     0.0203   sim      0.015
+  i_p99                              real       2.76   sim        4.9
+  held_0p1s                          real        5.1   sim       4.51
+  body_a_p99                         real       4.61   sim       4.58
+  slip_p95                           real      0.029   sim      0.022
+  grip 1-2 m/s^2: body got / body a  real 0.941/1.69   sim  0.93/1.59
+  grip 2-3 m/s^2: body got / body a  real 0.858/2.32   sim 0.871/2.27
+  grip 3-4 m/s^2: body got / body a  real 0.784/2.78   sim 0.763/2.81
+  grip 4-6 m/s^2: body got / body a  real  0.659/3.1   sim 0.617/2.99
+  grip 6-10 m/s^2: body got / body a real 0.426/3.36   sim 0.419/3.09
+  grip 10-30 m/s^2: body got / body a real 0.277/3.71   sim 0.288/3.78
+  turn gyro/wheels slow              real        0.9   sim      0.999
+  turn gyro/wheels mid               real      0.768   sim      0.912
+  vib 0.0-0.02 m/s: z rms / peak Hz  real  0.13/23.4   sim   0.2/12.2
+  vib 0.3-0.7 m/s: z rms / peak Hz   real  3.52/20.1   sim  3.04/21.7
+  vib 0.7-1.1 m/s: z rms / peak Hz   real  5.86/19.0   sim  3.85/20.6
+  vib 1.1-1.6 m/s: z rms / peak Hz   real  6.89/21.8   sim  3.85/17.8
+  vib 1.6-2.3 m/s: z rms / peak Hz   real  8.55/15.6   sim  2.31/31.1
+
+score 1.044 {'wheel_mu': 0.55, 'tread_hz': 20.0, 'tread_zeta': 0.1, 'roller_mesh': (9, 14)}
+  track_rms                          real      0.563   sim      0.405
+  amps_per_rads2                     real     0.0203   sim     0.0157
+  i_p99                              real       2.76   sim       4.57
+  held_0p1s                          real        5.1   sim       4.83
+  body_a_p99                         real       4.61   sim       4.82
+  slip_p95                           real      0.029   sim      0.021
+  grip 1-2 m/s^2: body got / body a  real 0.941/1.69   sim 1.002/1.65
+  grip 2-3 m/s^2: body got / body a  real 0.858/2.32   sim 0.875/2.24
+  grip 3-4 m/s^2: body got / body a  real 0.784/2.78   sim 0.799/2.87
+  grip 4-6 m/s^2: body got / body a  real  0.659/3.1   sim 0.701/3.24
+  grip 6-10 m/s^2: body got / body a real 0.426/3.36   sim 0.463/3.42
+  grip 10-30 m/s^2: body got / body a real 0.277/3.71   sim 0.305/4.01
+  turn gyro/wheels slow              real        0.9   sim      0.999
+  turn gyro/wheels mid               real      0.768   sim      0.889
+  vib 0.0-0.02 m/s: z rms / peak Hz  real  0.13/23.4   sim  0.18/12.8
+  vib 0.3-0.7 m/s: z rms / peak Hz   real  3.52/20.1   sim  2.91/27.8
+  vib 0.7-1.1 m/s: z rms / peak Hz   real  5.86/19.0   sim  3.12/21.1
+  vib 1.1-1.6 m/s: z rms / peak Hz   real  6.89/21.8   sim   3.3/23.3
+  vib 1.6-2.3 m/s: z rms / peak Hz   real  8.55/15.6   sim   2.4/16.7
+-> C:\Dropbox\Personal Projects\Robotics\omni-robot\simulation\v12 as built\fit_runs\r2.json

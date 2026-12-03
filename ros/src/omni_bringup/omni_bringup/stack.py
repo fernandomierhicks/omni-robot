@@ -31,7 +31,8 @@ omni_console's supervisor serves the page and starts the steps: omni.sh console)
 batches: ~1.0x real time; off for the scored steps, which keep v10's published settings), flatness (deg; -1 = the A2M12 model's drawn tilt), rtf (real-time factor the bridge
 paces to; 0 = flat out), slam_range (m), floor_filter / deskew (scan prep), out (result name), firmware; goals step: speed, heading,
 spin_rate (the console's Go To settings), route (house | sprint: the hallway end to end); catch steps:
-dist (m, 6.5), floor (flat | home), returns (true), tosses (catch_score: 24), kid (false), pass_game (false: two
+dist (m, 6.5), floor (flat | home), returns (true), tosses (catch_score: 24), kid (false: the speed mode starts at
+medium, the adult profile at 2 m/s as before Dec 1; true: at slow, the kid profile), pass_game (false: two
 throwers 2.5 m apart taking turns, the robot returning each ball to the other one). person (false; house steps): a
 person walking ahead of the robot, for the console's Follow / Tag. mcu_port (5761): the sim's
 firmware USB port on localhost TCP; another value lets a second run go alongside (with its own ROS_DOMAIN_ID).
@@ -123,6 +124,12 @@ def robot_params() -> str:
     """config/robot.yaml: the robot nodes' tunable parameters (one section per node), loaded before each node's
     launch-specific values."""
     return cfg("robot.yaml")
+
+
+def sim_speed(kid: bool) -> str:
+    """The sim's speed mode at start (mode_manager speed_mode; the robot's is robot.yaml's slow): kid:=true slow (the kid
+    profile), else medium (the adult profile at 2 m/s: the sim's driving before the speed modes, Dec 1)."""
+    return "slow" if kid else "medium"
 
 
 def rplidar_bins() -> int:
@@ -269,7 +276,7 @@ def catch_nodes(a: dict, on, kind: str):
         Node(package=CPP, executable="mcu_link", name="mcu_link", output="screen",
              parameters=[robot_params(), {"port": f"tcp:{a['mcu_host']}:{int(a['mcu_port'])}", "publish_tf": True, **sim_t}]),
         Node(package=CPP, executable="mode_manager", name="mode_manager", output="screen",
-             parameters=[robot_params(), {"mode": "CATCH", "kid": on("kid"), "arm": False, **sim_t}]),
+             parameters=[robot_params(), {"mode": "CATCH", "speed_mode": sim_speed(on("kid")), "arm": False, **sim_t}]),
         *([] if on("ghost") else [
             Node(package=CPP, executable="catch_perception", name="catch_perception", output="screen",
                  parameters=[robot_params(), {"source": "sparse", "arena_cx": CATCH_HOME_X, "arena_cy": 0.0, "arena_hx": CATCH_AREA[0] / 2,
@@ -485,7 +492,7 @@ def build(ctx, kind: str):
                   {"port": f"tcp:{a['mcu_host']}:{int(a['mcu_port'])}", "publish_tf": not ekf, **sync, **sim_t})
         # arm: a missing or stale /arm/out caps the base as if the arm were out (only the arm robot has one)
         # (its caps from the same robot_arm*.json as the arm)
-        glue_node("mode_manager", "omni::ModeManager", {"mode": "TELEOP", "kid": on("kid"), "arm": arm,
+        glue_node("mode_manager", "omni::ModeManager", {"mode": "TELEOP", "speed_mode": sim_speed(on("kid")), "arm": arm,
                                                         **({"config": "d435" if d435 else ""} if arm else {}), **sim_t})
         if on("catch") and not arm:
             # the catch game in the house: the robot's catch code on the bridge's camera frames; the field comes on
@@ -520,9 +527,7 @@ def build(ctx, kind: str):
                                                       **sim_t}]))
 
     def slam_yaml(name, extra=""):
-        src = open(cfg(name)).read().replace("    max_laser_range: 12.0", f"    max_laser_range: {float(a['slam_range'])}")
-        src = profiled(src, name, a["nav_profile"])
-        return tmp_yaml(src.replace("scan_topic: /scan", f"scan_topic: {scan}") + extra, name)
+        return slam_params(name, scan, float(a["slam_range"]), a["nav_profile"], extra)
 
     def slam_up():
         # slam_toolbox's launch files send one configure through launch_ros and never retry: lost under load, the node
@@ -567,10 +572,7 @@ def build(ctx, kind: str):
                               "use_sim_time": str(SIM_TIME[0]).lower(), "autostart": "false"}.items()))
         slam_up()
     if kind in ("navigation", "goals", "robot", "arm") and nav_on:
-        nav = open(cfg("nav2.yaml")).read().replace("topic: /scan\n", f"topic: {scan}\n")
-        if d435 and a["depth_layer"] != "off":
-            nav = with_depth_layer(nav, a["depth_layer"])
-        nav = profiled(nav, "nav2.yaml", a["nav_profile"])
+        nav = nav2_text(scan, a["nav_profile"], a["depth_layer"] if d435 and a["depth_layer"] != "off" else None)
         nav_yaml = tmp_yaml(nav, "nav2.yaml")
         if d435 and a["depth_layer"] == "height":
             # design.md 4.5: the D435's fused height map for Nav2 and the speed limit (DEPTH_LAYERS)
@@ -849,6 +851,22 @@ def with_depth_layer(nav: str, layer: str = "floor") -> str:
             raise RuntimeError("depth layer: the speed filter's speed_limit_topic is not in nav2.yaml once")
         nav = nav.replace(*SPEED_ZONES)
     return nav
+
+
+def slam_params(name: str, scan: str, slam_range: float, profile: str, extra: str = "") -> str:
+    """slam_toolbox's parameter file (slam_mapping.yaml / slam_localization.yaml) for a scan topic, range and
+    nav_profile, written to a temporary file: the sim's steps and the robot's hardware launch (nav:=true) alike."""
+    src = open(cfg(name)).read().replace("    max_laser_range: 12.0", f"    max_laser_range: {float(slam_range)}")
+    src = profiled(src, name, profile)
+    return tmp_yaml(src.replace("scan_topic: /scan", f"scan_topic: {scan}") + extra, name)
+
+
+def nav2_text(scan: str, profile: str, depth_layer: str | None = None) -> str:
+    """nav2.yaml on a scan topic, with the D435's layer (depth_layer, or None) and the nav_profile's edits."""
+    nav = open(cfg("nav2.yaml")).read().replace("topic: /scan\n", f"topic: {scan}\n")
+    if depth_layer:
+        nav = with_depth_layer(nav, depth_layer)
+    return profiled(nav, "nav2.yaml", profile)
 
 
 def vx_max(nav: str) -> float:

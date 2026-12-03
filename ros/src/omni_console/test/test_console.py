@@ -2,6 +2,7 @@
     & $py -m pytest -q ros/src/omni_console/test
 """
 
+import json
 import math
 import os
 import sys
@@ -20,17 +21,25 @@ def ready(**caps) -> Console:
     c = Console()
     c.on_robot_mode("TELEOP adult")
     c.set_caps(**{"nav": True, "catch": True, "collision": False, **caps})
+    medium(c)
     return c
 
 
+def medium(c: Console):
+    """mode_manager reports the medium speed mode (the adult profile at 2 m/s: the console's driving before Dec 1)."""
+    c.on_speed_mode(json.dumps(dict(mode="medium", source="console", cap=2.0, console="medium", radio=False,
+                                    caps=dict(slow=0.8, medium=2.0, fast=3.68))))
+
+
 def kinds(r):
-    return [fx[0] for fx in r.effects]
+    """The effects' kinds, the nav setup's parameters and controller aside (Fast's nav, pushed with a first goal)."""
+    return [fx[0] for fx in r.effects if fx[0] not in ("param", "controller")]
 
 
 def test_adopts_the_robots_mode_once():
     c = Console()
     c.on_robot_mode("CATCH kid")
-    assert c.mission == "CATCH" and c.values["profile.kid"] is True
+    assert c.mission == "CATCH" and c.robot_kid is True
     c2 = Console()
     c2.on_robot_mode("TELEOP adult")
     assert c2.mission == "MANUAL"
@@ -48,12 +57,11 @@ def test_stop_goes_idle_and_cancels_a_goal():
 def test_goto_sends_its_speed_and_facing_and_a_change_applies_on_the_way():
     c = ready()
     r = c.command("goto", {"x": 1, "y": 2})
-    lim = r.effects[0]
-    assert lim[:2] == ("nav_limits", 2.0) and lim[3] == "forward"            # the defaults: 2 m/s, facing forward
+    lim = next(f for f in r.effects if f[0] == "nav_limits")
+    assert lim[:2] == ("nav_limits", 2.0) and lim[3] == "forward"            # medium: 2 m/s, facing forward
     r = c.command("set", {"key": "goto.facing", "value": "spinning"})
     assert r.ok and r.effects[0][3] == "spinning" and abs(r.effects[0][4] - math.radians(120)) < 1e-9
     assert not c.command("set", {"key": "goto.facing", "value": "moonwalk"}).ok
-    assert not c.command("set", {"key": "goto.speed", "value": 2.1}).ok       # over the firmware's 2 m/s
 
 
 def test_goto_needs_navigation_and_catch_needs_the_catch_code():
@@ -97,20 +105,31 @@ def test_losing_navigation_drops_the_goal():
 
 def test_settings_validate_and_drive_effects():
     c = ready()
-    assert not c.command("set", {"key": "manual.max_speed", "value": 9}).ok      # above 2.0
+    assert not c.command("set", {"key": "manual.max_turn", "value": 900}).ok     # above 200
     assert not c.command("set", {"key": "nope", "value": 1}).ok
-    r = c.command("set", {"key": "manual.max_speed", "value": "1.5"})
-    assert r.ok and c.values["manual.max_speed"] == 1.5 and c.settings_changed
-    r = c.command("set", {"key": "profile.kid", "value": True})
-    assert ("set_mode", "TELEOP", True) in r.effects and ("param", "catch_behavior", "kid", True) in r.effects
+    r = c.command("set", {"key": "manual.max_turn", "value": "150"})
+    assert r.ok and c.values["manual.max_turn"] == 150 and c.settings_changed
+    fx = c.on_speed_mode(json.dumps(dict(mode="slow", source="console", caps={})))   # slow: the catch game's kid limits
+    assert ("param", "catch_behavior", "kid", True) in fx
     r = c.command("set", {"key": "catch.returns", "value": "off"})
     assert ("param", "catch_behavior", "return_throws", False) in r.effects
     assert all(s.key in {d["key"] for d in c.schema()["settings"]} for s in SETTINGS)
 
 
 def test_bad_saved_settings_fall_back_to_defaults():
-    c = Console({"manual.max_speed": 99, "manual.expo": 0.5, "unknown": 1})
-    assert c.values["manual.max_speed"] == 1.0 and c.values["manual.expo"] == 0.5
+    c = Console({"manual.max_turn": 999, "manual.expo": 0.5, "unknown": 1, "profile.kid": True})
+    assert c.values["manual.max_turn"] == 120.0 and c.values["manual.expo"] == 0.5
+
+
+def test_settings_saved_before_a_default_changed_take_the_new_default():
+    from omni_console.console_defs import SETTINGS_REV, migrate_settings
+    old = {"face.preset": "deadpan", "explore.radius": 10.0, "explore.max_time": 10.0, "goto.turn": 105.0}
+    c = Console(migrate_settings(old, None))                        # Nov 24's file: no rev
+    assert c.values["face.preset"] == "cbt_vocoder"                  # Fernando's pick, Nov 23
+    assert c.values["explore.radius"] == 15.0 and c.values["explore.max_time"] == 30.0
+    assert c.values["goto.turn"] == 105.0                            # his own choice stays
+    c = Console(migrate_settings(old, SETTINGS_REV))                 # chosen after the change: kept
+    assert c.values["face.preset"] == "deadpan" and c.values["explore.radius"] == 10.0
 
 
 def test_manual_stick_scales_times_out_and_falls_silent():
@@ -118,8 +137,8 @@ def test_manual_stick_scales_times_out_and_falls_silent():
     c.command("set", {"key": "manual.expo", "value": 0})
     c.manual_input(1.0, 0.0, 0.5, False, now=10.0)
     vx, vy, wz = c.manual_output(10.1)
-    assert vx == pytest.approx(1.0) and vy == 0 and wz == pytest.approx(0.5 * math.radians(120))
-    c.manual_input(1.0, 1.0, 0.0, True, now=11.0)          # diagonal clipped to the unit circle, boost speed
+    assert vx == pytest.approx(2.0) and vy == 0 and wz == pytest.approx(0.5 * math.radians(120))   # medium's top
+    c.manual_input(1.0, 1.0, 0.0, True, now=11.0)          # diagonal clipped to the unit circle
     vx, vy, _ = c.manual_output(11.0)
     assert math.hypot(vx, vy) == pytest.approx(2.0)
     assert c.manual_output(11.0 + MANUAL_TIMEOUT + 0.05) == (0.0, 0.0, 0.0)       # dead man released: zero
@@ -137,9 +156,9 @@ def test_manual_input_is_ignored_outside_manual():
 def test_expo_keeps_full_stick_full_speed():
     c = ready()
     c.manual_input(1.0, 0.0, 0.0, False, now=0.0)
-    assert c.manual_output(0.0)[0] == pytest.approx(c.values["manual.max_speed"])
+    assert c.manual_output(0.0)[0] == pytest.approx(c.speed_top())
     c.manual_input(0.3, 0.0, 0.0, False, now=0.0)
-    assert c.manual_output(0.0)[0] < 0.3 * c.values["manual.max_speed"]
+    assert c.manual_output(0.0)[0] < 0.3 * c.speed_top()
 
 
 def test_mode_changed_elsewhere_moves_the_mission():

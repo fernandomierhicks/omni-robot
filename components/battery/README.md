@@ -17,7 +17,7 @@ Fernando baselined this pack on Nov 16, 2026. It replaces the OVONIC Roam 6S1P 5
 
 ## Against the robot's loads (estimates)
 
-The loads are from the power budget in `cad/v15/validation/harness/power.json` (`harness.py power`, est).
+The loads are from the power budget in `archive/cad v15/validation/harness/power.json` (`harness.py power`, est).
 
 | Load | Pack current | Pack C-rate |
 | --- | --- | --- |
@@ -39,6 +39,6 @@ The loads are from the power budget in `cad/v15/validation/harness/power.json` (
 
 ## Where it is modelled
 
-- **`cad/v15` (the working CAD, not formally adopted):** the pack hangs under the deck's centre (`tools/chassis_mid.py` `BATTERY`, `tools/devices.py`). Its 43 mm side is vertical, so it occupies z 37–80. Its centre stays at x 11.5, so the two straps keep their slots in the deck. The XT90 pair stays where it was drawn behind the pack.
-- **`cad/v14` (last adopted robot CAD):** still draws the OVONIC envelope in the second floor's tray. Not changed.
+- **`archive/cad v15` (the working CAD, not formally adopted):** the pack hangs under the deck's centre (`tools/chassis_mid.py` `BATTERY`, `tools/devices.py`). Its 43 mm side is vertical, so it occupies z 37–80. Its centre stays at x 11.5, so the two straps keep their slots in the deck. The XT90 pair stays where it was drawn behind the pack.
+- **`archive/cad v14` (last adopted robot CAD):** still draws the OVONIC envelope in the second floor's tray. Not changed.
 - **v11 sim:** still `battery="6S1P-OVONIC-5200"` (`params.py`, `catalog.py`). The HRB is not yet in the catalog. Switching the sim's pack changes `ARM`'s mass and needs regenerated exports.

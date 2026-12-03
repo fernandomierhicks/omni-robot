@@ -1,0 +1,482 @@
+{
+ "Agnostic/battery_clip/bracket_battery_clip_0.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 2.8,
+  "v17_cm3": 2.8
+ },
+ "Agnostic/battery_clip/bracket_battery_clip_1.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 2.8,
+  "v17_cm3": 2.8
+ },
+ "Agnostic/battery_clip/bracket_battery_clip_2.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 2.8,
+  "v17_cm3": 2.8
+ },
+ "Agnostic/battery_clip/bracket_battery_clip_3.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 2.8,
+  "v17_cm3": 2.8
+ },
+ "Agnostic/hanger_inner/rx_hanger_inner_1_FL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Agnostic/hanger_inner/rx_hanger_inner_2_FR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Agnostic/hanger_inner/rx_hanger_inner_3_RL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Agnostic/hanger_inner/rx_hanger_inner_4_RR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Agnostic/pivot_pin/rx_pin.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 0.38,
+  "v17_cm3": 0.38
+ },
+ "Agnostic/retainer_6804/pod_retainer.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 2.1,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 1.89,
+  "v17_cm3": 1.88
+ },
+ "Agnostic/ring_inner/rx_ring_inner.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 2.06,
+  "v17_cm3": 2.06
+ },
+ "Agnostic/ring_outer/rx_ring_outer.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 2.06,
+  "v17_cm3": 2.06
+ },
+ "Agnostic/roller_sleeve/roller_sleeve.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 1.86,
+  "v17_cm3": 1.86
+ },
+ "Agnostic/wheel_cartridge_cup/wheel_cartridge.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 5.16,
+  "v17_cm3": 5.16
+ },
+ "Black/wheel_cartridge_cap/wheel_cartridge_cap.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 6.58,
+  "v17_cm3": 6.58
+ },
+ "Black/wheel_hub/wheel_hub_1_FL.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 10.6,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 205.68,
+  "v17_cm3": 205.67
+ },
+ "Black/wheel_hub/wheel_hub_2_FR.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 10.6,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 205.69,
+  "v17_cm3": 205.68
+ },
+ "Black/wheel_hub/wheel_hub_3_RL.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 10.6,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 205.69,
+  "v17_cm3": 205.68
+ },
+ "Black/wheel_hub/wheel_hub_4_RR.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 10.6,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 205.68,
+  "v17_cm3": 205.67
+ },
+ "Gray/beam/rx_beam_1_FL.step": {
+  "kind": "changed",
+  "removed_mm3": 1.5,
+  "added_mm3": 26.1,
+  "removed_thickness": 0.012,
+  "v16_cm3": 52.23,
+  "v17_cm3": 52.26
+ },
+ "Gray/beam/rx_beam_2_FR.step": {
+  "kind": "changed",
+  "removed_mm3": 1.5,
+  "added_mm3": 26.1,
+  "removed_thickness": 0.012,
+  "v16_cm3": 52.23,
+  "v17_cm3": 52.25
+ },
+ "Gray/beam/rx_beam_3_RL.step": {
+  "kind": "changed",
+  "removed_mm3": 904.1,
+  "added_mm3": 26.1,
+  "removed_thickness": 1.308,
+  "v16_cm3": 52.23,
+  "v17_cm3": 51.35
+ },
+ "Gray/beam/rx_beam_4_RR.step": {
+  "kind": "changed",
+  "removed_mm3": 904.0,
+  "added_mm3": 26.1,
+  "removed_thickness": 1.307,
+  "v16_cm3": 52.23,
+  "v17_cm3": 51.35
+ },
+ "Gray/fin/support_front_L.step": {
+  "kind": "changed",
+  "removed_mm3": 2012.1,
+  "added_mm3": 106.6,
+  "removed_thickness": 0.826,
+  "v16_cm3": 15.52,
+  "v17_cm3": 13.62
+ },
+ "Gray/fin/support_front_R.step": {
+  "kind": "changed",
+  "removed_mm3": 2012.1,
+  "added_mm3": 106.8,
+  "removed_thickness": 0.826,
+  "v16_cm3": 15.52,
+  "v17_cm3": 13.62
+ },
+ "Gray/fin/support_side_L.step": {
+  "kind": "changed",
+  "removed_mm3": 3401.6,
+  "added_mm3": 633.4,
+  "removed_thickness": 0.507,
+  "v16_cm3": 98.6,
+  "v17_cm3": 95.83
+ },
+ "Gray/fin/support_side_R.step": {
+  "kind": "changed",
+  "removed_mm3": 3349.4,
+  "added_mm3": 636.5,
+  "removed_thickness": 0.503,
+  "v16_cm3": 98.56,
+  "v17_cm3": 95.85
+ },
+ "Gray/fin/support_spine.step": {
+  "kind": "changed",
+  "removed_mm3": 4807.1,
+  "added_mm3": 1302.2,
+  "removed_thickness": 0.57,
+  "v16_cm3": 224.68,
+  "v17_cm3": 221.18
+ },
+ "Gray/fork_inner/pod_fork_inner_1_FL.step": {
+  "kind": "changed",
+  "removed_mm3": 1477.3,
+  "added_mm3": 193.3,
+  "removed_thickness": 0.832,
+  "v16_cm3": 69.75,
+  "v17_cm3": 68.47
+ },
+ "Gray/fork_inner/pod_fork_inner_2_FR.step": {
+  "kind": "changed",
+  "removed_mm3": 1477.3,
+  "added_mm3": 193.3,
+  "removed_thickness": 0.832,
+  "v16_cm3": 69.75,
+  "v17_cm3": 68.47
+ },
+ "Gray/fork_inner/pod_fork_inner_3_RL.step": {
+  "kind": "changed",
+  "removed_mm3": 1477.3,
+  "added_mm3": 193.3,
+  "removed_thickness": 0.832,
+  "v16_cm3": 69.75,
+  "v17_cm3": 68.47
+ },
+ "Gray/fork_inner/pod_fork_inner_4_RR.step": {
+  "kind": "changed",
+  "removed_mm3": 1477.3,
+  "added_mm3": 193.3,
+  "removed_thickness": 0.832,
+  "v16_cm3": 69.75,
+  "v17_cm3": 68.47
+ },
+ "Gray/fork_outer/pod_fork_outer_1_FL.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 6.0,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 72.48,
+  "v17_cm3": 72.47
+ },
+ "Gray/fork_outer/pod_fork_outer_2_FR.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 6.0,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 72.48,
+  "v17_cm3": 72.47
+ },
+ "Gray/fork_outer/pod_fork_outer_3_RL.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 6.0,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 72.48,
+  "v17_cm3": 72.47
+ },
+ "Gray/fork_outer/pod_fork_outer_4_RR.step": {
+  "kind": "pilot-only",
+  "removed_mm3": 6.0,
+  "added_mm3": 0,
+  "removed_thickness": 0.012,
+  "v16_cm3": 72.48,
+  "v17_cm3": 72.47
+ },
+ "Gray/hanger_outer/rx_hanger_outer_1_FL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Gray/hanger_outer/rx_hanger_outer_2_FR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Gray/hanger_outer/rx_hanger_outer_3_RL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Gray/hanger_outer/rx_hanger_outer_4_RR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 17.51,
+  "v17_cm3": 17.51
+ },
+ "Gray/lug/rx_lug_1_FL.step": {
+  "kind": "changed",
+  "removed_mm3": 41.6,
+  "added_mm3": 1.1,
+  "removed_thickness": 0.231,
+  "v16_cm3": 6.31,
+  "v17_cm3": 6.27
+ },
+ "Gray/lug/rx_lug_2_FR.step": {
+  "kind": "changed",
+  "removed_mm3": 41.6,
+  "added_mm3": 1.1,
+  "removed_thickness": 0.231,
+  "v16_cm3": 6.31,
+  "v17_cm3": 6.27
+ },
+ "Gray/lug/rx_lug_3_RL.step": {
+  "kind": "changed",
+  "removed_mm3": 41.6,
+  "added_mm3": 1.1,
+  "removed_thickness": 0.231,
+  "v16_cm3": 6.31,
+  "v17_cm3": 6.27
+ },
+ "Gray/lug/rx_lug_4_RR.step": {
+  "kind": "changed",
+  "removed_mm3": 41.6,
+  "added_mm3": 1.1,
+  "removed_thickness": 0.231,
+  "v16_cm3": 6.31,
+  "v17_cm3": 6.27
+ },
+ "Gray/tower_inner/rx_tower_inner_1_FL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Gray/tower_inner/rx_tower_inner_2_FR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Gray/tower_inner/rx_tower_inner_3_RL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Gray/tower_inner/rx_tower_inner_4_RR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Gray/tower_outer/rx_tower_outer_1_FL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Gray/tower_outer/rx_tower_outer_2_FR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Gray/tower_outer/rx_tower_outer_3_RL.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Gray/tower_outer/rx_tower_outer_4_RR.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 24.66,
+  "v17_cm3": 24.66
+ },
+ "Orange/pedestal/pedestal.step": {
+  "kind": "changed",
+  "removed_mm3": 2203.6,
+  "added_mm3": 3659.0,
+  "removed_thickness": 0.653,
+  "v16_cm3": 41.79,
+  "v17_cm3": 43.25
+ },
+ "TPU gray/roller_tread/roller_tread.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 16.32,
+  "v17_cm3": 16.32
+ },
+ "White/deck/deck_FL.step": {
+  "kind": "changed",
+  "removed_mm3": 507563.5,
+  "added_mm3": 493970.4,
+  "removed_thickness": 3.419,
+  "v16_cm3": 507.61,
+  "v17_cm3": 494.01
+ },
+ "White/deck/deck_FR.step": {
+  "kind": "changed",
+  "removed_mm3": 382644.5,
+  "added_mm3": 377305.1,
+  "removed_thickness": 2.976,
+  "v16_cm3": 382.64,
+  "v17_cm3": 377.3
+ },
+ "White/deck/deck_RL.step": {
+  "kind": "changed",
+  "removed_mm3": 518850.9,
+  "added_mm3": 509043.3,
+  "removed_thickness": 3.298,
+  "v16_cm3": 518.85,
+  "v17_cm3": 509.04
+ },
+ "White/deck/deck_RR.step": {
+  "kind": "changed",
+  "removed_mm3": 465397.7,
+  "added_mm3": 450679.5,
+  "removed_thickness": 3.016,
+  "v16_cm3": 465.44,
+  "v17_cm3": 450.73
+ },
+ "White/deck_key/deck_key.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 4.67,
+  "v17_cm3": 4.67
+ },
+ "White/roller_core/roller_core.step": {
+  "kind": "same",
+  "removed_mm3": 0,
+  "added_mm3": 0,
+  "removed_thickness": 0.0,
+  "v16_cm3": 15.14,
+  "v17_cm3": 15.14
+ }
+}

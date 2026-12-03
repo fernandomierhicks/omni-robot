@@ -32,7 +32,8 @@ $script:Busy = $false           # a poll is running (a slow answer never stacks 
 $script:Quiet = $false          # the controls are being set from the settings (no events)
 
 # -- the settings (remembered) ----------------------------------------------------------------------------------
-$S = @{ robot = "catch"; world = "house"; map = "house"; kid = $false; person = $false; thrower = $true; terrain = $true; props = $false
+# the defaults (Nov 30): the arm robot (the current build) in the home (the testing world since Nov 24)
+$S = @{ robot = "arm"; world = "home"; map = "house"; kid = $false; person = $false; thrower = $true; terrain = $true; props = $false
         clutter = @{ catch = "off"; arm = "toys" }; view = "follow"; face = @{ size = "normal"; mute = $false; hidden = $false } }
 if (Test-Path $SettingsFile) {
     try {
@@ -133,8 +134,11 @@ function Step-Args {
     # world home (the real house, simulation/v11 sil/home.py): its own map unless another was picked, no terrain course,
     # always furnished
     # world course (Nov 26, simulation/v11 sil/course.py): the Nav2 / Explore stress course, its own map likewise
+    # the home's own map is home_loc (Nov 28): the saved map with its doors, so Go To / Patrol drive the racing line and
+    # the localization monitor knows when it's lost (the console's "New map + explore" still maps from scratch)
     $isHome = ($S.world -ne "house")
-    $map = $(if ($isHome -and $S.map -in "house", "home", "course") { $S.world } elseif (-not $isHome -and $S.map -in "home", "course") { "house" } else { $S.map })
+    $own = $(if ($S.world -eq "home" -and (Test-Path (Join-Path $Repo "ros\maps\home_loc.posegraph"))) { "home_loc" } else { $S.world })
+    $map = $(if ($isHome -and $S.map -in "house", "home", "course", "home_loc") { $own } elseif (-not $isHome -and $S.map -in "home", "course", "home_loc") { "house" } else { $S.map })
     $a = [ordered]@{ world = $S.world; map = $map; kid = [bool]$S.kid; person = [bool]$S.person; clutter = (Clutter)
                      terrain = ([bool]$S.terrain -and -not $isHome); props = ([bool]$S.props -and -not $isHome); viewer = $true
                      foxglove = $false; fast = $true; firmware = $true }
@@ -277,7 +281,7 @@ $cbMap.SelectedItem = $(if ($maps -contains $S.map) { $S.map } else { "house" })
 $tt.SetToolTip($cbMap, "The saved map of the house the robot localizes on (ros\maps; make more in the console's SLAM tab)")
 $cbMap.Add_SelectedIndexChanged({ if (-not $script:Quiet) { $S.map = $cbMap.SelectedItem; Restart-IfRunning "map $($S.map)" } })
 $p2.Controls.Add($cbMap)
-$cbKid = Add-Check $p2 "Kid mode" ([bool]$S.kid) "The firmware's kid profile: 0.8 m/s, gentle accelerations, lobs only"
+$cbKid = Add-Check $p2 "Kid mode" ([bool]$S.kid) "Start at the slow speed mode (the firmware's kid profile: 0.8 m/s, gentle accelerations, lobs only); off: medium, 2 m/s. The console changes it"
 $cbKid.Add_CheckedChanged({ if (-not $script:Quiet) { $S.kid = $cbKid.Checked; Restart-IfRunning "kid mode" } })
 $cbTerrain = Add-Check $p2 "Terrain course" ([bool]$S.terrain) "Square steps and triangular bumps in the kitchen's east end to drive over (design.md 16): from the hallway start, the kitchen is ahead and to the right"
 $cbTerrain.Add_CheckedChanged({ if (-not $script:Quiet) { $S.terrain = $cbTerrain.Checked; Restart-IfRunning "the terrain course" } })
@@ -313,7 +317,48 @@ $cbMute.Add_CheckedChanged({ if (-not $script:Quiet) { $S.face.mute = $cbMute.Ch
 $cbHide = Add-Check $p5 "Hide" ([bool]$S.face.hidden) "The window out of the way (it keeps talking unless muted)"
 $cbHide.Add_CheckedChanged({ if (-not $script:Quiet) { $S.face.hidden = $cbHide.Checked; Push-Face } })
 [void](Add-Button $p5 "Reopen" { Start-Py "face" "ros\tools" "face_view.py" } "Opens the face again after you closed it (any running sim opens it by itself)" 90)
+$btnVoice = (Add-Button $p5 "Voice server for the robot" { Start-VoiceServer } "Starts the PC's voice service (your picked voice, voice_server.py) where the robot can reach it (all addresses, port 9884), stopping any copy already running. The robot's speaker then says new lines in that voice; without it, only its saved lines are in that voice and new ones are espeak. The console's Face tab shows whether the robot reaches it. Its log: Show log, voice_server" 270)
+function Start-VoiceServer {
+    # the PC's voice service for the robot computer (omni_face README; rpi.md): one copy, bound to the LAN.
+    # Dec 2: the process search and the firewall lookup take seconds and froze the window with no word: say so first,
+    # check the firewall once per launcher, and the button itself shows "on" once port 9884 answers (Poll)
+    $vpy = Join-Path $env:USERPROFILE ".venvs\omni-voice\Scripts\python.exe"
+    if (-not (Test-Path $vpy)) { Set-Note "Missing the voice venv ($vpy)"; return }
+    Set-Note "Voice server: stopping any old copy, then starting (a few seconds)..."
+    $btnVoice.Enabled = $false
+    [System.Windows.Forms.Application]::DoEvents()
+    Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -match 'omni_face.voice_server|voice_cb_worker' } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Job2 "voice_server" "set OMNI_VOICE_BIND=0.0.0.0&& cd /d `"$Repo\ros\src\omni_face`" && `"$vpy`" -u -m omni_face.voice_server"
+    $script:VoiceSince = Get-Date
+    $btnVoice.Enabled = $true
+    if (-not $script:VoiceFw) { $script:VoiceFw = [bool](Get-NetFirewallRule -DisplayName "omni voice server" -ErrorAction SilentlyContinue) }
+    if (-not $script:VoiceFw) {
+        # once: let the robot (the home network) reach port 9884; Windows asks for an administrator
+        Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile -Command "New-NetFirewallRule -DisplayName ''omni voice server'' -Direction Inbound -Protocol TCP -LocalPort 9884 -RemoteAddress 192.168.1.0/24 -Action Allow"'
+        Set-Note "Voice server starting for the robot; allow the firewall rule in the Windows prompt (once)"
+    } else { Set-Note "Voice server starting (port 9884): its button says 'on' when it answers; the first line takes ~40 s (the voice loads)" }
+}
+function Update-VoiceButton {
+    # the button's own light: on when port 9884 answers here (a refused port answers at once: no wait)
+    $up = Test-Port 9884
+    $starting = (-not $up) -and $script:VoiceSince -and ((Get-Date) - $script:VoiceSince).TotalSeconds -lt 60
+    $txt = $(if ($up) { "Voice server for the robot: on" } elseif ($starting) { "Voice server for the robot: starting..." } else { "Voice server for the robot" })
+    if ($btnVoice.Text -ne $txt) { $btnVoice.Text = $txt }
+    $btnVoice.ForeColor = $(if ($up) { [System.Drawing.Color]::DarkGreen } elseif ($starting) { [System.Drawing.Color]::DarkGoldenrod } else { [System.Drawing.SystemColors]::ControlText })
+}
 function Push-Face { Save-Settings; Send-Udp $FacePort @{ size = $S.face.size; mute = [bool]$S.face.mute; hidden = [bool]$S.face.hidden } }
+
+# 5b. AI control (omni_mcp, ros/tools/omni_mcp/README.md): Claude Code with the robot's tools, in a window of its own
+$pAi = Add-Group "AI control (Claude Code drives the robot through omni_mcp)"
+function Start-Ai([string]$Target) {
+    Start-Process cmd.exe -ArgumentList "/k", "`"$Repo\ros\tools\ai_robot.cmd`" $Target" -WorkingDirectory $Repo
+    Set-Note "AI control: a window checks the robot ($Target), then opens Claude Code with its tools; close it to stop"
+}
+[void](Add-Button $pAi "AI on the robot" { Start-Ai "pi" } "Checks the robot on the Pi answers (its step must be running: http://192.168.1.90:8080 > Robot > System), then opens Claude Code with the omni tools pointed at it. Ask it what the robot is doing, to look, to go somewhere. Close the window to stop (the AI's lease ends)" 140)
+[void](Add-Button $pAi "AI on the sim" { Start-Ai "sim" } "The same against the sim on this PC (start it above first)" 120)
+[void](Add-Button $pAi "Voice brain" { Start-Process cmd.exe -ArgumentList "/k", "`"$Repo\ros\tools\voice_brain.cmd`"" -WorkingDirectory $Repo; Set-Note "Voice brain: leave its window open; it answers what the robot hears after its name" } "The Claude Code session that answers spoken requests (ros/tools/voice_brain.cmd); needs the voice server above and Face > Voice commands on" 110)
+Add-Hint $pAi "Needs the omni-mcp venv once (omni_mcp README, Setup) and Claude Code. A person always wins: STOP, the RC or 'stop'."
 
 # 6. the cameras on the Pi (rpi.md): the D435 and the Arducam on omni-cam
 $pPi = Add-Group "Cameras on the Pi (omni-cam: Arducam and RealSense D435)"
@@ -337,18 +382,15 @@ function Add-Item($Parent, [string]$Text, [scriptblock]$Do) {
     if ($Parent -is [System.Windows.Forms.ContextMenuStrip]) { [void]$Parent.Items.Add($it) } else { [void]$Parent.DropDownItems.Add($it) }
     return $it
 }
-$cad = Add-Item $menu "CAD (v9)" $null
-[void](Add-Item $cad "View in 3D (catch robot)" { Start-Py "cad_v9_view" "cad\v9" "view.py" })
-[void](Add-Item $cad "View in 3D (arm robot)" { Start-Py "cad_v9_view_arm" "cad\v9" "view.py --arm" })
-[void](Add-Item $cad "Build (STEP, STL, BOM, checks; ~15 min)" { Start-Py "cad_v9" "cad\v9" "build.py" })
-[void](Add-Item $cad "Render pictures" { Start-Py "cad_v9_render" "cad\v9" "render.py --meshes" })
-[void](Add-Item $cad "Open the STEP assembly (catch robot)" { Start-Process "$Repo\cad\v9\out\assembly.step" })
-[void](Add-Item $cad "Open the STEP assembly (arm robot)" { Start-Process "$Repo\cad\v9\out\assembly_arm.step" })
-[void](Add-Item $cad "Write STEP as one part" { Start-Py "cad_v9_bodies" "cad\v9" "step_export.py --bodies" })
-[void](Add-Item $cad "Outputs folder" { Start-Process explorer.exe "`"$Repo\cad\v9\out`"" })
+$cad = Add-Item $menu "CAD (v16, the baseline)" $null
+[void](Add-Item $cad "Open the robot in SolidWorks (V16_robot)" { Start-Process "$Repo\cad\v16\solidworks\V16_robot.SLDASM" })
+[void](Add-Item $cad "Open the robot STEP" { Start-Process "$Repo\cad\v16\step_export\robot_assembly.step" })
+[void](Add-Item $cad "Print files folder" { Start-Process explorer.exe "`"$Repo\cad\v16\print_files`"" })
+[void](Add-Item $cad "STEP exports folder" { Start-Process explorer.exe "`"$Repo\cad\v16\step_export`"" })
+[void](Add-Item $cad "README (regen_all.sh, quick.sh)" { Start-Process "$Repo\cad\v16\README.md" })
 [void](Add-Item $cad "Open the v10 robot (SolidWorks; the sim's arm robot)" { Start-Process "$Repo\cad\v10 human editable\V10H_robot.SLDASM" })
 $fw = Add-Item $menu "Firmware" $null
-[void](Add-Item $fw "Build for the Teensy" { Start-Job2 "fw_build" "cd /d `"$Repo\firmware`" && `"$env:USERPROFILE\.platformio\penv\Scripts\pio.exe`" run -e catch" })
+[void](Add-Item $fw "Build for the Teensy" { Start-Job2 "fw_build" "cd /d `"$Repo\firmware`" && `"$env:USERPROFILE\.platformio\penv\Scripts\pio.exe`" run -e arm" })
 [void](Add-Item $fw "Pin map" { Start-Process "$Repo\firmware\PINS.md" })
 $setup = Add-Item $menu "Setup (once per PC)" $null
 [void](Add-Item $setup "Fetch the house's textures" { Start-Py "house_fetch" "simulation\v11 sil" "house_scene.py fetch" })
@@ -406,6 +448,7 @@ function Poll {
     if ($script:Busy) { return }
     $script:Busy = $true
     try {
+        Update-VoiceButton
         $supUp = Test-Port 8080
         $cur = $null
         if ($supUp) { $st = Invoke-Http "GET" "/api/state"; if ($st) { $cur = $st.current } }

@@ -50,6 +50,13 @@ float BaseController::accel_limit(Vec2 u_world, float yaw) const {
     return a * accel_scale;
 }
 
+float BaseController::brake_limit(Vec2 u_world, float yaw) const {
+    // Dec 2 (Fernando: stops felt slow, the robot crashed): braking is the floor's grip in every profile, the
+    // direction table unscaled (the kid profile's accel_scale gentles speeding up only)
+    if (prm::ACCEL_N == 0) return prm::ADULT_LIMITS[1];
+    return accel_scale > 1e-6f ? accel_limit(u_world, yaw) / accel_scale : accel_limit(u_world, yaw);
+}
+
 float BaseController::worst_accel() const {
     if (prm::ACCEL_N == 0) return max_accel;
     float m = prm::ACCEL_VALS[0];
@@ -75,16 +82,21 @@ void BaseController::velocity_step(float dt, Vec2 v_des, float w_des, float yaw,
     if (sp > max_speed) v_des = v_des * (max_speed / sp);
     Vec2 dv = v_des - v_cmd;
     float n = dv.norm();
-    float a_lim = n > 1e-9f ? accel_limit(dv * (1.0f / n), yaw) : max_accel;
+    // slowing down (the change points against the way it goes): the brake limit and the adult profile's jerk, in
+    // every profile; speeding up or turning the way: the profile's own (Dec 2)
+    bool braking = n > 1e-9f && v_cmd.norm() > 0.02f && dv.dot(v_cmd) < 0.0f;
+    float a_lim = n > 1e-9f ? (braking ? brake_limit(dv * (1.0f / n), yaw) : accel_limit(dv * (1.0f / n), yaw))
+                            : max_accel;
+    float jerk = braking && prm::ADULT_LIMITS[2] > max_jerk ? prm::ADULT_LIMITS[2] : max_jerk;
     if (a_cap > 0.0f && a_cap < a_lim) a_lim = a_cap;
-    if (max_jerk > 0.0f) {
+    if (jerk > 0.0f) {
         // fastest acceleration that can still ramp back to zero without overshooting
-        float mag = sqrtf(2.0f * max_jerk * n);
+        float mag = sqrtf(2.0f * jerk * n);
         mag = a_lim < mag ? a_lim : mag;
         Vec2 a_des = n > 1e-9f ? dv * (mag / n) : Vec2();
         Vec2 da = a_des - a_cmd;
         float m = da.norm();
-        if (m > max_jerk * dt) da = da * (max_jerk * dt / m);
+        if (m > jerk * dt) da = da * (jerk * dt / m);
         a_cmd = a_cmd + da;
         Vec2 step = a_cmd * dt;
         if (step.dot(dv) > n * n) step = dv;                     // don't step past the target

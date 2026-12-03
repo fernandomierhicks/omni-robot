@@ -17,9 +17,14 @@
 --
 -- The robot's RC mapping (firmware.cpp, mode_manager_node.cpp):
 --   ch 1 strafe right, ch 2 forward, ch 4 turn right, ch 3 unused;
---   ch 5 > 0.5 = drive (SD fully down: through the robot computer, the lidar
---   guard on; MANUAL direct drive only when the computer can't drive and the
---   switch is cycled); ch 6 high = hold the lidar guard off (SF, momentary).
+--   ch 5 > 0.5 = drive (SD fully down: always through the robot computer, the
+--   lidar guard on); ch 6 high = hold the lidar guard off (SF, momentary);
+--   ch 7 = the speed mode (SC, Dec 1): up slow, middle medium, down fast
+--   (mode_manager rc_speed_channel; it rules while the radio is linked);
+--   ch 8 = SA, 3-position (Dec 2): up off, middle DIRECT (the firmware's MANUAL:
+--   the sticks to the base at SC's top speed, through its ramp, no guard), down RAW
+--   (the same with no ramp: the sticks' speeds straight to the wheels) -- the
+--   only way into MANUAL, on a flip.
 --
 -- Requires EdgeTX 2.11+ for the LVGL Lua API.
 
@@ -144,7 +149,7 @@ local function packMissing()
   return v ~= nil and v < 5.0
 end
 
-local CH = { strafe = 1, fwd = 2, turn = 4, drive = 5, guard = 6 }
+local CH = { strafe = 1, fwd = 2, turn = 4, drive = 5, guard = 6, speed = 7, direct = 8 }
 
 local function chFrac(n)
   local v = getValue("ch" .. n)
@@ -156,6 +161,38 @@ end
 -- fully down drives)
 local function driveOn() return chFrac(CH.drive) > 0.5 end
 local function guardBypass() return chFrac(CH.guard) > 0.5 end
+-- SA on ch 8 (Dec 1; 3-position Dec 2): the firmware's MANUAL, the sticks to the
+-- base with no lidar guard; middle through its ramp, down RAW (no ramp); the only
+-- way into it (a flip, firmware.h). No channel is no switch (not "middle")
+local function saValue()
+  local v = getValue("ch" .. CH.direct)
+  if v == nil or type(v) ~= "number" then return -1 end
+  return v / 1024.0
+end
+local function directOn() return saValue() > -0.5 end
+local function rawOn() return saValue() > 0.5 end
+
+-- the header chip: RAW / DIRECT beat DRIVE beats SAFE
+local function driveWord()
+  if rawOn() then return "RAW" end
+  if directOn() then return "DIRECT" end
+  return driveOn() and "DRIVE" or "SAFE"
+end
+local function driveColour()
+  if directOn() then return C.warn end
+  return driveOn() and C.amber or C.ok
+end
+
+-- the speed mode switch (SC on ch 7), as mode_manager reads it: below -1/3
+-- slow (SC up, the power-on position), above +1/3 fast, else medium
+local function speedKey()
+  local v = chFrac(CH.speed)
+  if v < -0.33 then return "slow" end
+  if v > 0.33 then return "fast" end
+  return "medium"
+end
+local SPEED_TEXT = { slow = "SLOW", medium = "MED", fast = "FAST" }
+local function speedText() return SPEED_TEXT[speedKey()] end
 
 -- how hard the sticks ask to translate, 0..100 (the robot's speed cap scales it)
 local function stickPct()
@@ -240,6 +277,7 @@ end
 -- firmware's direct MANUAL drive, otherwise on (the console can still switch
 -- it off: the radio does not see that)
 local function guardText()
+  if directOn() then return "NONE" end
   if guardBypass() then return "BYPASS" end
   local k = stateKey()
   if k == nil then return "--" end
@@ -248,8 +286,15 @@ local function guardText()
 end
 
 local function guardColour()
-  if guardBypass() or stateKey() == "MANUAL" then return C.warn end
+  if directOn() or guardBypass() or stateKey() == "MANUAL" then return C.warn end
   if stateKey() == nil then return C.off end
+  return C.ok
+end
+
+local function speedColour()
+  local k = speedKey()
+  if k == "fast" then return C.amber end
+  if k == "medium" then return C.accent end
   return C.ok
 end
 
@@ -318,7 +363,8 @@ local function play(name)
   if playFile then playFile(SND .. name .. ".wav") end
 end
 
-local ann = { drive = nil, guard = nil, state = nil, enabled = true }
+local ann = { drive = nil, guard = nil, direct = nil, speed = nil, state = nil, enabled = true }
+local SPEED_SND = { slow = "spslow", medium = "spmed", fast = "spfast" }
 
 local function announce()
   if not ann.enabled then return end
@@ -329,6 +375,19 @@ local function announce()
 
   if ann.guard == nil then ann.guard = g
   elseif g ~= ann.guard then ann.guard = g; play(g and "guardoff" or "guardon") end
+
+  -- SA (Dec 2, 3-position): "direct drive, no guard" (middle), "raw drive, no
+  -- limits" (down), "direct drive off" (up)
+  local dr = rawOn() and "raw" or (directOn() and "direct" or "off")
+  if ann.direct == nil then ann.direct = dr
+  elseif dr ~= ann.direct then
+    ann.direct = dr
+    play(dr == "raw" and "straw" or (dr == "direct" and "stman" or "diroff"))
+  end
+
+  local sp = speedKey()
+  if ann.speed == nil then ann.speed = sp
+  elseif sp ~= ann.speed then ann.speed = sp; play(SPEED_SND[sp]) end
 
   -- the robot's state: only known words, and never off a missing reading (a
   -- dropped link must not sound like a state change)
@@ -602,10 +661,10 @@ local function buildHeader(root, L)
   root:build({
     { type = "rectangle", x = PAD, y = rowY, w = chipW, h = rowH,
       rounded = 13, thickness = 2, filled = false,
-      color = function() return driveOn() and C.amber or C.ok end },
+      color = driveColour },
     { type = "label", x = PAD, y = rowY + 5, w = chipW, align = CENTER, font = BOLD,
-      text = function() return driveOn() and "DRIVE" or "SAFE" end,
-      color = function() return driveOn() and C.amber or C.ok end },
+      text = driveWord,
+      color = driveColour },
   })
 
   if L.full then
@@ -841,7 +900,7 @@ local function buildStrip(root, L)
   end
 end
 
--- the robot's picture beside four state chips
+-- the robot's picture beside four state chips: ROBOT, GUARD, SPEED (SC), FAULT
 local function buildChips(root, L)
   local Ch = L.chips
   local Rc = L.rightCol
@@ -862,15 +921,17 @@ local function buildChips(root, L)
   local items = {
     { label = "ROBOT",   text = stateText,   colour = stateColour },
     { label = "GUARD",   text = guardText,   colour = guardColour },
+    { label = "SPEED SC", text = speedText,  colour = speedColour },
     { label = "FAULT",   text = faultText,   colour = faultColour },
-    { label = "HEADING", text = headingText,
-      colour = function() return sensor("yaw") == nil and C.off or C.cyan end },
+    -- (HEADING gave its place to SPEED on Dec 1: the firmware sends no heading
+    -- telemetry yet; headingText stays for when it does)
   }
+  local nCol = 2
   local rowGap = math.floor((Ch.h - 2 * 40) / 3)
   if rowGap < 2 then rowGap = 2 end
   for i, item in ipairs(items) do
-    local col = (i - 1) % 2
-    local row = math.floor((i - 1) / 2)
+    local col = (i - 1) % nCol
+    local row = math.floor((i - 1) / nCol)
     local x = gridX + col * (colW + 6)
     local y = rowGap + row * (40 + rowGap)
     p:label({ x = x, y = y, w = colW, align = CENTER, font = SMLSIZE, text = item.label, color = C.dim })
@@ -914,10 +975,10 @@ local function buildTiny(root, L)
   root:build({
     { type = "rectangle", x = 2, y = math.floor(L.h / 2) - 12, w = L.w - 4, h = 24,
       rounded = 12, thickness = 2, filled = false,
-      color = function() return driveOn() and C.amber or C.ok end },
+      color = driveColour },
     { type = "label", x = 2, y = math.floor(L.h / 2) - 9, w = L.w - 4, align = CENTER,
-      font = BOLD, text = function() return driveOn() and "DRIVE" or "SAFE" end,
-      color = function() return driveOn() and C.amber or C.ok end },
+      font = BOLD, text = driveWord,
+      color = driveColour },
   })
 end
 
@@ -925,8 +986,8 @@ local function buildCompact(root, L)
   root:rectangle({ x = 0, y = 0, w = L.w, h = L.hdr, filled = true, color = C.panel })
   root:line({ thickness = 1, color = C.accent, pts = { { 0, L.hdr }, { L.w, L.hdr } } })
   root:label({ x = 4, y = 5, font = BOLD,
-               text = function() return driveOn() and "DRIVE" or "SAFE" end,
-               color = function() return driveOn() and C.amber or C.ok end })
+               text = driveWord,
+               color = driveColour })
   root:label({ x = 0, y = 5, w = L.w - 6, align = RIGHT, font = SMLSIZE,
                text = function()
                  local v = sensor("pack_v")

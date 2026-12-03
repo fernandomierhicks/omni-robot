@@ -73,9 +73,99 @@ void Firmware::rx(const uint8_t* data, size_t n, uint64_t t_rx_us) {
                 fire_seq_done_ = cmd_.fire_seq;      // a stale fire_seq at connect must not fire
                 fire_init_ = true;
             }
+        } else if (type == MSG_LOG_CMD && len == sizeof(LogCmdBody)) {   // protocol 12: the SD logger (sd_log.h)
+            LogCmdBody c;
+            memcpy(&c, body, sizeof c);
+            log_.command(c);
         } else {
             ++dec_.errors;
         }
+    }
+}
+
+// -- the SD log (sd_log.h, Dec 2) --------------------------------------------------------------------------------------------
+
+void Firmware::attach_log(LogCard* card, uint8_t* ring, size_t cap) {
+    log_.attach(card, ring, cap);
+    LogStart& s = log_.info;
+    s.n_wheels = (uint8_t)prm::N_WHEELS;
+    s.damiao = prm::DRIVE_DAMIAO ? 1 : 0;
+    for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
+        s.wheel_id[i] = prm::DM_IDS[i];
+        s.wheel_dir[i] = (int8_t)(prm::DM_DIR[i] < 0 ? -1 : 1);
+    }
+    s.ak_gear = (float)prm::AK_GEAR;
+    s.ak_pole_pairs = (float)prm::AK_POLE_PAIRS;
+    s.ak_kt = (float)prm::AK_KT;
+    s.wheel_radius = (float)prm::WHEEL_RADIUS;
+}
+
+size_t Firmware::room() {
+    size_t used = (tx_head_ + sizeof(txbuf_) - tx_tail_) % sizeof(txbuf_);
+    return sizeof(txbuf_) - 1 - used;
+}
+
+void Firmware::send(uint8_t type, const void* body, size_t n) {
+    uint8_t buf[300];
+    size_t m = frame_encode(type, seq_log_++, body, n, buf, sizeof(buf));
+    if (m && m <= room()) push_tx(buf, m);           // whole frames only (a cut one would waste the link)
+}
+
+// The tick's records (only while recording: each a memcpy into the logger's ring) and its decisions
+void Firmware::log_tick(const FwHwInputs& in, float speed_cap, bool enabled, bool link_ok, uint64_t gap_us) {
+    if (!log_.recording()) return;
+    uint32_t t = (uint32_t)t_us_;
+    if (link_ok != prev_link_ok_) {
+        LogEvent e{(uint8_t)(link_ok ? EV_LINK_UP : EV_LINK_LOST), 0, 0, cmd_count_};
+        log_.rec(LR_EVENT, t, &e, sizeof e);
+    }
+    if (fault_stop_ != prev_fault_stop_) {
+        LogEvent e{(uint8_t)(fault_stop_ ? EV_FAULT_STOP : EV_FAULT_CLEAR), 0, stop_cause_,
+                   (uint32_t)stop_err_[0] | (uint32_t)stop_err_[1] << 8 | (uint32_t)stop_err_[2] << 16 |
+                       (uint32_t)stop_err_[3] << 24};
+        log_.rec(LR_EVENT, t, &e, sizeof e);
+    }
+    if (mode_ != prev_mode_) {
+        LogEvent e{EV_MODE, mode_, prev_mode_, 0};
+        log_.rec(LR_EVENT, t, &e, sizeof e);
+    }
+    LogTick k{};
+    for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) k.wheel_cmd[i] = wheel_cmd_[i];
+    k.v_cmd[0] = ctl_.v_cmd.x;
+    k.v_cmd[1] = ctl_.v_cmd.y;
+    k.w_cmd = ctl_.w_cmd;
+    k.a_cap = have_cmd_ ? cmd_.a_cap : 0.0f;
+    k.speed_cap = speed_cap;
+    k.faults = faults_;
+    uint16_t f = 0;
+    if (link_ok) f |= TF_LINK_OK;
+    if (have_cmd_) f |= TF_HAVE_CMD;
+    if (in.rc_ok) f |= TF_RC_OK;
+    if (rc_raw_ && mode_ == MODE_MANUAL) f |= TF_RC_RAW;
+    if (wheel_test_on_) f |= TF_WHEEL_TEST;
+    if (ramp_out_) f |= TF_RAMP_OUT;
+    if (fault_stop_) f |= TF_FAULT_STOP;
+    if (enabled) f |= TF_ENABLED;
+    if (bumper_) f |= TF_BUMPER;
+    if (in.estop) f |= TF_ESTOP;
+    if (t_us_ - t_moving_us_ >= LOG_QUIET_US) f |= TF_QUIET;
+    if (log_blocked_) f |= TF_BLOCKED;
+    k.flags = f;
+    k.mode = mode_;
+    k.drive_mode = have_cmd_ ? cmd_.drive_mode : 0;
+    k.profile = profile_;
+    k.phase = phase_;
+    uint64_t age = have_cmd_ ? (t_us_ - t_cmd_us_) / 1000 : 0xFFFF;
+    k.cmd_age_ms = (uint16_t)(age > 0xFFFF ? 0xFFFF : age);
+    k.gap_us = (uint16_t)(gap_us > 0xFFFF ? 0xFFFF : gap_us);
+    k.loop_us = (uint16_t)(in.loop_us > 0xFFFF ? 0xFFFF : in.loop_us);
+    log_.rec(LR_TICK, t, &k, sizeof k);
+    if (log_tick_n_++ % 10 == 0 || (uint8_t)(in.rc_ok ? 1 : 0) != prev_rc_ok_) {
+        LogRc r{};
+        r.ok = in.rc_ok ? 1 : 0;
+        r.direct = mode_ == MODE_MANUAL ? (rc_raw_ ? 2 : 1) : 0;
+        for (int i = 0; i < 8; ++i) r.rc[i] = rc_permille(in.rc[i]);
+        log_.rec(LR_RC, t, &r, sizeof r);
     }
 }
 
@@ -129,15 +219,19 @@ void Firmware::time_refs(const FwHwInputs& in, FwHwOutputs& out) {
         sync_next_ = (t_us_ / prm::SYNC_PERIOD_US + 1) * prm::SYNC_PERIOD_US;
         cam_first_ = cam_next_ = (t_us_ / 1000000 + 1) * 1000000;
     }
-    if (in.sync_fired_us) {
+    // an edge more than a second from now is a bad stamp from the board, never an edge: ignored, so no loop below can
+    // run away toward it (Dec 1: one ~2^64 stamp held the tick until the watchdog reset the MCU)
+    auto sane = [this](uint64_t t) { return t + 1000000 >= t_us_ && t <= t_us_ + 1000000; };
+    if (in.sync_fired_us && sane(in.sync_fired_us)) {
         send_time(in.sync_fired_us, TE_SYNC, sync_seq_++, 0);
-        while (sync_next_ <= in.sync_fired_us) sync_next_ += prm::SYNC_PERIOD_US;
+        if (sync_next_ <= in.sync_fired_us)
+            sync_next_ = (in.sync_fired_us / prm::SYNC_PERIOD_US + 1) * prm::SYNC_PERIOD_US;
     }
-    if (in.cam_fired_us) {
+    if (in.cam_fired_us && sane(in.cam_fired_us)) {
         cam_last_fired_ = in.cam_fired_us;
         send_time(in.cam_fired_us, TE_CAM_TRIGGER, cam_seq_++, 0);
-        // the k-th trigger at first + k / rate, rounded: no drift from rounding the period
-        while (cam_next_ <= in.cam_fired_us) {
+        // the k-th trigger at first + k / rate, rounded: no drift from rounding the period (at most a second's worth)
+        for (int n = 0; cam_next_ <= in.cam_fired_us && n < 1000; ++n) {
             ++cam_k_;
             cam_next_ = cam_first_ + (uint64_t)((double)cam_k_ * 1e6 / prm::CAM_TRIGGER_HZ + 0.5);
         }
@@ -161,7 +255,11 @@ void Firmware::send_state(const FwHwInputs& in) {
                    : (uint8_t)(have_cmd_ ? cmd_.drive_mode : 0);
     s.feed_state = feed_.state;
     s.faults = faults_;
-    for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) s.dm_err[i] = wheel_silent(i) ? DM_NO_REPLY : fb_[i].err;
+    for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
+        uint8_t now = wheel_silent(i) ? DM_NO_REPLY : fb_[i].err;
+        // while the fault stop holds, the motor that latched it keeps showing its code (stop_err_)
+        s.dm_err[i] = fault_stop_ && stop_err_[i] && now < DM_OVERVOLT ? stop_err_[i] : now;
+    }
     s.x = odom_.pose.x;
     s.y = odom_.pose.y;
     s.yaw = odom_.pose.yaw;
@@ -195,7 +293,7 @@ void Firmware::send_state(const FwHwInputs& in) {
         s.wheel_cur[i] = wheel_cur_[i];
     }
     s.rc_ok = in.rc_ok ? 1 : 0;                   // protocol 10: the sticks, for the robot computer's guarded driving
-    s.rc_direct = mode_ == MODE_MANUAL ? 1 : 0;
+    s.rc_direct = mode_ == MODE_MANUAL ? (rc_raw_ ? 2 : 1) : 0;     // Dec 2: 2 = RAW (SA down)
     for (int i = 0; i < 8; ++i) s.rc[i] = rc_permille(in.rc[i]);
     uint8_t buf[256];
     size_t n = frame_encode(MSG_STATE, seq_state_++, &s, sizeof(s), buf, sizeof(buf));
@@ -242,6 +340,7 @@ void Firmware::handle_can(const FwHwInputs& in, float dt) {
                 // turnaround (DM_SAMPLE_TO_RX_US, est; VERIFY with a scope on CAN H)
                 t_pos[i] = f.t_rx_us > prm::DM_SAMPLE_TO_RX_US ? f.t_rx_us - prm::DM_SAMPLE_TO_RX_US : t_us_;
                 t_fb_us_[i] = t_us_;
+                diag_frame(i);
             }
         }
         for (int i = 0; i < prm::N_WHEELS; ++i) fb_valid_[i] = valid[i];
@@ -251,7 +350,11 @@ void Firmware::handle_can(const FwHwInputs& in, float dt) {
         // steps (wrapping at the int16's +/-3276.8 deg), speed in 10 ERPM steps: the odometry takes the speed
         for (uint32_t k = 0; k < n; ++k) {
             AkStatus st;
-            if (!ak_decode_status(in.can_rx[k], st)) continue;
+            bool matched = false;
+            if (!ak_decode_status(in.can_rx[k], st)) {
+                ++dg_rx_other_;
+                continue;
+            }
             for (int i = 0; i < prm::N_WHEELS; ++i) {
                 if (prm::DM_IDS[i] != st.id) continue;
                 float d = prm::DM_DIR[i];
@@ -270,7 +373,10 @@ void Firmware::handle_can(const FwHwInputs& in, float dt) {
                 t_pos[i] = in.can_rx[k].t_rx_us > prm::AK_SAMPLE_TO_RX_US ? in.can_rx[k].t_rx_us - prm::AK_SAMPLE_TO_RX_US
                                                                           : t_us_;
                 t_fb_us_[i] = t_us_;
+                diag_frame(i);
+                matched = true;
             }
+            if (!matched) ++dg_rx_other_;
         }
         for (int i = 0; i < prm::N_WHEELS; ++i) fb_valid_[i] = valid[i];
         odom_.on_wheels(dt, pos, valid, AK_POS_WRAP_DEG * 0.017453293f, t_pos, vel);
@@ -304,8 +410,12 @@ void Firmware::drive_motors(bool enable, const float* wheel_cmd, FwHwOutputs& ou
         // robot found an AK motor misses a frame that follows another on the bus too closely (500 us apart was
         // needed); a tick apart is ~840 us of silence between frames. No enable: armed is a velocity command (the
         // motor's speed loop, clamped to its ERPM limit), disarmed a zero current (it coasts, as a disabled DM-2325)
+        // Dec 1: one frame every AK_CMD_EVERY_TICKS ticks (fw_params; the motors stopped broadcasting now and then while
+        // commanded every tick: components/ak40-10 README), and the Teensy's main.cpp sends it on its own motor's
+        // clock (can_phase.h)
         wheel_enabled_ = enable;
         for (int i = 0; i < prm::N_WHEELS; ++i) wheel_cmd_[i] = enable ? wheel_cmd[i] : 0.0f;
+        if (ak_tick_++ % prm::AK_CMD_EVERY_TICKS != 0) return;
         if (out.n_can_tx >= FW_CAN_MAX) return;
         int i = (int)(ak_next_++ % (uint32_t)prm::N_WHEELS);
         uint8_t id = prm::DM_IDS[i];
@@ -481,6 +591,80 @@ void Firmware::run_module(float dt, bool auto_ok, const FwHwInputs& in, FwHwOutp
     out.feed_speed_cmd[1] = f;
 }
 
+// -- diagnostics (DIAG, protocol 11) ----------------------------------------------------------------------------------
+// Dec 1 (Fernando: motors fault-stopped as silent now and then, driving on the floor, not with the wheels up): which
+// motor stopped answering and for how long, whether the others kept answering, what the CAN controller saw (bus errors,
+// error counters, bus off, lost frames), and that the loop and the link to the robot computer were alive
+
+// a motor counts as gone silent after this long without a frame (DIAG silent_events): fixed, so the counts compare
+// across fault timeouts (DM_FEEDBACK_TIMEOUT was 50 ms, the AK40-10s' 150 ms from Dec 1)
+static constexpr uint64_t DIAG_SILENT_US = 50000;
+
+void Firmware::diag_frame(int i) {
+    if (i < 0 || i >= 4) return;
+    if (t_last_rx_us_[i]) {
+        uint64_t gap = t_us_ - t_last_rx_us_[i];
+        if (gap > dg_max_gap_us_[i]) dg_max_gap_us_[i] = gap;
+    }
+    t_last_rx_us_[i] = t_us_;
+    if (dg_rx_[i] < 0xFFFF) ++dg_rx_[i];
+}
+
+void Firmware::diag_tick(const FwHwInputs& in, uint64_t) {
+    reset_cause_ = in.reset_cause;
+    dg_rx_total_ += in.n_can_rx;
+    for (int b = 0; b < 6; ++b)
+        if ((in.can_err_flags & (1u << b)) && dg_err_ticks_[b] < 0xFFFF) ++dg_err_ticks_[b];
+    if (in.can_tec > dg_tec_) dg_tec_ = (uint8_t)(in.can_tec > 255 ? 255 : in.can_tec);
+    if (in.can_rec > dg_rec_) dg_rec_ = (uint8_t)(in.can_rec > 255 ? 255 : in.can_rec);
+    uint8_t fc = (uint8_t)(in.can_fltconf > 2 ? 2 : in.can_fltconf);
+    if (fc > dg_fltconf_) dg_fltconf_ = fc;
+    if (fc == 2 && last_fltconf_ != 2 && dg_bus_off_ < 0xFFFF) ++dg_bus_off_;
+    last_fltconf_ = fc;
+    dg_rx_overrun_ = (uint16_t)(dg_rx_overrun_ + in.can_rx_overrun > 0xFFFF ? 0xFFFF : dg_rx_overrun_ + in.can_rx_overrun);
+    dg_tx_full_ = (uint16_t)(dg_tx_full_ + in.can_tx_full > 0xFFFF ? 0xFFFF : dg_tx_full_ + in.can_tx_full);
+    for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
+        // silent: no frame for DIAG_SILENT_US, whatever the fault stop's own (longer) timeout; before its first frame
+        // it isn't "gone"
+        bool s = t_fb_us_[i] != 0 && t_us_ - t_fb_us_[i] > DIAG_SILENT_US;
+        if (s && !was_silent_[i] && dg_silent_[i] < 0xFFFF) ++dg_silent_[i];
+        was_silent_[i] = s;
+    }
+}
+
+void Firmware::send_diag() {
+    DiagBody b{};
+    b.t_mcu_us = t_us_;
+    b.n_wheels = (uint8_t)prm::N_WHEELS;
+    auto ms16 = [](uint64_t us) { uint64_t ms = us / 1000; return (uint16_t)(ms > 0xFFFE ? 0xFFFE : ms); };
+    for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
+        uint64_t open = t_last_rx_us_[i] ? t_us_ - t_last_rx_us_[i] : 0;
+        b.rx_frames[i] = dg_rx_[i];
+        b.max_gap_ms[i] = ms16(open > dg_max_gap_us_[i] ? open : dg_max_gap_us_[i]);
+        b.gap_now_ms[i] = t_last_rx_us_[i] ? ms16(open) : 0xFFFF;
+        b.silent_events[i] = dg_silent_[i];
+        dg_rx_[i] = 0;
+        dg_max_gap_us_[i] = 0;
+    }
+    for (int k = 0; k < 6; ++k) {
+        b.can_err_ticks[k] = dg_err_ticks_[k];
+        dg_err_ticks_[k] = 0;
+    }
+    b.tec = dg_tec_, b.rec = dg_rec_, b.fltconf = dg_fltconf_;
+    b.bus_off = dg_bus_off_;
+    b.rx_overrun = dg_rx_overrun_, b.tx_full = dg_tx_full_, b.rx_other = dg_rx_other_;
+    b.rx_total = dg_rx_total_;
+    b.tick_max_us = (uint16_t)(dg_tick_max_us_ > 0xFFFF ? 0xFFFF : dg_tick_max_us_);
+    b.cmd_age_ms = have_cmd_ ? ms16(t_us_ - t_cmd_us_) : 0xFFFF;
+    b.reset_cause = reset_cause_;
+    dg_tec_ = dg_rec_ = dg_fltconf_ = 0;
+    dg_rx_overrun_ = dg_tx_full_ = dg_rx_other_ = 0;
+    dg_tick_max_us_ = 0;
+    uint8_t buf[120];
+    size_t n = frame_encode(MSG_DIAG, seq_diag_++, &b, sizeof(b), buf, sizeof(buf));
+    push_tx(buf, n);
+}
+
 void Firmware::send_info(const FwHwInputs& in) {
     InfoBody b{};
     b.t_mcu_us = t_us_;
@@ -488,7 +672,8 @@ void Firmware::send_info(const FwHwInputs& in) {
     const char* id = FW_BUILD;
     for (size_t i = 0; i < sizeof(b.build) && id[i]; ++i) b.build[i] = id[i];
     b.rc_ok = in.rc_ok ? 1 : 0;
-    b.rc_manual = (in.rc_ok && in.rc[4] > 0.5f) ? 1 : 0;     // the drive switch (protocol 10: the computer drives)
+    // the direct switch (SA) asks for MANUAL: 1 middle, 2 down (RAW, Dec 2)
+    b.rc_manual = !in.rc_ok || in.rc[RC_DIRECT_CH] <= -0.5f ? 0 : (in.rc[RC_DIRECT_CH] > 0.5f ? 2 : 1);
     for (int i = 0; i < 8; ++i) b.rc[i] = rc_permille(in.rc[i]);
     for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
         b.dm_t_rotor[i] = fb_[i].t_rotor;
@@ -503,10 +688,15 @@ void Firmware::send_info(const FwHwInputs& in) {
 
 void Firmware::tick(const FwHwInputs& in, FwHwOutputs& out) {
     memset(&out, 0, sizeof(out));
-    if (!first_) {                                  // the loop's health: late ticks and the longest gap (STATE)
-        uint64_t gap = in.t_us > t_us_ ? in.t_us - t_us_ : 0;
+    uint64_t gap = (!first_ && in.t_us > t_us_) ? in.t_us - t_us_ : 0;
+    if (!first_ && log_blocked_) {
+        // the tick before did a blocking SD step (only while the base is quiet: sd_log.h): its gap is the logger's,
+        // counted there (STATUS block_ms), not as a late tick (the wheeled-leg robot's "forgiven" stall)
+        log_.note_block(gap);
+    } else if (!first_) {                           // the loop's health: late ticks and the longest gap (STATE)
         if (gap > (uint64_t)(1.5f * prm::TICK_S * 1e6f)) ++tick_late_;
         if (gap > tick_max_us_) tick_max_us_ = (uint32_t)(gap < 0xFFFFFFFFu ? gap : 0xFFFFFFFFu);
+        if (gap > dg_tick_max_us_) dg_tick_max_us_ = (uint32_t)(gap < 0xFFFFFFFFu ? gap : 0xFFFFFFFFu);
     }
     bumper_ = prm::HAS_BUMPERS && in.bumper;
     float dt = first_ ? prm::TICK_S : (float)(in.t_us - t_us_) * 1e-6f;
@@ -520,9 +710,33 @@ void Firmware::tick(const FwHwInputs& in, FwHwOutputs& out) {
         // the echo's t2: when the CMD's bytes were read, if the board stamped them (the tick is up to 1 ms later)
         echo_rx_us_ = (t_cmd_rx_us_ && t_cmd_rx_us_ <= t_us_) ? t_cmd_rx_us_ : t_us_;
         echo_host_ = cmd_.t_host_ns;
+        log_.rec(LR_CMD, (uint32_t)echo_rx_us_, &cmd_, sizeof cmd_);    // the SD log: the CMD as it came
+    }
+    log_.info.reset_cause = in.reset_cause;         // each file's START says why the MCU last reset
+    if (log_.recording()) {
+        // the SD log: every CAN1 frame as received (the AK40-10s' status: angle, speed, current, temperature, error)
+        // and every BNO085 report, each at its own time
+        uint32_t nc = in.n_can_rx < FW_CAN_MAX ? in.n_can_rx : FW_CAN_MAX;
+        for (uint32_t k = 0; k < nc; ++k) {
+            const FwCanFrame& f = in.can_rx[k];
+            LogCanRx r{};
+            r.id = f.id | (f.ext ? 0x80000000u : 0u);
+            r.len = f.len;
+            memcpy(r.data, f.data, sizeof r.data);
+            log_.rec(LR_CAN_RX, (uint32_t)(f.t_rx_us ? f.t_rx_us : t_us_), &r, sizeof r);
+        }
+        uint32_t nr = in.imu_raw_n < FW_IMU_RAW_MAX ? in.imu_raw_n : FW_IMU_RAW_MAX;
+        for (uint32_t k = 0; k < nr; ++k) {
+            const FwImuRaw& r = in.imu_raw[k];
+            uint32_t t = (uint32_t)(r.t_us ? r.t_us : t_us_);
+            if (r.kind == FW_IMU_RV) log_.rec(LR_RV, t, r.v, 16);
+            else if (r.kind == FW_IMU_ACCEL) log_.rec(LR_ACCEL, t, r.v, 12);
+            else if (r.kind == FW_IMU_GYRO) log_.rec(LR_GYRO, t, r.v, 12);
+        }
     }
 
     handle_can(in, dt);
+    diag_tick(in, 0);
     uint32_t n_imu = in.imu_n < FW_IMU_MAX ? in.imu_n : FW_IMU_MAX;
     for (uint32_t k = 0; k < n_imu; ++k) {          // every sample, oldest first, each with its own time
         odom_.on_imu(in.imu[k].quat, in.imu[k].gyro);
@@ -570,22 +784,44 @@ void Firmware::tick(const FwHwInputs& in, FwHwOutputs& out) {
     }
     bool batt_low = t_batt_low_us_ && t_us_ - t_batt_low_us_ >= BATT_LOW_HOLD_US;
     bool motor_bad = ((faults_ & F_MOTOR_ERR) || silent_counts) && t_us_ - t_armed_us_ > ARM_GRACE_US;
-    if (mode_ == MODE_AUTO && (batt_low || motor_bad)) fault_stop_ = true;
-    if (fault_stop_ && link_ok && cmd_.req_mode != REQ_AUTO && in.v_bus >= prm::BATT_LOW + BATT_RESUME)
+    if (mode_ == MODE_AUTO && (batt_low || motor_bad) && !fault_stop_) {
+        // what latched it, held until it clears (Dec 1: a motor's error or silence is often gone the next tick, so
+        // the robot computer saw FAULT_STOP alone and couldn't say why)
+        fault_stop_ = true;
+        stop_cause_ = batt_low ? F_LOW_BATT : 0;
+        for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
+            stop_err_[i] = 0;
+            if (!motor_bad) continue;
+            if (fb_[i].err >= DM_OVERVOLT) {
+                stop_err_[i] = fb_[i].err;
+                stop_cause_ |= F_MOTOR_ERR;
+            } else if (wheel_silent(i) && silent_matters(i)) {
+                stop_err_[i] = DM_NO_REPLY;
+                stop_cause_ |= F_MOTOR_SILENT;
+            }
+        }
+    }
+    if (fault_stop_ && link_ok && cmd_.req_mode != REQ_AUTO && in.v_bus >= prm::BATT_LOW + BATT_RESUME) {
         fault_stop_ = false;
-    if (fault_stop_) faults_ |= F_FAULT_STOP;
+        stop_cause_ = 0;
+        for (uint8_t& e : stop_err_) e = 0;
+    }
+    if (fault_stop_) faults_ |= F_FAULT_STOP | stop_cause_;
 
-    // mode. The RC's drive switch (ch 5) normally drives through the robot computer (protocol 10: STATE carries the
-    // sticks; its lidar guard shapes them and they come back as CMDs). MANUAL, the sticks straight to the base, only
-    // when the computer can't drive (no link, or the fault stop latched) and the switch was turned off and on again
-    // since: never a surprise hand-over at speed. Once in MANUAL it stays until the switch goes off. "Off" is the
-    // receiver reporting the switch off: no RC link (boot, failsafe) is not a cycle, so a transmitter switched on
-    // before the computer has booted (or a link that drops and returns) drives through the computer, not around it.
-    bool rc_sw = in.rc_ok && in.rc[4] > 0.5f;
-    bool host_can = link_ok && !fault_stop_;
-    if (host_can) rc_rearm_ = false;
-    else if (in.rc_ok && !rc_sw) rc_rearm_ = true;
-    bool manual = rc_sw && (mode_ == MODE_MANUAL || (!host_can && rc_rearm_));
+    // mode. The RC's drive switch (SD) always drives through the robot computer (protocol 10: STATE carries the sticks;
+    // its lidar guard shapes them and they come back as CMDs). MANUAL, the sticks straight to the base, only on the
+    // direct switch (SA, Dec 1: never by itself, whatever the computer is doing), and only on a flip: the switch seen
+    // off by the receiver since the last MANUAL. No RC link (boot, failsafe) is not "off", so a radio switched on with
+    // SA already on, or a link that drops and returns mid-MANUAL, never starts it. It stays until SA goes off or the
+    // link goes. Dec 2 (Fernando): SA is 3-position: up off, middle MANUAL (the controller's ramp: acceleration and
+    // braking limits), down MANUAL RAW (the sticks' speeds straight to the wheels, no ramp, for grip tests); moving
+    // between middle and down is no new flip
+    float sa = in.rc[RC_DIRECT_CH];
+    bool rc_direct = in.rc_ok && sa > -0.5f;
+    rc_raw_ = in.rc_ok && sa > 0.5f;
+    if (in.rc_ok && !rc_direct) rc_rearm_ = true;
+    bool manual = rc_direct && (mode_ == MODE_MANUAL || rc_rearm_);
+    if (manual) rc_rearm_ = false;
     bool want_auto = link_ok && cmd_.req_mode == REQ_AUTO && !fault_stop_;
     if (in.estop) {
         if (mode_ != MODE_ESTOP) {
@@ -638,13 +874,31 @@ void Firmware::tick(const FwHwInputs& in, FwHwOutputs& out) {
         enable = true;
     } else if (mode_ == MODE_MANUAL) {
         wheel_test_reset();                       // the RC took over: its sticks drive (the controller's own ramp)
-        Limits L = limits();
-        ctl_.set_limits(L, prm::MANUAL_SPEED);
-        Vec2 vb(in.rc[1] * prm::MANUAL_SPEED, -in.rc[0] * prm::MANUAL_SPEED);
-        float w = -in.rc[3] * L.max_yaw_rate * 0.5f;
+        // the speed switch (SC) picks the top speed, turn rate and limits (slow: the kid profile's), computer or not
+        float sc = in.rc[RC_SPEED_CH];
+        int sm = sc < -0.33f ? 0 : (sc > 0.33f ? 2 : 1);
+        const float* p = sm == 0 ? prm::KID_LIMITS : prm::ADULT_LIMITS;
+        Limits L{p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]};
+        float vmax = MANUAL_SPEEDS[sm] < L.max_speed ? MANUAL_SPEEDS[sm] : L.max_speed, wmax = MANUAL_TURNS[sm] < L.max_yaw_rate ? MANUAL_TURNS[sm] : L.max_yaw_rate;
+        ctl_.set_limits(L, vmax);
+        Vec2 vb(in.rc[1] * vmax, -in.rc[0] * vmax);
+        float w = -in.rc[3] * wmax;
         float yaw = odom_.pose.yaw;
-        ctl_.velocity_step(dt, bumper_ ? Vec2() : body_to_world(vb, yaw), bumper_ ? 0.0f : w, yaw, 0.0f,
-                           wheel_cmd);
+        if (bumper_) vb = Vec2(), w = 0.0f;
+        if (rc_raw_) {
+            // RAW (SA down): the sticks' twist straight to the wheels, no ramp (the motors' own speed loops are the
+            // only limit); the controller follows it, so leaving RAW ramps from what the wheels are doing
+            wheel_speeds(vb.x, vb.y, w, wheel_cmd);
+            float peak = 0.0f;
+            for (int i = 0; i < prm::N_WHEELS; ++i) peak = fabsf(wheel_cmd[i]) > peak ? fabsf(wheel_cmd[i]) : peak;
+            float k = peak > prm::MAX_WHEEL_SPEED ? prm::MAX_WHEEL_SPEED / peak : 1.0f;
+            for (int i = 0; i < prm::N_WHEELS; ++i) wheel_cmd[i] *= k;
+            ctl_.v_cmd = body_to_world(vb * k, yaw);
+            ctl_.a_cmd = Vec2();
+            ctl_.w_cmd = w * k;
+        } else {
+            ctl_.velocity_step(dt, body_to_world(vb, yaw), w, yaw, 0.0f, wheel_cmd);
+        }
         enable = true;
     } else if (ramp_out_) {
         // MANUAL ended: a ramped stop with the motors still enabled, then disarmed (never a cut at speed)
@@ -665,14 +919,40 @@ void Firmware::tick(const FwHwInputs& in, FwHwOutputs& out) {
     out.buzzer = 0;
     out.led = mode_;
 
+    // the SD log: the base at rest (commanded and measured) and not MANUAL; quiet LOG_QUIET_US after the last motion
+    bool at_rest = mode_ != MODE_MANUAL && !ramp_out_ && !wheel_test_on_ && ctl_.v_cmd.norm() < 0.01f &&
+                   fabsf(ctl_.w_cmd) < 0.01f;
+    for (int i = 0; i < prm::N_WHEELS && at_rest; ++i)
+        if (fabsf(wheel_cmd_[i]) > 1e-3f || fabsf(fb_[i].vel) > 0.5f) at_rest = false;
+    if (!at_rest || first_log_) t_moving_us_ = t_us_;
+    first_log_ = false;
+    log_tick(in, ctl_.max_speed, enable, link_ok, gap);
+    prev_link_ok_ = link_ok;
+    prev_fault_stop_ = fault_stop_;
+    prev_mode_ = mode_;
+    prev_rc_ok_ = in.rc_ok ? 1 : 0;
+
     if (t_us_ >= t_state_next_) {
         t_state_next_ = t_us_ + prm::STATE_PERIOD_US;
         send_state(in);
+        if (log_.recording()) {
+            LogOdom o{odom_.pose.x, odom_.pose.y, odom_.pose.yaw, odom_.vx, odom_.vy, odom_.wz, odom_.slip, odom_.roll,
+                      odom_.pitch, last_v_bus_};
+            log_.rec(LR_ODOM, (uint32_t)t_us_, &o, sizeof o);
+        }
     }
     if (t_us_ >= t_info_next_) {
         t_info_next_ = t_us_ + INFO_PERIOD_US;
         send_info(in);
     }
+    if (t_us_ >= t_diag_next_) {
+        t_diag_next_ = t_us_ + DIAG_PERIOD_US;
+        send_diag();
+    }
+    // the SD logger: the card's writes, the host's commands, a transfer; its blocking steps only while quiet
+    bool quiet = t_us_ - t_moving_us_ >= LOG_QUIET_US;
+    bool disarmed = quiet && (mode_ == MODE_DISARMED || mode_ == MODE_BOOT || mode_ == MODE_ESTOP);
+    log_blocked_ = log_.service(LogCtx{t_us_, quiet, disarmed}, *this);
     out.dbg_v_cmd[0] = ctl_.v_cmd.x;
     out.dbg_v_cmd[1] = ctl_.v_cmd.y;
     out.dbg_w_cmd = ctl_.w_cmd;

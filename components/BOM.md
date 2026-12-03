@@ -1,6 +1,6 @@
 # Shopping BOM — arm robot
 
-Based on [design.md](../design.md) and current [v14 CAD](../cad/v14/README.md), November 13, 2026. Quantities are for one complete four-wheel SO-101 robot, before subtracting anything already owned. This is a planning shopping list: CAD, power-board design and several product choices remain open. No prices or stock checked.
+Based on [design.md](../design.md) and current [v14 CAD](../archive/cad%20v14/README.md), November 13, 2026. Quantities are for one complete four-wheel SO-101 robot, before subtracting anything already owned. This is a planning shopping list: CAD, power-board design and several product choices remain open. No prices or stock checked.
 
 ## Main components
 

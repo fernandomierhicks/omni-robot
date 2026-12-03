@@ -915,7 +915,7 @@ def compatible(m: Part, ctl: Part, v_supply: float | None = None) -> list[str]:
 # Export to a sim catalog (omni-robot's catalog.py dataclasses; the catalog module is passed in)
 
 def sim_catalog(sim_dir: Path | str):
-    """Import a project's catalog.py (e.g. omni-robot/simulation/v6 shallow throw)."""
+    """Import a project's catalog.py (e.g. omni-robot/archive/sim v6 shallow throw)."""
     sim_dir = str(Path(sim_dir).resolve())
     if sim_dir not in sys.path:
         sys.path.insert(0, sim_dir)

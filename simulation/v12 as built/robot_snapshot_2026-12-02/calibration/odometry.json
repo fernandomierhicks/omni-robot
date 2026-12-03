@@ -1,0 +1,67 @@
+[
+ {
+  "item": "odometry",
+  "kind": "odometry",
+  "value": {
+   "k_x": 1.00478,
+   "k_x_spread": 0.08381,
+   "crab_x": -0.00242,
+   "k_y": 1.00848,
+   "k_y_spread": 0.01128,
+   "crab_y": -0.00324,
+   "shear": -0.00566,
+   "k_turn": 1.00626,
+   "k_turn_spread": 0.06999,
+   "rms_mm": 39.44335,
+   "legs": 8,
+   "turns": 28,
+   "summary": "The robot really moves forward x1.0048 (+0.5%), sideways x1.0085 (+0.8%), turning x1.0063 (+0.6%) of what its odometry says; shear -6 mm per metre (sideways slip going forward plus forward slip going sideways)"
+  },
+  "metrics": {
+   "k_x_spread": 0.08381,
+   "k_y_spread": 0.01128,
+   "k_turn_spread": 0.06999,
+   "rms_mm": 39.44335
+  },
+  "method": "console calibration run: legs and turns against the lidar",
+  "passed": false,
+  "failures": [
+   "k_x_spread 0.0838 > 0.05",
+   "k_turn_spread 0.07 > 0.03"
+  ],
+  "time": 1796230843.9006944
+ },
+ {
+  "item": "odometry",
+  "kind": "odometry",
+  "value": {
+   "k_x": 1.00372,
+   "k_x_spread": 0.11962,
+   "crab_x": 0.00058,
+   "k_y": 1.01494,
+   "k_y_spread": 0.02174,
+   "crab_y": -0.00991,
+   "shear": -0.00933,
+   "k_turn": 1.00615,
+   "k_turn_spread": 0.04141,
+   "rms_mm": 48.43343,
+   "legs": 8,
+   "turns": 28,
+   "summary": "The robot really moves forward x1.0037 (+0.4%), sideways x1.0149 (+1.5%), turning x1.0061 (+0.6%) of what its odometry says; shear -9 mm per metre (sideways slip going forward plus forward slip going sideways)"
+  },
+  "metrics": {
+   "k_x_spread": 0.11962,
+   "k_y_spread": 0.02174,
+   "k_turn_spread": 0.04141,
+   "rms_mm": 48.43343
+  },
+  "method": "console calibration run: legs and turns against the lidar",
+  "passed": false,
+  "failures": [
+   "k_x_spread 0.12 > 0.05",
+   "k_turn_spread 0.0414 > 0.03",
+   "rms_mm 48.4 > 40.0"
+  ],
+  "time": 1796235801.6922042
+ }
+]

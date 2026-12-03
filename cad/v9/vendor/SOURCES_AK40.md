@@ -1,6 +1,6 @@
 # AK40-10 V3.0 KV170 reference files
 
-Retrieved Oct 31, 2026 from CubeMars, unchanged. The STEP is identical to the earlier copy in cad/v2/vendor.
+Retrieved Oct 31, 2026 from CubeMars, unchanged. The STEP is identical to the earlier copy in archive/cad v2/vendor.
 
 - Product: https://www.cubemars.com/product/ak40-10-v3-0-kv170-robotic-actuator.html
 - Drawing PDF: https://www.cubemars.com/data/cms/202607/ak40-10-v3-0-kv170-2d-drawing.pdf

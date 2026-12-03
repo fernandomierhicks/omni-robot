@@ -75,13 +75,54 @@ def test_axis_turns_the_nearest_body_axis_onto_the_course():
     t, x, y, yaw = drive("axis", course=c)[-1]
     assert abs(math.degrees(wrap(yaw - math.radians(-40)))) < 3.0     # 50 deg: the left side is nearer (40 deg)
     # once it holds an axis, a course 52 deg off it (within 45 + 10) keeps that axis: no flip at 45
-    sh = HeadingShaper(HeadingConfig(mode="axis"))
+    sh = HeadingShaper(HeadingConfig(mode="axis", course_tau=0.0))     # the raw course: a step, not smoothed
     sh.on_odom(0.0, 0.0, 0.0, math.radians(30), 0.0)
     sh.on_cmd(0.0, 1.0, 0.0, 0.0)                                    # travelling along the face (30 deg)
     assert abs(math.degrees(wrap(sh.course(0.0) - math.radians(30)))) < 1e-6
     c52 = math.radians(52)
     sh.on_cmd(0.02, math.cos(c52), math.sin(c52), 0.0)                # the course now 52 deg off the face
     assert abs(math.degrees(wrap(sh.course(0.02) - math.radians(82)))) < 1e-6
+
+
+def test_forward_faces_a_smoothed_course_not_each_commands():
+    """Dec 2: the follower's direction jitters cycle to cycle (its correction from slam_toolbox's pose steps); forward
+    faced each command's and wiggled. Nav2's course +-15 deg at random each 50 ms: the face holds within a few deg."""
+    import random
+    rnd = random.Random(3)
+
+    def jittery(tau):
+        sh = HeadingShaper(HeadingConfig(mode="forward", course_tau=tau))
+        yaw, out, yaws = 0.0, (0.0, 0.0, 0.0), []
+        for i in range(4000):                               # 4 s at 1 ms
+            t = i * 1e-3
+            if i % 10 == 0:
+                sh.on_odom(t, 0.0, 0.0, yaw, out[2])
+            if i % 1000 == 0:
+                sh.on_plan(t, 10.0)
+            if i % 50 == 0:
+                a = math.radians(rnd.uniform(-15.0, 15.0))
+                out = sh.on_cmd(t, 0.6 * math.cos(a - yaw), 0.6 * math.sin(a - yaw), 0.0)
+            elif i % 20 == 0:
+                out = sh.step(t) or out
+            yaw = wrap(yaw + out[2] * 1e-3)
+            if t > 1.0:
+                yaws.append(math.degrees(yaw))
+        return max(yaws) - min(yaws)
+
+    raw, smooth = jittery(0.0), jittery(0.5)
+    assert raw > 8.0                                        # the wiggle as it was
+    assert smooth < 0.5 * raw and smooth < 6.0              # 10.8 -> 4.6 deg
+
+    # with the path given (the follower's line along +x), the face holds the path's way whatever the commands do
+    sh = HeadingShaper(HeadingConfig(mode="forward"))
+    sh.set_path([(0.1 * k, 0.0) for k in range(100)])
+    sh.on_odom(0.0, 1.0, 0.03, 0.0, 0.0)                    # 3 cm off the line
+    sh.on_cmd(0.0, 0.6 * math.cos(0.4), 0.6 * math.sin(0.4), 0.0)   # the command 23 deg off it
+    assert abs(sh.course(0.0)) < 1e-9
+    sh.on_odom(0.0, 9.95, 0.0, 0.0, 0.0)                    # at the path's end: the command's way again
+    assert sh.path_course() is None
+    sh.on_odom(0.0, 5.0, 1.0, 0.0, 0.0)                     # 1 m off it: not the path's
+    assert sh.path_course() is None
 
 
 def test_spinning_spins_and_holds_the_course():

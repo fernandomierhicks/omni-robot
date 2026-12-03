@@ -14,7 +14,16 @@ MODE_OF = {"IDLE": "IDLE", "MANUAL": "TELEOP", "GOTO": "TELEOP", "EXPLORE": "TEL
            "CATCH": "CATCH", "THROWER": "THROWER", "FOLLOW": "TELEOP", "PROGRAM": "TELEOP",
            "CALIBRATE": "TELEOP", "TIDY": "PICK", "FETCH": "PICK", "MESSAGE": "TELEOP", "TOWER": "PICK",
            "DANCE": "TELEOP", "GOALIE": "TELEOP", "MOTORS": "WHEELS"}   # mission -> mode_manager mode (FETCH switches)
-N_WHEELS = 4                       # the drive motors, in the firmware's order (fw_params DM_IDS: CAN ids 1-4)
+N_WHEELS = 4                       # the drive motors, in the firmware's order: the kinematics' FL, RL, RR, FR
+WHEEL_NAMES = ("front-left", "rear-left", "rear-right", "front-right")   # (cad/v16 base.py NAMES, 45 / 135 / 225 / 315 deg)
+WHEEL_SHORT = ("FL", "RL", "RR", "FR")
+WHEEL_CAN = (1, 3, 4, 2)           # their CAN ids (fw_params_arm.h DM_IDS; test_wheels checks): reading order on the robot,
+                                   # FL 1, FR 2, RL 3, RR 4 (Dec 1)
+
+
+def wheel_label(i: int) -> str:
+    """A wheel (0-based, the firmware's order) as an operator finds it: 'front-left (CAN 1)'."""
+    return f"{WHEEL_NAMES[i]} (CAN {WHEEL_CAN[i]})" if 0 <= i < N_WHEELS else f"wheel {i + 1}"
 WHEEL_TEST_MAX = 37.2              # rad/s: the motor's own limit, the firmware's motor-test cap (firmware.h WHEEL_TEST_MAX
                                    # = fw_params_arm.h MAX_WHEEL_SPEED: 0.95 x the arm robot's AK40-10 no-load speed at
                                    # 24 V, measured Nov 13: 355 rpm; it was 44.9, its ERPM limit, from the maker's chart)
@@ -85,26 +94,34 @@ NEW_MAP = "_new"                   # places / routes made while mapping, before 
 VERBS = ("ping", "schema", "stop", "mission", "goto", "cancel", "set", "place_save", "place_delete", "explore",
          "patrol", "route_save", "route_delete", "thrower", "fire", "slam_new", "slam_save", "slam_load",
          "initial_pose", "follow", "program_save", "program_delete", "program_run", "zone_save", "zone_delete",
-         "edge_save", "edge_delete", "calib", "calib_start", "calib_measure", "calib_shot", "calib_fit",
+         "edge_save", "edge_delete", "slow_save", "slow_delete", "calib", "calib_start", "calib_measure",
+         "calib_shot", "calib_fit", "calib_mounts", "calib_mounts_start", "calib_board", "calib_board_clear",
+         "calib_priors", "calib_mounts_use",
          "calib_record", "calib_clear", "player_set", "stats", "health", "maint_done", "tidy", "arm", "say", "hear",
          "ai_lease", "move", "find", "pick", "task", "look", "room_save", "room_delete", "tf", "frames",
          "preflight", "tests", "test_record", "activity", "fetch", "message", "tower", "dance", "goalie", "clip",
-         "ai_mission", "motors", "motors_run", "express")
+         "ai_mission", "motors", "motors_run", "express", "speed", "relocalize")
 CLIP_NAME = re.compile(r"^clip-[0-9]{10,16}\.wav$")   # the supervisor's /api/clip names
 AI_VERBS = ("ai_lease", "move", "find", "pick", "task", "look", "tf", "frames", "ai_mission")   # the AI client's own
 AI_MISSIONS = ("fetch", "message", "tower", "dance", "goalie")    # what ai_mission starts (console_fun.py), as a task
 # what a person's command (the page, the voice) takes the robot back from the AI with
 HUMAN_VERBS = ("stop", "mission", "goto", "cancel", "explore", "patrol", "thrower", "fire", "follow", "program_run",
-               "calib_start", "tidy", "arm", "slam_new", "slam_load", "fetch", "message", "tower", "dance", "goalie",
+               "calib_start", "calib_mounts_start", "calib_board", "tidy", "arm", "slam_new", "slam_load", "fetch", "message", "tower", "dance", "goalie",
                "motors", "motors_run")
 HUMAN_HOLD = 10.0                  # s after a person takes over that the AI may not start motion
 # the firmware's profile limits, fw_params_arm.h ADULT_LIMITS / KID_LIMITS: m/s, yaw rad/s, yaw rad/s^2
 FW_LIMITS = {"adult": (3.68, 4.0, 15.0), "kid": (0.8, 2.0, 7.5)}
-# the robot's own top speed below the firmware's physical one (Nov 27): mode_manager's speed_cap (robot.yaml)
-TOP_SPEED = 2.0
-# Fast mode (the nav.fast setting; design.md 5, world:=course Go To tours and Explore, Nov 27): its speeds, and the
-# robot nodes' parameters it sets, (normal = robot.yaml / nav2.yaml's value, fast). test_fast_mode checks the normal
-# column against those files, so turning Fast mode off restores the robot's own values
+# the speed mode (Dec 1, Fernando): slow | medium | fast for all driving, held by mode_manager (/speed_mode): the RC's
+# switch C while the radio is linked, else the console's choice (the verb "speed"). Each mode's top speed as robot.yaml
+# sets it (speed_slow / medium / fast; test_speed_mode checks), shown until mode_manager reports its own. slow is the
+# firmware's kid profile
+SPEED_MODES = ("slow", "medium", "fast")
+SPEED_CAPS = {"slow": 0.8, "medium": 2.0, "fast": 3.68}
+SPEED_START = "slow"               # mode_manager's start on the robot (robot.yaml speed_mode)
+# Fast mode's nav (design.md 5, world:=course Go To tours and Explore, Nov 27; at every speed since Dec 1, Fernando:
+# "keep navfast and just cap it with 3 different speed limits"): its speeds, under the speed mode's cap, and the robot
+# nodes' parameters it sets (normal = robot.yaml / nav2.yaml's value, fast). test_fast_mode checks the normal column
+# against those files
 FAST_SPEED = 2.0                   # m/s: Go To and Patrol (the firmware's adult cap)
 FAST_EXPLORE = 1.5                 # m/s: Explore (1.0-2.0 mapped the course in ~5.5 min each, 0.5 in 9.7; SLAM held)
 FAST_EXPLORE_FREE = 2.0            # m/s: Explore with explore.no_drops (no camera limits; SLAM held to 2 m/s, Nov 27)
@@ -155,8 +172,7 @@ FAST_EXPLORE_PARAMS = {
 NO_DROPS_PARAMS = {
     "height_map": {"floor_limit": (True, False)},
 }
-FAST_FULL_PARAMS = {
-    "mode_manager": {"speed_cap": (TOP_SPEED, 0.0)},
+FAST_FULL_PARAMS = {             # (mode_manager's speed_cap went with the speed modes: their caps rule, Dec 1)
     "height_map": {"floor_limit": (True, False)},
     "collision_monitor": {"FootprintApproach.enabled": (True, False)},
     "controller_server": {"FollowPath.vx_max": (2.0, FAST_FULL_SPEED), "FollowPath.vx_min": (-2.0, -FAST_FULL_SPEED),
@@ -259,7 +275,7 @@ FEATURES = (
              server=True),
     _feature("imu", "IMU", "test", hint="The BNO085 as the robot sees it (/imu): a box that turns with it, live charts"),
     _feature("faults", "Faults", "test", ("sim",), optional=True, hint="Break the sim robot on purpose"),
-    _feature("face", "Face", "robot"),
+    _feature("face", "Face", "robot", needs=("face",)),
     _feature("health", "Health", "robot"),
     _feature("logbook", "Logbook", "robot", server=True),
     _feature("rc", "RC", "robot"),
@@ -272,6 +288,7 @@ FEATURE = {f["id"]: f for f in FEATURES}
 # the verbs that start a feature (the preflight's gate): verb -> feature; "mission" by its name
 VERB_FEATURE = {"tidy": "tidy", "pick": "tidy", "goto": "goto", "explore": "explore", "patrol": "patrol",
                 "follow": "follow", "program_run": "program", "move": "program", "calib_start": "calibrate",
+                "calib_mounts_start": "calibrate", "calib_board": "calibrate",
                 "thrower": "thrower", "fire": "thrower", "fetch": "fetch", "message": "message", "tower": "tower",
                 "dance": "dance", "goalie": "goalie", "motors": "motors", "motors_run": "motors"}
 # MANUAL is refused only by what stops driving by hand (missing drive motors, no MCU, the e-stop): a low pack or a
@@ -319,19 +336,36 @@ class Setting:
 
 
 SETTINGS = (
-    Setting("manual.max_speed", ("manual",), "Top speed", 1.0, "m/s", 0.1, 2.0, 0.1,
-            "Speed at full stick. The firmware caps it anyway: 2 m/s adult, 0.8 m/s kid."),
-    Setting("manual.boost_speed", ("manual",), "Boost speed", 2.0, "m/s", 0.5, 2.0, 0.1,
-            "Speed at full stick while boost is held (gamepad right trigger, the flight stick's trigger, Shift)."),
+    # (manual.max_speed and manual.boost_speed went Dec 1: full stick is the speed mode's top speed)
     Setting("manual.max_turn", ("manual",), "Turn rate", 120.0, "deg/s", 20.0, 200.0, 10.0,
             "Turn speed at full twist (right stick, stick twist, Q / E)."),
     Setting("manual.expo", ("manual",), "Stick softness", 0.3, "", 0.0, 1.0, 0.05,
             "0 = linear. Higher makes small stick moves gentler for fine positioning; full stick is still full speed."),
-    Setting("manual.obstacle_stop", ("manual",), "Obstacle slow-down", True,
+    Setting("manual.obstacle_stop", ("manual", "settings"), "Obstacle slow-down", True,
             hint="The lidar guard, for all driving (this stick, the RC, the flight stick, navigation): full speed, then "
                  "it brakes to stop ~10 cm short of what the lidar sees and lets you creep the rest; never limits "
                  "driving away. Needs only the lidar. Off: nothing stops the robot. Hold it off for a moment with the "
                  "RC's channel 6 or the flight stick's button 3."),
+    # traction control (Dec 1, omni_cpp traction.hpp in mcu_link: these set its traction_* parameters, all driving). Tab
+    # 'settings': Robot > Settings' Driving aids, with the guard, the D435's obstacles and the mood's pace (Dec 2)
+    Setting("traction.on", ("settings",), "Traction control", True,
+            hint="While the wheels slip as the robot speeds up, it asks the firmware for a gentler acceleration, then "
+                 "lets it rise back once the floor holds. Never limits slowing down or stopping. Off: the firmware's own "
+                 "acceleration always (its charts still show what it sees)."),
+    Setting("traction.slip", ("settings",), "Wheel slip trigger", 0.08, "m/s", 0.02, 0.5, 0.01,
+            "How far the four wheels may disagree while speeding up before it counts as a wheel slipping (one or two "
+            "wheels spinning). Lower reacts sooner; too low and rollers or rug edges trip it."),
+    Setting("traction.shortfall", ("settings",), "IMU shortfall trigger", 0.2, "m/s", 0.0, 1.0, 0.05,
+            "How far the wheels may run ahead of the body (by the IMU) while speeding up before it counts as all four "
+            "spinning alike, which the wheels can't see. 0 = don't use the IMU."),
+    Setting("traction.a_min", ("settings",), "Lowest acceleration", 0.8, "m/s²", 0.3, 3.0, 0.1,
+            "The gentlest it ever makes a start, however much it slips (the firmware's own: 2.8-4.3 adult, 1.5 kid)."),
+    Setting("traction.recover", ("settings",), "Recovery", 2.0, "m/s² per s", 0.5, 10.0, 0.5,
+            "How fast the acceleration comes back after a slip (it holds 0.3 s first)."),
+    Setting("rec.profile", ("settings",), "Flight recorder", "auto", options=("auto", "mcu", "medium", "lean", "full"),
+            hint="What ● Rec records beside the MCU's black box (every byte to and from the MCU, always). mcu: nothing "
+                 "more (free); medium: navigation, driving and the console without /tf, /odom and the raw scan; lean: "
+                 "with them; full: every topic but pictures (too much for a Pi 4). auto: mcu on a Pi (a bag beside driving makes a Pi 4 drop Go Tos), full elsewhere."),
     Setting("motors.max_speed", ("motors",), "Top wheel speed", WHEEL_TEST_MAX, "rad/s", 0.5, WHEEL_TEST_MAX, 0.5,
             "Wheel speed at full stick (1 rad/s is about 10 rpm). The top is the firmware's cap, 0.95 of the motor's "
             "own no-load speed (the arm robot's AK40-10: 37.2 rad/s, 355 rpm; it tops out at ~38.5 on 24 V); lower "
@@ -342,16 +376,8 @@ SETTINGS = (
             "How fast the firmware changes each wheel's speed, for the stick and the profiles. 20 rad/s² is gentle "
             "(rest to full speed in ~2 s); 2000 is a step for a bare wheel (its motor's current limit sets the real "
             "rate). Letting go, STOP or leaving the test always ramps to rest at 20."),
-    Setting("goto.speed", ("goto",), "Speed", 2.0, "m/s", 0.1, 2.0, 0.05,
-            "Nav2's top speed between goals: 2 m/s is the firmware's limit (the kid profile caps it at 0.8). It slows "
-            "down for the goal by itself."),
-    Setting("nav.fast", ("goto", "patrol", "explore"), "Fast mode", False,
-            hint="Drives Go To, Patrol and Explore as fast as the robot can stop: 2 m/s between goals, Explore at its "
-                 "fast speed, quick turns, braking for floor the camera hasn't seen at the robot's real braking "
-                 "(2.5 m/s²) instead of a gentle 0.8. On a saved map (a whole house mapped, its no-go zones on the "
-                 "drops) Go To and Patrol go as fast as the motors allow, with the camera's floor limits off: only the "
-                 "lidar stops it short of things, and suspected drops still slow it. The kid profile still caps "
-                 "everything."),
+    # (goto.speed, explore.speed, patrol.speed and nav.fast went Dec 1: navigation always drives as Fast mode did, at
+    # its own speed for the task under the speed mode's cap)
     Setting("goto.turn", ("goto",), "Turn rate", 90.0, "deg/s", 20.0, 180.0, 5.0,
             "Nav2's top turn rate, and how fast it turns to face the way it's going."),
     Setting("goto.facing", ("goto", "patrol", "explore"), "Driving", "forward",
@@ -378,12 +404,10 @@ SETTINGS = (
             "Stops exploring after this long, mapped or not."),
     Setting("explore.min_frontier", ("explore",), "Smallest opening", 0.5, "m", 0.2, 2.0, 0.1,
             "Gaps into unknown space narrower than this are ignored (chair legs, clutter)."),
-    Setting("explore.speed", ("explore",), "Speed", 0.5, "m/s", 0.1, 2.0, 0.05,
-            "Slower maps better: the lidar has more scans of each wall."),
     Setting("explore.no_drops", ("explore",), "No drops: doors shut", False,
-            hint="Every drop in the house is closed off (the den's doors shut). In Fast mode Explore then drives "
-                 "at 2 m/s without the floor camera's limits for floor it hasn't seen; a ramp seen from its top "
-                 "still slows it. Leave off where a step down is open."),
+            hint="Every drop in the house is closed off (the den's doors shut). Explore then drives at up to 2 m/s "
+                 "(the speed mode still caps it) without the floor camera's limits for floor it hasn't seen; a ramp "
+                 "seen from its top still slows it. Leave off where a step down is open."),
     Setting("explore.return_home", ("explore",), "Come back when done", True,
             hint="Drive back to where exploring started when nothing is left (or the time is up)."),
     Setting("patrol.mode", ("patrol",), "Order", "loop", options=("loop", "once", "back and forth"),
@@ -392,10 +416,6 @@ SETTINGS = (
     Setting("patrol.laps", ("patrol",), "Laps", 0.0, "", 0.0, 100.0, 1.0, "How many times round; 0 = until stopped."),
     Setting("patrol.dwell", ("patrol",), "Wait at each point", 3.0, "s", 0.0, 300.0, 1.0,
             "Time the robot stays at every point before driving on."),
-    Setting("patrol.speed", ("patrol",), "Speed", 0.8, "m/s", 0.1, 2.0, 0.05, "Nav2's top speed between points."),
-    Setting("profile.kid", ("manual", "catch", "thrower"), "Kid profile", False,
-            hint="The firmware's kid limits in every mode: 0.8 m/s, gentle accelerations, lobbed returns, lower "
-                 "flywheel speed."),
     Setting("catch.returns", ("catch",), "Throw back", True,
             hint="Throw the ball back to the thrower after each catch. Off: the robot keeps the ball."),
     Setting("catch.return_to", ("catch",), "Throw it to", "the thrower", options=("the thrower", "the other player"),
@@ -417,6 +437,24 @@ SETTINGS = (
             "How many turns the heading check spins."),
     Setting("tidy.max_objects", ("tidy",), "How many", 20.0, "", 1.0, 50.0, 1.0,
             "Stops after picking up this many things (the bin holds about a dozen small toys)."),
+    # the robot's display and speaker, and the page's mirror of them (Face tab; omni_face display.py)
+    Setting("face.on", ("face",), "Face on", False,
+            hint="The robot's face, voice and feelings (omni_face's face_node). Off, the node isn't running at all: "
+                 "nothing to say, no feelings, no CPU. The console starts and stops it at once (Dec 2: off by default "
+                 "on the robot, to leave the Pi's CPU to navigation)."),
+    Setting("face.gfx", ("face",), "Face graphics on the robot", True,
+            hint="Draw the face on the robot's own screen. Off: nothing is drawn there (a small computer's CPU goes to "
+                 "driving); the face still works for the mirror and the text lines. The Pi bench has no screen, so "
+                 "its display never draws unless the mirror asks."),
+    Setting("face.snd", ("face",), "Sound on the robot", True,
+            hint="Play speech and sounds on the robot's speaker. Off: nothing is played there, and with the sound "
+                 "mirror off too the voice isn't even made (the neural voice is the costly part)."),
+    Setting("face.mirror_gfx", ("face",), "Mirror the face to this page", False,
+            hint="Show the robot's face here, over the network, while the robot is far away. The robot draws a small "
+                 "picture only while this page is asking for it (a few frames a second)."),
+    Setting("face.mirror_snd", ("face",), "Hear the robot on this page", False,
+            hint="Play on this page what the robot says and the sounds it makes (a second or two late). The robot "
+                 "keeps the last few seconds of sound only while this is on."),
     Setting("face.antics", ("face",), "Antics", "normal", options=("off", "quiet", "normal", "lively"),
             hint="How often the robot looks around, hums, sings, yawns, naps or says something dry when nothing "
                  "else is going on (quiet: every few minutes, normal: every two to five minutes, lively: often). "
@@ -464,7 +502,7 @@ SETTINGS = (
             "How often and how big its arm gestures are (a nod, a head tilt, a flinch): only while the arm is free "
             "and holds nothing, never during a pick. Every gesture is checked like any arm move and ends where it "
             "began. 0 never."),
-    Setting("emotion.nav", ("face", "goto", "patrol", "explore", "follow"), "Mood sets driving pace", True,
+    Setting("emotion.nav", ("face", "goto", "patrol", "explore", "follow", "settings"), "Mood sets driving pace", True,
             hint="On: a tired or sad robot drives up to 15 % slower on its own (Go To, Patrol, Explore, Follow); it "
                  "never drives faster than set. Off: navigation exactly as set, always."),
     Setting("emotion.sound_style", ("face",), "Reaction sounds", "mix", options=("mix", "voice", "chirps"),
@@ -496,6 +534,27 @@ SETTINGS = (
             "229 deg/s (adult) or 115 deg/s (kid)."),
 )
 SETTING = {s.key: s for s in SETTINGS}
+
+# The saved settings' revision (console.json's "rev"; a file without one is rev 0). The console saves every value, so a
+# file saved before a default changed keeps the old default for good. RESET_AT[n]: the settings whose saved value from
+# before rev n is dropped for today's default, because it was the old default, not a choice.
+SETTINGS_REV = 1
+RESET_AT = {
+    # Nov 30 (Fernando: launch with the latest voice and explorer): his console.json of Nov 24 still said
+    # face.preset deadpan (the old Kokoro voice; cbt_vocoder was picked Nov 23) and Explore's 10 m / 10 min of Nov 25
+    1: ("face.preset", "explore.radius", "explore.max_time"),
+}
+
+
+def migrate_settings(saved: dict | None, rev) -> dict:
+    """console.json's saved settings at its revision -> the ones to load: those RESET_AT names for a later revision
+    are left out (they take today's default)."""
+    try:
+        rev = int(rev or 0)
+    except (TypeError, ValueError):
+        rev = 0
+    drop = {k for n, keys in RESET_AT.items() if n > rev for k in keys}
+    return {k: v for k, v in (saved or {}).items() if k not in drop}
 
 
 @dataclass

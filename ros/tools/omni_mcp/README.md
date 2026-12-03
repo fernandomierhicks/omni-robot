@@ -12,6 +12,20 @@ Claude Code session without the MCP tools registered) has driven it through `cal
 transport itself is exercised by `ai_smoke.py`'s child-process checks. For what was run and what passed, see "Checks"
 below.
 
+## Start it (Dec 2)
+
+**Launcher.cmd > AI control > AI on the robot** (or double-click `ros/tools/ai_robot.cmd`; `ai_robot.cmd sim` for the
+sim on this PC, `ai_robot.cmd <address>` for another robot). Its window:
+
+1. checks the robot answers: `server.py --check` through the robot's rosbridge (port 9090) prints its status, or why it
+   can't reach it (is the robot's step running? Robot > System on `http://<robot>:8080`), and stops there if not;
+2. opens Claude Code in the repo with the omni MCP server pointed at that robot (`--mcp-config`, made for the address).
+   The server is a child of that session: there is no separate server to start or stop. Ask it what the robot is
+   doing, to look, to go somewhere. Close the window to stop: the lease ends and the robot stops what the AI started.
+
+**Voice brain:** Launcher.cmd > AI control > Voice brain (`ros/tools/voice_brain.cmd`), with the voice server running
+(Launcher > Face). The console's Test > Bring-up "6 AI control" walks through the checks.
+
 ## Setup
 
 ```powershell
@@ -23,8 +37,10 @@ Use this venv only. Don't install into PlatformIO's Python, and leave the sim ve
 `mcp` 2.x (where `FastMCP` was renamed `MCPServer`), `websockets` and `pillow`. The tests also need `numpy`, because
 their end-to-end fake runs the console's real core.
 
-**Register it with Claude Code.** Put this `.mcp.json` at the repo root (not checked in yet: add it when you want the
-tools in every session opened here). Then `/mcp` in a Claude Code session in this repo lists `omni`.
+**Register it with Claude Code** (only for sessions not started by `ai_robot.cmd`). `.mcp.json` is at the repo root since Dec 1 (forward slashes in its path since Dec 2: the backslashes made it invalid JSON), pointed at the Pi bench (`OMNI_HOST` 192.168.1.90; the
+sim's console on this PC is 127.0.0.1: change it, or run `server.py --check` with the variable set to try either). A
+script that builds `Robot()` itself must pass the host: `Robot('192.168.1.90')` (its default is the local sim). The
+guided checks are Test > Bring-up "6 AI control". Example of the file: Then `/mcp` in a Claude Code session in this repo lists `omni`.
 
 ```json
 {

@@ -76,7 +76,18 @@ ADULT_FLY_RPM_MAX = 6000.0      # est: above every calibrated shot (design.md 9:
 DM = dict(ids=(1, 2, 3, 4), dirs=(1, 1, 1, 1), master_base=0x10, p_max=12.5, v_max=60.0, t_max=5.0)
 FLY_POLE_PAIRS = 7              # F90 2806.5: 12N14P (est from the stator class; VERIFY)
 # the arm robot's CubeMars AK40-10 V3.0 KV170 in servo mode (ak_motor.h): estimates and VERIFY items, see the header
-AK = dict(pole_pairs=14.0, gear=10.0, max_erpm=60000.0, kt_out=0.48, sample_to_rx_us=150)
+AK = dict(pole_pairs=14.0, gear=10.0, max_erpm=60000.0, kt_out=0.48, sample_to_rx_us=150,
+          # the CAN id of each wheel in the kinematics' order (FL 45, RL 135, RR 225, FR 315 deg: cad/v16 base.py NAMES)
+          # and its mounting sign (+1: positive ERPM drives the hub along the counter-clockwise tangent, the kinematics'
+          # positive). Dec 1, on the robot (Fernando): the ids run in reading order, FL 1, FR 2, RL 3, RR 4, and every
+          # motor turns the same way (all four pods mount it alike, output face out: cad/v16). Nov 30's dirs
+          # (1, -1, -1, 1) with ids 1-4 in this order had forward right but strafe turning and yaw fighting
+          ids=(1, 3, 4, 2), dirs=(1, 1, 1, 1),
+          # Dec 1, the motors' silences (components/ak40-10 README): a motor at rest stopped broadcasting for 50 ms to
+          # 1.2 s, only while the Teensy commanded them. One command frame every cmd_every_ticks ticks (the motors in
+          # turn: each one every 4 x this ms; 1 = every tick, as before), and the fault stop after feedback_timeout s of
+          # silence (was 0.05: short blips stopped the base; a really dead motor keeps its last command that much longer)
+          cmd_every_ticks=2, feedback_timeout=0.15)
 def wheel_speed_max(p) -> float:
     """The firmware's wheel-speed ceiling (rad/s): wheel_speed_frac of the motor's no-load speed, and for a CubeMars
     drive no more than its own ERPM limit allows (the motor clamps there: AK40-10, 60000 ERPM = 44.9 rad/s)."""
@@ -347,7 +358,9 @@ def firmware_header(p: SimParams, robot: dict | None = None) -> str:
         "constexpr float TICK_S = 0.001f;                 // the firmware's 1 kHz tick (design.md 4)",
         "constexpr uint64_t STATE_PERIOD_US = 5000;       // STATE to the robot computer at 200 Hz",
         "constexpr float CMD_TIMEOUT = 0.5f;              // s without a CMD -> ramped stop (est)",
-        "constexpr float DM_FEEDBACK_TIMEOUT = 0.05f;     // s without a drive motor reply -> fault",
+        (f"constexpr float DM_FEEDBACK_TIMEOUT = {_c(AK['feedback_timeout'])};     // s without a drive motor reply -> "
+         "fault (AK40-10: robot_export AK, Dec 1)" if p.drive_motor.startswith("AK") else
+         "constexpr float DM_FEEDBACK_TIMEOUT = 0.05f;     // s without a drive motor reply -> fault"),
         f"constexpr float BATT_LOW = {_c(p.pack.v_low_cell * p.pack.series)};          // V: {p.pack.v_low_cell:g} V per cell (catalog pack setting)",
         "constexpr float MANUAL_SPEED = 1.0f;             // m/s cap on the RC sticks (est)",
         f"constexpr bool HAS_BUMPERS = {'false' if p.payload == 'arm' else 'true'};{' ' * (19 if p.payload == 'arm' else 20)}// bumper switches wired (the arm robot has none yet: todo.md); without them the inputs are ignored",
@@ -407,8 +420,12 @@ def firmware_header(p: SimParams, robot: dict | None = None) -> str:
         "",
         "// Damiao drive motors on CAN1 (dm_motor.h): ids, mounting direction, feedback id = DM_MASTER_BASE + id,",
         "// the feedback's ranges (VERIFY: must match what is flashed into each motor)",
-        f"constexpr uint8_t DM_IDS[{p.n_wheels}] = {{{', '.join(str(i) for i in DM['ids'])}}};",
-        f"constexpr float DM_DIR[{p.n_wheels}] = {{{', '.join(_c(d) for d in DM['dirs'])}}};",
+        f"constexpr uint8_t DM_IDS[{p.n_wheels}] = "
+        f"{{{', '.join(str(i) for i in (DM if p.drive_motor.startswith('DM') else AK)['ids'])}}};"
+        + ("" if p.drive_motor.startswith("DM") else "   // the AK40-10s' CAN ids at FL, RL, RR, FR (Dec 1)"),
+        f"constexpr float DM_DIR[{p.n_wheels}] = "
+        f"{{{', '.join(_c(d) for d in (DM if p.drive_motor.startswith('DM') else AK)['dirs'])}}};"
+        + ("" if p.drive_motor.startswith("DM") else "   // their mounting signs (robot_export AK, measured Dec 1)"),
         f"constexpr uint32_t DM_MASTER_BASE = 0x{DM['master_base']:X};",
         f"constexpr float DM_PMAX = {_c(DM['p_max'])};",
         f"constexpr float DM_VMAX = {_c(DM['v_max'])};",
@@ -423,6 +440,8 @@ def firmware_header(p: SimParams, robot: dict | None = None) -> str:
         f"constexpr float AK_MAX_ERPM = {_c(AK['max_erpm'])};",
         f"constexpr float AK_KT = {_c(AK['kt_out'])};",
         f"constexpr uint64_t AK_SAMPLE_TO_RX_US = {AK['sample_to_rx_us']};",
+        "// one command frame every this many ticks, the motors in turn (Dec 1: the motors' silences; robot_export AK)",
+        f"constexpr uint32_t AK_CMD_EVERY_TICKS = {AK['cmd_every_ticks']};",
         "",
         "}  // namespace prm",
         "}  // namespace fw",

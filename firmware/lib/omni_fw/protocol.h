@@ -13,6 +13,10 @@
 //   TIME  0x84  MCU -> host, protocol 4 (design.md 10): an edge of a time reference, MCU clock: the 1 Hz SYNC_OUT
 //               pulse the robot computer also stamps on a GPIO (clock_sync.py), each camera trigger (120 Hz), the left
 //               camera's measured exposure (STROBE)
+//   LOG_CMD  0x02  host -> MCU, protocol 12 (Dec 2): the SD flight logger (sd_log.h): start, stop, list, get, ack,
+//               delete, status, abort
+//   LOG_INFO 0x86  MCU -> host: the logger's status (1 Hz), a command's result, list entries, a transfer's begin / end
+//   LOG_DATA 0x87  MCU -> host: one chunk of a file being transferred (LogDataHead + up to LOG_CHUNK bytes)
 //
 // Times: everything the MCU stamps is its own clock, microseconds since boot, taken where the event happened, not
 // when the tick got to it: the CMD's arrival (echo_rx_us) when its last byte was read, a drive motor's position at
@@ -24,10 +28,12 @@
 
 namespace fw {
 
-enum MsgType : uint8_t { MSG_CMD = 0x01, MSG_STATE = 0x81, MSG_IMU = 0x82, MSG_INFO = 0x83, MSG_TIME = 0x84 };
+enum MsgType : uint8_t { MSG_CMD = 0x01, MSG_LOG_CMD = 0x02, MSG_STATE = 0x81, MSG_IMU = 0x82, MSG_INFO = 0x83,
+                         MSG_TIME = 0x84, MSG_DIAG = 0x85, MSG_LOG_INFO = 0x86, MSG_LOG_DATA = 0x87 };
 enum TimeKind : uint8_t { TE_SYNC = 1, TE_CAM_TRIGGER = 2, TE_CAM_STROBE = 3 };
 
-constexpr uint16_t PROTOCOL_VERSION = 10;     // bump with any change to the bodies below (and in protocol.py)
+constexpr uint16_t PROTOCOL_VERSION = 12;     // bump with any change to the bodies below (and in protocol.py)
+                                              // 12: LOG_CMD / LOG_INFO / LOG_DATA (Dec 2): the SD flight logger
                                               // 6: CmdBody.protocol (the MCU drops a CMD of another version);
                                               //    StateBody.cmd_rejected, tick_late, tick_max_us
                                               // 7: DRIVE_WHEELS (each wheel's speed: the console's motor test);
@@ -39,10 +45,13 @@ constexpr uint16_t PROTOCOL_VERSION = 10;     // bump with any change to the bod
                                               // 10: StateBody.rc_ok, rc_direct, rc[8]: the RC sticks at 200 Hz, so
                                               //    the robot computer drives from them through its lidar guard
                                               //    (mode_manager); MANUAL only as the deliberate fallback (firmware.h)
+                                              // 11: DIAG (Dec 1): the drive motors' and CAN1's health at 10 Hz (a
+                                              //    motor that goes silent: which one, the others, the bus, the link)
 constexpr uint8_t DM_NO_REPLY = 0xFF;         // StateBody.dm_err only: no reply from this motor for
                                               // DM_FEEDBACK_TIMEOUT (unplugged, unpowered, wrong id), never a
                                               // motor's own code
 constexpr uint32_t INFO_PERIOD_US = 100000;
+constexpr uint32_t DIAG_PERIOD_US = 100000;
 
 enum ReqMode : uint8_t { REQ_DISARM = 0, REQ_AUTO = 1 };
 enum Profile : uint8_t { PROFILE_ADULT = 0, PROFILE_KID = 1 };
@@ -113,7 +122,8 @@ struct StateBody {
     float wheel_cur[4];          // protocol 9: each wheel motor's current, A, as its feedback reports it (the AK40-10's
                                  //   status; signed like the wheel's speed; 0 on the Damiao build)
     uint8_t rc_ok;               // protocol 10: the RC receiver's link is up (failsafe = 0)
-    uint8_t rc_direct;           // protocol 10: MANUAL, the sticks driving the base directly (no lidar guard)
+    uint8_t rc_direct;           // protocol 10: MANUAL, the sticks driving the base directly (no lidar guard); Dec 2:
+                                 //   1 = through the ramp (SA middle), 2 = RAW, no ramp (SA down)
     int16_t rc[8];               // protocol 10: channels x 1000 (-1000..1000), as INFO's; ch 5 (rc[4]) > 0.5: drive
 };
 
@@ -129,10 +139,37 @@ struct InfoBody {
     uint16_t protocol;           // PROTOCOL_VERSION
     char build[12];              // firmware build id (FW_BUILD: firmware/fw_build_id.py), zero-padded
     uint8_t rc_ok;               // the RC receiver's link is up
-    uint8_t rc_manual;           // its switch asks for MANUAL
+    uint8_t rc_manual;           // its switch asks for MANUAL (Dec 2: 1 SA middle, 2 SA down: RAW)
     int16_t rc[8];               // channels x 1000 (-1000..1000)
     uint8_t dm_t_rotor[4];       // protocol 3: each drive motor's rotor (winding) and driver (MOSFET) temperature, deg C,
     uint8_t dm_t_mos[4];         // from its CAN feedback (the console's Health tab)
+};
+
+// protocol 11: the drive motors' and CAN1's health, every DIAG_PERIOD_US. "This period" counts since the last DIAG;
+// "since boot" ones only grow (the host takes differences). Wheels in the firmware's order (FL, RL, RR, FR)
+struct DiagBody {
+    uint64_t t_mcu_us;
+    uint16_t rx_frames[4];       // each motor's status frames this period (an AK40-10 at 500 Hz: ~50)
+    uint16_t max_gap_ms[4];      // each one's longest silence between two frames this period (or still open), ms
+    uint16_t gap_now_ms[4];      // ms since each one's last frame, now
+    uint16_t silent_events[4];   // since boot: times each went silent (no frame for 50 ms: firmware.cpp DIAG_SILENT_US)
+    uint16_t can_err_ticks[6];   // this period, ticks the controller flagged: bit 0, bit 1, ACK, CRC, form, stuff errors
+    uint8_t tec, rec;            // the controller's transmit / receive error counters (the highest this period)
+    uint8_t fltconf;             // its worst fault confinement this period: 0 error active, 1 passive, 2 bus off
+    uint8_t n_wheels;
+    uint16_t bus_off;            // since boot: entries into bus off
+    uint16_t rx_overrun;         // this period: frames lost to a receive mailbox overwritten before it was read
+    uint16_t tx_full;            // this period: frames that found no free transmit mailbox (queued in software)
+    uint16_t rx_other;           // this period: frames from an id that is no wheel's
+    uint32_t rx_total;           // since boot: CAN frames received
+    uint16_t tick_max_us;        // this period: the longest gap between ticks (the loop's health)
+    uint16_t cmd_age_ms;         // ms since the robot computer's last CMD (the link: 65535 = none yet)
+    uint32_t reset_cause;        // why the MCU last reset (the board's: on the Teensy, SRC_SRSR at boot: bit 0
+                                 //   power-on / reset pin, 1 lockup or software reset (a crash, CrashReport), 3 user
+                                 //   reset, 4 WDOG1 (the loop stalled 0.5 s), 7 WDOG3, 8 over-temperature); 0 = unknown.
+                                 //   Bits 16-23: where the loop was then (main.cpp LoopStage: 1 USB receive, 2 CAN read,
+                                 //   3 IMU poll, 4 other inputs, 5 core tick, 6 outputs, 7 USB send, 8 idle), 24-31:
+                                 //   the IMU driver's phase (Bno085::Phase)
 };
 
 struct TimeBody {
@@ -142,13 +179,66 @@ struct TimeBody {
     uint32_t seq;                // SYNC: pulse number; CAM_TRIGGER: trigger number; CAM_STROBE: the trigger it follows
     uint32_t value;              // CAM_STROBE: exposure length, us; else 0
 };
+
+// protocol 12: the SD flight logger (sd_log.h). The host asks (LOG_CMD), the MCU answers with LOG_INFO (and sends
+// LOG_INFO STATUS every second whatever happens, LC_NONE without a card); a GET streams LOG_DATA chunks, a window of
+// them ahead of the host's cumulative ACK (arg = the number of chunks it holds from the start, in order), resent from
+// the last ACK after a pause, until XFER_END (its CRC32: zlib's, over the bytes sent from the GET's first chunk)
+struct LogCmdBody {
+    uint8_t sub;                 // LogSub
+    uint8_t _r;
+    uint16_t index;              // the file (LOGnnnn): GET, ACK, DELETE
+    uint32_t arg;                // START: the longest it may run, ms (0 none); GET: the first chunk; ACK: chunks held
+};
+
+struct LogInfoBody {
+    uint64_t t_mcu_us;
+    uint8_t info;                // LogInfoKind
+    uint8_t result;              // LogResult (ACK, XFER_END)
+    uint16_t index;              // the file it's about (STATUS: the recording's, or the last one's)
+    uint32_t size;               // ENTRY, XFER_BEGIN, STOPPED: the file's bytes; STATUS: this recording's so far
+    uint32_t chunks;             // XFER_BEGIN, XFER_END: the file's chunks
+    uint32_t crc32;              // XFER_END: over the bytes sent; STOPPED: over the whole file
+    uint8_t card;                // LogCardState
+    uint8_t state;               // LogState
+    uint8_t prepared;            // 1: the next file is created and waiting (a start is instant)
+    uint8_t cmd;                 // ACK: the LogSub it answers
+    uint32_t records;            // this recording's records so far
+    uint32_t dropped;            // ... dropped (the ring was full)
+    uint32_t ring_peak;          // ... the ring's highest fill, bytes
+    uint32_t ring_cap;           // the ring's size, bytes
+    uint16_t stall_ms;           // ... the longest a sector waited for a busy card
+    uint16_t block_ms;           // since boot: the longest blocking card step (create, erase, close, list), ms
+};
+
+struct LogDataHead {
+    uint16_t index;
+    uint16_t len;                // file bytes after this header (<= LOG_CHUNK; fewer only in the last chunk)
+    uint32_t chunk;              // its offset in the file / LOG_CHUNK
+};
 #pragma pack(pop)
+
+constexpr uint32_t LOG_CHUNK = 224;            // file bytes per LOG_DATA frame (the frame stays under the 256-byte cap)
+enum LogSub : uint8_t { LOG_START = 1, LOG_STOP = 2, LOG_LIST = 3, LOG_GET = 4, LOG_ACK = 5, LOG_DELETE = 6,
+                        LOG_STATUS = 7, LOG_ABORT = 8 };
+enum LogInfoKind : uint8_t { LI_STATUS = 1, LI_ACK = 2, LI_ENTRY = 3, LI_LIST_END = 4, LI_XFER_BEGIN = 5,
+                             LI_XFER_END = 6, LI_STARTED = 7, LI_STOPPED = 8 };
+enum LogResult : uint8_t { LOG_OK = 0, LOG_NO_CARD = 1, LOG_BUSY = 2, LOG_NOT_NOW = 3, LOG_NO_FILE = 4,
+                           LOG_CARD_ERROR = 5, LOG_ABORTED = 6, LOG_BAD = 7 };
+enum LogCardState : uint8_t { LC_NONE = 0, LC_READY = 1, LC_ERROR = 2 };
+// IDLE: not recording (the last file closed); RECORDING; STOPPING: stopped, its file still to close (once quiet)
+enum LogState : uint8_t { LS_IDLE = 0, LS_RECORDING = 1, LS_STOPPING = 2 };
 
 static_assert(sizeof(CmdBody) == 76, "CmdBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(StateBody) == 188,"StateBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(ImuBody) == 48, "ImuBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(InfoBody) == 48, "InfoBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(TimeBody) == 20, "TimeBody layout changed: update omni_mcu/protocol.py");
+static_assert(sizeof(DiagBody) == 76, "DiagBody layout changed: update omni_mcu/protocol.py");
+static_assert(sizeof(LogCmdBody) == 8, "LogCmdBody layout changed: update omni_mcu/protocol.py");
+static_assert(sizeof(LogInfoBody) == 48, "LogInfoBody layout changed: update omni_mcu/protocol.py");
+static_assert(sizeof(LogDataHead) == 8, "LogDataHead layout changed: update omni_mcu/protocol.py");
+static_assert(sizeof(LogDataHead) + LOG_CHUNK + 4 <= 240, "a LOG_DATA frame must fit the 256-byte frame buffers");
 
 uint16_t crc16(const uint8_t* d, size_t n);
 // payload (type, seq, body) -> a COBS frame ending in 0x00; returns its length (0 if out does not fit)

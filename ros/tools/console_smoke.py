@@ -447,12 +447,12 @@ def main():
         check(not st()["manual"]["active"], "the stick is no longer active")
 
         # a setting round-trips (schema echo)
-        r = cmd("set", {"key": "manual.max_speed", "value": 0.7})
+        r = cmd("set", {"key": "manual.max_turn", "value": 150})
         time.sleep(0.5)
-        val = page.evaluate("() => window.omniConsole.store.schema.settings.find(s => s.key === 'manual.max_speed').value")
-        check(r["ok"] and abs(val - 0.7) < 1e-9, "Top speed 0.7 m/s set and echoed")
-        check(not cmd("set", {"key": "manual.max_speed", "value": 5})["ok"], "out-of-range setting refused")
-        cmd("set", {"key": "manual.max_speed", "value": 1.0})
+        val = page.evaluate("() => window.omniConsole.store.schema.settings.find(s => s.key === 'manual.max_turn').value")
+        check(r["ok"] and abs(val - 150) < 1e-9, "Turn rate 150 deg/s set and echoed")
+        check(not cmd("set", {"key": "manual.max_turn", "value": 900})["ok"], "out-of-range setting refused")
+        cmd("set", {"key": "manual.max_turn", "value": 120})
 
         # closing the page while driving stops the robot
         page2 = browser.new_page(viewport={"width": 1400, "height": 860})

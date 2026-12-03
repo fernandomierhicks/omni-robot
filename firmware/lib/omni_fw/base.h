@@ -26,6 +26,7 @@ public:
     void reset();
     void set_limits(const Limits& l, float speed_cap);
     float accel_limit(Vec2 u_world, float yaw) const;
+    float brake_limit(Vec2 u_world, float yaw) const;   // slowing down: the table unscaled, every profile (Dec 2)
     float worst_accel() const;
     float top_speed(Vec2 u_world, float yaw) const;
     // wheel speed commands (rad/s) into out[N_WHEELS]

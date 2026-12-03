@@ -167,6 +167,8 @@ def preflight(s: dict, fw: dict | None = None) -> list:
         out.append(_row("lidar", "Lidar", "warn" if slow else "ok",
                         f"{lid['hz']:.1f} Hz" + (" (slow: ~10 Hz expected)" if slow else "")))
 
+    out.append(guard_row(s))
+
     rc = s.get("rc")
     if rc is None:
         out.append(_row("rc", "RC receiver", "na", "No INFO from the MCU"))
@@ -175,11 +177,23 @@ def preflight(s: dict, fw: dict | None = None) -> list:
                         "The sim has no receiver" if sim else "No transmitter: the RC override and its failsafe "
                                                               "are not available. Turn it on and check the binding"))
     else:
-        out.append(_row("rc", "RC receiver", "ok", "MANUAL: RC has control" if rc.get("manual") else "link up"))
+        held = rc_holds(rc)
+        if held == "direct":
+            out.append(_row("rc", "RC receiver", "fail", "DIRECT (SA middle, or RAW: down): the RC drives the base through the "
+                                                         "firmware, no lidar guard; nothing else can drive. Switch SA up "
+                                                         "to hand over", (BASE,)))
+        elif held == "drive":
+            out.append(_row("rc", "RC receiver", "fail", "The RC's drive switch (SD) is down: the RC drives (under the "
+                                                         "lidar guard), so navigation and the console's stick can't. "
+                                                         "Switch SD up to hand over", (BASE,)))
+        else:
+            out.append(_row("rc", "RC receiver", "ok", "link up, SD and SA up"))
 
     caps = s.get("caps") or {}
     out.append(_row("nav", "Navigation", "ok" if caps.get("nav") else "warn",
-                    "Nav2 is active" if caps.get("nav") else "Nav2 isn't running: Go To, Patrol and Explore are off"))
+                    "Nav2 is active" if caps.get("nav") else "Nav2 isn't running: Go To, Patrol and Explore are off"
+                    + ("" if sim else ". Robot › System: tick Navigation and Restart (it takes ~30 s to come up "
+                                      "on the Pi)")))
     fl = s.get("floor")                                 # omni_arm's height map: Explore waits / stops while blind
     if fl is not None:
         b = fl.get("blind")
@@ -264,7 +278,8 @@ def brief(rows: list) -> dict:
 
 
 def _wheels(ix: list) -> str:
-    n = [str(i + 1) for i in ix]
+    from omni_console.console_defs import wheel_label
+    n = [wheel_label(i) for i in ix]
     return n[0] if len(n) == 1 else f"{', '.join(n[:-1])} and {n[-1]}"
 
 
@@ -282,9 +297,63 @@ def drive_row(dm_err) -> dict:
         return _row("drive", "Drive motors", "fail", "No drive motor answers on CAN (motor power off? the CAN cable? "
                                                      "each motor's CAN status broadcast on?)", (BASE,))
     return _row("drive", "Drive motors", "fail",
-                f"Wheel{'s' if len(gone) > 1 else ''} {_wheels(gone)} not answering on CAN (only {len(have)} of "
-                f"{N_WHEELS}): driving needs all four. Test › Motors turns wheel{'s' if len(have) > 1 else ''} "
-                f"{_wheels(have)}", (BASE,))
+                f"The {_wheels(gone)} motor{'s' if len(gone) > 1 else ''} not answering on CAN (only {len(have)} of "
+                f"{N_WHEELS}): driving needs all four. Test › Motors turns the {_wheels(have)} "
+                f"motor{'s' if len(have) > 1 else ''}", (BASE,))
+
+
+RC_DRIVE_CH, RC_DIRECT_CH = 4, 7    # 0-based: SD (ch 5) drives through the computer, SA (ch 8) direct (firmware.h)
+
+
+def rc_holds(rc: dict | None) -> str:
+    """Whether the RC holds the drive (status "rc": ok, manual = the firmware's SA flag, ch = the 8 channels, -1..1):
+    "direct" (SA middle or down: the firmware's MANUAL; down is RAW, Dec 2), "drive" (SD down: mode_manager gives the RC's sticks priority over every
+    other driver, centred sticks holding the robot still) or "" (free). Dec 1: SD left down kept Nav2's Go To from
+    moving the robot, and nothing on the page said why."""
+    if not rc or not rc.get("ok"):
+        return ""
+    ch = list(rc.get("ch") or [])
+    # the firmware's own reading of SA (INFO rc_manual: 1 middle, 2 down since Dec 2) decides; the channel only when
+    # it is fully down (a channel at 0 is no switch on a radio that doesn't send SA)
+    if rc.get("manual") or (len(ch) > RC_DIRECT_CH and ch[RC_DIRECT_CH] > 0.5):
+        return "direct"
+    if len(ch) > RC_DRIVE_CH and ch[RC_DRIVE_CH] > 0.5:
+        return "drive"
+    return ""
+
+
+GUARD_BLIND = {"no_lidar": "it has had no lidar scan", "lidar_lost": "the lidar's scan stopped coming",
+               "no_odom": "it can't place the scan (no odom -> laser transform)"}
+
+
+def guard_row(s: dict) -> dict:
+    """Whether mode_manager's lidar drive guard stands between every driver and the motors (status "guard", its
+    /drive_guard/state, 10 Hz). Warn only, never block: driving without it is allowed, but nobody should do it without
+    knowing. The firmware's MANUAL (the RC's sticks straight to the base, design.md 2) never passes through it, whatever
+    mode_manager says."""
+    mcu, g = s.get("mcu"), s.get("guard")
+    if mcu is not None and mcu.get("mode") == "MANUAL":
+        return _row("guard", "Lidar drive guard", "warn",
+                    "OFF: the RC drives the base straight through the firmware (its MANUAL fallback), so the lidar "
+                    "guard isn't in the way. Turn the RC's drive switch off, then on again, to drive through the "
+                    "robot computer and its guard")
+    if g is None:
+        if mcu is None:
+            return _row("guard", "Lidar drive guard", "na", "No MCU, nothing to guard")
+        return _row("guard", "Lidar drive guard", "warn", "Unknown: the mode manager isn't reporting its guard "
+                                                          "(/drive_guard/state)")
+    st = g.get("status")
+    if st == "off" or not g.get("on", True):
+        return _row("guard", "Lidar drive guard", "warn", "OFF: the Obstacle slow-down setting (Robot > Settings, "
+                                                          "Drive) is off, so "
+                                                          "nothing stops the robot short of what the lidar sees")
+    if st == "bypass":
+        return _row("guard", "Lidar drive guard", "warn", f"Held off for a moment ({g.get('bypass') or '?'}): the RC's "
+                                                          "channel 6, the flight stick's button or Goalie")
+    if st in GUARD_BLIND:
+        return _row("guard", "Lidar drive guard", "warn", f"BLIND: {GUARD_BLIND[st]}, so it holds every drive to a "
+                                                          "crawl and sees nothing")
+    return _row("guard", "Lidar drive guard", "ok", "on: every drive stops ~10 cm short of what the lidar sees")
 
 
 def lidar_test_text(t: dict | None, now: float | None = None) -> str:
@@ -318,7 +387,9 @@ def blocking(rows: list | None, feat: dict) -> list:
 # that doesn't send "avail")
 NEED_TEXT = {"nav": "Needs navigation (Nav2 and SLAM aren't running)", "arm": "Needs the arm (arm_node isn't running)",
              "catch": "Needs the catch code (the parked catch robot)", "sim": "The sim only",
-             "collision": "Needs Nav2's collision monitor"}
+             "collision": "Needs Nav2's collision monitor",
+             "face": "The face is off: switch on Face on (Face tab). Off by default since Dec 2, to leave the Pi's "
+                     "CPU to navigation"}
 
 
 def unavailable(rows: list | None, caps: dict, features) -> dict:
@@ -334,103 +405,16 @@ def unavailable(rows: list | None, caps: dict, features) -> dict:
 
 
 # -- bring-up (design.md 8): guided, attended checks, in the order the build meets them ---------------------------------
-def _c(id_, step, title, why, pre, steps, expect, measure=(), watch=(), actions=(), sim=True, auto=None):
-    """auto: the robot runs this check by itself ("lidar": camera_snap's self-test at boot); the page shows its last
-    result and a button to run it again."""
+# Dec 2 (Fernando): the base's stages (3 Drive bench, 4 Rolling base, 5 Navigation: AK40-10 setup and scale, MCU link,
+# wheel signs, ramped stop, low battery, RC failsafe, odometry, lidar) are gone: the robot drives, navigates and was
+# calibrated on the floor (Test > Calibrate). The lidar's boot self-test is on Test > Lidar.
+def _c(id_, step, title, why, pre, steps, expect, measure=(), watch=(), actions=(), sim=True):
     return dict(id=id_, step=step, title=title, why=why, pre=list(pre), steps=list(steps), expect=expect,
                 measure=[dict(key=k, label=lbl, unit=u) for k, lbl, u in measure], watch=list(watch),
-                actions=[dict(label=lbl, verb=v, args=a) for lbl, v, a in actions], sim=sim, auto=auto)
+                actions=[dict(label=lbl, verb=v, args=a) for lbl, v, a in actions], sim=sim)
 
 
 BRINGUP = (
-    _c("ak_setup", "3 Drive bench", "AK40-10 setup (CubeMars tool)",
-       "The firmware drives the AK40-10s in servo mode (firmware/lib/omni_fw/ak_motor.h). The motor keeps these settings; "
-       "none of them can be set over CAN by the firmware.",
-       ["Each motor on its own, on the CubeMars tool (R-Link / USB-CAN)", "Current-limited supply"],
-       ["Set servo mode and the controller id: 1 front-left ... 4, as fw_params_arm.h DM_IDS.",
-        "Turn send_can_status on at 500 Hz (it is off at the factory: then the firmware sees nothing, MOTOR_SILENT).",
-        "Set timeout_msec to 100 and timeout_brake_current to a few amps (the factory's 1000 ms and 0 A coast for a "
-        "second after the MCU goes quiet).",
-        "Wire a common ground to the motor (its UART connector's GND): without it no frame arrives (wheeled-leg robot).",
-        "Never 'set origin permanent' at start-up: it writes the motor's flash."],
-       "Each motor's status reaches the console (no MOTOR_SILENT) with the bus at 1 Mbit/s.",
-       [("status_hz", "status rate seen", "Hz")], ["mcu.dm_err", "mcu.age"], []),
-    _c("ak_scale", "3 Drive bench", "AK40-10 speed scale and direction",
-       "ERPM = output rpm x 10 (gear) x 14 (pole pairs, from listings: VERIFY). A wrong pole-pair count scales every "
-       "wheel speed and the odometry with no error anywhere.",
-       ["Wheels off the floor", "A mark on one wheel"],
-       ["Take control and drive forward at 0.2 m/s for 30 s.",
-        "Count that wheel's turns: expect 0.2 / (2 pi x 0.07) x 30 = 13.6 turns."],
-       "Within 2% of the expected turns, and every wheel turns the way the kinematics expect.",
-       [("turns", "turns counted", "")], ["mcu.vx"],
-       [("Take control", "mission", {"name": "MANUAL"}), ("Stop", "stop", {})]),
-    _c("link", "3 Drive bench", "MCU link and watchdog",
-       "The MCU stops the robot by itself when the computer goes quiet (0.5 s link watchdog, then disarm).",
-       ["Wheels off the floor", "Current-limited supply (or the pack with the hardware e-stop in reach)"],
-       ["Take control in Drive and hold a slow forward stick.",
-        "Unplug the MCU's USB cable (or stop mcu_link) while the wheels turn."],
-       "The wheels ramp to a stop within about 0.5 s and the MCU disarms; the status bar shows MCU SILENT.",
-       [("stop_s", "time to stop", "s")], ["mcu.mode", "mcu.age"],
-       [("Take control", "mission", {"name": "MANUAL"}), ("Stop", "stop", {})], sim=True),
-    _c("wheels", "3 Drive bench", "Wheel directions and encoder signs",
-       "Each wheel turns the way the kinematics expect, and its encoder counts the same way.",
-       ["Wheels off the floor", "Current-limited supply", "Kid profile on"],
-       ["Take control and push forward slowly: all four wheels roll forward.",
-        "Slide left, then turn left: compare with the X layout (Base tab shows each wheel's speed).",
-        "Watch the Base tab: the measured body velocity has the sign of the stick."],
-       "Every wheel moves the right way and vx / vy / wz in the Base tab follow the stick's signs.",
-       [("wrong_wheels", "wheels reversed", "")], ["mcu.vx", "mcu.vy", "mcu.wz", "mcu.dm_err"],
-       [("Kid profile on", "set", {"key": "profile.kid", "value": True}),
-        ("Take control", "mission", {"name": "MANUAL"}), ("Stop", "stop", {})]),
-    _c("ramped_stop", "4 Rolling base", "Ramped stop",
-       "STOP ramps the base down instead of locking the wheels (the arm robot's tip margin depends on it).",
-       ["Clear floor, 3 m in front", "Kid profile on for the first runs"],
-       ["Drive forward at a steady speed.", "Press STOP (or the space bar)."],
-       "A smooth stop, no wheel lock, no tip; the robot ends disarmed (IDLE).",
-       [("speed", "speed before", "m/s"), ("distance", "stopping distance", "m")], ["mcu.vx", "mcu.mode"],
-       [("Take control", "mission", {"name": "MANUAL"}), ("Stop", "stop", {})]),
-    _c("low_batt", "4 Rolling base", "Low-battery fault stop",
-       "In AUTO, a pack under 21 V for 1 s gives a ramped stop and a latched FAULT_STOP.",
-       ["Bench supply set to 22 V, current limited", "Wheels off the floor"],
-       ["Start a task that puts the MCU in AUTO (Go To, or Program).",
-        "Lower the supply to 20.5 V for 2 s, then back to 23 V.",
-        "Press STOP to clear it."],
-       "FAULT_STOP and LOW_BATT show in the status bar, the base stops and stays stopped until STOP with the pack "
-       "≥ 22.2 V.",
-       [("trip_v", "trip voltage", "V")], ["mcu.v_bus", "mcu.mode", "mcu.faults"],
-       [("Stop (clears it)", "stop", {})], sim=False),
-    _c("rc_failsafe", "4 Rolling base", "RC override and failsafe",
-       "The transmitter's MANUAL switch beats the computer, and losing the transmitter releases the sticks.",
-       ["Transmitter bound and on", "Wheels off the floor"],
-       ["Start any task from the console.", "Flip channel 5 (MANUAL) up: the sticks drive, the console is ignored.",
-        "Flip it down, then switch the transmitter off."],
-       "RC takes over at once (the control chip shows RC); with the transmitter off the MCU ignores the sticks and "
-       "the base ramps to rest.",
-       [], ["rc.ok", "rc.manual", "mcu.mode"], [], sim=False),
-    _c("odometry", "5 Navigation", "Odometry: straight line and spin",
-       "The wheel odometry and the IMU heading agree with a tape measure (the calibrations save the correction).",
-       ["2.5 m of clear floor, a tape on the floor", "Navigation not required"],
-       ["Run the straight-line calibration, measure how far it really went.",
-        "Run the spin calibration, check the final heading against a mark."],
-       "Odometry within 2% of the tape, heading within 2° after three turns (est: tune from the results).",
-       [("line_err_pct", "distance error", "%"), ("spin_err_deg", "heading error", "°")],
-       ["pose.x", "pose.y", "pose.yaw"],
-       [("Straight line", "calib_start", {"proc": "odom_line"}), ("Spin", "calib_start", {"proc": "odom_spin"})]),
-    _c("lidar_self", "5 Navigation", "Lidar self-test (automatic)",
-       "The robot checks its lidar at every boot (camera_snap, its own service): it opens the serial port, reads the "
-       "model and health, spins it, counts a few turns and stops it again. The preflight's lidar row uses the result "
-       "whenever no ROS scan comes, so the console says whether the lidar or its driver is missing.",
-       [], ["Nothing to do: it ran at boot. Press Test again after replugging or moving the lidar (it spins for a few "
-            "seconds; not while the ROS lidar driver has the port)."],
-       "Passed: the model, health 'good', ~10 turns/s (A2M12; the bench A2M8 ~12 at PWM 660) and a full turn of samples.",
-       [], ["lidar_test.ok", "lidar_test.hz", "lidar_test.samples"], [], sim=False, auto="lidar"),
-    _c("lidar_frame", "5 Navigation", "Lidar and frames",
-       "The scan lines up with the walls as the robot turns (laser frame, mounting yaw).",
-       ["A room with straight walls", "SLAM running (Map)"],
-       ["Open Map and watch the red scan on the walls.", "Turn slowly on the spot by hand (Drive)."],
-       "The scan stays on the walls while turning; no ghost walls or rotation lag.",
-       [("yaw_err_deg", "visible yaw offset", "°")], ["localization.level"],
-       [("Take control", "mission", {"name": "MANUAL"})]),
     _c("arm_stow", "5 Picking", "Arm poses and stow path",
        "Every named pose and the way between them clear the robot (checked waypoints), before any floor grasp.",
        ["Arm powered, the robot parked", "Hands clear of the arm"],
@@ -447,6 +431,75 @@ BRINGUP = (
                                                            "on the arm."],
        "Both streams run at their rate; the toy shows in depth at the right range.",
        [("range_m", "toy range read", "m")], ["vision.images"], []),
+    _c("ai_link", "6 AI control", "AI client reaches the robot",
+       "Claude Code or Codex on the main PC talks to the robot through omni_mcp: one websocket to this console's "
+       "rosbridge (port 9090) and one camera path (web_video_server, port 8081). The robot gives primitives and senses, "
+       "the model plans; a person always wins (design.md 2.1).",
+       ["The robot's step is running (Robot > System)", "The PC can reach the robot's address (the Pi: 192.168.1.90)",
+        "Once on the PC: the omni-mcp venv (ros/tools/omni_mcp/README.md, Setup) and Claude Code"],
+       ["On the PC: Launcher.cmd > AI control > AI on the robot (or double-click ros/tools/ai_robot.cmd). Its window "
+        "first checks the robot (server.py --check: the robot's status, or why it can't reach it), then opens Claude "
+        "Code with the robot's tools. The MCP server runs inside that session: nothing else to start.",
+        "Claude Code calls robot_status and robot_capabilities and says what the robot is doing; ask it something.",
+        "Watch AI lease / owner below: no lease until it moves the robot, owner none.",
+        "Close the window to stop: the server goes with it, the lease ends and the robot stops what the AI began. "
+        "(In any Claude Code session in the repo, the root .mcp.json also gives the Pi's omni tools: /mcp lists it.)"],
+       "--check prints the status with source 'robot'; the model reads status and capabilities; no lease is held and "
+       "nobody owns the robot.",
+       [], ["ai.lease", "ai.owner", "ai.limits.max_speed"], []),
+    _c("ai_voice_say", "6 AI control", "The AI speaks (robot_say)",
+       "robot_say puts a line on the face and the speaker, the model's one way to talk to people. Needs the voice "
+       "path: the face node, the Pi's omni-face-audio service (or the PC's face window), and Face > Sound on.",
+       ["Face and feelings ticked in Robot > System", "Headphones or speaker on the Pi's jack, or Face > Hear the robot "
+                                                       "on this page"],
+       ["Press Say a line below (the same path the AI's robot_say uses).",
+        "Then ask the model: call robot_say with 'hello, I am the robot'."],
+       "The line is heard on the robot's speaker (or on this page with the sound mirror on) and shows in the Face tab.",
+       [], [], [("Say a line", "say", {"text": "Testing the AI voice path.", "expression": "happy"})]),
+    _c("ai_senses", "6 AI control", "The AI's senses: map, scan, look",
+       "The model decides from what it can read: robot_map (the SLAM map as a picture), robot_scan (the lidar now), "
+       "robot_look (a camera picture), robot_tf (frames). Each fails with a named reason when its sensor is missing.",
+       ["A map loaded (Map > SLAM) and the lidar running", "For robot_look: web_video_server and the D435 or another "
+                                                          "camera streaming (See)"],
+       ["Ask the model to call robot_map, then robot_scan, then robot_look(front).",
+        "Check the map picture shows the robot where the Map tab does; the scan's nearest returns match what is "
+        "around the robot."],
+       "The map and scan agree with the Map tab; robot_look returns a picture, or says no_camera. A refusal names "
+       "its cause (no lidar, not_localized, no_camera).",
+       [], ["localization.level", "lidar.hz", "vision.images"], []),
+    _c("ai_lease_takeover", "6 AI control", "The lease and a person's take-over",
+       "An AI drives only under a lease that expires by itself, and a person (this page, the RC, STOP) always wins: "
+       "the AI's task ends CANCELLED the moment someone else takes the robot. The base stays disarmed.",
+       ["Wheels off the floor, or clear floor and Speed slow", "RC on, its SD and SA switches up",
+        "A saved place, or a map pose to send it to"],
+       ["Ask the model to call robot_goto (a place or x, y) with a short deadline.",
+        "While it runs, take over: press STOP, or touch the stick in Drive.",
+        "Ask the model for robot_task on that task id."],
+       "The robot stops at once, the task reads CANCELLED with the reason, and the AI's lease and owner clear. The AI "
+       "cannot move it again until it asks for a new lease.",
+       [("stop_s", "time to stop after the take-over", "s")], ["ai.lease", "ai.owner", "ai.task.state", "mcu.mode"],
+       [("Stop", "stop", {})], sim=False),
+    _c("ai_limits", "6 AI control", "The AI's speed limits",
+       "The AI is capped below the robot's own limits: ai.max_speed and ai.max_turn (Settings, AI tab) under the "
+       "speed mode, and the lidar drive guard under everything.",
+       ["Clear floor, 2 m in front", "Speed slow"],
+       ["Ask the model to call robot_move with forward 1 m at speed 'max'.",
+        "Watch the speed in Base: it must not exceed ai.max_speed (0.5 m/s by default).",
+        "Then ask for a forward move into a wall from 1 m: the guard must stop it short."],
+       "Peak speed at or under the setting; the guard stops the base ~10 cm short of the wall.",
+       [("peak_speed", "peak speed", "m/s"), ("stop_gap_cm", "gap to the wall", "cm")],
+       ["mcu.vx", "ai.limits.max_speed"], [("Stop", "stop", {})], sim=False),
+    _c("ai_voice_brain", "6 AI control", "The voice brain (Claude Code on the PC)",
+       "A sentence after the robot's name that isn't a single command goes to a Claude Code session kept open on the "
+       "PC (ros/tools/voice_brain.cmd), acting through the same toolkit. One ready action starts at once; a second "
+       "motion or a multi-step plan waits for 'go'.",
+       ["voice_brain.cmd running on the PC (leave its window open)", "Face > Voice commands on",
+        "The PC's voice service reachable by the display that speaks (rpi.md)"],
+       ["In Face > Test a voice command, type: omni take a picture of me.",
+        "Type: omni spin three times, go forward 2 m, come back to me: it should ask and wait.",
+        "Type: go.", "Type: omni stop."],
+       "A reply is spoken for each; the plan waits for 'go' and runs after it; 'stop' always stops it.",
+       [("reply_s", "first reply", "s")], ["ai.owner", "ai.task.state"], []),
     _c("face_audio", "5 Picking", "Face, speaker and microphone",
        "The face shows, the speaker is heard and the microphone hears its name.",
        ["Room quiet enough to talk"],

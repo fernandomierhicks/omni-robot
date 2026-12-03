@@ -14,6 +14,7 @@ set -eo pipefail
 REPO="/mnt/c/Dropbox/Personal Projects/Robotics/omni-robot"
 SIM_VERSION="${OMNI_SIM_VERSION:-v11 sil}"                  # the MuJoCo sim the bridge runs (v10 ros bridge: v10's)
 SIM_WIN="$REPO/simulation/$SIM_VERSION"
+[ -d "$SIM_WIN" ] || SIM_WIN="$REPO/archive/sim $SIM_VERSION"   # an archived sim (since Nov 30, v1-v10 are in archive/)
 WS="$HOME/omni_ws"
 VENV="$HOME/.venvs/omni-ros"
 export OMNI_SIM_DIR="$WS/sim"

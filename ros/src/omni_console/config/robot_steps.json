@@ -10,9 +10,11 @@
   "steps": [
     {"id": "robot", "label": "Robot", "group": "robot", "keep_running": true,
      "cmd": ["ros2", "launch", "omni_bringup", "hardware.launch.py"],
-     "hint": "The robot's software on its hardware: the MCU link, the modes and the console's nodes; with Arm, the SO-101's driver and arm_node (needs its LeRobot calibration in the state dir). The lidar driver and navigation are not brought up on the hardware yet. Started again if it crashes (3 times in 5 minutes at most).",
-     "args": [{"key": "map", "label": "map", "kind": "text", "default": "house"},
-              {"key": "kid", "label": "Kid profile", "kind": "bool", "default": "false"},
-              {"key": "arm", "label": "Arm (SO-101)", "kind": "bool", "default": "false"}]}
+     "hint": "The robot's software on its hardware: the MCU link, the modes and the console's nodes; with Arm, the SO-101's driver and arm_node (needs its LeRobot calibration in the state dir); the face, voice and feelings are switched on the Face tab (Face on), no restart; with Lidar, the A2M8's driver, the robot's frames and the scan prep (/scan_filtered: the preflight's lidar row and the drive guard). Lidar takes the lidar's port: switch it off to use Test > Lidar. With D435 depth, the RealSense's depth image (and with Navigation its height map: obstacles and drops the lidar misses; the Pi's CPU is tight, so watch the Robot computer's load; the camera is then busy for the See > Cameras page). With Navigation (needs Lidar), the EKF, Nav2 and SLAM: Go To, Patrol and Explore, on a new map unless the map named has been saved (on the Pi at 0.6 m/s, the pi profile); untick it and Restart to run without (less CPU). Started again if it crashes (3 times in 5 minutes at most).",
+     "args": [{"key": "map", "label": "map", "kind": "text", "default": "home"},
+              {"key": "arm", "label": "Arm (SO-101)", "kind": "bool", "default": "false"},
+              {"key": "lidar", "label": "Lidar", "kind": "bool", "default": "true"},
+              {"key": "nav", "label": "Navigation (Nav2 + SLAM)", "kind": "bool", "default": "true"},
+              {"key": "depth", "label": "D435 depth (obstacles)", "kind": "bool", "default": "false"}]}
   ]
 }

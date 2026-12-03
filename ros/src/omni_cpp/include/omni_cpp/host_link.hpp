@@ -21,16 +21,21 @@ std::vector<std::string> fault_names(uint16_t faults);
 
 // a decoded message, its MCU time mapped onto the host's clock (t_host, s; NaN before the clock map has a line)
 struct Message {
-    enum Kind { STATE, IMU, INFO, TIME } kind;
+    enum Kind { STATE, IMU, INFO, TIME, DIAG, LOG_INFO, LOG_DATA } kind;
     double t_host;
     fw::StateBody state;
     fw::ImuBody imu;
     fw::InfoBody info;
     fw::TimeBody time;
+    fw::DiagBody diag;           // protocol 11: the drive motors' and CAN1's health (10 Hz)
+    fw::LogInfoBody log_info;    // protocol 12: the SD flight logger's status and answers
+    fw::LogDataHead log_head;    // ... a transferred file's chunk: its head and log_head.len bytes
+    uint8_t log_data[fw::LOG_CHUNK];
 };
 
 struct LinkStats {
-    int64_t frames = 0, errors = 0, states = 0, imus = 0, infos = 0, cmds = 0, times = 0;
+    int64_t frames = 0, errors = 0, states = 0, imus = 0, infos = 0, cmds = 0, times = 0, diags = 0, log_infos = 0,
+            log_datas = 0;
 };
 
 // what the mode manager asks for: a CmdBody with its times on the host's clock (omni_interfaces/McuCommand)
@@ -55,6 +60,8 @@ public:
 
     // the next CMD frame, sent at t_host_ns (the host's clock)
     std::vector<uint8_t> encode(fw::CmdBody cmd, int64_t t_host_ns);
+    // a LOG_CMD frame (protocol 12: the SD flight logger)
+    std::vector<uint8_t> encode_log(const fw::LogCmdBody& c);
     // bytes that arrived at t_host_ns: the whole messages they complete
     std::vector<Message> feed(const uint8_t* data, size_t n, int64_t t_host_ns);
     void add_sync_edge(int64_t t_host_ns) { sync.add_host_edge(t_host_ns); }

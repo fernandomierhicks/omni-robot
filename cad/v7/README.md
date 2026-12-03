@@ -5,7 +5,7 @@ with 2 × 5 rollers of 36 mm, sprung pods; section 25, adopted) with the **head*
 the **v6 round-3 catch / launch module** (chute pocket, two Pololu 25D feed wheels, J-bend, two F90 flywheels, STS3250
 tilt; sections 22-24), on section 24's **Damiao DM-2325** drive and a 7S1P pack; and the **arm kit** that replaces the
 module for the SO-101 (`arm_kit.py`, design.md 12.3). Every dimension the sim knows comes from it: `dims.py` builds `SimParams` + `geometry()` from
-`simulation/v7 home floor`, so the CAD and the sim can't drift. The v2 CAD in `cad/` is untouched.
+`archive/sim v7 home floor`, so the CAD and the sim can't drift. The v2 CAD in `cad/` is untouched.
 
 ![overview](out/renders/overview.png)
 

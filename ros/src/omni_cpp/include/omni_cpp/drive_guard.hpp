@@ -11,7 +11,7 @@
 // before it touches a point (points inside the rim less self_margin are the robot itself; points behind the way never
 // count, so moving away is never limited). A turn while translating sweeps the way's heading over the stopping time;
 // the fan's shortest way counts. Then the speed is capped to what can still stop `buffer` short after `latency` at
-// `decel`:
+// `decel` (Dec 2: or the robot's braking in the way's direction, decel_dirs / decel_vals x decel_scale):
 //     v = -a tau + sqrt((a tau)^2 + 2 a (free - buffer)),
 // and never below touch_speed * free / buffer, so the robot creeps the last centimetres and can just touch.
 // The turn rate is kept. Slide (Nov 24, the default): over the cap, the part of the translation along what it would
@@ -40,6 +40,13 @@ struct GuardConfig {
     // (a stick held while turning). A closed-loop driver that resends its world-fixed way every cycle (Nav2) turns
     // the body under a fixed way: only the latency's turn sweeps it (mode_manager guard_world_fan, Nov 27)
     double fan_time = -1.0;
+    // Dec 2: the robot's own braking by direction (body frame, deg from forward 0..180, mirrored left/right; the
+    // firmware's table, fw_params ACCEL_DIRS / ACCEL_VALS, which it brakes at in every profile since Dec 2) x
+    // decel_scale; empty: `decel` in every direction. The way's direction picks the braking the law assumes
+    std::vector<double> decel_dirs, decel_vals;
+    double decel_scale = 0.8;
+    double decel_max = 1e9;       // m/s^2: no braking assumed above this (the arm-out cap: the firmware brakes at it)
+    double decel_at(double ux, double uy) const;
 };
 
 struct GuardPoint {
@@ -71,8 +78,9 @@ public:
     // m the circle can travel along the unit direction (ux, uy) before it touches a point (1e9: never); nx, ny: the
     // contact's unit normal, toward the obstacle (the direction itself when nothing is met)
     double free_distance(double ux, double uy, double* nx = nullptr, double* ny = nullptr) const;
-    // the speed law: the most speed that still stops buffer short of `free` m
-    double allowed_speed(double free) const;
+    // the speed law: the most speed that still stops buffer short of `free` m, braking at `decel` (or at a)
+    double allowed_speed(double free) const { return allowed_speed(free, cfg.decel); }
+    double allowed_speed(double free, double a) const;
     // the translation (vx, vy) with turn wz obeys the law along its way
     bool safe(double vx, double vy, double wz) const;
     // the asked body twist, capped

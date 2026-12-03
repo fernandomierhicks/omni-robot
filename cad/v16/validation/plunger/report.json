@@ -1,46 +1,61 @@
 {
- "kind": "M4",
+ "kind": "M3",
  "stack_from_the_pad": [
-  "M4 x 45 button head (7.6 x 2.2, R4.38 dome) dome down on the pad",
-  "M4 washer 8 x 0.5 (the spring seat)",
-  "the bare M4 through the springs and the guide",
-  "2 x M4 washer 9 x 0.8",
-  "M4 nyloc"
+  "PETG cap (R8 dome on the pad)",
+  "M3 x 45 button head, dome down in the cap",
+  "M3 washer 6.85 x 0.6 (the spring seat)",
+  "printed slider: \u00d88.6 x 1.2 flange (the spring seat), \u00d86 tube in the guide",
+  "2 x M3 washer 6.85 x 0.6",
+  "M3 nyloc"
  ],
  "z_pod": {
   "head": [
-   24.0,
-   26.2
+   25.2,
+   27.0
   ],
-  "seat": 26.7,
+  "seat": 28.8,
   "top_washers": 63.15,
   "nut": [
-   64.75,
-   69.75
+   64.35,
+   68.35
   ],
-  "screw_tip": 71.2,
-  "tip_past_nut_mm": 1.45
+  "screw_tip": 72.0,
+  "tip_past_nut_mm": 3.65
  },
  "in_the_guide": {
-  "shaft_d": 4.0,
-  "what": "the M4 thread (major diameter; no sleeve)"
+  "shaft_d": 6.0,
+  "what": "the printed sleeve"
  },
  "guide": {
-  "length": 16.0,
-  "printed_d": 4.3,
+  "length": 8.96,
+  "printed_d": 6.3,
   "drill": [
-   "4.3 mm",
-   4.3
+   "1/4\"",
+   6.35
   ],
-  "clearance_mm": 0.3,
-  "tilt_deg": 1.07
+  "clearance_mm": 0.35,
+  "tilt_deg": 2.24
  },
- "head_radial_clearance_in_bore_mm": 0.35,
- "seat_washer_radial_clearance_in_bore_mm": 0.15,
- "seat_washer_to_tower_at_bump_mm": 0.87,
- "dome_contact": "R4.38: the contact stays within 0.82 mm of its apex",
- "nut_top_at_bump_robot_z": 146.2,
- "screw_tip_at_bump_robot_z": 147.6,
+ "slider": {
+  "od": 6.0,
+  "bore": 3.2,
+  "flange": [
+   8.6,
+   1.2
+  ],
+  "radial_in_spring_id": 0.5,
+  "flange_radial_in_bore": 0.45,
+  "length": 35.55,
+  "guide_l_over_d": 1.49
+ },
+ "cap_radial_clearance_in_bore_mm": 0.725,
+ "screw": "M3 x 45 (tip 3.65 past the nyloc)",
+ "head_radial_clearance_in_bore_mm": 2.0,
+ "seat_washer_radial_clearance_in_bore_mm": 1.325,
+ "seat_washer_to_tower_at_bump_mm": -1.15,
+ "dome_contact": "R8.00: the contact stays within 1.49 mm of its apex",
+ "nut_top_at_bump_robot_z": 144.7,
+ "screw_tip_at_bump_robot_z": 148.3,
  "steel_valid": {
   "screw": true,
   "washer_seat": true,
@@ -59,9 +74,9 @@
    "solid_mm": 8.8,
    "id": 5.2,
    "travel_to_solid_mm": 10.2,
-   "shaft_clearance_in_id": 1.2,
-   "bore_clearance": 0.1,
-   "seat_washer_covers_wire": true,
+   "shaft_clearance_in_id": -0.8,
+   "bore_clearance": 1.3,
+   "seat_washer_covers_wire": false,
    "drawn": [
     false,
     false
@@ -77,9 +92,9 @@
    "solid_mm": 8.8,
    "id": 4.6,
    "travel_to_solid_mm": 10.2,
-   "shaft_clearance_in_id": 0.6,
-   "bore_clearance": 0.7,
-   "seat_washer_covers_wire": true,
+   "shaft_clearance_in_id": -1.4,
+   "bore_clearance": 1.9,
+   "seat_washer_covers_wire": false,
    "drawn": [
     false,
     false
@@ -95,87 +110,105 @@
    "solid_mm": 12.0,
    "id": 4.25,
    "travel_to_solid_mm": 7.2,
-   "shaft_clearance_in_id": 0.25,
-   "bore_clearance": 0.45,
-   "seat_washer_covers_wire": true,
+   "shaft_clearance_in_id": -1.75,
+   "bore_clearance": 1.65,
+   "seat_washer_covers_wire": false,
+   "drawn": [
+    false,
+    false
+   ]
+  },
+  {
+   "name": "9 x 1.0 x 30 (Dec 1)",
+   "od": 9.0,
+   "wire": "round 1.0 (drawn square); 10.5 turns ASSUMED (8.5 active), solid 10.5",
+   "free_gap": 2.176470588235294,
+   "active_turns": 8.5,
+   "total_turns": 10.5,
+   "solid_mm": 10.5,
+   "id": 7.0,
+   "travel_to_solid_mm": 18.5,
+   "shaft_clearance_in_id": 1.0,
+   "bore_clearance": 0.5,
+   "seat_washer_covers_wire": false,
    "drawn": [
     true,
     true
    ]
   }
  ],
- "bore_d": 8.3,
+ "bore_d": 9.5,
  "poses": {
   "droop": [
    {
     "bore": 0,
-    "spring": "7.85 x 4.25 (Nov 20)",
-    "lift_mm": -1.15,
-    "stack_mm": 20.1,
-    "each_mm": 20.1,
-    "compressed_each_mm": 0.1,
-    "to_solid_each_mm": 8.1,
-    "active_pitch": 1.7,
-    "gap_between_coils": 0.7
+    "spring": "9 x 1.0 x 30 (Dec 1)",
+    "lift_mm": -1.11,
+    "stack_mm": 25.0,
+    "each_mm": 25.0,
+    "compressed_each_mm": 5.0,
+    "to_solid_each_mm": 14.5,
+    "active_pitch": 2.58,
+    "gap_between_coils": 1.58
    },
    {
     "bore": 1,
-    "spring": "7.85 x 4.25 (Nov 20)",
-    "lift_mm": -0.75,
-    "stack_mm": 19.71,
-    "each_mm": 19.71,
-    "compressed_each_mm": 0.49,
-    "to_solid_each_mm": 7.71,
-    "active_pitch": 1.66,
-    "gap_between_coils": 0.66
+    "spring": "9 x 1.0 x 30 (Dec 1)",
+    "lift_mm": -0.7,
+    "stack_mm": 24.59,
+    "each_mm": 24.59,
+    "compressed_each_mm": 5.41,
+    "to_solid_each_mm": 14.09,
+    "active_pitch": 2.53,
+    "gap_between_coils": 1.53
    }
   ],
   "nominal": [
    {
     "bore": 0,
-    "spring": "7.85 x 4.25 (Nov 20)",
+    "spring": "9 x 1.0 x 30 (Dec 1)",
     "lift_mm": 0.0,
-    "stack_mm": 18.95,
-    "each_mm": 18.95,
-    "compressed_each_mm": 1.25,
-    "to_solid_each_mm": 6.95,
-    "active_pitch": 1.59,
-    "gap_between_coils": 0.59
+    "stack_mm": 23.89,
+    "each_mm": 23.89,
+    "compressed_each_mm": 6.11,
+    "to_solid_each_mm": 13.39,
+    "active_pitch": 2.45,
+    "gap_between_coils": 1.45
    },
    {
     "bore": 1,
-    "spring": "7.85 x 4.25 (Nov 20)",
+    "spring": "9 x 1.0 x 30 (Dec 1)",
     "lift_mm": 0.0,
-    "stack_mm": 18.95,
-    "each_mm": 18.95,
-    "compressed_each_mm": 1.25,
-    "to_solid_each_mm": 6.95,
-    "active_pitch": 1.59,
-    "gap_between_coils": 0.59
+    "stack_mm": 23.89,
+    "each_mm": 23.89,
+    "compressed_each_mm": 6.11,
+    "to_solid_each_mm": 13.39,
+    "active_pitch": 2.45,
+    "gap_between_coils": 1.45
    }
   ],
   "bump": [
    {
     "bore": 0,
-    "spring": "7.85 x 4.25 (Nov 20)",
-    "lift_mm": 6.43,
-    "stack_mm": 12.52,
-    "each_mm": 12.52,
-    "compressed_each_mm": 7.68,
-    "to_solid_each_mm": 0.52,
-    "active_pitch": 0.94,
-    "gap_between_coils": -0.06
+    "spring": "9 x 1.0 x 30 (Dec 1)",
+    "lift_mm": 6.35,
+    "stack_mm": 17.54,
+    "each_mm": 17.54,
+    "compressed_each_mm": 12.46,
+    "to_solid_each_mm": 7.04,
+    "active_pitch": 1.7,
+    "gap_between_coils": 0.7
    },
    {
     "bore": 1,
-    "spring": "7.85 x 4.25 (Nov 20)",
-    "lift_mm": 4.43,
-    "stack_mm": 14.53,
-    "each_mm": 14.53,
-    "compressed_each_mm": 5.67,
-    "to_solid_each_mm": 2.53,
-    "active_pitch": 1.14,
-    "gap_between_coils": 0.14
+    "spring": "9 x 1.0 x 30 (Dec 1)",
+    "lift_mm": 4.26,
+    "stack_mm": 19.62,
+    "each_mm": 19.62,
+    "compressed_each_mm": 10.38,
+    "to_solid_each_mm": 9.12,
+    "active_pitch": 1.95,
+    "gap_between_coils": 0.95
    }
   ]
  }

@@ -1,0 +1,6 @@
+[stiff_v11] {'roller_mesh': (13, 64), 'tread_hz': 0.0}  static wheel load 14.6 N
+  0.3-0.7 m/s: off {'FL': 18.9, 'RL': 20.4, 'RR': 24.7, 'FR': 20.1} %, some wheel off 51.5% of the time; peak load 3.92x static
+  0.7-1.1 m/s: off {'FL': 26.7, 'RL': 30.5, 'RR': 35.5, 'FR': 29.3} %, some wheel off 67.3% of the time; peak load 5.47x static
+  1.1-1.6 m/s: off {'FL': 38.4, 'RL': 38.8, 'RR': 50.0, 'FR': 40.1} %, some wheel off 83.6% of the time; peak load 6.84x static
+  1.6-2.3 m/s: off {'FL': 48.0, 'RL': 54.8, 'RR': 72.4, 'FR': 52.2} %, some wheel off 96.0% of the time; peak load 6.45x static
+  current drop-outs (|i| < 0.1 A, > 5 rad/s, > 0.5 m/s): 14.4% of samples (real 14-18%); of those, wheel off 37.0%; of the off samples, a drop-out 15.8%

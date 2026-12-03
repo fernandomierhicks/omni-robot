@@ -26,18 +26,7 @@ export function CatchTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="catch">
-        <ol>
-          <li>Stand facing the robot about 6 to 7 m away (the robot refines where you are from each throw). In the sim's
-            house ('Robot (all modes)') a thrower steps up on Start: straight ahead if there's room, else where there
-            is (the robot turns to face them), as far as the room allows (3.1 m at least; it says so if there isn't).</li>
-          <li>Type your name under <b>Who's throwing</b> so your throws count for you.</li>
-          <li>Press <b>Start</b>. The robot arms and waits ("Waiting for a throw").</li>
-          <li>Throw the foam ball toward it. It moves under the ball, catches it in the funnel and, with <b>Throw
-            back</b> on, throws it back.</li>
-        </ol>
-        <b>The pass game</b>: set <b>Throw it to</b> to "the other player"; two people stand apart and take turns, and
-        the robot throws each ball to the one who didn't throw it. The radar shows how fast and how high each throw
-        was and how close it came to the robot's spot. <b>Pause</b> disarms the motors.
+        <ol><li>Stand 6–7 m away, facing the robot.</li><li>Type your name under <b>Who's throwing</b>.</li><li>Press <b>Start</b> and throw the ball.</li><li><b>Pause</b> disarms.</li></ol>
       <//>
       ${!playing && html`<${Gate} a=${g} />`}
       ${playing

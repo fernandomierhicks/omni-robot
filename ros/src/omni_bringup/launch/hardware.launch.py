@@ -14,17 +14,39 @@ config/robot_steps.json, started from the console's Robot > System page). No sim
                    without the arm and its log says why. The arm nodes don't end the step if they die: the base and
                    the console stay up.
 
-    lidar:=true    the RPLIDAR A2M8 (Nov 16): omni_cpp's rplidar_node on its CP210x adapter, /scan stamped from the
-                   device's sample clock, /lidar/status. Off by default until it has run on the bench (design.md 4.6):
-                   it holds the port exclusively, so the console's Test > Lidar (camera_snap) can't open it meanwhile.
-                   Its frame "laser" needs base_link -> laser from the robot's frames (not yet in this file).
+    lidar:=true    the RPLIDAR A2M8 (Nov 16; on by default since Nov 30): omni_cpp's rplidar_node on its CP210x adapter,
+                   /scan stamped from the device's sample clock, /lidar/status; robot_frames (/tf_static: base_link ->
+                   laser and the other sensors, from the arm robot's robot_arm_d435.json, as the sim's bridge publishes
+                   them); scan_prep, /scan -> /scan_filtered as in the sim, which the preflight and the mode manager's
+                   drive guard read (de-skewed with mcu_link's odometry; no floor filter until /lidar/tilt_cal exists).
+                   rplidar_node holds the port exclusively, so the console's Test > Lidar (camera_snap) can't open it
+                   meanwhile: the page names the driver; lidar:=false frees it.
 
-Not yet on the hardware, so not here: the EKF, scan prep, slam_toolbox, Nav2, cameras, face. Each joins this file as
-its driver is brought up (design.md 8).
+    face:=true     the robot's character (Nov 30): omni_face's face_node, its feelings and expression as in the sim; the
+                   face and voice show on whatever display connects to it (today the main PC's window,
+                   `face_view.py --host <robot>`, with the PC's voice service: the picked voice and the voice brain).
+
+    depth:=false   the D435's depth (Dec 1, to try it; the console's Robot > System > D435 depth switch): omni_arm's
+                   realsense node (pyrealsense2 from ~/.venvs/rs) publishes /d435/depth/image_rect_raw and its
+                   camera_info; with navigation on, omni_arm's height_map turns it into Nav2's floor layer (obstacles
+                   and drops the lidar's plane misses, ramps told from steps) and a speed limit. The height map's
+                   rate is 5 Hz; every part of it is CPU on a Pi 4.
+
+    nav:=true      navigation (Dec 1, on by default; needs lidar:=true; the console's Robot > System > Navigation switch):
+                   the EKF (robot_localization: /odom + /imu, odom -> base_link, so mcu_link stops publishing it), Nav2
+                   composed in one process with heading_node and the follower (omni::OmniFollower), omni_slam's
+                   loc_monitor, and slam_toolbox run by the console: localization on maps/<map> when that map has a
+                   saved pose graph, else a new map, which Go To drives on as it grows. Built as the sim's robot step
+                   builds them (stack.py: slam_params, nav2_text, nav2_components), on the system clock, with
+                   nav_profile's edits (default: pi on a Raspberry Pi, 0.6 m/s; full elsewhere).
+
+Not yet on the hardware, so not here: the colour cameras and the front camera (Nav2 runs on the lidar alone unless
+depth:=true). Each joins this file as its driver is brought up (design.md 8).
 
     ros2 launch omni_bringup hardware.launch.py [mcu:=auto|/dev/...] [arm:=false] [arm_port:=auto|/dev/...]
-                                                [arm_calibration:=<json>] [kid:=false] [map:=house]
-                                                [lidar:=false] [lidar_port:=auto|/dev/...]
+                                                [arm_calibration:=<json>] [map:=home]
+                                                [lidar:=true] [lidar_port:=auto|/dev/...] [face:=true]
+                                                [nav:=true] [nav_profile:=default|full|lean|pi] [depth:=false]
 
 mcu (auto): the MCU's serial device; auto takes a Teensy by id, else an Arduino (the bench's UNO R4), else /dev/ttyACM0.
 arm_port (auto): the SO-101 bus adapter (a CH340/CH343 by id: SERVO_PATTERNS), never the MCU's device.
@@ -32,6 +54,7 @@ lidar_port (auto): the lidar's adapter (rplidar_node's own search: a CP210x by i
 """
 
 import glob
+import json
 import os
 
 from launch import LaunchDescription
@@ -85,6 +108,148 @@ def arm_nodes(a: dict, mcu: str | None) -> list:
     ]
 
 
+def mount_calibration() -> dict:
+    """robot_frames' calibration: the as-built estimates (config/sensor_mounts.json) with whatever the console's
+    Calibrate tab measured on top ("Use these" writes <state>/calibration/frames.json, each sensor only once a run of
+    it passed). Merged per sensor: a measured IMU alone must not drop the lidar back to the sim's drawing (Dec 2)."""
+    import json
+    from ament_index_python.packages import get_package_share_directory
+    state = os.path.join(os.path.expanduser(os.environ.get("OMNI_STATE_DIR", "~/.omni")), "calibration")
+    import math
+    import numpy as np
+    from omni_bringup.frames import BOUNDS, _rpy_quat, angle_between, quat_to_R
+
+    def load(path):
+        try:
+            with open(path) as f:
+                return {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+        except (OSError, ValueError):
+            return {}
+
+    merged = load(os.path.join(get_package_share_directory("omni_bringup"), "config", "sensor_mounts.json"))
+    for child, c in load(os.path.join(state, "frames.json")).items():
+        d = c.get("drawing")
+        if d:   # robot_frames would refuse it (outside the bounds of the drawing it was run against) and fall back
+            # to the sim's drawing: keep the as-built estimate instead, until the drawn pose is updated and rerun
+            ref = quat_to_R(_rpy_quat(*(math.radians(v) for v in d["rpy_deg"])))
+            dx = float(np.linalg.norm(np.array(c["xyz"]) - np.array(d["xyz"])))
+            da = math.degrees(angle_between(ref, quat_to_R(c["quat"])))
+            if dx > BOUNDS["xyz_m"] or da > BOUNDS["rot_deg"]:
+                print(f"hardware: the measured {child} is {1000 * dx:.0f} mm, {da:.1f} deg from its drawn pose "
+                      f"(bounds {1000 * BOUNDS['xyz_m']:.0f} mm, {BOUNDS['rot_deg']:g} deg): the as-built estimate "
+                      f"kept; update the drawn pose in Calibrate and run again")
+                continue
+        merged[child] = c
+    if not merged:
+        return {}
+    os.makedirs(state, exist_ok=True)
+    out = os.path.join(state, "frames_in_use.json")
+    with open(out, "w") as f:
+        json.dump(merged, f, indent=1)
+    return {"calibration": out}
+
+
+def lidar_nodes(a: dict) -> list:
+    """The A2M8 (lidar:=true): its driver, the robot's frames (base_link -> laser) and scan_prep (/scan_filtered).
+    None of them ends the step: rplidar_node retries the port on its own, and the base runs without a scan (the drive
+    guard caps it at guard_no_scan_speed)."""
+    try:                                                          # the arm robot's frames, as the sim's bridge has them
+        from omni_arm.kinematics import config_path
+        frames = str(config_path("d435"))
+    except ImportError:                                           # omni_arm not built here: robot_frames' default
+        frames = ""                                               # (omni_catch's robot_v11.json, the same laser mount)
+    frame_params = {"config": frames, **mount_calibration()}
+    return [
+        Node(package="omni_cpp", executable="rplidar_node", name="rplidar", output="screen",
+             parameters=[robot_params(), {"port": a["lidar_port"]}]),
+        Node(package="omni_bringup", executable="robot_frames", name="robot_frames", output="log",
+             parameters=[frame_params]),
+        Node(package="omni_cpp", executable="scan_prep", name="scan_prep", output="screen",
+             parameters=[robot_params()]),
+    ]
+
+
+def face_nodes() -> list:
+    """The robot's character (face:=true): omni_face's face_node, its feelings (affect.py: grounded in what the robot
+    senses, fading into a mood, /face/affect for the console's emotion.nav) and expression, as in the sim. Its face and
+    voice show wherever a display connects (TCP 9881, so bound to every address): the 5 in panel once it exists, or the
+    main PC's window today, `python ros/tools/face_view.py --host <robot>`, which speaks through the PC's voice service
+    (voice_server.py: the console's face.preset, Fernando's cbt_vocoder, and the voice brain, a Claude Code session
+    kept open on the PC). Without omni_face built here (characterization/pi_camera/pi.sh: ARM_PKGS) it says so."""
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        get_package_share_directory("omni_face")
+    except Exception:                                            # noqa: BLE001  (not built on this computer)
+        return [LogInfo(msg="hardware: face:=true but omni_face isn't built on this computer: no face or feelings")]
+    return [Node(package="omni_face", executable="face_node", name="omni_face", output="screen",
+                 parameters=[robot_params(), {"bind": "0.0.0.0", "start_display": "off"}])]
+
+
+def face_cmd() -> str:
+    """face_node as the console runs it (Dec 2: the Face tab's Face on starts and stops it, no restart): its executable
+    and the --ros-args face_nodes() gives it, as JSON for mission_node's face_cmd. "" without omni_face built."""
+    try:
+        from ament_index_python.packages import get_package_prefix
+        exe = os.path.join(get_package_prefix("omni_face"), "lib", "omni_face", "face_node")
+    except Exception:                                            # noqa: BLE001  (not built on this computer)
+        return ""
+    return json.dumps([exe, "--ros-args", "-r", "__node:=omni_face", "--params-file", robot_params(),
+                       "-p", "bind:=0.0.0.0", "-p", "start_display:='off'"])   # quoted: YAML reads off as false
+
+
+NAV_SCAN = "/scan_filtered"          # scan_prep's de-skewed scan, as the sim's robot step uses
+SLAM_RANGE = 6.0                     # m: slam_toolbox's max_laser_range, the sim's default (stack.py slam_range)
+
+
+RS_VENV_GLOBS = ("~/.venvs/rs/lib/python3*/site-packages",)   # pyrealsense2 on the Pi (rpi.md)
+
+
+def depth_nodes(a: dict) -> list:
+    """The D435's depth (depth:=true): omni_arm's realsense driver. pyrealsense2 isn't in ROS's Python, so the Pi's
+    venv ~/.venvs/rs is put on the node's PYTHONPATH (after ROS's own entries). The node doesn't end the step: it says
+    why it can't open the camera and tries again."""
+    paths = [p for g in RS_VENV_GLOBS for p in sorted(glob.glob(os.path.expanduser(g)))]
+    env = {}
+    if paths:
+        env["PYTHONPATH"] = os.pathsep.join([p for p in (os.environ.get("PYTHONPATH"),) if p] + paths)
+    return [LogInfo(msg="hardware: the D435's depth on (realsense node)"
+                        + ("" if paths else "; no ~/.venvs/rs: pyrealsense2 must be importable by ROS's Python")),
+            Node(package="omni_arm", executable="realsense", name="realsense", output="screen",
+                 parameters=[robot_params()], additional_env=env)]
+
+
+def nav_nodes(a: dict, depth: bool = False) -> tuple[list, dict]:
+    """Navigation on the hardware (nav:=true): the nodes, and the console's parameters for it (mission_node runs
+    slam_toolbox and caps Go To / Patrol at the profile's speed). None of them ends the step: the base, the console
+    and driving by hand stay up without navigation (the console greys Go To and says why)."""
+    from omni_bringup import stack
+    stack.SIM_TIME[0] = False                                     # the robot's nodes run on the system clock
+    profile = stack.resolved_profile(a["nav_profile"], "robot")
+    extras = stack.PROFILE_EXTRAS.get(profile, {})
+    stack.BOND_TIMEOUT[0] = extras.get("bond_timeout", 4.0)
+    nav_text = stack.nav2_text(NAV_SCAN, profile, "height" if depth else None)
+    nav_yaml = stack.tmp_yaml(nav_text, "nav2.yaml")
+    ekf = {"use_sim_time": False, **({"frequency": extras["ekf_hz"]} if extras.get("ekf_hz") else {})}
+    nodes = [
+        LogInfo(msg=f"hardware: navigation on (nav_profile {profile}): EKF, Nav2, loc_monitor; the console runs SLAM"),
+        Node(package="robot_localization", executable="ekf_node", name="ekf_filter_node", output="log",
+             parameters=[stack.cfg("ekf.yaml"), ekf]),
+        stack.composed(nav_yaml, stack.nav2_components(nav_yaml)),
+        Node(package="omni_slam", executable="loc_monitor", name="loc_monitor", output="screen",
+             parameters=[robot_params(), {"scan_topic": NAV_SCAN}]),
+    ]
+    if depth:                                                     # design.md 4.5: the fused height map for Nav2
+        nodes.append(Node(package="omni_arm", executable="height_map", name="height_map", output="screen",
+                          parameters=[robot_params(), {"config": "d435", "vx_max": stack.vx_max(nav_text),
+                                                       "use_sim_time": False}]))
+    mission = {"scan_topic": NAV_SCAN, "slam_sim_time": False, "slam_start": "localization",
+               "slam_mapping_params": stack.slam_params("slam_mapping.yaml", NAV_SCAN, SLAM_RANGE, profile),
+               "slam_localization_params": stack.slam_params("slam_localization.yaml", NAV_SCAN, SLAM_RANGE, profile)}
+    if extras.get("speed_cap"):
+        mission["speed_cap"] = extras["speed_cap"]                # pi: Go To / Patrol never ask Nav2 for more
+    return nodes, mission
+
+
 def ends_step(name: str) -> Shutdown:
     """A node that dies ends the whole launch, so the supervisor starts the step again (keep_running: at most 3 times
     in 5 minutes, then it stays stopped and the page says so). Otherwise ros2 launch carries on without it: on Nov 12
@@ -93,25 +258,32 @@ def ends_step(name: str) -> Shutdown:
 
 
 def build(ctx):
-    a = {k: ctx.launch_configurations[k] for k in ("mcu", "arm", "arm_port", "arm_calibration", "kid", "map", "lidar",
-                                                   "lidar_port")}
+    a = {k: ctx.launch_configurations[k] for k in ("mcu", "arm", "arm_port", "arm_calibration", "map", "lidar",
+                                                   "lidar_port", "face", "nav", "nav_profile", "depth")}
     on = lambda k: a[k].lower() in ("1", "true", "yes")          # noqa: E731
     dev = find_mcu() if a["mcu"] == "auto" else a["mcu"]
     acts = []
+    nav, nav_mission = [], {}
+    if on("nav") and not on("lidar"):
+        acts.append(LogInfo(msg="hardware: nav:=true needs the lidar (lidar:=true): navigation stays off"))
+    elif on("nav"):
+        nav, nav_mission = nav_nodes(a, on("depth"))
+    ekf = bool(nav)                                               # the EKF publishes odom -> base_link then
     if dev:
         acts += [
             LogInfo(msg=f"hardware: the MCU on {dev}"),
             Node(package="omni_cpp", executable="mcu_link", name="mcu_link", output="screen",
                  on_exit=ends_step("mcu_link"),
-                 parameters=[robot_params(), {"port": f"serial:{dev}"}]),
+                 parameters=[robot_params(), {"port": f"serial:{dev}", "publish_tf": not ekf}]),
             Node(package="omni_cpp", executable="mode_manager", name="mode_manager", output="screen",
                  on_exit=ends_step("mode_manager"),
-                 parameters=[robot_params(), {"arm": on("arm"), "kid": on("kid")}]),
+                 parameters=[robot_params(), {"arm": on("arm")}]),     # the speed mode starts slow (robot.yaml)
         ]
     else:
         acts.append(LogInfo(msg="hardware: no MCU found (no Teensy or Arduino in /dev/serial/by-id, no /dev/ttyACM0): "
                                 "plug it in and start the robot again. The console runs without it."))
-    mission = {"map": a["map"], "places_dir": str(maps_dir()), "log_source": "robot", "cmd_vel_topic": "/cmd_vel/manual"}
+    mission = {"map": a["map"], "places_dir": str(maps_dir()), "log_source": "robot", "cmd_vel_topic": "/cmd_vel/manual",
+               "face_cmd": "" if on("face") else face_cmd(), **nav_mission}
     if os.environ.get("OMNI_STATE_DIR"):
         mission["state_dir"] = os.environ["OMNI_STATE_DIR"]
     acts += [
@@ -125,10 +297,13 @@ def build(ctx):
     ]
     if on("arm"):
         acts += arm_nodes(a, dev)
-    if on("lidar"):                                               # it retries on its own: it doesn't end the step
-        acts.append(Node(package="omni_cpp", executable="rplidar_node", name="rplidar", output="screen",
-                         parameters=[robot_params(), {"port": a["lidar_port"]}]))
-    return acts
+    if on("lidar"):
+        acts += lidar_nodes(a)
+    if on("face"):
+        acts += face_nodes()
+    if on("depth"):
+        acts += depth_nodes(a)
+    return acts + nav
 
 
 def generate_launch_description():
@@ -141,11 +316,21 @@ def generate_launch_description():
                               "CH343 by id"),
         DeclareLaunchArgument("arm_calibration", default_value="", description="the SO-101's LeRobot calibration "
                               "json (default <state dir>/so101_calibration.json)"),
-        DeclareLaunchArgument("kid", default_value="false", description="the kid speed profile from the start"),
-        DeclareLaunchArgument("map", default_value="house", description="the console's map (maps/<map>)"),
-        DeclareLaunchArgument("lidar", default_value="false", description="the A2M8: omni_cpp's rplidar_node (/scan "
-                              "from the sample clock)"),
+        DeclareLaunchArgument("map", default_value="home", description="the console's map (maps/<map>; home: the real "
+                              "house, from its drawings)"),
+        DeclareLaunchArgument("face", default_value="false", description="omni_face's face_node: the robot's feelings "
+                              "and expression; its face and voice on any display that connects (face_view.py --host). "
+                              "Off by default since Dec 2 (Fernando: the Pi's CPU goes to navigation); the console's Face tab starts and "
+                              "stops it without a restart (Face on), so this is only for a launch without the console"),
+        DeclareLaunchArgument("lidar", default_value="true", description="the A2M8: omni_cpp's rplidar_node (/scan "
+                              "from the sample clock), robot_frames (base_link -> laser) and scan_prep (/scan_filtered)"),
         DeclareLaunchArgument("lidar_port", default_value="auto", description="the lidar's serial device; auto: a "
                               "CP210x by id, else /dev/ttyUSB0"),
+        DeclareLaunchArgument("nav", default_value="true", description="navigation: the EKF, Nav2 (+ heading_node, the "
+                              "follower), loc_monitor, and slam_toolbox run by the console (needs lidar:=true)"),
+        DeclareLaunchArgument("nav_profile", default_value="default", description="default (pi on a Raspberry Pi, "
+                              "else full) | full | lean | pi: stack.py's Nav2 / SLAM profiles"),
+        DeclareLaunchArgument("depth", default_value="false", description="the D435's depth: omni_arm's realsense "
+                              "driver, and with navigation its height map as Nav2's floor layer (to try it)"),
         OpaqueFunction(function=build),
     ])

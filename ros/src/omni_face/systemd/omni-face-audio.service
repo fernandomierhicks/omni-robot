@@ -1,0 +1,22 @@
+# The robot's voice on the Pi bench (Dec 1): the face display with no panel (--headless), started at boot, so what the
+# console's Face tab says (and every sound and feeling) plays on the Pi's own 3.5 mm jack (ALSA card 0, "Headphones").
+# It connects to face_node on 127.0.0.1:9881 (the robot step) and waits while that is away. Voice: espeak-ng unless
+# OMNI_VOICE_SERVER names the main PC's voice service (voice_server.py --bind 0.0.0.0; see omni_face README).
+# Install: bash ros/tools/face_audio.sh install   (fills in this computer's user and home)
+[Unit]
+Description=omni-robot voice on the Pi's audio jack
+After=sound.target network.target
+
+[Service]
+User=omni
+SupplementaryGroups=audio
+WorkingDirectory=/home/omni/omni_ws/src/omni_face
+Environment=SDL_AUDIODRIVER=alsa
+Environment=SDL_VIDEODRIVER=dummy
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m omni_face.display --headless --listen none --mirror-bind 0.0.0.0
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

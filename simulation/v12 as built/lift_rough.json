@@ -1,0 +1,64 @@
+{
+ "tag": "rough",
+ "overrides": {
+  "tread_zeta": 0.02,
+  "roller_mesh": [
+   7,
+   10
+  ]
+ },
+ "static_N": 14.6,
+ "by_speed": {
+  "0.3-0.7": {
+   "n": 2736,
+   "off_each": [
+    56.5,
+    63.4,
+    68.3,
+    58.0
+   ],
+   "any_off": 96.6,
+   "n_min": 0.0,
+   "n_p99_over_static": 7.79
+  },
+  "0.7-1.1": {
+   "n": 2239,
+   "off_each": [
+    63.9,
+    64.4,
+    70.5,
+    69.3
+   ],
+   "any_off": 98.1,
+   "n_min": 0.0,
+   "n_p99_over_static": 8.73
+  },
+  "1.1-1.6": {
+   "n": 2529,
+   "off_each": [
+    67.3,
+    65.4,
+    73.3,
+    71.2
+   ],
+   "any_off": 98.5,
+   "n_min": 0.0,
+   "n_p99_over_static": 9.39
+  },
+  "1.6-2.3": {
+   "n": 468,
+   "off_each": [
+    67.7,
+    75.9,
+    89.1,
+    77.1
+   ],
+   "any_off": 99.8,
+   "n_min": 0.0,
+   "n_p99_over_static": 9.67
+  }
+ },
+ "drop_rate": 23.6,
+ "p_lift_given_drop": 91.7,
+ "p_drop_given_lift": 31.9
+}

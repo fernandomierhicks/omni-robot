@@ -36,7 +36,9 @@ function Start-Job2([string]$Name, [string]$CmdLine) {
 function Map-Name {
     # Our home (simulation/v11 sil/home.py) and the test course (course.py) have their own maps unless another was typed
     if ($cbCourse.Checked -and $tbMap.Text -eq "house") { return "course" }
-    if ($cbHome.Checked -and $tbMap.Text -eq "house") { return "home" }
+    # the home: its saved map with its doors (home_loc, Nov 28: the racing line and the localization monitor need a
+    # saved map); "home" is the drawings' grid, where the console starts a new map
+    if ($cbHome.Checked -and $tbMap.Text -eq "house") { if (Test-Path "$Repo\ros\maps\home_loc.posegraph") { return "home_loc" } return "home" }
     return $tbMap.Text
 }
 function World-Opt {
@@ -180,16 +182,17 @@ $cbJoy = Add-Check $p1 "Joystick teleop" $true "teleop_twist_joy in ROS; also cl
 $cbRviz = Add-Check $p1 "RViz" $false "RViz in a WSLg window"
 $cbFast = Add-Check $p1 "Fast (~real time)" $true "firmware at 1 kHz, lidar in 2 ms batches: ~0.95-1.0x real time (off: v10's published settings, ~0.6-0.7x)"
 $cbFw = Add-Check $p1 "Firmware in the loop" $true "v11: the Teensy's C++ firmware runs inside the sim; the ROS side talks to it through mcu_link (off: v10's Python firmware)"
-$cbKid = Add-Check $p1 "Kid mode" $false "The firmware's kid profile: 0.8 m/s, gentle accelerations, lobs only"
-$cbPerson = Add-Check $p1 "Person walking" $false "A person walks round the house, for the console's Follow tab (Console, 'Robot (all modes)' and 'Arm robot')"
-$cbProps = Add-Check $p1 "Furnished" $false "The house furnished: furniture, signs, pictures, tag faces, a person in the office (simulation/v11 sil/house_props.py; 'Robot (all modes)' and 'Arm robot')"
-$cbHome = Add-Check $p1 "Our home" $false "The real house from its permit drawings instead of the v7 house (simulation/v11 sil/home.py: walls, doors, windows, fixtures, est furniture; the den off limits). Map: home unless another is typed. Not the scored tour / goals / auto-map"
+$cbKid = Add-Check $p1 "Kid mode" $false "Start at the slow speed mode (the firmware's kid profile: 0.8 m/s, gentle accelerations, lobs only); off: medium, 2 m/s. The console changes it"
+$cbPerson = Add-Check $p1 "Person walking" $false "A person walks round the house, for the console's Follow tab (Console, 'Arm robot' and 'Catch robot')"
+$cbProps = Add-Check $p1 "Furnished" $false "The house furnished: furniture, signs, pictures, tag faces, a person in the office (simulation/v11 sil/house_props.py; 'Arm robot' and 'Catch robot')"
+$cbHome = Add-Check $p1 "Our home" $true "The testing world (since Nov 24): the real house from its permit drawings instead of the v7 house (simulation/v11 sil/home.py: walls, doors, windows, fixtures, est furniture; the den off limits). Map: home_loc (the saved map with its doors) unless another is typed. Not the scored tour / goals / auto-map"
 $lm = New-Object System.Windows.Forms.Label; $lm.Text = "map:"; $lm.AutoSize = $true; $lm.Margin = New-Object System.Windows.Forms.Padding(12, 9, 0, 0); $p1.Controls.Add($lm)
 $cbCourse = Add-Check $p1 "Test course" $false "A compact made-up course that stresses Nav2 and Explore instead of a house (simulation/v11 sil/course.py: 16 m hall, dead ends, spiral, loops, a 24 in door, the home's ramp doorway). Over 'Our home' when both are ticked. Map: course unless another is typed"
 $tbMap = New-Object System.Windows.Forms.TextBox; $tbMap.Text = "house"; $tbMap.Width = 90; $tbMap.Margin = New-Object System.Windows.Forms.Padding(3, 6, 3, 3); $p1.Controls.Add($tbMap)
 $p1.SetFlowBreak($tbMap, $true)
 # the console as the launcher (design.md 2): its supervisor serves the page and starts / stops the steps from it
-$cbStart = Add-Combo $p1 "console starts:" @("Robot (all modes)", "Arm robot: tidy up") 150 "The step the console starts with: the catch robot (every mode, Catch in the house) or the arm robot (Tidy). Switch any time in the page (Robot > System)"
+$cbStart = Add-Combo $p1 "console starts:" @("Catch robot (parked)", "Arm robot (all modes, tidy up)") 150 "The step the console starts with: the arm robot (the baseline: Tidy and every mode but Catch) or the parked catch robot (every mode, Catch in the house). Switch any time in the page (Robot > System)"
+$cbStart.SelectedIndex = 1             # the arm robot, the current build (design.md Start here)
 $bCon = Add-Button $p1 "Console (start here)" {
     $opts = "viewer:=$(($cbViewer.Checked).ToString().ToLower()) foxglove:=$(($cbFox.Checked).ToString().ToLower()) " +
             "fast:=$(($cbFast.Checked).ToString().ToLower()) firmware:=$(($cbFw.Checked).ToString().ToLower()) " +
@@ -207,9 +210,9 @@ $p1.SetFlowBreak($script:lastButton, $true)
 [void](Add-Button $p1 "Map the house" { Start-Omni "ros_map" "map" } "slam_toolbox mapping: drive every room, then 'Save map'")
 [void](Add-Button $p1 "Save map" { Start-Job2 "ros_save_map" "`"$Wsl`" -d $Distro -- bash `"$OmniSh`" save-map $($tbMap.Text)" } "While 'Map the house' runs: writes ros\maps\<map>")
 [void](Add-Button $p1 "Localize on map" { Start-Omni "ros_localize" "localize" } "slam_toolbox localization on ros\maps\<map>")
-$bRobot = Add-Button $p1 "Robot (all modes)" { Start-Omni "ros_robot" "robot" } "Everything at once for the operator console: Nav2, SLAM run by the console (new map / save / load in its SLAM tab), Manual, Go To, Explore, Patrol, Thrower, Catch (a thrower steps up where the room allows). Then 'Open console'" 160
+$bRobot = Add-Button $p1 "Catch robot (parked)" { Start-Omni "ros_robot" "robot" } "Everything at once for the operator console: Nav2, SLAM run by the console (new map / save / load in its SLAM tab), Manual, Go To, Explore, Patrol, Thrower, Catch (a thrower steps up where the room allows). Then 'Open console'" 160
 $bRobot.BackColor = [System.Drawing.Color]::Honeydew
-[void](Add-Button $p1 "Arm robot: tidy up" { Start-Omni "ros_arm" "arm" } "design.md 11: the arm robot (an SO-101 on the nose instead of the catch module) in the house with toys on the floor; everything 'Robot' does plus the console's Tidy tab. Then 'Open console' -> Tidy" 150)
+[void](Add-Button $p1 "Arm robot (all modes)" { Start-Omni "ros_arm" "arm" } "The arm robot, the baseline (design.md 2): an SO-101 on its riser, the D435 on the riser's front, toys on the floor; every mode of the catch robot's but Catch, plus the console's Tidy tab. Then 'Open console' -> Tidy" 150)
 [void](Add-Button $p1 "Navigate (Nav2)" { Start-Omni "ros_nav" "nav" } "Localization + Nav2: send goals from the console's Go To tab (or Foxglove / RViz)")
 [void](Add-Button $p1 "Play catch" { Start-Omni "ros_catch" "catch" "dist:=$($tbDist.Text)" } "v11: the catch game on ROS: the thrower throws, the robot's own code (perception, behavior, MCU link, firmware) catches and throws back")
 $ld = New-Object System.Windows.Forms.Label; $ld.Text = "thrower m:"; $ld.AutoSize = $true; $ld.Margin = New-Object System.Windows.Forms.Padding(6, 9, 0, 0); $p1.Controls.Add($ld)
@@ -242,7 +245,7 @@ $p3 = Add-Group "3. Scored ROS runs" "They drive themselves, write simulation\v1
 [void](Add-Button $p3 "Score the map" { Start-Job2 "ros_score_map" "`"$Wsl`" -d $Distro -- bash `"$OmniSh`" score-map $($tbMap.Text)" })
 [void](Add-Button $p3 "Localization tour" { Start-Omni "ros_tour" "tour" } "slam_toolbox + EKF vs the truth and v9's estimators")
 [void](Add-Button $p3 "Nav2 goals" { Start-Omni "ros_goals" "goals" } "8 goals through the doors and onto the rugs")
-[void](Add-Button $p3 "Soak test (2 h)" { Start-Job2 "soak" "`"$Wsl`" -d $Distro -- bash `"$OmniSh`" soak --hours 2" } "With 'Robot (all modes)' or the console running: the robot patrols the house for 2 hours; watches for freezes, crashes, memory growth and localization drift. Results in ~/omni_soak (WSL)")
+[void](Add-Button $p3 "Soak test (2 h)" { Start-Job2 "soak" "`"$Wsl`" -d $Distro -- bash `"$OmniSh`" soak --hours 2" } "With 'Arm robot' or the console running: the robot patrols the house for 2 hours; watches for freezes, crashes, memory growth and localization drift. Results in ~/omni_soak (WSL)")
 [void](Add-Button $p3 "Report" { Start-Py "report" "simulation\v11 sil\studies" "ros_report.py" } "The tables in design.md 28")
 [void](Add-Button $p3 "Catch score (24)" { Start-Omni "ros_catch_score" "catch-score" "dist:=$($tbDist.Text)" } "v11: 24 throws through the whole ROS stack with the firmware in the loop; writes ros_catch.json")
 [void](Add-Button $p3 "Catch: SIL vs sim" { Start-Py "sil_catch" "simulation\v11 sil\studies" "sil_catch.py both" } "v11: the 216-throw grid two ways, the sim's own game and the firmware + robot code (~3 min)")
@@ -285,14 +288,14 @@ $tbSeeds = Add-Text $pv "study seeds:" "1" 30 "Each seed = 72 throws of the 6-7 
 [void](Add-Button $pv "Renders folder" { Start-Process explorer.exe "`"$Repo\simulation\v11 sil\renders`"" })
 
 # 5. Windows MuJoCo sims
-$p4 = Add-Group "5. Other MuJoCo sims on Windows (no ROS)" ""
+$p4 = Add-Group "5. Other MuJoCo sims on Windows (no ROS; the v2-v9 buttons run archived sims)" ""
 [void](Add-Button $p4 "Catch: firmware + robot code" { Start-Py "sil_game" "simulation\v11 sil" "sil_game.py --view --returns --apex 0.75 --apex-max 2 --tosses 30" } "v11 in one process: the C++ firmware and the Jetson's code, MuJoCo's window at real time (the arena, sparse cameras)" 190)
 [void](Add-Button $p4 "Catch: rendered cameras, house" { Start-Py "sil_game_rendered" "simulation\v11 sil" "sil_game.py --view --frames rendered --scene house --apex 0.75 --apex-max 2 --tosses 12" } "design.md 31: the robot's code sees only rendered images of a furnished house (inset: its left camera, red the detector's blob, blue the true ball). About 0.06x real time" 210)
-[void](Add-Button $p4 "House: v7 + sensors" { Start-Py "house_v9" "simulation\v9 sensors" "house.py --base v7 --sensors --camera top" } "Drive the v7 base with the fused estimate live (keyboard, gamepad or the stick)" 170)
-[void](Add-Button $p4 "House: v8 swerve" { Start-Py "house_v8" "simulation\v8 swerve" "house.py" } "" 170)
-[void](Add-Button $p4 "House: v7 (v7 sim)" { Start-Py "house_v7" "simulation\v7 home floor" "house.py" } "" 170)
-[void](Add-Button $p4 "Catch demo (v2)" { Start-Py "catch_v2" "simulation\v2 detailed physics" "run.py" } "" 170)
-[void](Add-Button $p4 "Floor watch (v6)" { Start-Py "floor_v6" "simulation\v6 shallow throw" "watch_floor.py" } "" 170)
+[void](Add-Button $p4 "House: v7 + sensors" { Start-Py "house_v9" "archive\sim v9 sensors" "house.py --base v7 --sensors --camera top" } "Drive the v7 base with the fused estimate live (keyboard, gamepad or the stick)" 170)
+[void](Add-Button $p4 "House: v8 swerve" { Start-Py "house_v8" "archive\sim v8 swerve" "house.py" } "" 170)
+[void](Add-Button $p4 "House: v7 (v7 sim)" { Start-Py "house_v7" "archive\sim v7 home floor" "house.py" } "" 170)
+[void](Add-Button $p4 "Catch demo (v2)" { Start-Py "catch_v2" "archive\sim v2 detailed physics" "run.py" } "" 170)
+[void](Add-Button $p4 "Floor watch (v6)" { Start-Py "floor_v6" "archive\sim v6 shallow throw" "watch_floor.py" } "" 170)
 [void](Add-Button $p4 "Arm (SO-101) on the base" { Start-Py "arm_view" "simulation\v11 sil" "arm_view.py --payload 0.25" } "design.md 11: the catch module swapped for an SO-101 arm holding 0.25 kg. Keys 1-6 poses, space drives 2 m/s and stops, arrows pan the arm, R resets" 190)
 [void](Add-Button $p4 "Arm study" { Start-Py "arm_study" "simulation\v11 sil\studies" "arm_study.py" } "Reach, static tipping, stops at 1 / 2 m/s, swings, rug edges, the firmware check (~10 min): results\arm_study.json, arm_reach.png" 170)
 [void](Add-Button $p4 "Arm study report" { Start-Py "arm_study_report" "simulation\v11 sil\studies" "arm_study.py report" } "The tables in design.md 11" 170)
@@ -305,20 +308,17 @@ $p4 = Add-Group "5. Other MuJoCo sims on Windows (no ROS)" ""
 $p5 = Add-Group "6. Tools" ""
 [void](Add-Button $p5 "Build ROS" { Start-Job2 "ros_build" "`"$Wsl`" -d $Distro -- bash `"$OmniSh`" build" })
 [void](Add-Button $p5 "Tests (v11)" { Start-Py "tests_v11" "simulation\v11 sil" "-m pytest -q -p no:cacheprovider" } "Windows; the same in WSL: omni.sh test")
-[void](Add-Button $p5 "Build firmware" { Start-Job2 "fw_build" "cd /d `"$Repo\firmware`" && `"$env:USERPROFILE\.platformio\penv\Scripts\pio.exe`" run -e catch" } "PlatformIO, Teensy 4.1, the catch variant (the arm variant waits for the AK40-10 driver): checks the pin map, prints flash / RAM (flashing: attended sessions only)")
+[void](Add-Button $p5 "Build firmware" { Start-Job2 "fw_build" "cd /d `"$Repo\firmware`" && `"$env:USERPROFILE\.platformio\penv\Scripts\pio.exe`" run -e arm" } "PlatformIO, Teensy 4.1, the arm robot's variant (the AK40-10 driver; -e catch builds the parked catch robot's): checks the pin map, prints flash / RAM (flashing: attended sessions only)")
 [void](Add-Button $p5 "Pin map" { Start-Process "$Repo\firmware\PINS.md" } "firmware\PINS.md, from the checked pin map")
 [void](Add-Button $p5 "ROS status" { Start-Job2 "ros_status" "`"$Wsl`" -d $Distro -- bash `"$OmniSh`" status" })
 [void](Add-Button $p5 "WSL terminal" { Start-Process $Wsl -ArgumentList "-d", $Distro, "--cd", "~" } "A Linux terminal, for when you need one")
 [void](Add-Button $p5 "Open repo folder" { Start-Process explorer.exe "`"$Repo`"" })
 [void](Add-Button $p5 "design.md" { Start-Process "$Repo\design.md" })
-[void](Add-Button $p5 "Build CAD (v9)" { Start-Py "cad_v9" "cad\v9" "build.py" } "STEP / STL of both robots, BOM, print list, clash checks over tilt and suspension (~15 min)")
-[void](Add-Button $p5 "Render CAD (v9)" { Start-Py "cad_v9_render" "cad\v9" "render.py --meshes" } "Renders into cad\v9\out\renders")
-[void](Add-Button $p5 "View CAD 3D (v9)" { Start-Py "cad_v9_view" "cad\v9" "view.py" } "Orbit the robot; keys 0-5 toggle base / pods / module / mounts / screws / foam; Control panel 'tilt' turns the module")
-[void](Add-Button $p5 "View arm robot 3D" { Start-Py "cad_v9_view_arm" "cad\v9" "view.py --arm" } "The arm robot: the arm kit and the SO-101 stowed")
-[void](Add-Button $p5 "Open CAD STEP" { Start-Process "$Repo\cad\v9\out\assembly.step" } "cad\v9\out\assembly.step in its default app (eDrawings or SolidWorks): the catch robot, a coloured assembly with sub-assemblies")
-[void](Add-Button $p5 "Open arm STEP" { Start-Process "$Repo\cad\v9\out\assembly_arm.step" } "cad\v9\out\assembly_arm.step: the arm robot (arm kit, camera bar at its arm index)")
-[void](Add-Button $p5 "STEP as one part" { Start-Py "cad_v9_bodies" "cad\v9" "step_export.py --bodies" } "Writes cad\v9\out\assembly_bodies.step: a single multi-body part, the fastest to open in SolidWorks")
-[void](Add-Button $p5 "CAD outputs" { Start-Process explorer.exe "`"$Repo\cad\v9\out`"" })
+[void](Add-Button $p5 "CAD v16: SolidWorks" { Start-Process "$Repo\cad\v16\solidworks\V16_robot.SLDASM" } "The baseline CAD (cad/v16, the mid deck): the SolidWorks viewing assembly")
+[void](Add-Button $p5 "CAD v16: robot STEP" { Start-Process "$Repo\cad\v16\step_export\robot_assembly.step" } "cad\v16\step_export\robot_assembly.step in its default app (eDrawings or SolidWorks)")
+[void](Add-Button $p5 "CAD v16: print files" { Start-Process explorer.exe "`"$Repo\cad\v16\print_files`"" } "Every printed part's STEP (each fits 252 mm square)")
+[void](Add-Button $p5 "CAD v16: README" { Start-Process "$Repo\cad\v16\README.md" } "How it is built: regen_all.sh (the full rebuild and checks), quick.sh (a minor change: only what it reaches)")
+[void](Add-Button $p5 "The v10 robot (SolidWorks)" { Start-Process "$Repo\cad\v10 human editable\V10H_robot.SLDASM" } "cad/v10 human editable: the native SolidWorks robot the v11 sim's arm robot is a coarse model of")
 
 # jobs + log
 $bottom = New-Object System.Windows.Forms.Panel

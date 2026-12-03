@@ -237,26 +237,42 @@ SPRINGS = {'yellow 8x25': (6.1, 10.0),   # N/mm, long-life working deflection mm
                                    # yellow (extra light) 8 x 20 die spring, which these match, is listed at 7.6 (Century DJ-8X20YCS 7.62, Raymond
                                    # ASF 8x20 0.78 kgf/mm, Dingli DTF8-20 7.8). VERIFY with the kitchen-scale test (5 mm: ~38 N, 3.9 kg).
                                    # Reports only: the towers come from STACK_PRELOAD_AT_DROOP. sim studies/springs_v16.py
-SPRING_DESIGN = '7.85x4.25x20.2 (Nov 20)'   # its rate gives C_NOM (reports, the old M4 pod layers); the towers are set by STACK_PRELOAD_AT_DROOP
+# Dec 1 (Fernando: "redesign towers in v16 for 9x1x30 springs. Use an M4/M3 with a printed slider to reduce friction"): the die springs above
+# were too stiff (wheel rate 3.6 N/mm, 0.1 mm of preload, 5x the wheel load at bump). Now a round-wire 304 stainless 9 OD x 1.0 wire x 30 free
+# (Amazon, DTGN 30 pcs; no rate given), two per tower as before (four per wheel). Rate ESTIMATED from wire and OD: 10-11 total turns (the
+# listing's drawing) -> 2.0 N/mm (VERIFY: kitchen scale, compressed 5 mm to 25: ~1.0 kg); solid 10.5 ASSUMED (10.5 turns x 1.0)
+SPRING_L0, SPRING_SOLID = 30.0, 10.5
+SPRING_OD, SPRING_ID = 9.0, 7.0
+SPRINGS['9x1x30 304 (Dec 1)'] = (2.0, SPRING_L0 - SPRING_SOLID - 0.5)
+SPRING_DESIGN = '9x1x30 304 (Dec 1)'   # its rate gives C_NOM (reports, the old M4 pod layers); the towers are set by STACK_PRELOAD_AT_DROOP
 SPRINGS_IN_SERIES = 1              # Nov 20 (Fernando: "double bore per tower but assume we will only use one spring per bore, so shorter towers"):
                                    # one spring per bore, two bores per tower (v15 Nov 15 - Nov 20: two springs stacked in series in each bore)
-STACK_PRELOAD_AT_DROOP = 0.1       # Nov 20: the spring ceiling in the tower (pod.Z_CEIL) is set so the far bore's spring (the one that droops most) is
+STACK_PRELOAD_AT_DROOP = 5.0       # Dec 1 (the 9 x 1 x 30): 5 mm under its free length at droop puts the robot at nominal ride at 9.63 kg with the
+                                   # stiffest likely spring (2.1-2.3 N/mm); a softer one (10.5-11 turns, 1.9-2.0) takes a 1 mm printed shim on the
+                                   # slider's flange (plunger.SHIM) per 2.5 mm of sag. Wheel rate ~1.1 N/mm, 0.8x the wheel load at droop, 2.4x at bump.
+                                   # Was 0.1 (Nov 20, the die springs); the rest of this note is that history.
+                                   # Nov 20: the spring ceiling in the tower (pod.Z_CEIL) is set so the far bore's spring (the one that droops most) is
                                    # this much under its free length at droop: it just touches (v12's springs were slack there); the margin to solid at
                                    # bump follows (pod.STACK_MARGIN_BUMP: 0.52, the 8.2 mm stroke less the far plunger's 7.58). Earlier on Nov 20, two
                                    # springs per bore: 1.0 at droop (a soft suspension, but an M4 x 60 and the tip at the lidar's plane), 1.0 off solid at
                                    # bump (7.8 of preload: the fork likely sat on its droop stop); Nov 15: STACK_PRELOAD 5.0 (the far pair bound at +9)
-PLUNGER_SEAT_OVER_PAD = 2.7        # the plunger (plunger.py, which asserts it): its seat washer's top over the pad. Nov 20 M4 set: head 2.2 + DIN 433
-                                   # washer 0.5 (the M3 set: cap 1.2 + head 1.8 + washer 0.6 = 3.6)
-PLUNGER_DOME_R = ((7.6 / 2) ** 2 + 2.2 ** 2) / (2 * 2.2)   # what touches the pad: the M4 button head's dome, R 4.38 (the M3 set: its cap's R8)
+PLUNGER_SEAT_OVER_PAD = 4.8        # the plunger (plunger.py, which asserts it): the spring's seat over the pad. Dec 1, the M3 set with the slider:
+                                   # cap 1.2 + head 1.8 + washer 0.6 + the slider's flange 1.2 (Nov 20 M4 set: head 2.2 + DIN 433 washer 0.5 = 2.7)
+PLUNGER_DOME_R = 8.0               # what touches the pad: the M3 set's PETG cap, R8 (Nov 20-Dec 1, the M4 set: its button head's dome, R 4.38)
+TOWER_TOP_Z = 61.65                # Dec 1: the towers' top (pod z; robot 131.65) held where the Nov 20 towers had it, so the fins (printed) and the
+                                   # lidar's plane see no change; the guide's length follows (pod.GUIDE_LEN: the top less the spring ceiling)
+SPRING_PAIR_SHIFT = 1.0            # Dec 1: the spring pair this far behind the pad's centre (toward the pivot): with the 11 mm pitch the domes
+                                   # then stay 0.9 inside the fork pad's flat in every pose (centred: 0.1 past it) and the bores leave 2.75 / 3.75
+                                   # of wall to the tower's front / back (the fork, pads and tower outline do not move)
                                    # (STACK_PRELOAD, Nov 15 evening: the spring seat 5 mm lower than the design-mass geometry asked, so the two
                                    # springs were always compressed; the Nov 20 rule keeps them compressed at droop too)
-SPRINGS_PER_SIDE, SPRING_PITCH = 2, 10.6   # two plungers per side, this far apart in y (2 mm wall between the Ø8.6 bores)
+SPRINGS_PER_SIDE, SPRING_PITCH = 2, 11.0   # two plungers per side, this far apart in y (Dec 1: 1.5 mm wall between the Ø9.5 bores; was 10.6)
 DESIGN_MASS = 10.0                 # kg robot (all on the 4 wheels: conservative)
 SPRING_ARM = 26.0                  # centre of the spring pair this far from the pivot toward the axle (springs at 31.3 / 20.7): wheel rate 2.6 N/mm
 BOLT_HEAD_D, BOLT_HEAD_K = 7.6, 2.2    # ISO 7380 M4 button head
 SHANK_R, GUIDE_R = 2.0, 2.2        # M4 shank; its guide hole in the tower cap
 WASHER_OD, WASHER_T = 9.0, 0.8     # M4 washer (ISO 7089)
-NUT_T, NUT_AF, GUIDE_LEN, NUT_GAP = 5.0, 7.0, 16.0, 1.5  # M4 nyloc (DIN 985). GUIDE_LEN: the plunger's guide (bushing) in the tower's top; Nov 20
+NUT_T, NUT_AF, NUT_GAP = 5.0, 7.0, 1.5   # M4 nyloc (DIN 985). Dec 1: GUIDE_LEN is pod.GUIDE_LEN (TOWER_TOP_Z less the ceiling); it was here: Nov 20
                                    # (Fernando: "increase the length of the bushing for smoother M4 motion") 16, was 8 (v12 to Nov 20); the
                                    # M4 x 50 (his longest) would allow up to ~21 with one spring per bore
 PAD_Z = 24.0                       # top of the fork pads under the plungers (both sides)

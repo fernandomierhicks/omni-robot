@@ -30,12 +30,7 @@ export function PreflightTab() {
   const n = s.status?.preflight;
   return html`<div class="full" style="max-width: 900px">
     <${HelpBox} tab="preflight">
-      The robot checks itself all the time; nothing here moves it. <b class="err">✕</b> fails a check that would make a
-      task fail anyway (a silent or faulted MCU, firmware that speaks another protocol, drive motors missing, a silent
-      IMU, no lidar scan, a flat pack, lost localization, an unhealthy arm) and refuses the tasks named beside it until
-      it clears: those are greyed everywhere on the page, with the same words. <b class="warn">!</b> is worth a look
-      but refuses nothing; <b class="dim">–</b> means the robot can't see that part (not running, or the sim has none).
-      Before a session on the real robot, go through <a href="#bringup">Bring-up</a> too.
+      <ul><li><b class="err">✕</b> refuses the tasks named beside it until it clears.</li><li><b class="warn">!</b> worth a look; <b class="dim">–</b> not seen.</li><li>Before a real session: <a href="#bringup">Bring-up</a> too.</li></ul>
     <//>
     ${n && html`<div class="row" style="gap: 10px; margin-bottom: 10px">
       <span class="badge green">${n.ok} ok</span>${n.warn > 0 && html`<span class="badge orange">${n.warn} to look at</span>`}

@@ -74,7 +74,7 @@ class FunMixin:
         if mode == self.robot_mode and self.pending_mode is None:
             return []
         self.pending_mode = mode
-        return [("set_mode", mode, self.values["profile.kid"])]
+        return [("set_mode", mode, False)]
 
     def _say_fx(self, text: str, mood: str = "happy", act=None) -> tuple:
         return ("face", dict(text=text, mood=mood, act=act))
@@ -136,7 +136,7 @@ class FunMixin:
         return out
 
     def _fun_nav(self, x: float, y: float, yaw: float, name: str) -> list:
-        return self._mode("TELEOP") + self._nav_goal(x, y, yaw, name, self.values["goto.speed"], self.values["goto.turn"])
+        return self._mode("TELEOP") + self._nav_goal(x, y, yaw, name, self.values["goto.turn"])
 
     # -- the verbs -------------------------------------------------------------------------------------------------------
     def _fetch(self, a: dict):

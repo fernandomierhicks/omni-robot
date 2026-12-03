@@ -83,7 +83,7 @@ Nothing is ever built on `/mnt/c`, so Dropbox needn't be paused. On the robot co
 
 **Without a terminal:** double-click `Launcher.cmd` in the repo root, pick the options (MuJoCo 3D view, Foxglove,
 Fast, Kid, map), then **Console (start here)**. The page opens at `http://localhost:8080` once its server is up, and
-the robot's software starts by itself (the *Robot (all modes)* step), as it will on the robot at boot.
+the robot's software starts by itself (the *Arm robot* step, the default), as it will on the robot at boot.
 - **The page is arranged by what you want to do** (workspaces, each with its pages under the bar): **Home** (what
   the robot is doing, the map and its camera, a card per task with Start, the activity history; and the task pages
   Tidy, Follow, Fetch, Block tower, Messenger, Dance party, Goalie, Program), **Drive** (by hand, with the arm's poses;
@@ -199,8 +199,8 @@ Arguments are `name:=value` after the step:
 | `foxglove`, `rviz`, `joy`, `console` | turn those on or off (`console`: rosbridge + the operator console, on for the interactive steps) |
 | `mcu_port` | the sim firmware's USB port on localhost (5761); another value with another `ROS_DOMAIN_ID` runs a second stack alongside |
 | `fast` | the firmware at 1 kHz and the lidar in 2 ms batches (≈ real time); on for the interactive steps, off for the scored ones |
-| `map`, `seed`, `flatness`, `slam_range`, `floor_filter`, `deskew`, `rtf` | as in [../simulation/v10 ros bridge/README.md](../simulation/v10%20ros%20bridge/README.md) |
-| `firmware`, `kid` | v11: the C++ firmware in the loop (default true); the firmware's kid profile |
+| `map`, `seed`, `flatness`, `slam_range`, `floor_filter`, `deskew`, `rtf` | as in [../archive/sim v10 ros bridge/README.md](../archive/sim%20v10%20ros%20bridge/README.md) |
+| `firmware`, `kid` | v11: the C++ firmware in the loop (default true); `kid:=true` starts the speed mode at slow (the firmware's kid profile), else medium (Dec 1) |
 | `dist`, `floor`, `returns`, `tosses`, `pass_game` | the catch steps: thrower distance (m), `flat` / `home`, return throws, throws before `catch-score` ends, two throwers taking turns (the robot returns to the other one) |
 | `person` | the house steps: a person walking ahead of the robot's start, for Follow / Tag |
 | `web` | `false` when the supervisor serves the page (it passes it) |
@@ -220,13 +220,15 @@ Arguments are `name:=value` after the step:
 | `/catch/track` | catch_perception → catch_behavior | the filter's state and covariance (`BallTrack`) |
 | `/catch/cmd` → `/mcu/cmd` | catch_behavior → mode_manager → mcu_link | the request (`McuCommand`), sent at 100 Hz as the MCU's heartbeat |
 | `/catch/status`, `/catch/ball`, `/catch/target`, `/catch/perception` | | state, markers, processing times |
-| `/set_mode` (service) | → mode_manager | `IDLE`, `TELEOP`, `CATCH` or `THROWER`, kid on / off |
+| `/set_mode` (service) | → mode_manager | `IDLE`, `TELEOP`, `CATCH` or `THROWER` (its `kid` is unused since Dec 1: the speed mode sets the profile) |
+| `/speed_mode/set`, `/speed_mode` | omni_console → mode_manager → all | the console's speed mode (`slow` / `medium` / `fast`); the mode in force (latched JSON: mode, source radio / console, cap, each mode's cap). The RC's switch C (ch 7) rules while the radio is linked (Dec 1) |
 | `/thrower/cmd` | omni_console → mode_manager | the Thrower tab's tilt, flywheel rpm, fire (`McuCommand`), in THROWER |
 | `/mcu/info` | mcu_link → omni_console | the MCU's INFO (`McuInfo`, 10 Hz): protocol version (6), firmware build id, RC channels, motor temperatures |
 | `/mcu/clock`, `/mcu/time_ref` | mcu_link | the clock map's state (JSON, 1 Hz); camera triggers and strobes (`TimeReference`) on the robot computer's clock (design.md 10) |
 | `/tags/detections`, `/tag_slam/*`, `/localization/health` | tag_detector (the bridge in the sim) → tag_slam → omni_console | AprilTags, the tag map and pose, the localization's level and speed scale |
 | `/localization/health`, `/doors/state`, `/localization/relocalize`, `/initialpose` | loc_monitor → omni_console (relocalize: anyone → loc_monitor; initialpose → slam_toolbox / AMCL) | without tags (Nov 28): the level from the scan against the saved map; each door's state; a search on request; an accepted relocalization |
-| `/mcu/state_10hz`, `/mcu/samples` | mcu_link → omni_console, the page | the STATE every 20th; the 200 Hz samples batched (`Float32MultiArray`, only while someone listens) |
+| `/mcu/state_10hz`, `/mcu/samples` | mcu_link → omni_console, the page | the STATE every 20th; the 200 Hz samples batched (`Float32MultiArray`, only while someone listens; Dec 1: `tc_cap`, `tc_short` traction's cap and wheel lead) |
+| `/traction/state`, `/traction/config` | mcu_link ↔ omni_console | traction control (Dec 1, `omni_cpp traction.hpp`): what it sees, 10 Hz JSON; the Test › Base settings (latched JSON) that mcu_link sets as its `traction_*` parameters |
 | `/sim/catch_result`, `/sim/ball`, `/ground_truth/odom` | catch_bridge | the truth, for scoring and views |
 
 **Speed:** with `fast`, the whole interactive stack runs at ≈ 0.95–1.0× real time on this PC (~1.0 standing, 0.94–0.98 driving, ~0.9 pushing a wall, 0.97 with RViz too).

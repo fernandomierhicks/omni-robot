@@ -383,7 +383,7 @@ def build_tower(side, info, stop=True):
     PS = m3()
     for y in P.Y_PAIR:
         t = t - cyl(PS.BORE_D / 2, P.Z_CEIL - z_low + 0.1, (xc, y, (P.Z_CEIL + z_low) / 2 - 0.05))
-        t = t - cyl(PS.GUIDE_PRINT_D / 2, GUIDE_LEN + 0.2, (xc, y, P.Z_CEIL + GUIDE_LEN / 2))
+        t = t - cyl(PS.GUIDE_PRINT_D / 2, P.GUIDE_LEN + 0.2, (xc, y, P.Z_CEIL + P.GUIDE_LEN / 2))
     t = bore_mouth_chamfer(t, xc, PS.BORE_D / 2, info, f'tower_{side}_bore_mouth')
     xm = (xb + xe) / 2
     for y in TOWER_SCREW_Y:                                            # the long bolts: clearance through the stub, the nut in a recess in its top
@@ -854,15 +854,18 @@ def main(stage):
         PS = m3()                                                      # Nov 19: the M3 plunger's printed parts (4 of each per pod), in
         pp = PS.printed_parts()                                        # their print orientation (as plunger): the cap pocket down, the
         cap_f, sleeve_f = STEP_OUT / 'parts' / 'plunger_cap_m3.step', STEP_OUT / 'parts' / 'plunger_sleeve_m3.step'   # sleeve standing
+        on_bed = lambda s: s.moved(b.Location((0, 0, -s.bounding_box().min.Z)))   # noqa: E731  (Dec 1: each on z = 0)
+        shim_f = STEP_OUT / 'parts' / 'plunger_shim_m3.step'
         if 'plunger_cap' in pp:                                        # (PETG, SolidWorks' colours). Nov 20: the M4 set has none: their
-            zt = PS.Z_HEAD_APEX + PS.CAP_M3['rim']                     # old STEPs are removed so print_files leaves them out
-            R.write_part(pp['plunger_cap'].mirror(b.Plane.XY).moved(b.Location((0, 0, zt))), (1.0, 0.85, 0.0), cap_f, 'plunger_cap_m3')
-        else:
+            R.write_part(on_bed(pp['plunger_cap'].mirror(b.Plane.XY)), (1.0, 0.85, 0.0), cap_f, 'plunger_cap_m3')   # old STEPs are removed
+        else:                                                          # so print_files leaves them out
             cap_f.unlink(missing_ok=True)
-        if 'plunger_sleeve' in pp:
-            R.write_part(pp['plunger_sleeve'].moved(b.Location((0, 0, -PS.Z_SEAT))), (0.0, 0.85, 1.0), sleeve_f, 'plunger_sleeve_m3')
+        if 'plunger_sleeve' in pp:                                     # Dec 1: the slider, flange down
+            R.write_part(on_bed(pp['plunger_sleeve']), (0.0, 0.85, 1.0), sleeve_f, 'plunger_sleeve_m3')
+            R.write_part(PS.shim(), (0.0, 0.85, 1.0), shim_f, 'plunger_shim_m3')   # optional preload shim (plunger.SHIM)
         else:
             sleeve_f.unlink(missing_ok=True)
+            shim_f.unlink(missing_ok=True)
         import labels as LB                                            # Nov 15: the marked parts once per pod, in that pod's hand
         for i, n in enumerate(B.NAMES):
             li = labelled(parts, i)

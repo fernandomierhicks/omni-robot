@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SIM_DIR = ROOT / "simulation" / "v7 home floor"
+SIM_DIR = ROOT / "archive" / "sim v7 home floor"
 sys.path.insert(0, str(SIM_DIR))
 
 from params import SimParams  # noqa: E402

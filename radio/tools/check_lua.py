@@ -67,13 +67,14 @@ def set_sensors(lua, table):
         lua.globals().S.sensors[k] = v
 
 
-def robot(state="SAFE", pct=82.0, volts=24.3, drive=OFF, guard=OFF, sticks=(0, 0, 0), **extra):
+def robot(state="SAFE", pct=82.0, volts=24.3, drive=OFF, guard=OFF, sticks=(0, 0, 0), speed=OFF, direct=OFF,
+          **extra):
     """A linked robot: link stats + its battery / state / heading + this
     radio's channels."""
     d = dict(LINK)
     d.update({"RxBt": volts, "Curr": 3.4, "Capa": 410.0, "Yaw": 92.0,
               "ch1": sticks[0], "ch2": sticks[1], "ch4": sticks[2],
-              "ch5": drive, "ch6": guard})
+              "ch5": drive, "ch6": guard, "ch7": speed, "ch8": direct})
     if pct is not None:
         d["Bat%"] = pct
     if state is not None:
@@ -184,7 +185,7 @@ def main():
         ("no link at all", {"ch5": OFF, "ch6": OFF}, 6, None, set(), battery_sounds, None, {"NO TELEMETRY"}),
         ("receiver linked, robot silent (firmware CRSF a stub)", dict(LINK, ch5=OFF), 6, None, set(),
          battery_sounds, None, {"NO ROBOT"}),
-        ("robot SAFE, drive off", robot(), 6, None, set(), battery_sounds, None, {"SAFE", "NONE", "092 DEG"}),
+        ("robot SAFE, drive off", robot(), 6, None, set(), battery_sounds, None, {"SAFE", "NONE", "SLOW"}),
         ("robot ACTIVE, driving, sticks half", robot("AUTO", drive=ON, sticks=(300, 512, -200)), 6, None,
          set(), battery_sounds, None, {"ACTIVE", "DRIVE", "ON"}),
         ("firmware MANUAL: guard shown NONE", robot("MANUAL", drive=ON), 6, None, set(), set(), None,
@@ -208,8 +209,22 @@ def main():
          {"driveon.wav"}, set(), None, set()),
         ("drive switch already on at boot: silent (adopted)", robot(drive=ON), 6, None, set(),
          {"driveon.wav", "driveoff.wav"}, None, set()),
+        ("SC up -> middle -> down: 'spmed' then 'spfast'", robot(), 8,
+         {"ch7": [OFF, OFF, 0, 0, ON, ON, ON, ON]}, {"spmed.wav", "spfast.wav"}, {"spslow.wav"}, None, {"FAST"}),
+        ("SC already down at boot: silent (adopted)", robot(speed=ON), 6, None, set(),
+         {"spslow.wav", "spmed.wav", "spfast.wav"}, None, {"FAST"}),
         ("SF pressed and released: 'guardoff' then 'guardon'", robot("AUTO", drive=ON), 6,
          {"ch6": [OFF, OFF, ON, ON, OFF, OFF]}, {"guardoff.wav", "guardon.wav"}, set(), None, set()),
+        ("SA down: RAW chip, guard NONE (before the robot says so)", robot("AUTO", drive=ON, direct=ON), 6,
+         None, set(), set(), None, {"RAW", "NONE"}),
+        ("SA middle: DIRECT chip, guard NONE (Dec 2: SA 3-position)", robot("AUTO", drive=ON, direct=0), 6,
+         None, set(), set(), None, {"DIRECT", "NONE"}),
+        ("SA down then up: 'straw' then 'diroff' (Dec 2: down is RAW)", robot("AUTO", drive=ON), 6,
+         {"ch8": [OFF, OFF, ON, ON, OFF, OFF]}, {"straw.wav", "diroff.wav"}, {"stman.wav"}, None, set()),
+        ("SA middle then down then up: 'stman', 'straw', 'diroff'", robot("AUTO", drive=ON), 8,
+         {"ch8": [OFF, OFF, 0, 0, ON, ON, OFF, OFF]}, {"stman.wav", "straw.wav", "diroff.wav"}, set(), None, set()),
+        ("SA already down at boot: silent (adopted)", robot(direct=ON), 6, None, set(),
+         {"stman.wav", "diroff.wav"}, None, {"RAW"}),
         ("robot SAFE -> ACTIVE: 'stauto'", robot(), 6, {"FM": ["SAFE", "SAFE", "AUTO", "AUTO", "AUTO", "AUTO"]},
          {"stauto.wav"}, set(), None, set()),
         ("ACTIVE -> MANUAL: 'stman'", robot("AUTO"), 6, {"FM": ["AUTO", "AUTO", "MANUAL", "MANUAL"]},

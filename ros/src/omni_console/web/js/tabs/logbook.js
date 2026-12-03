@@ -5,7 +5,32 @@
 import { html, useEffect, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { MapView } from "../mapview.js";
 import { ThrowView, kmh } from "../throwview.js";
+import { act, useStore } from "../ros.js";
 import { HelpBox, clock } from "../ui.js";
+
+/** The flight recorder's recordings on the robot (mission_node verb recordings): name, length, size, its bag profile
+ * (lean | full) and the MCU black box's size, why it stopped.
+ *  The files stay on the robot; the PC fetches them over SSH (ros/tools/rec_fetch.sh). */
+function Recordings() {
+  const s = useStore("status");
+  const on = !!s.status?.rec?.on;
+  const [d, setD] = useState(/** @type {any} */ (null));
+  const load = () => act("recordings", {}).then((r) => setD(r.ok ? r.data : null));
+  useEffect(() => { load(); }, [on]);
+  /** @param {number} b */
+  const mb = (b) => (b == null ? "–" : `${Math.round(b / 1e6)} MB`);
+  const recs = d?.recordings || [];
+  return html`<div class="row" style="margin-top: 14px"><h3 class="grow" style="margin: 0">Recordings</h3>
+      <button class="btn small" onClick=${load}>Refresh</button></div>
+    ${d && html`<p class="dim" style="margin: 2px 0 6px">On the robot in <span class="mono">${d.dir}</span>, ${d.free_gb} GB free.
+      Start one with <b>● Rec</b> in the status bar.</p>`}
+    ${recs.length ? html`<ul class="list">${recs.map((/** @type {any} */ r) => html`<li>
+      <span class="grow"><span class="mono">${r.name}</span>
+        <span class="dim" style="font-size: 12px"> ${r.duration_s != null ? `${Math.round(r.duration_s)} s` : "recording"}, ${mb(r.bytes)}${r.profile ? ` ${r.profile}` : ""}${r.mcu_bytes != null ? ` + MCU ${mb(r.mcu_bytes)}` : ""}${r.stopped && r.stopped !== "recording" ? `, ${r.stopped}` : ""}</span></span>
+      <button class="btn small danger" disabled=${r.stopped === "recording"}
+        onClick=${() => { if (confirm(`Delete recording '${r.name}'?`)) act("recording_delete", { name: r.name }).then(load); }}>✕</button></li>`)}</ul>`
+      : html`<p class="dim">${d ? "None yet." : "The robot's software isn't answering."}</p>`}`;
+}
 
 export function LogbookTab() {
   const [list, setList] = useState(/** @type {any[] | null} */ (null));
@@ -35,10 +60,7 @@ export function LogbookTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="logbook">
-        The robot writes a log of every session (from the first mode until it's been idle 30 s): where it drove, its
-        status each second, every throw and every message. Pick one to replay it on the map with the slider, look at
-        its throws, or download it. The sim writes the same format, so a session from the real robot can be replayed
-        in the sim to compare (studies/replay_log.py).
+        <ol><li>Pick a session.</li><li>Replay it with the slider, or download it.</li><li>Recordings (● Rec): full-rate data for troubleshooting.</li></ol>
       <//>
       <div class="row"><h3 class="grow" style="margin: 0">Sessions</h3><button class="btn small" onClick=${load}>Refresh</button></div>
       ${list === null ? html`<p class="dim">Loading...</p>` : list.length ? html`<ul class="list">${list.map((f) => html`<li>
@@ -48,6 +70,7 @@ export function LogbookTab() {
         <a class="btn small" href=${`logs/${encodeURIComponent(f.name)}`} download=${f.name} title="Download">⇩</a></li>`)}</ul>`
         : html`<p class="dim">No sessions yet (or this page's server has no logs: the robot's console writes them).</p>`}
       ${err && html`<p class="err">${err}</p>`}
+      <${Recordings} />
       ${log && html`<div class="card" style="margin-top: 10px">
         <div class="kv">
           <span class="k">started</span><span>${new Date(log.head.start * 1000).toLocaleString()}</span>

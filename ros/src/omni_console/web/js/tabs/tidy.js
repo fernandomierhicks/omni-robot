@@ -29,15 +29,7 @@ export function TidyTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="tidy">
-        The arm robot tidies up: it looks at the floor with the RealSense D435 on its riser, drives to each small thing
-        it sees, picks it up (a last look through the wrist camera first) and drops it in the bin on its back.
-        <ol>
-          <li>Press <b>Tidy up</b>. It covers the circle set below (How far): it drives itself, slowly, only through
-            floor its camera has seen free (not Nav2), turns to look round, and comes back to where it started.</li>
-          <li><b>Stop</b> (or STOP, or another mode) folds the arm; a thing already lifted goes into the bin first.</li>
-        </ol>
-        With the arm out the base drives at 1 m/s and half its acceleration at most, whoever drives. Things wider
-        than 6.5 cm, or bigger than 12 cm, are left where they are. The arm by hand: the <a href="#arm">Arm</a> page.
+        <ol><li>Press <b>Tidy up</b>.</li><li>It picks up small things within How far and comes back.</li><li><b>Stop</b> folds the arm.</li></ol>
       <//>
       ${!on && html`<${Gate} a=${g} />`}
       ${on ? html`<button class="btn big" onClick=${() => act("stop")}>Stop</button>`

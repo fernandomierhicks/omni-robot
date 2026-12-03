@@ -25,9 +25,7 @@ export function VersionTab() {
   const sw = v?.software;
   return html`<div class="full">
     <${HelpBox} tab="version">
-      What runs where. The firmware's build id is a hash of its source (<span class="mono">firmware/fw_build_id.py</span>):
-      the MCU reports the one it was built from, and the robot computer computes the one its own copy of the source gives. If they
-      differ, the MCU runs other firmware than this software expects (a red banner shows on every tab).
+      <ul><li>What runs where.</li><li>The MCU's firmware must match this software's, or a red banner shows.</li></ul>
     <//>
     <div class="row" style="align-items: flex-start; gap: 10px">
       <div class="card grow" style="min-width: 320px">

@@ -341,22 +341,7 @@ export function CamerasTab() {
 
   return html`<div class="full">
     <${HelpBox} tab="cameras">
-      The cameras on the robot computer (today the Pi: the Arducam, the D435's colour, left IR and depth images, and a
-      USB webcam). A camera that isn't plugged in says so and stays greyed. <b>Snapshots</b> asks for one picture at a
-      time, on demand or every few seconds. <b>Live video</b> streams each picture whose <i>Live</i> is on; stream just
-      one for its fastest rate. A camera's mode is its capture resolution and frame rate (the Arducam's <i>full
-      field</i> modes see its whole view, the <i>2/3 crop</i> runs at 100 fps). In a dark room the webcam lengthens its
-      exposure and delivers fewer frames than its mode says. <b>AprilTags</b> are found on the robot computer and drawn
-      here (the webcam has no calibration: its tags have no range or pose). Green: usable by the tag SLAM; orange:
-      ambiguous (a mirror pose fits nearly as well); red: refused by its gates (small, oblique, poor fit, low margin,
-      which is how misreads look); dashed: found in a frame more than 0.15 s older than the picture. The size is the
-      black square's side. On the D435 the range is also checked against its depth image. Its IR projector's dots hide
-      tags from the IR image: switch the projector off to find tags there (depth gets worse). Click the depth image to
-      read the range at a point. The picture server (camera_snap, which serves the Test › Lidar page too) starts by
-      itself when the Pi boots; nothing has to be started from here. <span class="mono">bash ros/tools/cam_snap.sh
-      start</span> from Git Bash deploys a new version and restarts it, <span class="mono">stop</span> stops it until
-      the next boot. Over the cable, use the Pi's wired address as the Server, e.g. <span class="mono">http://192.168.0.100:8086</span>${" "}
-      (a DHCP lease: rpi.md).
+      <ol><li><b>Snapshots</b>, or switch a camera's <i>Live</i> on.</li><li>AprilTags: green usable, orange ambiguous, red refused.</li><li>Tap the depth image to read a range.</li><li>No answer: check the Server address (on the cable, the Pi's wired one).</li></ol>
     <//>
     <div class="card">
       <div class="row">

@@ -85,7 +85,7 @@ class Robot:
         d = dict(
             source=s.get("source") or ("sim" if objs is not None else "unknown"),
             mission=s.get("mission"), task=s.get("task"), progress=s.get("progress"),
-            ai=s.get("ai"), robot_mode=s.get("robot_mode"), kid_profile=s.get("kid"),
+            ai=s.get("ai"), robot_mode=s.get("robot_mode"), kid_profile=s.get("kid"), speed=s.get("speed"),
             pose=None if pose is None else dict(frame=pose["frame"], x=pose["x"], y=pose["y"],
                                                 yaw_deg=round(pose["yaw"] * 57.29578, 1), stale=pose.get("stale", False)),
             localization=dict(level=loc.get("level"), reasons=loc.get("reasons")) if loc else None,

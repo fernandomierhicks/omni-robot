@@ -219,18 +219,7 @@ export function ImuTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="imu">
-        The BNO085 as the robot sees it: <b>mcu_link</b>'s <span class="mono">/imu</span> (the MCU forwards every
-        sample at 100 Hz, each stamped with its own time). This page takes it at up to 50 Hz while it is open.
-        <ul>
-          <li>The <b>box</b> turns with the IMU's orientation (the game rotation vector: gyro and accelerometer, no
-            magnetometer, so its yaw starts at 0 when the MCU starts and drifts slowly). Orange is the front, the arrow
-            points forward; axes x red, y green, z blue (REP-103: x forward, y left, z up). Drag it to look from
-            another side.</li>
-          <li><b>Zero yaw</b> turns the view so the box points forward now; it doesn't change the robot's heading.</li>
-          <li>Charts: roll, pitch and yaw; angular rate; acceleration with gravity (at rest |a| ≈ 9.81 m/s²), the last
-            10 s.</li>
-        </ul>
-        Tilt the board by hand: roll and pitch should follow, and the box with them.
+        <ul><li>The box follows the IMU (orange = front).</li><li><b>Zero yaw</b> points the box forward.</li><li>Tilt the robot: roll and pitch should follow.</li></ul>
       <//>
       ${!m ? html`<${Banner} title="No MCU state.">Start the robot's software (Robot › System) so mcu_link reads the MCU.<//>`
         : silent ? html`<${Banner} red title="IMU silent.">The MCU has had no BNO085 sample for 50 ms (IMU_SILENT): check

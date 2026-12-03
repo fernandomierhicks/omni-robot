@@ -7,6 +7,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace omni {
@@ -35,6 +36,11 @@ struct HeadingConfig {
     double goal_brake = 1.5, goal_margin = 0.05, goal_v_min = 0.15;
     // axis (heading.py): keep the body axis it has while the course stays within 45 deg + axis_hold of it
     double axis_hold = 10.0 * (kPi / 180.0);
+    // the course (heading.py, Dec 2): the path's own way ahead when a path is given and the robot is within
+    // path_reach of it (the chord from the nearest point to course_look m, or course_look_time s of the speed, on);
+    // else Nav2's velocity low-passed in the odom frame over course_tau (s; 0: each command's)
+    double course_tau = 0.5;
+    double course_look = 0.6, course_look_time = 0.6, path_reach = 0.75;
 };
 
 bool heading_mode_ok(const std::string& m);
@@ -50,6 +56,10 @@ public:
     void on_odom(double t, double x, double y, double yaw, double wz);
     void on_plan(double t, double length, std::optional<double> goal_yaw = std::nullopt);
     void set_edges(std::vector<Edge> edges) { edges_ = std::move(edges); }
+    // the path being driven (odom frame, m): forward / axis face its way ahead (empty: none)
+    void set_path(std::vector<std::pair<double, double>> pts) { path_ = std::move(pts); }
+    // the path's way ahead from the robot's nearest point on it (odom, rad); none off it or at its end
+    std::optional<double> path_course() const;
     // the square heading to cross the edge on the way (odom frame), nearest ref; none when no edge is near
     std::optional<double> crossing_yaw(double t, double ref) const;
     // the square heading the shaper turns to now (ref: forward's course, else the present yaw)
@@ -77,7 +87,10 @@ private:
     double plan_t_ = 0, plan_len_ = 0, plan_travelled_ = 0;
     std::optional<double> goal_yaw_;
     std::vector<Edge> edges_;
+    std::vector<std::pair<double, double>> path_;
     double vox_ = 0, voy_ = 0, w_nav_ = 0, t_cmd_ = 0, w_out_ = 0;
+    double vcx_ = 0, vcy_ = 0;       // the velocity low-passed (course_tau): the course
+    bool has_course_ = false;
 };
 
 }  // namespace omni

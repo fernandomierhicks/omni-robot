@@ -59,15 +59,7 @@ export function ProgramTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="program">
-        <ol>
-          <li>Press the coloured blocks to add them to your program. A <b>Repeat</b> block repeats what's inside it:
-            press its <b>add inside</b>, then the blocks.</li>
-          <li>Change the numbers (metres, degrees, seconds, times). Turn left is +, right is −.</li>
-          <li>Press <b>Run</b>. The robot does the blocks one by one; <b>Stop</b> (or <kbd>Space</kbd>) stops it.</li>
-          <li>Name it and press <b>Save</b> to keep it for next time.</li>
-        </ol>
-        Give it room: forward 1 m means a metre of floor in front of it. "Go to a place" uses the places saved in Go
-        To and needs navigation. A block it can't finish (something in the way) stops the program and says why.
+        <ol><li>Tap blocks to add them; change the numbers.</li><li>Press <b>Run</b>; <b>Stop</b> stops.</li><li>Name it and press <b>Save</b>.</li></ol>
       <//>
       ${!run && html`<${Gate} a=${g} />`}
       ${run ? html`<div class="card">

@@ -1,0 +1,79 @@
+{
+  "_note": "As-built lidar and IMU poses on base_link (floor under the spin centre, x forward, y left, z up), ESTIMATED Dec 1, until the console's Test > Sensor mounts run measures them (its 'Use these' writes <state>/calibration/frames.json, which replaces this file). Lidar: the A2M8 on the older orange pedestal at the front centreline (x ~120 mm, scan plane z 163, from Fernando's photos and the CAD plan); its yaw is 0 here, but the Dec 1 recordings suggest it is about 6 deg off (SLAM sees every move ~6 deg CCW from the wheels' direction, design.md 4.6): VERIFY, the run measures it. IMU: the BNO085 on a 10 mm standoff (Fernando) on the first-floor deck just behind and left of the lidar (x 91, y +14 from the CAD plan, z 110 = deck top ~100 + 10). ORIENTATION from the Dec 1 evening recordings (session omni-robot-33; the firmware doesn't remap the axes, omni-robot-d2): yaw 180 deg (board x = robot backward, y = robot right, z up; /imu ax, ay ran opposite to the wheels' acceleration, corr -0.8 to -0.95, slope -1 at low speed) and pitch -9.5 deg (rest accel (+1.6, 0, +9.57) in imu_link, the MCU's pitch -9.5): this reproduces the rest reading exactly. Whether the board or the whole robot is tilted is unknown (check with a level). With the old identity mount the EKF fused /imu ax, ay with the wrong sign. Same format as omni_bringup.frames.apply_calibration; 'drawing' is the pose the bounds are measured from.",
+  "laser": {
+    "xyz": [
+      0.12,
+      0.0,
+      0.163
+    ],
+    "quat": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "drawing": {
+      "xyz": [
+        0.12,
+        0.0,
+        0.163
+      ],
+      "rpy_deg": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "_note_d435": "Dec 2: the D435 under the lidar on the temporary mount (cad/v16/lidar_d435_mount, the 15 deg base assumed: VERIFY which tilt is fitted, and change the pitch here and in the Calibrate tab's drawn poses). d435_link is its depth origin, the left imager: the camera's centre (204, 0, 133) mm, 8.3 mm along the view and 17.5 mm left. Replaces the sim's riser pose (robot_arm_d435.json) on the robot; the mounts run measures it when the D435's depth is on.",
+  "d435_link": {
+    "xyz": [
+      0.212,
+      0.0175,
+      0.131
+    ],
+    "quat": [
+      0.0,
+      0.130526,
+      0.0,
+      0.991445
+    ],
+    "drawing": {
+      "xyz": [
+        0.212,
+        0.0175,
+        0.131
+      ],
+      "rpy_deg": [
+        0.0,
+        15.0,
+        0.0
+      ]
+    }
+  },
+  "imu_link": {
+    "xyz": [
+      0.091,
+      0.014,
+      0.11
+    ],
+    "quat": [
+      0.082808,
+      0.0,
+      0.996566,
+      0.0
+    ],
+    "drawing": {
+      "xyz": [
+        0.091,
+        0.014,
+        0.11
+      ],
+      "rpy_deg": [
+        0.0,
+        -9.5,
+        180.0
+      ]
+    }
+  }
+}

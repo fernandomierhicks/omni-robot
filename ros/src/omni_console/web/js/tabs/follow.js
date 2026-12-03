@@ -23,15 +23,7 @@ export function FollowTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="follow">
-        <ol>
-          <li>Stand 1 to 2 m in front of the robot, facing it.</li>
-          <li>Press <b>Follow me</b>: walk, and the robot keeps the distance below behind you. Or press <b>Tag</b>:
-            run! The robot chases you; when it gets within half a metre it says "Tagged!", backs off, counts three
-            seconds and chases again.</li>
-        </ol>
-        The robot sees legs in its lidar (about 15 cm off the floor), so long skirts and pets confuse it. Furniture
-        on the map is ignored. If it loses you for 2 s it stops and waits: step in front of it again.
-        <b>Stop</b> or <kbd>Space</kbd> ends it. The lidar guard still stops it short of walls.
+        <ol><li>Stand 1–2 m in front of the robot.</li><li>Press <b>Follow me</b> (or <b>Tag</b>) and walk.</li><li>Lost you for 2 s: it waits. Step in front again.</li><li><b>Stop</b> ends it.</li></ol>
       <//>
       ${st && st.guard && st.guard.status !== "clear" && st.guard.status !== "slowing" && html`<${Banner} title="The lidar guard is ${st.guard.status === "off" ? "off" : "blind"}.">${st.guard.status === "off" ? "Obstacle slow-down is off (Drive's settings)" : "No lidar scans"}, so nothing but the firmware's limits stops the robot short of things: follow in an open space.<//>`}
       ${f ? html`<div class="card">

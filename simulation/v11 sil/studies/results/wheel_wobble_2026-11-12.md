@@ -2,11 +2,11 @@
 
 Fernando rolled the printed v13 wheel by hand on a hollow hardwood floor with every roller locked. It still made the floor vibrate, and it seemed to rock from three rollers down to one or two. This is the low-frequency thump, not the roller clicks of [wheel_noise_2026-11-11.md](wheel_noise_2026-11-11.md).
 
-Everything here is simulation only: `studies/wheel_wobble.py` (`geom`, `dyn`, `roll`, `tune`, `refine`, `mj`; JSON in `results/wheel_wobble/`, logs `wheel_wobble_*.log`). The proposal CAD is `cad/v13/tools/wheel_quiet_2.py`. Nothing is adopted.
+Everything here is simulation only: `studies/wheel_wobble.py` (`geom`, `dyn`, `roll`, `tune`, `refine`, `mj`; JSON in `results/wheel_wobble/`, logs `wheel_wobble_*.log`). The proposal CAD is `archive/cad v13/tools/wheel_quiet_2.py`. Nothing is adopted.
 
 ## 1. What makes it
 
-**Geometry.** The model is exact for the drawn rollers: each roller is a solid of revolution with cad/v13's profile, an R70 arc about the wheel axis with an R2 end fillet.
+**Geometry.** The model is exact for the drawn rollers: each roller is a solid of revolution with archive/cad v13's profile, an R70 arc about the wheel axis with an R2 end fillet.
 
 - **Upright, the wheel is round.** The hub height varies by 0.5 µm as it turns.
 - **Leaned by β, it is not.** The two rows sit at x ±17.25 mm, so a lean lifts one row's axles and drops the other's by 17.25 sin β. Under a lean the bottom roller turns about its own axis, so the roller's shape does not matter.

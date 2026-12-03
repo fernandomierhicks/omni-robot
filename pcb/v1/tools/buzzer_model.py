@@ -1,13 +1,13 @@
-"""BZ1's 3D model: the 12085 passive magnetic buzzer (Ø12 x 8.5 mm, 42 R) soldered on the carrier, in the 3D frame of its footprint
-(omni_carrier:Buzzer_D12_P6.5-7.6_Slot), so KiCad's 3D view and its STEP export show it.
+"""BZ1's 3D model: the 12085 passive magnetic buzzer (42 R) soldered on the carrier, in the 3D frame of its footprint
+(omni_carrier:Buzzer_D11.75_P6.3), so KiCad's 3D view and its STEP export show it.
 
     & $env:USERPROFILE\\.venvs\\omni-robot-sim\\Scripts\\python.exe tools/buzzer_model.py      (from pcb/v1) -> models/buzzer_12085.step
 
-Fernando, Nov 18 (components/buzzer: the vendor's 12085 listing, Ø12 x 8.5). Frame: pin 1 (+) at the origin, pin 2 along +x, z up from
-the carrier's top. The pin pitch varies by maker (6.5 or 7.6 mm; the footprint's pad 2 is a slot that takes either): drawn at 7.0, the
-body centred between the pins at x 3.5 like the footprint's outline. From the pictures: a black body standing on the board, a groove a
-third of the way down, a Ø2 sound hole on top, a small green disc under it, Ø0.6 pins. The groove's place, the hole and the pins' length
-are read from the pictures (ASSUMED); VERIFY the pitch and the + mark on the delivered buzzers.
+Measured on the delivered buzzers (Fernando, Nov 30): body Ø11.75 x 8.4 tall, pins 6.3 mm apart, Ø0.6 (the Nov 18 listing said
+Ø12 x 8.5 and the pitch was unknown). Frame: pin 1 (+) at the origin, pin 2 along +x, z up from the carrier's top; the body centred
+between the pins. From the pictures: a black body standing on the board, a groove a third of the way down, a Ø2 sound hole on top, a
+small green disc under it. The groove's place, the hole and the pins' length are read from the pictures (ASSUMED); VERIFY the + mark
+on the delivered buzzers.
 """
 import os
 
@@ -16,9 +16,9 @@ from build123d import Color, Compound, Cylinder, Pos
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "models", "buzzer_12085.step")
 
-D, H = 12.0, 8.5                     # body (vendor: 12 x 8.5)
-PITCH = 7.0                          # pins 1 and 2 (6.5 or 7.6 by maker; drawn mid-range)
-CX = 3.5                             # the body's centre over the footprint (its outline's centre)
+D, H = 11.75, 8.4                    # body (measured Nov 30)
+PITCH = 6.3                          # pins 1 and 2 (measured Nov 30)
+CX = PITCH / 2                       # the body's centre over the footprint (its outline's centre)
 BASE_T = 0.5                         # the green disc under the body
 GROOVE_Z, GROOVE_W, GROOVE_DEPTH = 5.6, 0.4, 0.3
 HOLE_D, HOLE_DEPTH = 2.0, 1.5

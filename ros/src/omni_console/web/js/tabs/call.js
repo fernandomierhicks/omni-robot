@@ -173,10 +173,7 @@ export function CallTab() {
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="call">
-        Visit through the robot. <b>Take control</b> to drive it (the pads on the picture, the gamepad, or W A S D), and
-        press Ring to tell the room who's calling. <b>Hold to talk</b>: what you say plays on the robot's speaker when
-        you let go. Or type a line for the robot to say. <b>Listen to the room</b> plays the robot's microphone (the
-        robot says you're listening first). From outside the home you need a VPN to the robot.
+        <ol><li><b>Take control</b>; drive with the pads or a gamepad.</li><li><b>Ring</b> to say who's calling.</li><li><b>Hold to talk</b>; <b>Listen</b> to hear the room.</li></ol>
       <//>
       <h3>Who's calling</h3>
       <div class="row"><input type="text" placeholder="Your name" value=${name} onInput=${(/** @type {any} */ e) => setName(e.currentTarget.value)} />

@@ -8,8 +8,14 @@
 // would become a scan-matching point (Karto matches every beam's point; its range threshold only limits the map's
 // rays. Tried Nov 17: 720 bins 5.6 -> 7.9 cm median, design.md 4.6).
 //
+// The robot's own body (Dec 1, Fernando): every return whose point lies inside the base's outline (a circle of
+// self_radius round base_link, the bumper's) is the robot's structure (fins, pedestal, riser, the arm), never an
+// obstacle: dropped from every scan (none goes out before base_link -> laser is known), so SLAM, Nav2's costmaps and collision monitor, the drive guard and
+// loc_monitor never see the robot as something in its own way. Before, only the drive guard ignored them, and Nav2
+// planned a path the robot then wouldn't drive.
+//
 // Parameters: margin (m before the predicted floor hit), floor, deskew, deskew_keys (odom poses per turn),
-// time_order (-1: the array runs against time), refine_stamps + latency (scan_time.ScanClock).
+// time_order (-1: the array runs against time), refine_stamps + latency (scan_time.ScanClock), self_radius.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -49,6 +55,8 @@ public:
         floor_ = P::flag(*this, "floor", true, "drop the lidar's floor returns (needs /lidar/tilt_cal)");
         deskew_ = P::flag(*this, "deskew", true, "de-skew each scan with odom at every sample's time");
         n_key_ = (int)P::integer(*this, "deskew_keys", 11, 2, 100, "odom poses looked up per scan for the de-skew");
+        self_radius_ = P::number(*this, "self_radius", 0.25, 0.0, 0.6,
+                                 "m: returns closer than this to base_link are the robot's own body, dropped (0: off)");
         order_ = P::integer(*this, "time_order", 1, -1, 1, "1: the scan's array runs with time, -1: against it", true) >= 0 ? 1 : -1;
         double latency = P::number(*this, "latency", 0.0, 0.0, 0.5, "s: the lidar's stamp latency (refine_stamps)", true);
         if (P::flag(*this, "refine_stamps", false, "re-time scans from their spacing (scan_time ScanClock)", true))
@@ -58,6 +66,7 @@ public:
         live_->bind("floor", &floor_);
         live_->bind("deskew", &deskew_);
         live_->bind("deskew_keys", &n_key_);
+        live_->bind("self_radius", &self_radius_);
         buf_ = std::make_unique<tf2_ros::Buffer>(get_clock(), tf2::durationFromSec(5.0));
         tfl_ = std::make_unique<tf2_ros::TransformListener>(*buf_, this);
         pub_ = create_publisher<LaserScan>("/scan_filtered", 10);        s_cal_ = create_subscription<geometry_msgs::msg::Vector3Stamped>(
@@ -112,6 +121,8 @@ private:
         if (has_laser_off_) return true;
         try {
             auto tr = buf_->lookupTransform("base_link", frame, tf2::TimePointZero);
+            const auto& q = tr.transform.rotation;
+            laser_yaw_ = std::atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
             laser_x_ = tr.transform.translation.x, laser_y_ = tr.transform.translation.y, has_laser_off_ = true;
         } catch (const tf2::TransformException&) {
         }
@@ -140,6 +151,21 @@ private:
         ++n_scans_;
         // each sample's time: the floor filter takes the base's roll / pitch at it, the de-skew its odom pose
         auto ts = sample_times(n, secs(m.header.stamp), std::max(0.0, (double)m.time_increment), order_);
+        // the robot's own body: before anything else, in the laser's own (un-skewed) frame, where it doesn't move
+        if (self_radius_ > 0.0 && laser_offset(m.header.frame_id)) {
+            double r2 = self_radius_ * self_radius_;
+            for (size_t i = 0; i < n; ++i) {
+                if (!std::isfinite(r[i])) continue;
+                double x = laser_x_ + r[i] * std::cos(a[i] + laser_yaw_), y = laser_y_ + r[i] * std::sin(a[i] + laser_yaw_);
+                if (x * x + y * y < r2) ++n_self_, r[i] = std::numeric_limits<double>::infinity();
+            }
+        } else if (self_radius_ > 0.0) {
+            // no base_link -> laser yet (robot_frames starting, the first seconds of a boot): nothing to mask by, so
+            // nothing goes out. A scan with the robot's body in it would put obstacles on the robot; none for a few
+            // seconds only holds the drive guard to its no-scan crawl
+            ++n_self_wait_;
+            return;
+        }
         if (floor_ && has_cal_) {
             std::vector<double> roll(n), pitch(n);
             for (size_t i = 0; i < n; ++i) std::tie(roll[i], pitch[i]) = tilt_.at(ts[i]);
@@ -169,6 +195,13 @@ private:
 
     void report() {
         std::string msg = std::to_string(n_scans_) + " scans";
+        if (self_radius_ > 0.0) {
+            char b[96];
+            std::snprintf(b, sizeof b, ", %.1f returns a scan on the robot's body (r < %.3f m) dropped",
+                          n_scans_ ? (double)n_self_ / n_scans_ : 0.0, self_radius_);
+            msg += b;
+            if (n_self_wait_) msg += " (" + std::to_string(n_self_wait_) + " held back before base_link -> laser)";
+        }
         if (n_in_) {
             char b[64];
             std::snprintf(b, sizeof b, ", dropped %.1f%% of returns as floor", 100.0 * n_drop_ / n_in_);
@@ -181,7 +214,9 @@ private:
         RCLCPP_INFO(get_logger(), "%s", msg.c_str());
     }
 
-    double margin_;
+    double margin_, self_radius_;
+    int64_t n_self_ = 0, n_self_wait_ = 0;
+    double laser_yaw_ = 0.0;
     bool floor_, deskew_;
     int n_key_, order_;
     std::unique_ptr<ScanClock> clock_;

@@ -142,9 +142,26 @@ mixData:
    delayDown: 0
    speedUp: 0
    speedDown: 0
-   name: "aux7"
+   name: "speed"
  -
    destCh: 7
+   srcRaw: "SA"
+   carryTrim: 0
+   mixWarn: 0
+   mltpx: ADD
+   delayPrec: 0
+   speedPrec: 0
+   flightModes: 000000000
+   weight: 100
+   offset: 0
+   swtch: "NONE"
+   delayUp: 0
+   delayDown: 0
+   speedUp: 0
+   speedDown: 0
+   name: "direct"
+ -
+   destCh: 8
    srcRaw: "SB"
    carryTrim: 0
    mixWarn: 0
@@ -159,7 +176,7 @@ mixData:
    delayDown: 0
    speedUp: 0
    speedDown: 0
-   name: "aux8"
+   name: "aux9"
 expoData: 
  -
    mode: 3

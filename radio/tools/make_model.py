@@ -13,8 +13,9 @@ The channel map is the robot's (firmware.cpp MANUAL, mode_manager_node.cpp):
     ch 4  Rud  left stick X    turn right          rc[3]
     ch 5  SD   3-pos           > 0.5 = DRIVE        rc[4] (only fully down)
     ch 6  SF   momentary       held = lidar guard off (rc_bypass_channel 6)
-    ch 7  SC   3-pos           spare                rc[6]
-    ch 8  SB   3-pos           spare                rc[7]
+    ch 7  SC   3-pos           speed mode           rc[6] (up slow, middle medium, down fast: mode_manager rc_speed_channel 7)
+    ch 8  SA   2/3-pos         > 0.5 = DIRECT       rc[7]: the firmware's MANUAL (Dec 1: the only way into it, on a flip)
+    ch 9  SB   3-pos           spare                (beyond the firmware's 8)
 
 Usage:
     python make_model.py
@@ -37,8 +38,9 @@ MIXES = [
     (3, "I3", "turn"),
     (4, "SD", "drive"),
     (5, "SF", "guard"),
-    (6, "SC", "aux7"),
-    (7, "SB", "aux8"),
+    (6, "SC", "speed"),
+    (7, "SA", "direct"),
+    (8, "SB", "aux9"),
 ]
 INPUTS = ["Ail", "Ele", "Thr", "Rud"]
 

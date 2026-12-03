@@ -1,0 +1,1914 @@
+{
+"base/deck_FL": [
+"0000.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/deck_RL": [
+"0001.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/deck_RR": [
+"0002.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/deck_FR": [
+"0003.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/deck_key": [
+"0004.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/bumper_FL": [
+"0005.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"base/bumper_RL": [
+"0006.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"base/bumper_RR": [
+"0007.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"base/bumper_FR": [
+"0008.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"base/pedestal": [
+"0009.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"base/support_spine": [
+"0010.brep",
+[
+0.3294,
+0.3294,
+0.3294
+]
+],
+"base/support_side_L": [
+"0011.brep",
+[
+0.3294,
+0.3294,
+0.3294
+]
+],
+"base/support_side_R": [
+"0012.brep",
+[
+0.3294,
+0.3294,
+0.3294
+]
+],
+"base/support_front_L": [
+"0013.brep",
+[
+0.3294,
+0.3294,
+0.3294
+]
+],
+"base/support_front_R": [
+"0014.brep",
+[
+0.3294,
+0.3294,
+0.3294
+]
+],
+"base/bracket_battery_clip_0": [
+"0015.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/bracket_battery_clip_1": [
+"0016.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/bracket_battery_clip_2": [
+"0017.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/bracket_battery_clip_3": [
+"0018.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"base/bolt_lap_0_0": [
+"0019.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_0_1": [
+"0020.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_1_0": [
+"0021.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_1_1": [
+"0022.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_2_0": [
+"0023.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_2_1": [
+"0024.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_3_0": [
+"0025.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_3_1": [
+"0026.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_4_0": [
+"0027.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_4_1": [
+"0028.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_5_0": [
+"0029.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_5_1": [
+"0030.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_6_0": [
+"0031.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_6_1": [
+"0032.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_7_0": [
+"0033.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_7_1": [
+"0034.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_8_0": [
+"0035.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_8_1": [
+"0036.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_9_0": [
+"0037.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_9_1": [
+"0038.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_10_0": [
+"0039.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_10_1": [
+"0040.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_11_0": [
+"0041.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_11_1": [
+"0042.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_12_0": [
+"0043.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_12_1": [
+"0044.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_13_0": [
+"0045.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lap_13_1": [
+"0046.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_0": [
+"0047.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_1": [
+"0048.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_2": [
+"0049.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_3": [
+"0050.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_4": [
+"0051.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_5": [
+"0052.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_6": [
+"0053.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_7": [
+"0054.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_8": [
+"0055.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_9": [
+"0056.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_10": [
+"0057.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_fin_11": [
+"0058.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_0": [
+"0059.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_1": [
+"0060.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_2": [
+"0061.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_3": [
+"0062.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_4": [
+"0063.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_5": [
+"0064.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_6": [
+"0065.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_7": [
+"0066.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_8": [
+"0067.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_9": [
+"0068.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_10": [
+"0069.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_bumper_11": [
+"0070.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_key_0": [
+"0071.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_key_1": [
+"0072.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_pedestal_0": [
+"0073.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_pedestal_1": [
+"0074.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_pedestal_2": [
+"0075.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_pedestal_3": [
+"0076.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lidar_0": [
+"0077.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lidar_1": [
+"0078.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lidar_2": [
+"0079.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_lidar_3": [
+"0080.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_battery_clip_0": [
+"0081.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_battery_clip_1": [
+"0082.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_battery_clip_2": [
+"0083.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"base/bolt_battery_clip_3": [
+"0084.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/floor2_FL": [
+"0085.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/floor2_RL": [
+"0086.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/floor2_RR": [
+"0087.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/floor2_FR": [
+"0088.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/riser_adapter": [
+"0089.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"upper/riser_arm": [
+"0090.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"upper/bracket_computer_0": [
+"0091.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_computer_1": [
+"0092.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_computer_2": [
+"0093.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_computer_3": [
+"0094.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_conv_12v": [
+"0095.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_conv_5v": [
+"0096.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_anti_spark": [
+"0097.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_xt30_block": [
+"0098.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_conv_19v": [
+"0099.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_ina3221": [
+"0100.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_usb_hub": [
+"0101.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/tray_carrier": [
+"0102.brep",
+[
+0.7,
+0.7,
+0.7
+]
+],
+"upper/spacer_servo_adapter_0": [
+"0103.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/spacer_servo_adapter_1": [
+"0104.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/spacer_servo_adapter_2": [
+"0105.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/spacer_servo_adapter_3": [
+"0106.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_servo_adapter": [
+"0107.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_imu": [
+"0108.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/housing_switch": [
+"0109.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/post_deck_0": [
+"0110.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/post_deck_1": [
+"0111.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/post_deck_2": [
+"0112.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/post_deck_3": [
+"0113.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/deck_bin": [
+"0114.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/housing_face": [
+"0115.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/housing_face_crown": [
+"0116.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/housing_speaker_cover": [
+"0117.brep",
+[
+1.0,
+1.0,
+1.0
+]
+],
+"upper/bracket_d435_riser": [
+"0118.brep",
+[
+1.0,
+0.4157,
+0.0745
+]
+],
+"upper/bolt_seam_RL#0": [
+"0119.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_RL#1": [
+"0120.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_RL#2": [
+"0121.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_RL#3": [
+"0122.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_RR#4": [
+"0123.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_RR#5": [
+"0124.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_RR#6": [
+"0125.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_RR#7": [
+"0126.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_seam_FR#8": [
+"0127.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#9": [
+"0128.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#10": [
+"0129.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#11": [
+"0130.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#12": [
+"0131.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#13": [
+"0132.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#14": [
+"0133.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#15": [
+"0134.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#16": [
+"0135.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#17": [
+"0136.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#18": [
+"0137.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#19": [
+"0138.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#20": [
+"0139.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#21": [
+"0140.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#22": [
+"0141.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#23": [
+"0142.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#24": [
+"0143.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_floor_fin#25": [
+"0144.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_so101_base#26": [
+"0145.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_so101_base#27": [
+"0146.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_so101_base#28": [
+"0147.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_so101_base#29": [
+"0148.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x10#30": [
+"0149.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x10#31": [
+"0150.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x12#32": [
+"0151.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x12#33": [
+"0152.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x45#34": [
+"0153.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x45#35": [
+"0154.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x35#36": [
+"0155.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_arm_kit_M3x35#37": [
+"0156.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_riser_ext#38": [
+"0157.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_riser_ext#39": [
+"0158.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_clip_computer#40": [
+"0159.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_clip_computer#41": [
+"0160.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_clip_computer#42": [
+"0161.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_clip_computer#43": [
+"0162.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_12v_ear#44": [
+"0163.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_12v_ear#45": [
+"0164.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_12v_deck#46": [
+"0165.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_12v_deck#47": [
+"0166.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_12v_deck#48": [
+"0167.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_5v_ear#49": [
+"0168.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_5v_ear#50": [
+"0169.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_5v_deck#51": [
+"0170.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_5v_deck#52": [
+"0171.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_5v_deck#53": [
+"0172.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_anti_spark_deck#54": [
+"0173.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_xt30_block_deck#55": [
+"0174.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_xt30_block_deck#56": [
+"0175.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_19v_ear#57": [
+"0176.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_19v_ear#58": [
+"0177.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_19v_floor#59": [
+"0178.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_19v_floor#60": [
+"0179.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_19v_floor#61": [
+"0180.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_conv_19v_floor#62": [
+"0181.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_ina3221_floor#63": [
+"0182.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_ina3221_floor#64": [
+"0183.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_ina3221_floor#65": [
+"0184.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_usb_hub_floor#66": [
+"0185.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_usb_hub_floor#67": [
+"0186.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_usb_hub_floor#68": [
+"0187.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_usb_hub_floor#69": [
+"0188.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_carrier#70": [
+"0189.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_carrier#71": [
+"0190.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_carrier#72": [
+"0191.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_carrier#73": [
+"0192.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_servo_adapter#74": [
+"0193.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_servo_adapter#75": [
+"0194.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_servo_adapter#76": [
+"0195.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_servo_adapter#77": [
+"0196.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_servo_bracket#78": [
+"0197.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/nut_servo_bracket#79": [
+"0198.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_servo_bracket#80": [
+"0199.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/nut_servo_bracket#81": [
+"0200.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_imu#82": [
+"0201.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_imu#83": [
+"0202.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_imu_base#84": [
+"0203.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_imu_base#85": [
+"0204.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_switch_housing#86": [
+"0205.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_switch_housing#87": [
+"0206.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_switch_housing#88": [
+"0207.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_switch_housing#89": [
+"0208.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_floor#90": [
+"0209.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_deck#91": [
+"0210.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_floor#92": [
+"0211.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_deck#93": [
+"0212.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_floor#94": [
+"0213.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_deck#95": [
+"0214.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_floor#96": [
+"0215.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_post_deck#97": [
+"0216.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_bin#98": [
+"0217.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_bin#99": [
+"0218.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_bin#100": [
+"0219.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_bin#101": [
+"0220.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_face_deck#102": [
+"0221.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_face_deck#103": [
+"0222.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_face_deck#104": [
+"0223.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_face_deck#105": [
+"0224.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_face_crown#106": [
+"0225.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_face_crown#107": [
+"0226.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_mic#108": [
+"0227.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_mic#109": [
+"0228.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_mic#110": [
+"0229.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_mic#111": [
+"0230.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_speaker_cover#112": [
+"0231.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_speaker_cover#113": [
+"0232.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_d435_camera#114": [
+"0233.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_d435_camera#115": [
+"0234.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_d435_cradle#116": [
+"0235.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/nut_d435_cradle#117": [
+"0236.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/bolt_d435_cradle#118": [
+"0237.brep",
+[
+0.85,
+0.0,
+0.85
+]
+],
+"upper/nut_d435_cradle#119": [
+"0238.brep",
+[
+0.85,
+0.0,
+0.85
+]
+]
+}

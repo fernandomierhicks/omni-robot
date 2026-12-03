@@ -1,0 +1,105 @@
+{
+ "tilt_deg": 20.0,
+ "solids": {
+  "base": 1,
+  "ring": 1
+ },
+ "volume_cm3": {
+  "base": 70.1,
+  "ring": 14.2
+ },
+ "deck_screws_on_his_pilots": {
+  "in_FL": true,
+  "in_FR": true,
+  "in_RL": true,
+  "in_RR": true,
+  "tube_L": true,
+  "tube_R": true,
+  "rear_R": true,
+  "front_L1": true,
+  "front_L2": true,
+  "front_R": true,
+  "nose_R": true
+ },
+ "interference_mm3": {},
+ "nearest_mm": {
+  "base~support_side_L": 9.3,
+  "base~support_side_R": 19.1,
+  "base~support_spine": 7.3,
+  "ring~support_side_L": 40.0,
+  "ring~support_side_R": 40.0,
+  "ring~support_spine": 6.0,
+  "camera~support_side_L": 124.9,
+  "camera~support_side_R": 124.9,
+  "camera~support_spine": 113.1,
+  "imu~support_side_L": 14.5,
+  "imu~support_side_R": 71.0,
+  "imu~support_spine": 16.1,
+  "base_ring": 0.0,
+  "ring_lidar": 0.0
+ },
+ "deck_screw_driver_clash_mm3": {
+  "in_FL": 0.0,
+  "in_FR": 0.0,
+  "in_RL": 0.0,
+  "in_RR": 0.0,
+  "tube_L": 0.0,
+  "tube_R": 0.0,
+  "rear_R": 0.0,
+  "front_L1": 0.0,
+  "front_L2": 0.0,
+  "front_R": 0.0,
+  "nose_R": 0.0
+ },
+ "wheels_worst_margin_mm": {
+  "margin": 0.4,
+  "item": "ring",
+  "at_xyz_req": [
+   131.5,
+   36.5,
+   127.7,
+   127.3
+  ]
+ },
+ "max_radius_mm": {
+  "camera": 221.9,
+  "plug": 211.1,
+  "base": 226.0,
+  "rim": 229.0
+ },
+ "top_z_outside_lidar_mm": {
+  "base": 144.3,
+  "camera": 147.9,
+  "imu": 120.0,
+  "scan_plane": 163.0
+ },
+ "flange_off_deck_mm2": 596.0,
+ "fov": {
+  "depth": {
+   "blocked_pct": 0.0,
+   "nearest_floor_beyond_rim_mm": 96.0
+  },
+  "rgb": {
+   "blocked_pct": 0.0,
+   "nearest_floor_beyond_rim_mm": 133.0
+  }
+ },
+ "bed": {
+  "base": {
+   "fits": true,
+   "best": [
+    155.9,
+    143.4
+   ],
+   "height": 44.3
+  },
+  "ring": {
+   "fits": true,
+   "best": [
+    76.0,
+    76.0
+   ],
+   "height": 13.0
+  }
+ }
+}

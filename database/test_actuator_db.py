@@ -11,7 +11,7 @@ import pytest
 import actuator_db as adb
 
 DB = adb.load()
-SIM = Path(__file__).resolve().parent.parent / "simulation" / "v6 shallow throw"
+SIM = Path(__file__).resolve().parent.parent / "archive" / "sim v6 shallow throw"
 
 
 def test_loads_and_validates():

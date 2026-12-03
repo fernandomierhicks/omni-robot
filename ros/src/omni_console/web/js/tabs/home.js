@@ -35,11 +35,12 @@ export function HomeTab() {
   const sup = s.supervisor;
   const run = runningStep();
   const list = features();
-  const kid = !!st?.kid;
   const stepOf = (/** @type {string} */ id) => sup?.steps?.find((/** @type {any} */ x) => x.id === id);
   const startSw = (/** @type {string} */ id) => { const step = stepOf(id); if (step) startStep(id, stepArgs(step)); };
   const up = s.conn === "open" && !!st;
-  const robotStep = sup && (stepOf("robot") ? "robot" : sup.steps?.[0]?.id);
+  // the arm robot (the baseline) in the sim; on the robot computer its one step
+  const robotStep = sup && (stepOf("arm") ? "arm" : stepOf("robot") ? "robot" : sup.steps?.[0]?.id);
+  const homeStep = stepOf("arm") ? "arm" : stepOf("robot") ? "robot" : "";
   const cards = list.filter((x) => x.card && visible(x, st));
   const ready = cards.filter((x) => availability(x, st).ok || (!!x.mission && st?.mission === x.mission));
   const notNow = cards.filter((x) => !ready.includes(x));
@@ -64,10 +65,6 @@ export function HomeTab() {
           ${!up && !run && robotStep && html`<button class="btn go" onClick=${() => startSw(robotStep)}>Start the robot</button>`}
           ${up && NAV.includes(st.mission) && html`<button class="btn" onClick=${() => act("cancel")} title="Stop the task; the motors stay on">Cancel</button>`}
           ${up && st.mission !== "IDLE" && html`<button class="btn danger" onClick=${() => act("stop")}>Stop (motors off)</button>`}
-          ${up && html`<label class="row" title="The firmware's kid limits in every mode: 0.8 m/s, gentle accelerations">
-            <span class="switch"><input type="checkbox" checked=${kid}
-              onChange=${(/** @type {any} */ e) => act("set", { key: "profile.kid", value: e.currentTarget.checked })} /><span
-              onClick=${() => act("set", { key: "profile.kid", value: !kid })}></span></span> Kid mode</label>`}
           ${pf && html`<a href="#preflight" class=${`badge ${pf.fail ? "red" : pf.warn ? "orange" : "green"}`} style="text-decoration: none; white-space: nowrap"
             title=${pf.worst?.join(", ") || "All checks pass"}>Preflight: ${pf.fail ? `${pf.fail} failing` : pf.warn ? `${pf.warn} to look at` : "ok"}</a>`}
         </div>
@@ -75,7 +72,7 @@ export function HomeTab() {
     </div>
     ${up && st.mcu?.faults?.length > 0 && html`<${Banner} red=${true} title="Faults:">${st.mcu.faults.map((/** @type {any} */ f) => `${f.name} (${f.hint})`).join("; ")}<//>`}
     <div class="home-views">
-      <div class="card view-map"><${MapView} zones=${s.schema?.zones} edges=${s.schema?.edges}
+      <div class="card view-map"><${MapView} zones=${s.schema?.zones} edges=${s.schema?.edges} slow=${s.schema?.slow} rooms=${s.schema?.rooms}
         hint=${up ? (st.goal ? `Going to ${st.goal.name || "a point"}` : "") : ""} /></div>
       <div class="card view-cam">
         ${cam ? html`<img alt=${cam} title=${cam} src=${streamUrl(location.hostname || "localhost", v.video_port, cam)} />`
@@ -96,8 +93,8 @@ export function HomeTab() {
       <div class="cards">${notNow.map((x) => html`<${Card} key=${x.id} x=${x} st=${st} />`)}</div>`}
     ${catchWorld && html`<p class="dim">The parked catch robot plays in its own sim world:
       <button class="btn small" onClick=${() => startSw("catch")}>Switch to the catch world</button></p>`}
-    ${up && list.some((x) => x.id === "catch" && availability(x, st).ok) && run?.step === "catch" && stepOf("robot") && html`<p class="dim">
-      <button class="btn small" onClick=${() => startSw("robot")} title="Back to the house world, where the other modes are">Back to the house</button></p>`}
+    ${up && list.some((x) => x.id === "catch" && availability(x, st).ok) && run?.step === "catch" && homeStep && html`<p class="dim">
+      <button class="btn small" onClick=${() => startSw(homeStep)} title="Back to the home, where the other modes are">Back to the home</button></p>`}
     <${Activity} n=${st?.activity_n} up=${up} />
   </div>`;
 }

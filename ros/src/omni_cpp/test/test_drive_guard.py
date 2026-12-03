@@ -212,3 +212,48 @@ def test_a_full_speed_run_at_a_wall_stops_short_with_the_firmwares_braking(v0):
     # three times that delay on top of the jerk ramp (more than the guard's latency covers): later, still no contact
     tr = np.array(simulate(v0, 4.0, 2.84, 0.10))
     assert tr[:, 1].min() > 0.0
+
+
+# -- Dec 2: the robot's own braking by direction ----------------------------------------------------------------------
+DIRS = [0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
+VALS = [4.26315789, 3.06947368, 2.84210526, 3.69473684, 4.07368421, 3.52421053, 4.26315789]   # fw_params_arm.h
+
+
+def brakes(scale=0.8, cap=1e9) -> str:
+    return f"brakes {scale} {cap} {len(DIRS)} " + " ".join(map(str, DIRS)) + " " + " ".join(map(str, VALS))
+
+
+def law_a(free: float, a: float) -> float:
+    d = free - BUF
+    v = -a * TAU + math.sqrt((a * TAU) ** 2 + 2 * a * d) if d > 0 else 0.0
+    return max(v, TOUCH * min(max(free / BUF, 0.0), 1.0))
+
+
+def test_the_braking_follows_the_firmwares_table_by_direction_mirrored_and_scaled():
+    s = 1 / math.sqrt(2)
+    out = g([brakes(), "decel 1 0", "decel 0 1", "decel 0 -1", f"decel {math.cos(math.pi / 3)} {math.sin(math.pi / 3)}",
+             "decel -1 0", f"decel {s} {s}"])
+    assert out[0][0] == pytest.approx(0.8 * VALS[0])
+    assert out[1][0] == pytest.approx(0.8 * VALS[3]) and out[2][0] == pytest.approx(out[1][0])   # left = right
+    assert out[3][0] == pytest.approx(0.8 * VALS[2])
+    assert out[4][0] == pytest.approx(0.8 * VALS[6])
+    assert out[5][0] == pytest.approx(0.8 * (VALS[1] + 0.5 * (VALS[2] - VALS[1])))                # 45: between
+    cap = g([brakes(0.8, 0.8 * 2.13), "decel 1 0"])                     # the arm out: its cap
+    assert cap[0][0] == pytest.approx(0.8 * 2.13)
+    none = g(["decel 1 0", "decel 0.7 0.7"])                            # no table: guard_decel everywhere
+    assert none[0][0] == pytest.approx(A) and none[1][0] == pytest.approx(A)
+
+
+def test_the_speed_law_uses_the_way_s_own_braking():
+    """A wall 1.5 m ahead, then the same distance at 60 deg: each way capped by its own braking."""
+    s60 = (math.cos(math.pi / 3), math.sin(math.pi / 3))
+    ahead = g([brakes(), "pts", wall(1.5), "limit 3.0 0 0"])[0]
+    assert ahead[3] == pytest.approx(law_a(1.5 - R, 0.8 * VALS[0]), abs=1e-6)
+    assert ahead[3] > law(1.5 - R)                                       # harder braking straight on: more speed
+    # the same wall seen along 60 deg: a point straight along that way, as far
+    d = 1.5
+    pts = " ".join(f"{d * s60[0] + t * -s60[1]} {d * s60[1] + t * s60[0]}" for t in np.arange(-2, 2.001, 0.01))
+    diag = g([CFG + " 0", brakes(), "pts", pts, f"limit {3 * s60[0]} {3 * s60[1]} 0"])
+    lim = diag[-1][3]
+    assert lim == pytest.approx(law_a(d - R, 0.8 * VALS[2]), abs=1e-6)
+    assert lim < law(d - R)                                              # weaker braking at 60 deg: less speed

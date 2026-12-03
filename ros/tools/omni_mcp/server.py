@@ -6,7 +6,7 @@ nothing goes to /cmd_vel, /mcu/* or /arm/request directly.
 
     .mcp.json (repo root) registers it; README.md says how, and how to run it beside Fernando's stack.
     python server.py                 the MCP server on stdio (what Claude Code starts)
-    python server.py --check         connect, print the robot's status, exit (no MCP)
+    python server.py --check         connect, print the robot's status, exit (no MCP; exit 1 unless the robot answered)
 
 Environment: OMNI_HOST (127.0.0.1: "localhost" resolves to ::1 on Windows, where WSL2 hangs), OMNI_ROSBRIDGE_PORT (9090), OMNI_VIDEO_PORT (8081),
 OMNI_SNAP_PORT (8086: the Pi's camera_snap), OMNI_AI_SESSION (made up at start when unset).
@@ -115,8 +115,11 @@ def main():
     if a.check:
         robot.rb.wait_up(5.0)
         time.sleep(1.0)
-        print(json.dumps(robot.status(), indent=1))
+        st = robot.status()
+        print(json.dumps(st, indent=1))
         robot.close()
+        if not (st or {}).get("ok"):                     # no status from the robot: ai_robot.cmd and scripts see a failure
+            sys.exit(1)
         return
     robot.publish_session()
     if a.hold:

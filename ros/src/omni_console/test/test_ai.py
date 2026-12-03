@@ -3,6 +3,7 @@ find and pick, owners and take-over, deadlines, restarts. ROS-free. Run from the
     & $py -m pytest -q ros/src/omni_console/test
 """
 
+import json
 import math
 import os
 import sys
@@ -23,8 +24,15 @@ def ready(nav=True, t=100.0) -> Console:
     c.set_caps(nav=nav, catch=False, collision=False)
     c.odom_pose = (0.0, 0.0, 0.0)
     c.pose = ("map", 0.0, 0.0, 0.0)
+    medium(c)
     lease(c)
     return c
+
+
+def medium(c: Console):
+    """mode_manager reports the medium speed mode (the adult profile at 2 m/s: the console's driving before Dec 1)."""
+    c.on_speed_mode(json.dumps(dict(mode="medium", source="console", cap=2.0, console="medium", radio=False,
+                                    caps=dict(slow=0.8, medium=2.0, fast=3.68))))
 
 
 def lease(c: Console, sess: str = S, ttl: float = 3.0):
@@ -106,7 +114,7 @@ def test_the_ceilings_cap_a_request_and_say_so():
     lim = r.data["result"]["limits"]
     assert lim["turn_rate_deg_s"] == 90.0 and lim["turn_rate_capped"] and lim["speed_capped"]
     c2 = ready()
-    c2.command("set", dict(key="profile.kid", value=True))
+    c2.on_speed_mode(json.dumps(dict(mode="slow", source="console", caps=dict(slow=0.8, medium=2.0, fast=3.68))))
     r = ai(c2, "move", steps=[{"do": "spin", "turns": 1}], turn_rate="max")
     assert abs(r.data["result"]["limits"]["turn_rate_deg_s"] - math.degrees(2.0)) < 0.1   # the kid firmware's
 
@@ -161,7 +169,7 @@ def test_the_rc_switch_takes_over():
     c = ready()
     r = ai(c, "move", steps=[{"do": "spin", "turns": 2}])
     c.on_rc(True)
-    assert c.mission == "MANUAL"
+    assert c.mission == "IDLE"                     # Dec 1: the RC taking the drive stops the base's modes (to IDLE)
     assert c.ai_book.get(r.data["task_id"]).state == "CANCELLED"
     assert ai(c, "move", steps=[{"do": "spin", "turns": 1}]).data["error"] == "owner_conflict"
 

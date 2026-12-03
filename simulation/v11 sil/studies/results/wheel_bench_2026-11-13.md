@@ -1,7 +1,7 @@
 # One AK40-10 and a bare omni wheel on the bench against the sim (Nov 13, 2026)
 
 **Hardware measurement**, wheels up, attended. One CubeMars AK40-10 V3.0 KV170 (CAN id 2, servo mode) turning the
-`cad/v13` 140 mm omni wheel with 12 plain-bore rollers and TPU treads (the older wheel, **not** the 687 bearing wheel
+`archive/cad v13` 140 mm omni wheel with 12 plain-bore rollers and TPU treads (the older wheel, **not** the 687 bearing wheel
 the sim's arm robot carries), on a bench supply at 24 V current-limited to 4 A. The robot's own chain: a **Teensy 4.1**
 with the arm firmware (env `arm_bench`: the e-stop input ignored, a fixed 24.0 V reported, since neither is wired on
 the bench; core unchanged, build e42b756f, protocol 9) on the Pi 4's USB, the Pi's robot step (`mcu_link`,

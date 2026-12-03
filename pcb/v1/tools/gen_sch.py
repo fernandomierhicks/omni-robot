@@ -303,10 +303,86 @@ D_TH = "Diode_THT:D_DO-35_SOD27_P2.54mm_Vertical_AnodeUp"
 TO92 = "Package_TO_SOT_THT:TO-92_Inline_Wide"     # PN2222A: 1 E, 2 B, 3 C; legs spread to 2.54 (the 1.27 pitch footprint's ring is 0.15 mm, under OSH Park's 0.178)
 SOCK6 = "Connector_PinSocket_2.54mm:PinSocket_1x06_P2.54mm_Vertical"
 MH = "MountingHole:MountingHole_3.2mm_M3"
+D_SCHOTTKY = "Diode_THT:D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp"
+# a probe tip or a thin wire loop; 2.5 mm apart beside the buzzer (Nov 30). KiCad's pad without its silk circle (Fernando: drop
+# silk that doesn't fit), its names on the back silk (gen_pcb)
+TP_STOCK = "TestPoint_THTPad_D1.5mm_Drill0.7mm"
+TP_FP = TP_STOCK + "_NoSilk"
+TP = f"{PROJECT}:{TP_FP}"
+
+
+def tp_footprint() -> str:
+    with open(os.path.join(KICAD, "footprints", "TestPoint.pretty", TP_STOCK + ".kicad_mod"), encoding="utf-8") as f:
+        text = f.read()
+    out, i = [], 0
+    for m in re.finditer(r"\t\((fp_circle|fp_line|fp_arc|fp_rect|fp_poly)\n", text):
+        if m.start() < i:
+            continue
+        block = balanced(text, m.start() + 1)
+        end = m.start() + 1 + len(block) + 1
+        out.append(text[i:m.start()])
+        if '(layer "F.SilkS")' not in block:
+            out.append(text[m.start():end])
+        i = end
+    out.append(text[i:])
+    t = "".join(out).replace(f'(footprint "{TP_STOCK}"', f'(footprint "{TP_FP}"', 1)
+    return t.replace(f'(property "Value" "{TP_STOCK}"', f'(property "Value" "{TP_FP}"', 1)
 
 
 def xh(n):
     return f"Connector_JST:JST_XH_B{n}B-XH-A_1x{n:02d}_P2.50mm_Vertical"
+
+
+# Nov 30 (Fernando: "JST connectors can be flying a bit off board"): the edge connectors' header plastic overhangs the board edge,
+# their pins XH_EDGE_PIN in from it (gen_pcb). Their footprint is KiCad's own with its silkscreen clipped SILK_IN inside that edge,
+# on the header's bulk side (the footprint's +y; the notched wall, -y, faces into the board), so no silk runs off the board.
+XH_EDGE_PIN, SILK_IN = 1.5, 0.3
+EDGE_CONNS = ("J4", "J3", "J20", "J15", "J5", "J23", "J6", "J10", "J12", "J21", "J13", "J17", "J11", "J16")   # gen_pcb places them
+
+
+def xh_edge(n):
+    return f"{PROJECT}:JST_XH_B{n}B-XH-A_1x{n:02d}_P2.50mm_Vertical_Edge"
+
+
+def xh_edge_footprint(n) -> str:
+    stock = xh(n).split(":")[1]
+    with open(os.path.join(KICAD, "footprints", "Connector_JST.pretty", stock + ".kicad_mod"), encoding="utf-8") as f:
+        text = f.read()
+    ymax = XH_EDGE_PIN - SILK_IN
+
+    def seg(a, b):
+        (x0, y0), (x1, y1) = a, b
+        if y0 > ymax and y1 > ymax:
+            return ""
+        y0, y1 = min(y0, ymax), min(y1, ymax)
+        return (f'\t(fp_line (start {x0:g} {y0:g}) (end {x1:g} {y1:g}) (stroke (width 0.12) (type solid)) '
+                f'(layer "F.SilkS") (uuid "{uid()}"))\n')
+
+    out, i = [], 0
+    for m in re.finditer(r"\t\((fp_line|fp_rect)\n", text):
+        if m.start() < i:
+            continue
+        block = balanced(text, m.start() + 1)
+        out.append(text[i:m.start()])
+        i = m.start() + 1 + len(block) + 1                          # the block and its newline
+        if '(layer "F.SilkS")' not in block:
+            out.append(text[m.start():i])
+            continue
+        s = [float(v) for v in re.search(r"\(start ([-\d.]+) ([-\d.]+)\)", block).groups()]
+        e = [float(v) for v in re.search(r"\(end ([-\d.]+) ([-\d.]+)\)", block).groups()]
+        if max(s[1], e[1]) <= ymax:
+            out.append(text[m.start():i])                           # wholly on the board: as KiCad drew it
+        elif m.group(1) == "fp_line":
+            out.append(seg(s, e))
+        else:                                                       # the body outline: three sides, open at the edge
+            (x0, y0), (x1, y1) = (min(s[0], e[0]), min(s[1], e[1])), (max(s[0], e[0]), max(s[1], e[1]))
+            out.append(seg((x0, y0), (x1, y0)) + seg((x0, y0), (x0, y1)) + seg((x1, y0), (x1, y1)))
+    out.append(text[i:])
+    t = "".join(out)
+    t = t.replace(f'(footprint "{stock}"', f'(footprint "{stock}_Edge"', 1)
+    t = t.replace(f'(property "Value" "{stock}"', f'(property "Value" "{stock}_Edge"', 1)
+    return t.replace('(descr "', f'(descr "Edge variant (omni carrier): silk clipped {ymax:g} mm past the pins on the bulk side, which '
+                                 f'overhangs the board edge. ', 1)
 
 
 # ---------------------------------------------------------------------------------------------- the circuit
@@ -337,13 +413,13 @@ FIRMWARE_TO_CHANGE = {
 }
 
 
-def conn(s: Sheet, ref, x, y, nets, title, note=None, footprint=None, value=None):
+def conn(s: Sheet, ref, x, y, nets, title, note=None, footprint=None, value=None, dnp=False):
     """a JST XH connector (or the given footprint) whose title starts at y; returns the y below its block"""
     n = len(nets)
     lib_id = f"Connector_Generic:Conn_01x{n:02d}"
     pin1_y = s.lib(lib_id)["1"][1]
     ysym = y + 7.62 + pin1_y
-    s.part(ref, lib_id, x, ysym, value or f"XH{n}", footprint or xh(n))
+    s.part(ref, lib_id, x, ysym, value or f"XH{n}", footprint or (xh_edge(n) if ref in EDGE_CONNS else xh(n)), dnp=dnp)
     for i, net in enumerate(nets):
         s.connect(ref, str(i + 1), net)
     s.note(title, x - 33.02, y + 2.54, size=1.524, bold=True)
@@ -433,8 +509,8 @@ def build() -> Sheet:
     # Fernando, Nov 18: the buzzer solders on the board (12085 passive magnetic, Ø12 x 8.5 mm, 42 R, 5 V)
     s.note("Buzzer on the board (firmware tone() 2.7 kHz)", X - 45.72, y, size=1.778, bold=True)
     s.note("BZ1: 12085 passive magnetic buzzer, 42 R, 5 V (~120 mA peak)\n"
-           "pin 1 = + (square pad), pin 2 slot takes 6.5 or 7.6 mm pitch; Q1 PN2222A (E B C)", X - 45.72, y + 5.08)
-    s.part("BZ1", "Device:Buzzer", X - 20.32, y + 17.78, "12085 passive 42R", f"{PROJECT}:Buzzer_D12_P6.5-7.6_Slot")
+           "pin 1 = + (square pad), pins 6.3 mm apart (measured); Q1 PN2222A (E B C)", X - 45.72, y + 5.08)
+    s.part("BZ1", "Device:Buzzer", X - 20.32, y + 17.78, "12085 passive 42R", f"{PROJECT}:{BUZZER_FP}")
     s.connect("BZ1", "1", "+5V")
     s.connect("BZ1", "2", "BUZ_N")
     s.part("D1", "Device:D", X + 15.24, y + 22.86, "1N4148", D_TH)
@@ -475,19 +551,43 @@ def build() -> Sheet:
     # SPI1's MOSI1 is pin 26, J13's CAM_STROBE (catch robot, reserved): the net is on both connectors, use one of them
     y = conn(s, "J11", X, y, ["GND", "+3V3", "SP_D27", "CAM_STROBE", "SP_A15", "SP_D38"], "J11: SPI1",
              note="27 SCK1, 26 MOSI1 (also J13's CAM_STROBE: use one), 39 MISO1 (A15), 38 CS1 (A14) [bumper]")
-    conn(s, "J16", X, y, ["GND", "+3V3", "SP_D14", "SP_D15", "SP_D17", "SP_D16"], "J16: Serial3, Serial4 / Wire1",
-         note="14 TX3, 15 RX3 [RoboClaw]; 17 TX4 / SDA1 [servo bus], 16 RX4 / SCL1")
+    y = conn(s, "J16", X, y, ["GND", "+3V3", "SP_D14", "SP_D15", "SP_D17", "SP_D16"], "J16: Serial3, Serial4 / Wire1",
+             note="14 TX3, 15 RX3 [RoboClaw]; 17 TX4 / SDA1 [servo bus], 16 RX4 / SCL1")
+
+    # Nov 30 (Fernando): a spare I2C position, an external 5 V input and test points, the first two not fitted by default
+    y = conn(s, "J22", X, y, ["+3V3", "GND", "I2C_SDA", "I2C_SCL"], "J22: spare I2C (DNI)", dnp=True,
+             note="the same bus as J12 / J21 (Wire, 18 / 19): another I2C sensor; XH4 or a 2.54 header")
+    # External 5 V (DNI): from the robot's 5 V converter, through a Schottky (no back-feed into the PC's USB). With the Teensy's
+    # VIN-VUSB pad intact the diode stays off (USB's 5.0 V > ext - 0.45); cut that pad (PJRC's way to power a Teensy from VIN) and
+    # the board's +5V and the Teensy run from this input, USB data only. ~1 A: the diode and the 0.3 mm rail
+    s.note("External 5 V input (DNI; for current beyond USB)", X - 33.02, y, size=1.778, bold=True)
+    s.note("Fit J23 + D2 and cut the Teensy's VIN-VUSB pad: the board's +5V and the Teensy\n"
+           "then run from the 5 V converter (~1 A: D2 1N5819 1 A, the 0.3 mm rail), USB data only.\n"
+           "With the pad intact D2 stays reverse-biased (USB 5.0 V > ext - 0.45): no back-feed.", X - 33.02, y + 5.08)
+    yj = conn(s, "J23", X, y + 17.78, ["EXT_5V", "GND"], "J23: 5 V in (1 +5V, 2 GND; DNI)", dnp=True)
+    s.part("D2", "Device:D", X + 20.32, y + 27.94, "1N5819 (DNI)", D_SCHOTTKY, dnp=True)
+    s.connect("D2", "2", "EXT_5V")
+    s.connect("D2", "1", "+5V")
+    y = yj
+    s.note("Test points (through-hole pads)", X - 33.02, y, size=1.778, bold=True)
+    for k, net in enumerate(["+5V", "+3V3", "GND", "GND", "CAN1_TX", "CAN1_RX", "I2C_SDA", "I2C_SCL"]):
+        s.part(f"TP{k + 1}", "Connector:TestPoint", X - 25.4 + k * 7.62, y + 15.24, net.lstrip("+"), TP, in_bom=False,
+               ref_at=(-1.27, -5.08), val_at=(-1.27, 6.35))
+        s.connect(f"TP{k + 1}", "1", net)
 
     # ===== column D: IMU, RC, time, spare
     X = 485.14
-    y = conn(s, "J4", X, 48.26, ["+3V3", "GND"], "J4: BNO085 power (1 VCC, 2 GND)")
-    y = conn(s, "J3", X, y, ["IMU_SCK", "IMU_MISO", "IMU_MOSI", "IMU_CS", "IMU_INT", "IMU_RST"], "J3: BNO085 SPI",
-             note="board order: SCL=SCK, SDA=MISO, AD0=MOSI, CS, INT, RST\nPS0/PS1 tied high on the board (SPI); BOOTN not wired")
+    # Nov 30 (Fernando): the top row's pin 1 is at the right (notches inboard), so J4 / J3 / J5 run pin n..1 left to right
+    # in the far end's order: J4 3V3 GND, J3 SCL SDA AD0 CS INT RST, J5 G V R T
+    y = conn(s, "J4", X, 48.26, ["GND", "+3V3"], "J4: BNO085 power (1 GND, 2 VCC)")
+    y = conn(s, "J3", X, y, ["IMU_RST", "IMU_INT", "IMU_CS", "IMU_MOSI", "IMU_MISO", "IMU_SCK"], "J3: BNO085 SPI",
+             note="board order SCL=SCK, SDA=MISO, AD0=MOSI, CS, INT, RST = 6..1\n"
+                  "PS0/PS1 tied high on the board (SPI); BOOTN not wired")
     # Nov 29 (Fernando): the receiver's pad pitch is under 2.54, so it sits on a lead (was plugged into a 1x4 socket on the
     # board): J5 an XH4 in its pad order G, V, R, T (components/radio receiver: HPXGRC ELRS 2.4 GHz)
-    y = conn(s, "J5", X, y, ["GND", "+5V", "RC_TX", "RC_RX"], "J5: ELRS receiver (CRSF), on a lead",
-             note="the receiver's pads G V R T = 1 2 3 4\n"
-                  "3 its RX = Teensy TX2 (8), 4 its TX = Teensy RX2 (7)")
+    y = conn(s, "J5", X, y, ["RC_RX", "RC_TX", "+5V", "GND"], "J5: ELRS receiver (CRSF), on a lead",
+             note="the receiver's pads G V R T = 4 3 2 1\n"
+                  "2 its RX = Teensy TX2 (8), 1 its TX = Teensy RX2 (7)")
     y = conn(s, "J13", X, y, ["GND", "CAM_TRIG", "SYNC_OUT", "CAM_STROBE"], "J13: camera trigger / time sync (reserved)",
              note="24, 25 (also Serial6 / Wire2), 26 (also J11's MOSI1)")
     conn(s, "J17", X, y, ["GND", "+3V3", "SP_D1", "SP_D0", "SP_D20", "SP_D21"], "J17: Serial1 / CAN2, Serial5",
@@ -542,26 +642,30 @@ def teensy_footprint() -> str:
             + model3d("${KIPRJMOD}/models/teensy_4_1_colour.step", (7.62, -29.21, TEENSY_Z), 90) + "\n)\n")
 
 
+BUZZER_FP = "Buzzer_D11.75_P6.3"
+
+
 def buzzer_footprint() -> str:
-    """the 12 mm magnetic buzzer (12085 class, Ø12 x 8.5, 42 R passive), soldered on the board. Pin pitch varies by
-    maker (6.5 or 7.6 mm), so pad 2 is a plated slot that takes either: pin 1 (+, square) at 0, pin 2 anywhere from
-    6.5 to 7.6 mm. Body circle drawn for the middle of that range."""
-    cx = 3.5                                              # body centre: 3.25 (6.5 pitch) .. 3.8 (7.6 pitch)
-    def circ(r, layer, w):
-        return (f'  (fp_circle (center {cx} 0) (end {cx + r} 0) (stroke (width {w}) (type solid)) (fill no) '
+    """the 12085-class magnetic buzzer (42 R passive), soldered on the board. Measured on the delivered buzzers (Fernando,
+    Nov 30): pins 6.3 mm apart, Ø0.6; body Ø11.75 x 8.4. Pin 1 (+, square) at 0, pin 2 a round 1.0 mm hole at 6.3 (was a
+    plated slot for 6.5-7.6 mm, which a 6.3 mm pin would not enter). The courtyard keeps rev D's circle (centre 3.5, r 6.65,
+    round the old 6.5-7.6 slot) so gen_pcb's placement, which goes by courtyards, is unchanged; the body (centre 3.15,
+    r 5.875) sits inside it."""
+    cx = 3.15                                             # body centre, midway between the pins
+    def circ(c, r, layer, w):
+        return (f'  (fp_circle (center {c} 0) (end {c + r} 0) (stroke (width {w}) (type solid)) (fill no) '
                 f'(layer "{layer}") (uuid "{uid()}"))')
-    return (f'(footprint "Buzzer_D12_P6.5-7.6_Slot" (version 20241229) (generator "omni_gen_sch") (layer "F.Cu")\n'
-            f'  (descr "12 mm magnetic buzzer (12085 / 12095 class), through-hole; pin 2 in a plated slot for '
-            f'6.5 or 7.6 mm pitch. Pin 1 = +")\n'
+    return (f'(footprint "{BUZZER_FP}" (version 20241229) (generator "omni_gen_sch") (layer "F.Cu")\n'
+            f'  (descr "12085-class magnetic buzzer (Ø11.75 x 8.4 measured), through-hole, pins 6.3 mm apart. Pin 1 = +")\n'
             f'  (tags "buzzer magnetic 12mm")\n'
             f'  (property "Reference" "BZ1" (at {cx} -7.3 0) (layer "F.SilkS") (uuid "{uid()}") (effects (font (size 1 1) (thickness 0.15))))\n'
-            f'  (property "Value" "Buzzer_D12" (at {cx} 7.4 0) (layer "F.Fab") (uuid "{uid()}") (effects (font (size 1 1) (thickness 0.15))))\n'
+            f'  (property "Value" "Buzzer_D11.75" (at {cx} 7.4 0) (layer "F.Fab") (uuid "{uid()}") (effects (font (size 1 1) (thickness 0.15))))\n'
             f'  (attr through_hole)\n'
-            + circ(6.15, "F.SilkS", 0.12) + "\n" + circ(6.0, "F.Fab", 0.1) + "\n" + circ(6.65, "F.CrtYd", 0.05) + "\n"
+            + circ(cx, 11.75 / 2, "F.Fab", 0.1) + "\n" + circ(3.5, 6.65, "F.CrtYd", 0.05) + "\n"
             + f'  (fp_text user "+" (at -0.2 -2.0 0) (layer "F.SilkS") (uuid "{uid()}") (effects (font (size 1.2 1.2) (thickness 0.18))))\n'
             f'  (pad "1" thru_hole rect (at 0 0) (size 2 2) (drill 1) (layers "*.Cu" "*.Mask") '
             f'(remove_unused_layers no) (uuid "{uid()}"))\n'
-            f'  (pad "2" thru_hole oval (at 7.05 0) (size 2.9 1.9) (drill oval 2.0 0.9) (layers "*.Cu" "*.Mask") '
+            f'  (pad "2" thru_hole circle (at 6.3 0) (size 2 2) (drill 1) (layers "*.Cu" "*.Mask") '
             f'(remove_unused_layers no) (uuid "{uid()}"))\n'
             f'  (embedded_fonts no)\n'
             + model3d("${KIPRJMOD}/models/buzzer_12085.step") + "\n)\n")
@@ -575,8 +679,14 @@ def write_project_files():
     os.makedirs(os.path.join(HERE, f"{PROJECT}.pretty"), exist_ok=True)
     with open(os.path.join(HERE, f"{PROJECT}.pretty", "Teensy41_Socket.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
         f.write(teensy_footprint())
-    with open(os.path.join(HERE, f"{PROJECT}.pretty", "Buzzer_D12_P6.5-7.6_Slot.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
+    with open(os.path.join(HERE, f"{PROJECT}.pretty", f"{BUZZER_FP}.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
         f.write(buzzer_footprint())
+    for n in (2, 3, 4, 6):
+        name = xh_edge(n).split(":")[1]
+        with open(os.path.join(HERE, f"{PROJECT}.pretty", f"{name}.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(xh_edge_footprint(n))
+    with open(os.path.join(HERE, f"{PROJECT}.pretty", f"{TP_FP}.kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(tp_footprint())
     with open(os.path.join(HERE, "sym-lib-table"), "w", encoding="utf-8", newline="\n") as f:
         f.write(f'(sym_lib_table\n  (version 7)\n  (lib (name "{PROJECT}")(type "KiCad")(uri "${{KIPRJMOD}}/{PROJECT}.kicad_sym")(options "")(descr "omni carrier parts"))\n)\n')
     with open(os.path.join(HERE, "fp-lib-table"), "w", encoding="utf-8", newline="\n") as f:

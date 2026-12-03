@@ -25,5 +25,6 @@ setup(
         "ball_track = omni_arm.ball_track_node:main",
         "floor_obstacles = omni_arm.floor_obstacles_node:main",
         "height_map = omni_arm.height_map_node:main",
+        "realsense = omni_arm.realsense_node:main",
     ]},
 )

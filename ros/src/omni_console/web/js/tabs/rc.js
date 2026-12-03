@@ -13,10 +13,7 @@ export function RcTab() {
   const rc = st?.rc;
   return html`<div class="full">
     <${HelpBox} tab="rc">
-      The radio transmitter talks to an ELRS receiver on the MCU (CRSF). It is the safety override: with
-      its <b>MANUAL switch</b> (channel 5) up, the MCU drives from the sticks and ignores the robot computer and this console,
-      whatever mode they are in. Switch it back down to hand control back. If the receiver loses the transmitter,
-      the MCU ignores the sticks (failsafe). Below: what the MCU receives, 10 times a second.
+      <ul><li><b>SD</b> down: the RC drives, through the lidar guard (nothing else can drive).</li><li><b>SA</b> down: direct, no guard, 1 m/s.</li><li><b>SC</b>: speed slow / medium / fast.</li><li>Link lost: the sticks are ignored.</li></ul>
     <//>
     <div class="card" style="max-width: 640px">
       <h2>Receiver

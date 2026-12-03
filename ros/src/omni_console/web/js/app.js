@@ -98,7 +98,7 @@ const PAGES = /** @type {Record<string, any>} */ ({
 });
 
 /** A page that needs the robot's software, while it doesn't answer: what's going on, and a button to start it (the
- *  step that ran last, else "robot", else the first; with the arguments System would use). @param {{feature: any}} p */
+ *  step that ran last, else the arm robot's, else "robot", else the first; with the arguments System would use). @param {{feature: any}} p */
 function NeedsRobot({ feature }) {
   const s = useStore("supervisor", "conn");
   const [busy, setBusy] = useState(false);
@@ -106,7 +106,8 @@ function NeedsRobot({ feature }) {
   const run = runningStep();
   const last = sup?.current;
   const steps = /** @type {any[]} */ (sup?.steps || []);
-  const step = steps.find((x) => x.id === last?.step) || steps.find((x) => x.id === "robot") || steps[0];
+  const step = steps.find((x) => x.id === last?.step) || steps.find((x) => x.id === "arm")
+    || steps.find((x) => x.id === "robot") || steps[0];
   const go = async () => { setBusy(true); await startStep(step.id, stepArgs(step)); setBusy(false); };
   const up = run?.uptime_s || 0;
   let body;

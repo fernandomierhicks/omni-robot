@@ -28,6 +28,15 @@
 // (Nav2's /cmd_vel: its controller resends a world-fixed way every cycle, the body turning under it) sweep it over
 // guard_latency only, so heading_node turning the face at a corner no longer reads as driving into the wall.
 //
+// The speed mode (Dec 1, Fernando): slow | medium | fast for all driving, whoever drives. slow = the firmware's kid
+// profile (gentle acceleration, jerk and turns) capped at speed_slow; medium and fast the adult profile capped at
+// speed_medium / speed_fast; every CMD but the motor test carries the cap as speed_cap, and the RC's full stick is it.
+// Who sets it: the RC's speed switch (rc_speed_channel, SC on the TX15: up slow, middle medium, down fast) while the
+// radio is linked, else the console (/speed_mode/set, String "slow" | "medium" | "fast": the last one asked is kept
+// for when the radio drops). It starts at speed_mode (slow on the robot). The firmware leaves the kid profile only with
+// the base at rest, so slow -> faster takes effect at the next stop. /speed_mode (latched String JSON): mode, source
+// (radio | console), cap, the console's choice and whether the radio is linked.
+//
 // /catch/cmd (CATCH), /thrower/cmd (THROWER), /pick/cmd_vel (PICK) as before; /wheels/cmd (WHEELS, the console's
 // motor test: McuCommand a, b, c, v_end = each wheel's rad/s; older than wheels_timeout -> DRIVE_IDLE, the MCU ramps
 // the wheels to rest; unguarded: wheels up).
@@ -49,6 +58,7 @@
 
 #include "geometry_msgs/msg/twist.hpp"
 #include "omni_cpp/drive_guard.hpp"
+#include "fw_params_arm.h"             // the arm robot's firmware constants: its braking table (the guard's law)
 #include "omni_cpp/mcu_msgs.hpp"
 #include "omni_cpp/mode_mux.hpp"
 #include "omni_cpp/params.hpp"
@@ -114,12 +124,12 @@ class ModeManager : public rclcpp::Node {
 public:
     explicit ModeManager(const rclcpp::NodeOptions& opt)
         : Node("mode_manager", opt),
-          mux_(upper(params::text(*this, "mode", "IDLE", "the mode at start (IDLE, TELEOP, CATCH, THROWER, PICK); /set_mode changes it")),
-               params::flag(*this, "kid", false, "the kid profile at start; /set_mode changes it", true)) {
+          mux_(upper(params::text(*this, "mode", "IDLE", "the mode at start (IDLE, TELEOP, CATCH, THROWER, PICK); /set_mode changes it"))) {
         namespace P = params;
         live_ = std::make_unique<P::Live>(*this);
         p_cmd_ = create_publisher<McuCommand>("/mcu/cmd", 10);
         p_mode_ = create_publisher<std_msgs::msg::String>("/robot_mode", rclcpp::QoS(1).transient_local());
+        p_speed_ = create_publisher<std_msgs::msg::String>("/speed_mode", rclcpp::QoS(1).transient_local());
         p_active_ = create_publisher<std_msgs::msg::String>("/cmd_vel/active", rclcpp::QoS(1).transient_local());
         p_guard_ = create_publisher<std_msgs::msg::String>("/drive_guard/state", 5);
         has_arm_ = P::flag(*this, "arm", true, "this robot has an arm: a missing or stale /arm/out caps the base", true);
@@ -142,17 +152,39 @@ public:
         live_->bind("pick_timeout", &pick_timeout_);
         live_->bind("wheels_timeout", &wheels_timeout_);
 
-        // the base's top speed (Nov 27, Fernando: the firmware's profile at the physical maximum, the limit set here): every
-        // CMD but the motor test carries it as speed_cap, so the firmware drives no faster whoever asks
-        speed_cap_ = P::number(*this, "speed_cap", 2.0, 0.0, 5.0,
-                               "m/s: the base's top speed asked of the firmware (0 = its profile's, the physical top)");
-        live_->bind("speed_cap", &speed_cap_);
+        // the speed mode (Dec 1): each mode's top speed, asked of the firmware as speed_cap on every CMD but the motor test
+        speed_caps_[0] = P::number(*this, "speed_slow", 0.8, 0.1, 5.0, "m/s: slow's top speed (the firmware's kid profile caps it too)");
+        speed_caps_[1] = P::number(*this, "speed_medium", 2.0, 0.1, 5.0, "m/s: medium's top speed (adult profile)");
+        speed_caps_[2] = P::number(*this, "speed_fast", 3.68, 0.1, 5.0, "m/s: fast's top speed (adult profile; 3.68 its physical top)");
+        live_->bind("speed_slow", &speed_caps_[0]);
+        live_->bind("speed_medium", &speed_caps_[1]);
+        live_->bind("speed_fast", &speed_caps_[2]);
+        std::string start = P::text(*this, "speed_mode", "slow", "the speed mode at start (slow | medium | fast)", true);
+        console_speed_ = speed_index(start);
+        if (console_speed_ < 0) throw std::invalid_argument("speed_mode must be slow, medium or fast, not " + start);
+        speed_ = console_speed_;
+        mux_.kid = speed_ == 0;
+        rc_speed_ch_ = P::integer(*this, "rc_speed_channel", 7, 0, 8,
+                                  "the RC channel (1-8) of the speed switch (low slow, middle medium, high fast); 0 = none");
+        live_->bind("rc_speed_channel", &rc_speed_ch_);
+        s_speed_ = create_subscription<std_msgs::msg::String>(
+            "/speed_mode/set", 5, [this](std_msgs::msg::String::ConstSharedPtr m) {   // not latched: a restart starts at speed_mode
+                int k = speed_index(m->data);
+                if (k < 0) {
+                    RCLCPP_WARN(get_logger(), "speed mode '%s' unknown (slow | medium | fast)", m->data.c_str());
+                    return;
+                }
+                console_speed_ = k;
+                update_speed();
+            });
 
         // the RC (protocol 10): its sticks from /mcu/state while the drive switch is on
         rc_priority_ = P::integer(*this, "rc_priority", 200, 0, 1000, "the RC's priority among the twist sources", true);
         rc_timeout_ = P::number(*this, "rc_timeout", 0.2, 0.02, 2.0, "s: the RC's sticks stay fresh this long (/mcu/state at 200 Hz)");
-        rc_max_speed_ = P::number(*this, "rc_max_speed", 2.0, 0.1, 5.0, "m/s at full stick (the firmware's profile caps it anyway)");
-        rc_max_turn_ = P::number(*this, "rc_max_turn", 2.0, 0.1, 8.0, "rad/s at full yaw stick");
+        // Dec 2 (Fernando: 2 rad/s suited slow only): the turn rate at full yaw stick by speed mode
+        rc_turns_[0] = P::number(*this, "rc_turn_slow", 2.0, 0.1, 8.0, "rad/s at full yaw stick in slow (kid caps 2.0)");
+        rc_turns_[1] = P::number(*this, "rc_turn_medium", 3.0, 0.1, 8.0, "rad/s at full yaw stick in medium");
+        rc_turns_[2] = P::number(*this, "rc_turn_fast", 4.0, 0.1, 8.0, "rad/s at full yaw stick in fast (adult caps 4.0)");
         rc_deadband_ = P::number(*this, "rc_deadband", 0.04, 0.0, 0.3, "each stick's deadband (of full travel)");
         rc_expo_ = P::number(*this, "rc_expo", 0.0, 0.0, 1.0, "stick expo: 0 linear, 1 cubic");
         rc_bypass_ch_ = P::integer(*this, "rc_bypass_channel", 6, 0, 8,
@@ -160,7 +192,8 @@ public:
         joy_bypass_button_ = P::integer(*this, "joy_bypass_button", 2, -1, 31,
                                         "the flight stick's button (on /joy) that holds the guard off while pressed; -1 = none");
         bypass_timeout_ = P::number(*this, "bypass_timeout", 0.3, 0.05, 2.0, "s: a true /drive_guard/bypass holds the guard off this long");
-        for (auto [k, v] : {std::pair{"rc_timeout", &rc_timeout_}, {"rc_max_speed", &rc_max_speed_}, {"rc_max_turn", &rc_max_turn_},
+        for (auto [k, v] : {std::pair{"rc_timeout", &rc_timeout_}, {"rc_turn_slow", &rc_turns_[0]},
+                            {"rc_turn_medium", &rc_turns_[1]}, {"rc_turn_fast", &rc_turns_[2]},
                             {"rc_deadband", &rc_deadband_}, {"rc_expo", &rc_expo_}, {"bypass_timeout", &bypass_timeout_}})
             live_->bind(k, v);
         live_->bind("rc_bypass_channel", &rc_bypass_ch_);
@@ -194,6 +227,19 @@ public:
         live_->bind("guard", &guard_on_);
         live_->bind("guard_buffer", &guard_.cfg.buffer);
         live_->bind("guard_decel", &guard_.cfg.decel);
+        // Dec 2: the law brakes as the robot does, by direction (the firmware's table, in every profile since the
+        // Dec 2 firmware), x a margin; guard_decel only when the table is off
+        guard_table_ = P::flag(*this, "guard_brake_table", true,
+                               "the law assumes the firmware's braking by direction (false: guard_decel everywhere)");
+        guard_brake_scale_ = P::number(*this, "guard_brake_scale", 0.8, 0.2, 1.0,
+                                       "the share of the firmware's braking the law counts on (a margin)");
+        guard_kid_brake_ = P::number(*this, "guard_kid_brake", 1.0, 0.2, 1.0,
+                                     "slow (kid profile): its braking as a share of the table (1.0 since the Dec 2 "
+                                     "firmware; 0.6 on firmware before it, which braked gently in kid)");
+        live_->on("guard_brake_table", [this](const rclcpp::Parameter& p) { guard_table_ = p.as_bool(); guard_brakes(); });
+        live_->on("guard_brake_scale", [this](const rclcpp::Parameter& p) { guard_brake_scale_ = p.as_double(); guard_brakes(); });
+        live_->on("guard_kid_brake", [this](const rclcpp::Parameter& p) { guard_kid_brake_ = p.as_double(); guard_brakes(); });
+        guard_brakes();
         live_->bind("guard_latency", &guard_.cfg.latency);
         live_->bind("guard_touch_speed", &guard_.cfg.touch_speed);
         live_->bind("guard_self_margin", &guard_.cfg.self_margin);
@@ -258,15 +304,24 @@ public:
         srv_ = create_service<omni_interfaces::srv::SetMode>(
             "/set_mode", [this](const omni_interfaces::srv::SetMode::Request::SharedPtr q,
                                 omni_interfaces::srv::SetMode::Response::SharedPtr a) {
-                a->success = mux_.set_mode(q->mode, q->kid, a->message);
+                // the profile is the speed mode's (slow = kid): the request's kid is not used
+                a->success = mux_.set_mode(q->mode, std::nullopt, a->message);
                 if (a->success) announce();
             });
         timer_ = rclcpp::create_timer(this, get_clock(), rclcpp::Duration::from_seconds(1.0 / rate), [this] { tick(); });
         announce();
+        publish_speed();
         announce_source("none");
-        RCLCPP_INFO(get_logger(), "drive guard %s: circle r %.3f m, stop %.2f m short at %.1f m/s^2 after %.2f s (%s)",
-                    guard_on_ ? "on" : "off", guard_.cfg.radius, guard_.cfg.buffer, guard_.cfg.decel,
-                    guard_.cfg.latency, scan_topic.c_str());
+        char brake[96];
+        if (guard_table_)
+            std::snprintf(brake, sizeof brake, "the firmware's braking x %.2f (%.1f-%.1f m/s^2 by direction)",
+                          guard_brake_scale_, guard_.cfg.decel_at(std::cos(1.0472), std::sin(1.0472)),
+                          guard_.cfg.decel_at(1.0, 0.0));
+        else
+            std::snprintf(brake, sizeof brake, "%.1f m/s^2", guard_.cfg.decel);
+        RCLCPP_INFO(get_logger(), "drive guard %s: circle r %.3f m, stop %.2f m short braking at %s after %.2f s (%s)",
+                    guard_on_ ? "on" : "off", guard_.cfg.radius, guard_.cfg.buffer, brake, guard_.cfg.latency,
+                    scan_topic.c_str());
     }
 
 private:
@@ -290,15 +345,34 @@ private:
 
     // the RC's sticks as a body twist while its drive switch is on (the firmware's MANUAL mapping: ch 2 forward,
     // ch 1 right, ch 4 yaw right)
+    // the guard's braking: the table for the profile in force, capped by the arm-out cap while the arm is out
+    void guard_brakes() {
+        auto& c = guard_.cfg;
+        if (guard_table_) {
+            c.decel_dirs.assign(fw::prm::ACCEL_DIRS, fw::prm::ACCEL_DIRS + fw::prm::ACCEL_N);
+            c.decel_vals.assign(fw::prm::ACCEL_VALS, fw::prm::ACCEL_VALS + fw::prm::ACCEL_N);
+        } else {
+            c.decel_dirs.clear(), c.decel_vals.clear();
+        }
+        c.decel_scale = guard_brake_scale_ * (kid_profile_ ? guard_kid_brake_ : 1.0);
+        c.decel_max = mux_.arm_out && mux_.arm_out_accel > 0.0 ? guard_brake_scale_ * mux_.arm_out_accel : 1e9;
+    }
+
     void on_state(const omni_interfaces::msg::McuState& m) {
         double t = now_s();
+        if ((m.profile == "kid") != kid_profile_) {
+            kid_profile_ = m.profile == "kid";
+            guard_brakes();
+        }
         meas_ = {m.vx, m.vy, m.wz}, t_meas_ = t;
+        bool was_ok = rc_ok_;
         rc_ok_ = m.rc_ok, rc_direct_ = m.rc_direct;
         for (int k = 0; k < 8; ++k) rc_[k] = m.rc[k];
+        if (rc_ok_ != was_ok || (rc_ok_ && rc_speed_ch_ >= 1)) update_speed();
         bool sw = m.rc_ok && !m.rc_direct && m.rc[4] > 0.5f;
         if (sw) {
-            double s = rc_max_speed_, d = rc_deadband_, e = rc_expo_;
-            rc_twist_ = {stick(m.rc[1], d, e) * s, -stick(m.rc[0], d, e) * s, -stick(m.rc[3], d, e) * rc_max_turn_};
+            double s = speed_caps_[speed_], d = rc_deadband_, e = rc_expo_;     // full stick: the speed mode's top
+            rc_twist_ = {stick(m.rc[1], d, e) * s, -stick(m.rc[0], d, e) * s, -stick(m.rc[3], d, e) * rc_turns_[speed_]};
             t_rc_ = t;
         }
     }
@@ -448,9 +522,52 @@ private:
             RCLCPP_INFO(get_logger(), "%s", why);
         }
         mux_.arm_out = out;
+        guard_brakes();
     }
 
     double now_s() { return now().seconds(); }
+
+    static int speed_index(const std::string& s) {
+        for (int k = 0; k < 3; ++k)
+            if (s == SPEED_NAMES[k]) return k;
+        return -1;
+    }
+
+    // the RC's switch position while the radio is linked, else -1: low (TX15 SC up, -1) slow, middle medium, high fast
+    int rc_speed() const {
+        if (!rc_ok_ || rc_speed_ch_ < 1) return -1;
+        float v = rc_[rc_speed_ch_ - 1];
+        return v < -0.33f ? 0 : v > 0.33f ? 2 : 1;
+    }
+
+    // the speed mode in force (the radio's while linked, else the console's), with the profile it implies
+    void update_speed() {
+        int r = rc_speed();
+        int k = r >= 0 ? r : console_speed_;
+        bool radio = r >= 0;
+        if (k == speed_ && radio == speed_radio_ && console_speed_ == speed_console_shown_) return;
+        bool changed = k != speed_;
+        speed_ = k, speed_radio_ = radio, speed_console_shown_ = console_speed_;
+        if (changed) {
+            mux_.kid = k == 0;
+            RCLCPP_INFO(get_logger(), "speed mode %s (%s, %.2f m/s, %s profile)", SPEED_NAMES[k], radio ? "radio" : "console",
+                        speed_caps_[k], k == 0 ? "kid" : "adult");
+            announce();
+        }
+        publish_speed();
+    }
+
+    void publish_speed() {
+        std::ostringstream o;
+        o << "{\"mode\": \"" << SPEED_NAMES[speed_] << "\", \"source\": \"" << (speed_radio_ ? "radio" : "console")
+          << "\", \"cap\": " << num(speed_caps_[speed_], 2) << ", \"console\": \"" << SPEED_NAMES[console_speed_]
+          << "\", \"radio\": " << (rc_ok_ && rc_speed_ch_ >= 1 ? "true" : "false") << ", \"caps\": {\"slow\": "
+          << num(speed_caps_[0], 2) << ", \"medium\": " << num(speed_caps_[1], 2) << ", \"fast\": "
+          << num(speed_caps_[2], 2) << "}}";
+        std_msgs::msg::String m;
+        m.data = o.str();
+        p_speed_->publish(m);
+    }
 
     void announce() {
         std_msgs::msg::String m;
@@ -516,8 +633,9 @@ private:
             if (src) tw = mux_.mode == "TELEOP" ? guarded(*src, t, teleop_world_) : *src;
             r = mux_.request(src ? &tw : nullptr);
         }
-        if (speed_cap_ > 0.0 && mux_.mode != "WHEELS")      // the software limit under the firmware's physical one
-            r.speed_cap = r.speed_cap > 0.0 ? std::min(r.speed_cap, speed_cap_) : speed_cap_;
+        double cap = speed_caps_[speed_];                  // the speed mode's, under the firmware's profile
+        if (mux_.mode != "WHEELS") r.speed_cap = r.speed_cap > 0.0 ? std::min(r.speed_cap, cap) : cap;
+        if (n_tick_ % 100 == 0) publish_speed();           // a heartbeat for late joiners besides the latch
         McuCommand m = to_msg(r);
         m.header.stamp = now();
         p_cmd_->publish(m);
@@ -532,12 +650,19 @@ private:
     bool has_catch_ = false, has_thrower_ = false, has_wheels_ = false;
     double t_catch_ = -1e9, t_thrower_ = -1e9, t_pick_ = -1e9, t_wheels_ = -1e9;
     bool has_arm_ = true, arm_out_msg_ = false, lock_ = false;
+    bool guard_table_ = true, kid_profile_ = false;
+    double guard_brake_scale_ = 0.8, guard_kid_brake_ = 1.0;
     double arm_out_timeout_ = 0.5, lock_timeout_ = 1.0, t_arm_ = -1e9, t_lock_ = -1e9;
     double catch_timeout_ = 0.3, thrower_timeout_ = 0.3, pick_timeout_ = 0.3, wheels_timeout_ = 0.3;
     // the RC
     int64_t rc_priority_ = 200, rc_bypass_ch_ = 6, joy_bypass_button_ = 2;
-    double speed_cap_ = 2.0;
-    double rc_timeout_ = 0.2, rc_max_speed_ = 2.0, rc_max_turn_ = 2.0, rc_deadband_ = 0.04, rc_expo_ = 0.0;
+    // the speed mode
+    static constexpr const char* SPEED_NAMES[3] = {"slow", "medium", "fast"};
+    double speed_caps_[3] = {0.8, 2.0, 3.68};
+    int speed_ = 0, console_speed_ = 0, speed_console_shown_ = 0;
+    bool speed_radio_ = false;
+    int64_t rc_speed_ch_ = 7;
+    double rc_timeout_ = 0.2, rc_turns_[3] = {2.0, 3.0, 4.0}, rc_deadband_ = 0.04, rc_expo_ = 0.0;
     bool rc_ok_ = false, rc_direct_ = false;
     float rc_[8]{};
     Twist2 rc_twist_{}, meas_{};
@@ -559,7 +684,8 @@ private:
     std::shared_ptr<tf2_ros::TransformListener> tf_listen_;
     std::unique_ptr<params::Live> live_;
     rclcpp::Publisher<McuCommand>::SharedPtr p_cmd_;
-    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr p_mode_, p_active_, p_guard_;
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr p_mode_, p_active_, p_guard_, p_speed_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr s_speed_;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr s_pick_;
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr s_lock_, s_enable_, s_bypass_;
     rclcpp::Subscription<McuCommand>::SharedPtr s_catch_, s_thrower_, s_wheels_;

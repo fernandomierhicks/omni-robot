@@ -1261,7 +1261,9 @@ def arm_rig(**kw):
 
 def test_arm_firmware_drives_the_ak40s_in_servo_mode():
     """The arm robot's firmware (fw_params_arm.h) speaks CubeMars servo mode: velocity in ERPM to each motor in turn
-    (one frame a tick), its odometry from their status broadcasts; the link lost, a ramped stop, then zero current."""
+    (one frame every AK_CMD_EVERY_TICKS ticks), its odometry from their status broadcasts; the link lost, a ramped
+    stop, then zero current."""
+    from robot_export import AK
     FW, PR = _sil()
     rig = arm_rig()
     p, m, d, r, link = rig
@@ -1270,7 +1272,8 @@ def test_arm_firmware_drives_the_ak40s_in_servo_mode():
     s = sil_run(rig, 2.0, lambda t: fwd)
     assert r.fw.mode == 2 and s[-1, 1] == pytest.approx(0.8, abs=0.05)
     assert all(3 in mot.modes and mot.enabled for mot in r.dm)
-    assert all(abs(mot.n_frames - 500) < 30 for mot in r.dm)            # 2 s at a frame per motor every 4 ms
+    per_motor = 2.0 / (0.004 * AK["cmd_every_ticks"])                    # 2 s, a frame per motor every 4 ms x that
+    assert all(abs(mot.n_frames - per_motor) < 30 for mot in r.dm)
     s = sil_run(rig, 2.5, lambda t: None)                                # the robot computer goes silent
     assert s[-1, 1] < 0.03 and r.fw.mode != 2
     assert all(1 in mot.modes and not mot.enabled for mot in r.dm)       # disarmed: zero current, coasting
@@ -1286,6 +1289,26 @@ def test_arm_firmware_faults_on_a_silent_ak40():
     r.motor_cut_until[2] = d.time + 3.0                                  # motor 3 stops broadcasting
     s = sil_run(rig, 2.0, lambda t: fwd)
     assert r.fw.mode != 2 and s[-1, 1] < 0.05                            # MOTOR_SILENT: the fault stop, ramped
+
+
+def test_arm_firmware_diag_names_the_silent_motor_and_the_others():
+    """Protocol 11 (Dec 1, Fernando: which motor was lost, whether the others still worked, and the MCU and its link):
+    DIAG every 100 ms with each motor's frames and longest silence, its silent episodes, the bus and the loop."""
+    FW, PR = _sil()
+    rig = arm_rig()
+    p, m, d, r, link = rig
+    fwd = PR.Command(drive_mode=PR.DRIVE_VEL_BODY, a=0.5, flags=PR.CMD_HOLD_YAW)
+    sil_run(rig, 1.0, lambda t: fwd)
+    g = link.host.diag
+    assert g is not None and g.n_wheels == 4 and link.host.stats.diags >= 9
+    assert all(40 <= n <= 60 for n in g.rx_frames) and max(g.max_gap_ms) <= 5      # 500 Hz each: ~50 per 100 ms
+    assert g.silent_events == (0, 0, 0, 0) and g.fltconf == 0 and g.rx_overrun == 0 and g.cmd_age_ms < 30
+    r.motor_cut_until[2] = d.time + 3.0                                  # the rear-right wheel's motor goes quiet
+    sil_run(rig, 0.6, lambda t: fwd)
+    g = link.host.diag
+    assert g.silent_events == (0, 0, 1, 0) and g.rx_frames[2] == 0 and g.gap_now_ms[2] >= 400
+    assert all(n >= 40 for i, n in enumerate(g.rx_frames) if i != 2)    # the others kept answering
+    assert g.cmd_age_ms < 30                                             # and the link to the host lived
 
 
 def test_arm_firmware_reports_a_missing_ak40_and_tests_the_wheels_it_has():
@@ -1478,11 +1501,11 @@ def test_leaving_manual_ramps_the_base_to_rest_before_disarming():
     FW, PR = _sil()
     rig = sil_rig()
     p, m, d, r, link = rig
-    r.rc = [0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0]                     # no robot computer: the switch off ...
+    r.rc = [0.0, 1.0, 0.0, 0.0, -1.0, 0.0, -1.0, -1.0]                   # the direct switch (SA, ch 8) off ...
     sil_run(rig, 0.05)
-    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]                      # ... and on: MANUAL, stick full forward
-    s = sil_run(rig, 2.0)
-    assert r.fw.mode == 3 and s[-1, 1] > 0.8
+    r.rc = [0.0, 1.0, 0.0, 0.0, -1.0, 0.0, -1.0, 1.0]                    # ... and on: MANUAL, stick full forward,
+    s = sil_run(rig, 2.0)                                                # slow (SC up: 0.8 m/s, Dec 2; the rig's
+    assert r.fw.mode == 3 and s[-1, 1] > 0.7                             # walls are 4 m off)
     r.rc = None                                                          # the RC link drops
     s = sil_run(rig, 0.05)
     assert r.fw.mode == 1 and all(mt.enabled for mt in r.dm)             # disarmed, yet still braking
@@ -1494,51 +1517,64 @@ def test_leaving_manual_ramps_the_base_to_rest_before_disarming():
     assert all(not mt.enabled for mt in r.dm)                            # then off
 
 
-def test_rc_drives_through_the_robot_computer_and_manual_needs_the_switch_cycled_without_it():
-    """Protocol 10 (firmware.h, MANUAL): with the robot computer there, the drive switch never enters MANUAL; STATE
-    carries the sticks (the computer's lidar guard drives from them). Switched on before the computer went: no
-    MANUAL until the switch goes off and on again."""
+def test_the_drive_switch_never_enters_manual_only_the_direct_switch_does():
+    """Dec 1 (Fernando, firmware.h MANUAL): the drive switch (SD, ch 5) always drives through the robot computer, and
+    with no computer it drives nothing, cycled or not (on Dec 1 the robot came up in MANUAL and drove unguarded). Only
+    the direct switch (SA, ch 8) flipped on enters MANUAL, with or without the computer, until it goes off."""
     FW, PR = _sil()
     rig = sil_rig()
     p, m, d, r, link = rig
     idle = PR.Command(drive_mode=PR.DRIVE_IDLE)
-    r.rc = [0.25, 1.0, 0.0, -0.5, 1.0, 0.0, 0.0, 0.0]                    # the switch on, stick forward
+    r.rc = [0.25, 1.0, 0.0, -0.5, 1.0, 0.0, 0.0, -1.0]                   # drive on, SA off, stick forward
     sil_run(rig, 0.5, lambda t: idle)
     st = link.host.state
     assert r.fw.mode == 2 and not st.rc_direct                           # AUTO, the computer's: no MANUAL
-    assert st.rc_ok == 1 and st.rc == pytest.approx((0.25, 1.0, 0.0, -0.5, 1.0, 0.0, 0.0, 0.0), abs=1e-3)
+    assert st.rc_ok == 1 and st.rc == pytest.approx((0.25, 1.0, 0.0, -0.5, 1.0, 0.0, 0.0, -1.0), abs=1e-3)
     sil_run(rig, 1.5, lambda t: None)                                     # the computer goes silent, switch still on
     assert r.fw.mode == 1                                                 # a ramped stop, then disarmed: no hand-over
-    r.rc = [0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0]
+    r.rc = [0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 0.0, -1.0]
     sil_run(rig, 0.05, lambda t: None)
-    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]                       # off and on again: the deliberate fallback
+    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0]                      # the drive switch off and on: still nothing
+    s = sil_run(rig, 1.0, lambda t: None)
+    assert r.fw.mode == 1 and not link.host.state.rc_direct and abs(s[-1, 1]) < 0.02
+    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]                       # SA on: MANUAL
     s = sil_run(rig, 1.0, lambda t: None)
     assert r.fw.mode == 3 and link.host.state.rc_direct and s[-1, 1] > 0.5
     sil_run(rig, 0.5, lambda t: idle)                                     # the computer back: MANUAL stays until off
     assert r.fw.mode == 3
+    r.rc = [0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0]                      # SA off: back to the computer
+    sil_run(rig, 1.5, lambda t: idle)
+    assert r.fw.mode == 2 and not link.host.state.rc_direct
+    r.rc = [0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0]                      # SA alone (drive off) enters it too
+    sil_run(rig, 0.2, lambda t: idle)
+    assert r.fw.mode == 3
 
 
-def test_an_rc_link_coming_up_with_the_switch_on_before_the_computer_is_no_cycle():
-    """Power-on order (Nov 24 stack check): the transmitter on with its drive switch on, the receiver links before the
-    robot computer does. No RC link is not "off", so no MANUAL (which skips the lidar guard); the computer drives the
-    sticks once it is up. The same after an RC link that drops and returns without a computer."""
+def test_the_direct_switch_already_on_when_the_rc_links_is_no_flip():
+    """Power-on order: the transmitter on with SA already on, the receiver links. No RC link is not "off", so no
+    MANUAL (which skips the lidar guard) until SA goes off and on; the same after a link that drops mid-MANUAL and
+    returns with SA still on."""
     FW, PR = _sil()
     rig = sil_rig()
     p, m, d, r, link = rig
     idle = PR.Command(drive_mode=PR.DRIVE_IDLE)
     r.rc = None                                                          # boot: no receiver link, no computer
     sil_run(rig, 0.05, lambda t: None)
-    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]                       # the receiver links, switch on, stick forward
+    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]                       # the receiver links, SA on, stick forward
     s = sil_run(rig, 1.0, lambda t: None)
     assert r.fw.mode != 3 and not link.host.state.rc_direct and abs(s[-1, 1]) < 0.02
     sil_run(rig, 0.5, lambda t: idle)                                     # the computer comes up: AUTO, not MANUAL
     assert r.fw.mode == 2 and not link.host.state.rc_direct
-    sil_run(rig, 1.5, lambda t: None)                                     # the computer goes silent again ...
-    r.rc = None                                                          # ... and the RC link drops and returns
-    sil_run(rig, 0.05, lambda t: None)
-    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
-    s = sil_run(rig, 1.0, lambda t: None)
-    assert r.fw.mode != 3 and abs(s[-1, 1]) < 0.02                       # still no MANUAL: never seen off
+    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0]                      # SA off ...
+    sil_run(rig, 0.05, lambda t: idle)
+    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]                       # ... and on: MANUAL
+    sil_run(rig, 0.5, lambda t: idle)
+    assert r.fw.mode == 3
+    r.rc = None                                                          # the RC link drops mid-MANUAL and returns
+    sil_run(rig, 1.5, lambda t: idle)
+    r.rc = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+    sil_run(rig, 0.5, lambda t: idle)
+    assert r.fw.mode != 3 and not link.host.state.rc_direct            # still no MANUAL: SA never seen off
 
 
 def test_kid_profile_turns_off_only_at_rest():
@@ -2238,6 +2274,49 @@ def test_bno085_reports_keep_each_samples_own_time():
     assert [x[0] for x in s] == [t_int - 2000, t_int]                        # -base + rebase + delay, in 100 us
     assert s[0][2] == pytest.approx((0.5, 0.0, -1.0)) and s[1][2] == pytest.approx((0.0, 1.0, 0.0))
     assert s[0][3][2] == pytest.approx(9.81, abs=0.01) and s[0][1] == pytest.approx((1.0, 0.0, 0.0, 0.0))
+
+
+def test_crsf_receiver_channels_link_and_resync():
+    # the RC receiver's parser (firmware crsf.h), on CRSF frames built here from the protocol (TBS CRSF / ExpressLRS)
+    FW, PR = _sil()
+
+    def crc8(d):                                                  # CRC-8/DVB-S2: poly 0xD5, init 0
+        c = 0
+        for b in d:
+            c ^= b
+            for _ in range(8):
+                c = ((c << 1) ^ 0xD5) & 0xFF if c & 0x80 else (c << 1) & 0xFF
+        return c
+    assert crc8(b"123456789") == 0xBC                             # the catalogued check value
+
+    def frame(ftype, payload):
+        body = bytes([ftype]) + payload
+        return bytes([0xC8, len(body) + 1]) + body + bytes([crc8(body)])
+
+    def channels(raw):
+        v = sum((r & 0x7FF) << (11 * i) for i, r in enumerate(raw))
+        return frame(0x16, v.to_bytes(22, "little"))
+
+    def link(lq):
+        return frame(0x14, bytes([60, 60, lq, 10, 0, 4, 3, 50, 100, 10]))
+
+    raw = [992, 1811, 172, 1401, 1792, 191, 992, 992] + [992] * 8   # centre, +1, -1, +0.5, ELRS switch high / low
+    rx = FW.CrsfRx()
+    ok, ch, *_ = rx.state(0)
+    assert not ok and ch == [0.0] * 16                            # nothing heard yet: no link, sticks at rest
+    noise = bytes([0x00, 0xC8, 0x99, 0x16, 0xC8, 0x05]) + channels(raw)[:-1] + b"\x00"   # false starts, a bad CRC
+    stream = noise + channels(raw) + link(100)
+    t = 1_000_000
+    got = sum(rx.feed(stream[i:i + 7], t) for i in range(0, len(stream), 7))          # split across reads
+    ok, ch, frames, bad, lq = rx.state(t)
+    assert got == 1 and frames == 1 and bad >= 1 and lq == 100 and ok
+    assert ch[:6] == pytest.approx([0.0, 1.0, -1.0, 0.5, 0.977, -0.977], abs=0.002)
+    assert rx.state(t + 100_000)[0] and not rx.state(t + 100_001)[0]   # failsafe: channel frames stop -> no link
+    rx.feed(link(0), t + 1000)
+    assert not rx.state(t + 2000)[0]                              # the receiver reports the transmitter lost
+    rx.feed(link(80) + channels([1811] * 16), t + 3000)
+    ok, ch, frames, *_ = rx.state(t + 3000)
+    assert ok and frames == 2 and ch == pytest.approx([1.0] * 16, abs=0.002)
 
 
 def test_firmware_schedules_exact_sync_pulses_and_camera_triggers():
@@ -3314,3 +3393,47 @@ def test_the_robots_driver_runs_the_detailed_arm():
     st = drv.read(2.0)
     assert np.array(st.q) == pytest.approx(goal, abs=0.02) and ld.has_current and bus.n_errors == 0
     assert np.abs(np.array(st.q[:5]) - r.arm.q()[:5]).max() > 1e-3        # the encoders aren't the truth
+
+
+def test_the_direct_switch_middle_ramps_and_down_is_raw():
+    """Dec 2 (Fernando): SA is 3-position. Middle: the firmware's MANUAL through the controller's ramp (acceleration
+    and braking limits); down: RAW, the sticks' speeds straight to the wheels with no ramp (grip tests); middle <-> down
+    is no new flip; up ends it with a ramped stop. STATE rc_direct: 1 middle, 2 down. Full stick is the speed switch's
+    (SC, ch 7) top: slow 0.8, medium 2.0, fast 3.68 m/s (Dec 2, Fernando)."""
+    FW, PR = _sil()
+    rig = arm_rig()                                                        # the arm robot (adult top 3.68)
+    p, m, d, r, link = rig
+    stick = lambda sa, sc=-1.0: [0.0, 1.0, 0.0, 0.0, -1.0, 0.0, sc, sa]  # noqa: E731  (full forward, drive off, slow)
+    r.rc = stick(-1.0)                                                     # SA up: off
+    sil_run(rig, 0.05)
+    r.rc = stick(0.0)                                                      # middle: MANUAL with the ramp
+    s = sil_run(rig, 0.05)
+    assert r.fw.mode == 3 and link.host.state.rc_direct == 1
+    v_mid = float(np.hypot(*s[-1, 2:4]))
+    assert 0.0 < v_mid < 0.3                                               # still ramping (<= 4.3 m/s^2, jerk)
+    r.rc = stick(1.0)                                                      # down: RAW, no new flip needed
+    s = sil_run(rig, 0.02)
+    assert r.fw.mode == 3 and link.host.state.rc_direct == 2
+    assert float(np.hypot(*s[-1, 2:4])) == pytest.approx(0.8, abs=1e-3)   # slow's top at once
+    r.rc = stick(1.0, 1.0)                                                 # SC down: fast's top, at once
+    s = sil_run(rig, 0.01)
+    assert float(np.hypot(*s[-1, 2:4])) == pytest.approx(3.68, abs=0.05)
+    r.rc = stick(1.0, 0.0)                                                 # SC middle: medium's
+    s = sil_run(rig, 0.01)
+    assert float(np.hypot(*s[-1, 2:4])) == pytest.approx(2.0, abs=1e-3)
+    r.rc = stick(1.0)
+    sil_run(rig, 0.6)
+    r.rc = stick(0.0)                                                      # back to middle, then centre the stick:
+    r.rc[1] = 0.0                                                          # a ramped stop from what the wheels do
+    s = sil_run(rig, 0.05)
+    assert r.fw.mode == 3 and link.host.state.rc_direct == 1
+    v = np.hypot(s[:, 2], s[:, 3])
+    assert 0.5 < v[-1] < 0.8 and np.all(np.diff(v) <= 1e-6)                # braking, never a step
+    s = sil_run(rig, 1.0)
+    assert float(np.hypot(*s[-1, 2:4])) < 0.01
+    r.rc = stick(1.0)                                                      # raw with the stick centred: stopped
+    r.rc[1] = 0.0
+    sil_run(rig, 0.05)
+    r.rc = stick(-1.0)                                                     # SA up: out of MANUAL
+    sil_run(rig, 0.05)
+    assert r.fw.mode != 3 and not link.host.state.rc_direct

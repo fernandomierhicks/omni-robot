@@ -22,7 +22,10 @@ labelled **measured** (bench, with the date and report), **manual** (CubeMars) o
   UART, 921600 baud as set; the tool's port and the only place the bus voltage is reported).
 - CAN needs a **common ground** with the controller: on the benches the serial connector's GND to the transceiver's
   GND (without it the motor never ACKed, Nov 12). Termination: the robot's CAN is a daisy chain with both 120 Ω on
-  the Teensy carrier (design.md 4.4), the motors' own termination off (VERIFY).
+  the Teensy carrier (design.md 4.4), the motors' own termination off (VERIFY). **As built (Dec 1):** a star, each
+  motor's ~8 in lead joined at one point and two wires to the transceiver, 120 Ω at the star point and on the
+  SN65HVD230 module (about 70 Ω across the bus, measured unpowered; without the star's resistor 1.3 kΩ across the
+  motors: they carry no terminator), the ground wire fitted.
 
 ## Settings (CubeMars tool, Application Configuration; both motors, Nov 11–13)
 
@@ -32,7 +35,7 @@ labelled **measured** (bench, with the date and report), **manual** (CubeMars) o
 | CAN Mode | Periodic Feedback | The other choice, **query-reply**: one status frame per command received |
 | CAN Bitrate | 1 Mbps | |
 | CAN Fdb Rate | **500 Hz** | The maximum (manual: 1–500 Hz) |
-| CAN ID | 1, 2 | The firmware's wheel order (`DM_IDS` = 1–4) |
+| CAN ID | 1–4 | **Reading order on the robot** (Dec 1): front-left 1, front-right 2, rear-left 3, rear-right 4. The firmware's wheels run FL, RL, RR, FR (the kinematics' 45 / 135 / 225 / 315°), so `fw_params_arm.h` `DM_IDS` = {1, 3, 4, 2}; every motor's sign is +1 (`DM_DIR`: all four mount alike, output face out). Positive ERPM drives the hub along the counter-clockwise tangent |
 | Uart Bitrate | 921600 | |
 | Timeout | 100 ms | No command for this long → the motor's timeout behaviour (brake current 0 = coast; VERIFY on comm loss) |
 
@@ -89,7 +92,7 @@ Scripts and the step's data: [characterization/ak40_uart](../../characterization
 | Step 0 → 20 rad/s / reversal ±20 | 90 % in 0.13 s / 0.25 s; overshoot 0.25–0.6 rad/s | CAN bench |
 | Friction current at steady speed | 0.077–0.089 + 0.0022–0.0035 \|ω\| A (two motors; one with a wheel) | CAN bench |
 | Speed ripple at a hold / current noise at rest | sd 0.08–0.09 rad/s / sd 0.012–0.015 A, offset −0.05 to −0.07 A | CAN bench |
-| J/k (A per rad/s² of acceleration) | bare 2.06 mA s²/rad; with the `cad/v13` wheel 3.86–4.1 | CAN + wheel bench |
+| J/k (A per rad/s² of acceleration) | bare 2.06 mA s²/rad; with the `archive/cad v13` wheel 3.86–4.1 | CAN + wheel bench |
 | Torque per amp (reported current) | **≈ 0.48 N m/A (inference)**: the bare motor's J/k against the datasheet rotor (97.35 g cm², 0.97e-3 kg m² reflected). The sim's drive model uses 0.73 internally (chart fit). **VERIFY** with a known mass on the hub | CAN bench |
 | Driver-board temperature, idle | 48 / 54 °C after ~20 min on the bench | CAN bench |
 | Status broadcast | 500 Hz decodes; scaling and signs confirmed | Nov 12, [UNO R4 bench](../../firmware/bench/ak40_uno_r4/README.md) |
@@ -118,6 +121,34 @@ the motor is the largest piece, and whether it is fixed is open.
 earlier runs); the 500 Hz status, the firmware's round robin (the SIL runs the firmware itself) and the 148 rad/s²
 ramp (`DriveMotor.accel_limit`) were already there.
 
+## Silences on the robot's bus (Dec 1): our commands trigger them; timing each on its motor's clock stops them
+
+On the robot (four motors, periodic 500 Hz, the firmware commanding one motor a 1 ms tick in turn) a motor at rest
+sometimes **stops broadcasting for 50 ms to 1.2 s**, one motor at a time, while the bus at the Teensy stays clean (no
+error flags, TEC/REC 0, nothing lost; the firmware's DIAG, protocol 11). FR alone: none; more motors on the bus, more
+silences. Wiring ruled out: the motors' star got its own 120 Ω (about 70 Ω across the bus, the ground wire fitted) and
+the silences stayed (rest, ~4 min: FL 0, RL 5, RR 1, FR 10). **With the Teensy sending nothing** (env
+`arm_bench_can_listen`: it still receives and ACKs) **there were none in 6.8 min**, every longest gap 2 ms.
+
+RL's ~1.1 s silences came back every 63–71 s. Firmware variants tried the same day, all four motors at rest (silences
+of 50 ms or more, FL, RL, RR, FR):
+
+| Commands | Time | Silences | Note |
+| --- | --- | --- | --- |
+| One frame a 1 ms tick, sent at once (the build before) | ~4 min | 0, 5, 1, 10 | up to 1.2 s |
+| None (env `arm_bench_can_listen`) | 6.8 min | 0 | longest gap 2 ms |
+| Every 2 ms, each planned into the bus's quietest gap | 6.6 min | 4, 9, 2, 2 | clean 3.5 min, then 1–4 s silences: the plan locked the timing |
+| Every 2 ms, sent at once | 10.7 min | 7, 3, 0, 17 | about as before |
+| **Every 2 ms, each a delay after its own motor's broadcast, the delay sliding 5 µs/s through the 2 ms cycle** | **21.7 min** | **0** | single missed broadcasts (4–8 ms gaps) commoner |
+
+**The last is the firmware's baseline since Dec 1** (`firmware/lib/omni_fw/can_phase.h`, `src/main.cpp`), with the
+fault stop's timeout raised to 150 ms (`robot_export.py` AK; DIAG still counts 50 ms silences). Fernando drove it
+5–10 min with no fault stop. **Why it works is not established:** the sweep found no bad delay, and the gap planner,
+also sending at chosen moments, made it worse. The cost: a command waits up to 2 ms for its moment (~1 ms mean) and
+each motor is commanded every 8 ms. **Query-reply mode** (CAN Mode in the CubeMars tool; needs each wheel opened to
+reach its serial connector) remains the cleaner fix if silences return: the motors only answer the Teensy's commands,
+and the firmware reads the replies unchanged.
+
 ## Open (in order of value)
 
 1. **Split the motor's ~5.5 ms** (needs motion, attended; the baseline firmware gets a current-mode option in the
@@ -125,7 +156,7 @@ ramp (`DriveMotor.accel_limit`) were already there.
    ~1 ms, so the lag is likely the speed loop; confirm on CAN with a small **current** step. If the reported current responds within ~1–2 ms
    of its frame, the 5.5 ms lives in the velocity loop (tunable `s_pid_kp/ki`, or avoidable); if it is ~5 ms late
    too, it's fixed processing or reporting. Then raise `s_pid_kp` in the tool and repeat the 50 rad/s² triangles.
-2. **Query-reply mode** on one motor: the reply's arrival after its command bounds the turnaround and gives status at
+2. **Query-reply mode** (the fallback for the silences, above): the reply's arrival after its command bounds the turnaround and gives status at
    the command rate, aligned (no firmware change needed to try it; the firmware's feedback timeout and odometry rate
    then follow the 250 Hz command rate).
 3. **Torque per amp** with a known mass on the hub (0.5 kg at 70 mm = 0.34 N m reads 0.72 A at 0.48 N m/A, 0.47 A at

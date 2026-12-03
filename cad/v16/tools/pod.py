@@ -94,7 +94,8 @@ POSES = {'droop': A_DROOP, 'nominal': A_NOM, 'bump': A_BUMP}
 # ---- springs and plungers ------------------------------------------------------------------------------------------------
 Y_S = PIVOT_Y - SPRING_ARM                               # centre of each side's spring pair
 X_T = ((OUTER_ARM_X[0] + OUTER_ARM_X[1]) / 2, (INNER_ARM_X[0] + INNER_ARM_X[1]) / 2)     # spring axes, outer / inner
-Y_PAIR = tuple(Y_S + (i - (SPRINGS_PER_SIDE - 1) / 2) * SPRING_PITCH for i in range(SPRINGS_PER_SIDE))   # 'a' toward the axle, 'b' the pivot
+Y_PAIR = tuple(Y_S + SPRING_PAIR_SHIFT + (i - (SPRINGS_PER_SIDE - 1) / 2) * SPRING_PITCH for i in range(SPRINGS_PER_SIDE))   # 'a' toward the axle,
+                                                         # 'b' the pivot (Dec 1: the pair SPRING_PAIR_SHIFT behind the pad's centre Y_S)
 PLUNGERS = {f'{side}_{"ab"[i]}': (xt, y) for side, xt in zip(('outer', 'inner'), X_T) for i, y in enumerate(Y_PAIR)}
 DOME_R = ((BOLT_HEAD_D / 2) ** 2 + BOLT_HEAD_K ** 2) / (2 * BOLT_HEAD_K)
 
@@ -130,7 +131,9 @@ LIFT_M3 = {pn: [plunger_lift(a, y, PLUNGER_DOME_R)[0] for y in Y_PAIR] for pn, a
 Z_CEIL = Z_SEAT_M3 + min(LIFT_M3['droop']) + SPRINGS_IN_SERIES * SPRING_L0 - STACK_PRELOAD_AT_DROOP   # spring top seat in the tower
 STACK_PRELOAD_DROOP = SPRINGS_IN_SERIES * SPRING_L0 - (Z_CEIL - (Z_SEAT_M3 + min(LIFT_M3['droop'])))   # the far stack's compression at droop
 STACK_MARGIN_BUMP = (Z_CEIL - (Z_SEAT_M3 + max(LIFT_M3['bump']))) - SPRINGS_IN_SERIES * SPRING_SOLID   # the far stack off solid at bump
-Z_TT = Z_CEIL + GUIDE_LEN                               # tower top
+Z_TT = TOWER_TOP_Z                                      # tower top (Dec 1: held at the Nov 20 towers' top; was Z_CEIL + a 16 mm guide)
+GUIDE_LEN = Z_TT - Z_CEIL                               # the plunger's guide from the spring ceiling up to the top (Dec 1: 8.96 for the slider)
+assert GUIDE_LEN >= 8.5, f'the plunger guide is only {GUIDE_LEN:.2f} long'
 Z_TBOT = PAD_Z + TOWER_CLEAR                            # tower underside
 BOLT_L = math.ceil((Z_TT + NUT_GAP + NUT_T + 1.0 - (PAD_Z + BOLT_HEAD_K)) / 5.0) * 5.0
 

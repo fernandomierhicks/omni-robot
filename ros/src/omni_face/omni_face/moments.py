@@ -558,7 +558,8 @@ class Brain:
         """One line of a set (a list, or Lines: a wry one with the humor setting's chance), its fields filled in;
         not one of the last few said from this set. None if no line's fields are known."""
         f = {**self.facts(), **fields}
-        ok = lambda s: all(f.get(k) is not None for k in re.findall(r"{(\w+)}", s))     # noqa: E731
+        # a field counts when it says something: an unnamed goal's place is "" ("To the ." on Dec 2)
+        ok = lambda s: all(f.get(k) not in (None, "") for k in re.findall(r"{(\w+)}", s))     # noqa: E731
         if isinstance(lines, dict):
             plain, wry = [s for s in lines["plain"] if ok(s)], [s for s in lines["wry"] if ok(s)]
             use = wry if wry and (not plain or self.rng.random() * 100 < self.c.humor) else plain

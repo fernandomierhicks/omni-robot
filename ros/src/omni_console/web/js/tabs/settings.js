@@ -5,11 +5,78 @@
    robot.yaml). The parameters are read through each node's standard rcl_interfaces services over rosbridge, on
    demand: a new node or parameter appears here with no page change. A live parameter can be changed once edits are
    unlocked; the node checks its range and says no otherwise. A change lasts until the node restarts: put a value that
-   should stay in robot.yaml. */
+   should stay in robot.yaml.
+   Driving aids (Dec 2, Fernando: one place for them): the lidar drive guard, traction control, the D435's obstacles
+   (the robot step's depth switch: it takes a restart) and the mood's pace, each with what it is doing now. Their
+   settings carry the tab "settings". */
 import { html, useEffect, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { features } from "../features.js";
 import { getRos, note, store, useStore } from "../ros.js";
+import { runningStep, saveStepArgs, startStep, stepArgs } from "../system.js";
 import { HelpBox, SettingsForm } from "../ui.js";
+import { tractionCard } from "./base.js";
+
+const TRACTION = ["traction.on", "traction.slip", "traction.shortfall", "traction.a_min", "traction.recover"];
+
+/** The driving aids, side by side: each one's switch, its tuning and what it is doing now. */
+function DrivingAids() {
+  const s = useStore("status", "supervisor");
+  const st = s.status;
+  const row = st?.preflight?.rows?.find((/** @type {any} */ r) => r.id === "guard");
+  return html`<h2 style="margin: 0 0 6px">Driving aids</h2>
+    <div class="row" style="align-items: stretch; gap: 10px; flex-wrap: wrap; margin-bottom: 10px">
+      <div class="card" style="flex: 1 1 260px">
+        <h2>Lidar drive guard</h2>
+        <div class="kv"><span class="k">now</span>${!row || row.state === "na" ? html`<span class="dim">${row?.detail || "no status yet"}</span>`
+          : html`<span class=${row.state === "ok" ? "ok" : "warn"}>${row.detail}</span>`}</div>
+        <${SettingsForm} tab="settings" title="" only=${["manual.obstacle_stop"]} />
+      </div>
+      <div class="card" style="flex: 1 1 300px">
+        <h2>Traction control</h2>
+        ${tractionCard(st?.traction)}
+        <${SettingsForm} tab="settings" title="" only=${TRACTION} />
+        <p class="dim" style="font-size: 12px; margin: 6px 0 0">Its chart: <a href="#base">Test › Base</a>.</p>
+      </div>
+      <${DepthObstacles} st=${st} sup=${s.supervisor} />
+      <div class="card" style="flex: 1 1 240px">
+        <h2>Mood and pace</h2>
+        <${SettingsForm} tab="settings" title="" only=${["emotion.nav"]} />
+      </div>
+    </div>`;
+}
+
+/** The D435's obstacles (the height map: what the lidar misses, drops). On the robot a part of the robot step
+ *  (robot_steps.json "depth", off by default for the Pi's CPU), so switching it takes a restart; the sim's arm step
+ *  always runs it (depth_layer:=height). @param {{st: any, sup: any}} p */
+function DepthObstacles({ st, sup }) {
+  const step = (sup?.steps || []).find((/** @type {any} */ x) => (x.args || []).some((/** @type {any} */ a) => a.key === "depth"));
+  const [args, setArgs] = useState(() => (step ? stepArgs(step) : {}));
+  useEffect(() => { if (step) setArgs(stepArgs(step)); }, [step?.id]);
+  const run = runningStep();
+  const live = run && step && run.step === step.id ? run.args?.depth ?? "false" : null;
+  const want = args.depth ?? "false";
+  const f = st?.floor;
+  const now = !st ? html`<span class="dim">no status yet</span>`
+    : !f ? html`<span class="dim">not running: no height map</span>`
+      : f.blind ? html`<span class="warn">blind: ${f.blind}</span>` : html`<span class="ok">seeing the floor</span>`;
+  /** @param {boolean} on */
+  const set = (on) => { const n = { ...args, depth: on ? "true" : "false" }; setArgs(n); saveStepArgs(step.id, n); };
+  return html`<div class="card" style="flex: 1 1 280px">
+    <h2>D435 obstacles</h2>
+    <p class="dim" style="font-size: 12px; margin: 0 0 6px">The depth camera's height map: toys, shoes and drops the
+      lidar can't see, as a Nav2 layer. Costs CPU on the Pi (the driver ~7% of a core, the map ~15%).</p>
+    <div class="kv"><span class="k">now</span>${now}</div>
+    ${sup?.sim ? html`<p class="dim" style="font-size: 12px">Always on in the sim's arm robot (depth_layer:=height).</p>`
+      : !step ? html`<p class="dim" style="font-size: 12px">${sup === false ? "Needs the robot's supervisor (Robot › System)." : "No robot step with a depth switch."}</p>`
+      : html`<label class="row" style="gap: 6px; margin-top: 6px"><input type="checkbox" checked=${want === "true"}
+            onChange=${(/** @type {any} */ e) => set(e.currentTarget.checked)} /> Run the D435's depth with the robot</label>
+          ${live !== null && live !== want && html`<div class="row" style="margin-top: 6px; gap: 6px">
+            <span class="warn" style="font-size: 12px">Running ${live === "true" ? "with" : "without"} it: takes a restart.</span>
+            <button class="btn small" onClick=${() => { if (confirm("Restart the robot's software? The robot ramps to a stop.")) startStep(step.id, args); }}>
+              Restart now</button></div>`}
+          ${live === null && html`<p class="dim" style="font-size: 12px">Applies at the next start.</p>`}`}
+  </div>`;
+}
 
 const ROSLIB = /** @type {any} */ (window).ROSLIB;
 const TYPE = ["unset", "bool", "integer", "double", "string", "bytes", "bool[]", "integer[]", "double[]", "string[]"];
@@ -34,21 +101,19 @@ export function SettingsTab() {
   const s = useStore("schema", "conn");
   const list = features();
   const tabs = new Set((s.schema?.settings || []).flatMap((/** @type {any} */ x) => x.tabs));
+  tabs.delete("settings");                       // the driving aids: drawn on their own, on the right
   const groups = [...list.filter((x) => tabs.has(x.id)).map((x) => [x.id, x.label]),
     ...[...tabs].filter((t) => !list.some((x) => x.id === t)).map((t) => [t, t === "ai" ? "AI control" : t])];
   return html`<div class="cols">
     <div class="side">
       <${HelpBox} tab="settings">
-        <b>Console settings</b>: the same rows as on each feature's page, all in one place. They are kept on the robot
-        and apply at once. <b>ROS parameters</b> (right): each robot node's tunable values, as the node describes them
-        (range, live or read-only). Their robot values live in <span class="mono">omni_bringup/config/robot.yaml</span>;
-        a change here lasts until the node restarts.
+        <ul><li>Left: console settings, applied at once.</li><li>Right: each node's ROS parameters, until it restarts.</li></ul>
       <//>
       ${!s.schema && html`<p class="dim">Settings appear when the robot answers.</p>`}
       ${groups.map(([id, label]) => html`<details key=${id} class="group" open=${id === "manual"}>
         <summary>${label}</summary><${SettingsForm} tab=${id} title="" /></details>`)}
     </div>
-    <div class="main full"><${RosParams} /></div>
+    <div class="main full"><${DrivingAids} /><${RosParams} /></div>
   </div>`;
 }
 

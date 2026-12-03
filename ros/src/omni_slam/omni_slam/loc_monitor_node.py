@@ -5,8 +5,10 @@ Subscribes scan_topic (/scan_filtered)  sensor_msgs/LaserScan: up to rate Hz
            TF map -> base_link            the localizer's pose at each scan's stamp (slam_toolbox or AMCL)
            /map                           nav_msgs/OccupancyGrid (latched): the saved map the robot localizes on, taken
                                           once per map (its first message after the console's map changes)
-           /console/status                std_msgs/String JSON: the map's name (its places file's doors) and whether
-                                          SLAM is mapping (nothing to check against then: the monitor idles)
+           /console/status                std_msgs/String JSON: the map's name (its places file's doors), whether
+                                          SLAM is mapping (nothing to check against then: the monitor idles) and
+                                          slam.await_pose (a map just loaded, the operator yet to say where the robot
+                                          is: no search of its own until then, Dec 2)
            /localization/relocalize       std_msgs/String: "" or JSON {"x", "y", "r"}: search now (the whole map, or a
                                           disc), as when lost
 Publishes  /localization/health           std_msgs/String JSON, 2 Hz: level OK / DEGRADED / POOR / LOST, speed_scale,
@@ -39,6 +41,8 @@ from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 from tf2_ros import Buffer, TransformListener
+
+from omni_params.spin import spin
 
 from omni_slam.doors import DoorTracker, doors_from_places
 from omni_slam.lochealth import Reloc, RelocConfig, ScanHealth, ScanHealthConfig
@@ -88,6 +92,7 @@ class LocMonitor(Node):
         self.map_key = None
         self.want_map = True
         self.mapping = False
+        self.await_pose = False              # the console waits for the operator to say where the robot is
         self.doors = DoorTracker([], self.door_range)
         self.ignore = ()
         self.laser = {}
@@ -119,6 +124,8 @@ class LocMonitor(Node):
         name = s.get("map")
         slam = s.get("slam") or {}
         self.mapping = slam.get("mode") == "mapping"
+        # a map just loaded and the operator hasn't said where the robot is (Dec 2): no search of our own until then
+        self.await_pose = bool(slam.get("await_pose"))
         if name != self.map_name:
             self.map_name = name
             self.want_map = True
@@ -193,7 +200,7 @@ class LocMonitor(Node):
         if level == "OK":
             self.doors.update(origin, ends, t)
             self.last_ok = (t, pose)
-        if (level == "LOST" and self.auto_reloc) or self.search_req is not None:
+        if (level == "LOST" and self.auto_reloc and not self.await_pose) or self.search_req is not None:
             self.start_search()
 
     # -- relocalization -------------------------------------------------------------------------------------------
@@ -256,7 +263,9 @@ class LocMonitor(Node):
         reasons = []
         busy = self.search is not None and self.search.is_alive()
         note = "searching" if busy else self.reloc_note
-        if self.health.level == "LOST":
+        if self.await_pose and not busy:
+            reasons.append("waiting for the robot's position")
+        elif self.health.level == "LOST":
             reasons.append("relocalizing" if note == "searching" else f"relocalization: {note}" if note else "lost")
         self.p_health.publish(String(data=json.dumps(self.health.as_dict(reasons, note))))
 
@@ -279,7 +288,7 @@ def main():
     rclpy.init()
     n = LocMonitor()
     try:
-        rclpy.spin(n)
+        spin(n)                                       # EventsExecutor (omni_params): /tf wakes it ~100x a second
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
