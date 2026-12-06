@@ -1,5 +1,5 @@
 {
-  "_note": "As-built lidar and IMU poses on base_link (floor under the spin centre, x forward, y left, z up), ESTIMATED Dec 1, until the console's Test > Sensor mounts run measures them (its 'Use these' writes <state>/calibration/frames.json, which replaces this file). Lidar: the A2M8 on the older orange pedestal at the front centreline (x ~120 mm, scan plane z 163, from Fernando's photos and the CAD plan); its yaw is 0 here, but the Dec 1 recordings suggest it is about 6 deg off (SLAM sees every move ~6 deg CCW from the wheels' direction, design.md 4.6): VERIFY, the run measures it. IMU: the BNO085 on a 10 mm standoff (Fernando) on the first-floor deck just behind and left of the lidar (x 91, y +14 from the CAD plan, z 110 = deck top ~100 + 10). ORIENTATION from the Dec 1 evening recordings (session omni-robot-33; the firmware doesn't remap the axes, omni-robot-d2): yaw 180 deg (board x = robot backward, y = robot right, z up; /imu ax, ay ran opposite to the wheels' acceleration, corr -0.8 to -0.95, slope -1 at low speed) and pitch -9.5 deg (rest accel (+1.6, 0, +9.57) in imu_link, the MCU's pitch -9.5): this reproduces the rest reading exactly. Whether the board or the whole robot is tilted is unknown (check with a level). With the old identity mount the EKF fused /imu ax, ay with the wrong sign. Same format as omni_bringup.frames.apply_calibration; 'drawing' is the pose the bounds are measured from.",
+  "_note": "As-built lidar, IMU and D435 poses on base_link (floor under the spin centre, x forward, y left, z up), from the temporary mount cad/v16/lidar_d435_mount (Dec 2, fitted per Fernando Dec 3), until the console's Calibrate tab measures them (its 'Use these' writes <state>/calibration/frames.json, which overrides this file per sensor). Lidar: the A2M8 in the mount's ring at the CAD place, axis x 120 mm, scan plane z 163, square to the robot (yaw 0; the Dec 1 ~6 deg yaw came from the old pedestal fitted turned: VERIFY with a run). IMU: the GY-BNO08X on two 10 mm standoffs on the mount's pad, behind the lidar on the left (holes (59, 33) and (79.2, 33) mm, the board along robot x, its pins toward the centreline): its centre (69, 28) mm, board top z 120. Its rotation is NOT from CAD (the chip's axes on the board aren't drawn): yaw 180 kept from the Dec 1 recordings (board x = robot backward, the old mount, session omni-robot-33) and roll -0.1, pitch -16.1 from the board's rest reading on the floor, Dec 3 evening ((+2.79, -0.02, +9.64) m/s^2 in imu_link; pitch 0 had the EKF integrating 2.8 m/s^2 of gravity: the parked robot's odometry crept ~2 cm/s; why the board sits 16 deg off the pad, or the robot leans, is unknown, VERIFY with a level): VERIFY yaw with the Calibrate tab's run, which measures the full rotation; if it is refused as more than 3 deg off, enter its measured rpy as the drawn pose there and run again. Dec 4: two Calibrate runs on the robot (gravity over 25 headings, the floor's slope fitted out) both gave roll +0.6/+0.8, pitch -11.3/-11.5, yaw 179.6/180.4 (yaw sigma 1.1-2.2 deg; the gyro reads 2.5% high), but those split the rest reading into tilt and a -0.47 m/s^2 accelerometer bias, while the EKF removes gravity from the whole reading: with -11.4 the parked EKF crept 19 cm/s (6 with -16.1). So the drawn pose is the rest reading of that day (2.45, 0.04, 9.63 m/s^2): roll 0.25, pitch -14.3, yaw 180. The mount is one rigid part with the lidar and D435 (whose measured tilt matches the CAD), so the -16.1 -> -11.4 change between days is most likely the BNO085's accelerometer bias (a still reading can't tell bias from tilt), not the board: VERIFY; it may drift again, and the EKF fusing the accelerations depends on it.",
   "laser": {
     "xyz": [
       0.12,
@@ -53,25 +53,25 @@
   },
   "imu_link": {
     "xyz": [
-      0.091,
-      0.014,
-      0.11
+      0.069,
+      0.028,
+      0.12
     ],
     "quat": [
-      0.082808,
-      0.0,
-      0.996566,
-      0.0
+      0.124467,
+      0.002165,
+      0.992221,
+      -0.000272
     ],
     "drawing": {
       "xyz": [
-        0.091,
-        0.014,
-        0.11
+        0.069,
+        0.028,
+        0.12
       ],
       "rpy_deg": [
-        0.0,
-        -9.5,
+        0.25,
+        -14.3,
         180.0
       ]
     }

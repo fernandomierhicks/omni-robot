@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from omni_console.console_defs import (FAST_EXPLORE, FAST_EXPLORE_FREE, FAST_EXPLORE_PARAMS,  # noqa: E402
                                       FAST_FULL_PARAMS, FAST_FULL_SPEED, FAST_PARAMS, FAST_SPEED, FAST_TURN,
-                                      FULL_MAP_PARAMS, NO_DROPS_PARAMS, SPEED_CAPS, SPEED_START)
+                                      FULL_MAP_PARAMS, NO_DROPS_PARAMS, SPEED_CAPS, SPEED_START,
+                                      SPEED_TURNS)
 from omni_console.missions import Console                                                  # noqa: E402
 
 yaml = pytest.importorskip("yaml")
@@ -61,6 +62,8 @@ def test_the_speed_modes_are_the_robots_own():
     """The console's fallback caps and start mode are robot.yaml's (mode_manager reports its own once running)."""
     mm = yaml.safe_load(open(os.path.join(CONFIG, "robot.yaml")))["mode_manager"]["ros__parameters"]
     assert {m: mm[f"speed_{m}"] for m in SPEED_CAPS} == SPEED_CAPS
+    assert {m: mm[f"turn_{m}"] for m in SPEED_TURNS} == SPEED_TURNS
+    assert max(SPEED_CAPS.values()) <= mm["speed_ceiling"] == 2.0           # Dec 5: nothing above 2 m/s for now
     assert mm["speed_mode"] == SPEED_START == "slow"
     assert mm["rc_speed_channel"] == 7
 
@@ -72,7 +75,8 @@ def test_the_first_goal_pushes_fasts_values_once():
     assert params[("height_map", "brake")] == FAST_PARAMS["height_map"]["brake"][1]
     assert ("controller", "FastFollow") in r.effects                         # one controller, on any map
     lim = next(f for f in r.effects if f[0] == "nav_limits")
-    assert lim[1] == FAST_SPEED and math.isclose(lim[2], math.radians(FAST_TURN))
+    assert lim[1] == FAST_SPEED == SPEED_CAPS["fast"]                       # Dec 5: fast is 2 m/s
+    assert math.isclose(lim[2], min(math.radians(FAST_TURN), SPEED_TURNS["fast"]))   # under fast's turn rate
     r = c.command("goto", {"x": 1.0, "y": 0.0})
     assert not [f for f in r.effects if f[0] == "param"]                    # once
 
@@ -83,13 +87,13 @@ def test_the_speed_mode_caps_navigation_and_a_change_applies_on_the_way():
     assert next(f for f in r.effects if f[0] == "nav_limits")[1] == SPEED_CAPS["slow"]
     assert c.speed_cap() == dict(speed=SPEED_CAPS["slow"], reason="slow speed")
     fx = speed(c, "medium")                                                  # the goal under way takes the new cap
-    assert next(f for f in fx if f[0] == "nav_limits")[1] == FAST_SPEED == SPEED_CAPS["medium"]
+    assert next(f for f in fx if f[0] == "nav_limits")[1] == SPEED_CAPS["medium"]
     assert speed(c, "medium") == ()                                          # no change: nothing
 
 
-def test_fast_on_a_full_map_drives_at_the_physical_top():
+def test_fast_on_a_full_map_drives_at_the_speed_modes_top():
     """On a saved map (SLAM localizing) Go To lifts the camera's floor limit and the collision monitor's slowdown
-    and drives at FAST_FULL_SPEED in fast; medium caps it at 2 m/s."""
+    and asks FAST_FULL_SPEED, which fast caps (Dec 5: 2 m/s, nothing faster for now); medium caps it lower."""
     c = ready()
     c.set_slam(mode="localization", managed=True, map="home", maps=["home"])
     r = c.command("goto", {"x": 3.0, "y": 0.0})
@@ -97,8 +101,8 @@ def test_fast_on_a_full_map_drives_at_the_physical_top():
     assert params[("height_map", "floor_limit")] is False
     assert params[("collision_monitor", "FootprintApproach.enabled")] is False
     assert params[("mode_manager", "guard_world_fan")] is True
-    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == FAST_FULL_SPEED
-    assert c.speed_cap()["speed"] == FAST_FULL_SPEED
+    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == min(FAST_FULL_SPEED, SPEED_CAPS["fast"]) == 2.0
+    assert c.speed_cap()["speed"] == 2.0
     fx = speed(c, "medium")
     assert next(f for f in fx if f[0] == "nav_limits")[1] == SPEED_CAPS["medium"]
 

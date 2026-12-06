@@ -55,9 +55,10 @@ constexpr int RC_DRIVE_CH = 4;   // ch 5, SD: drive, through the robot computer 
 constexpr int RC_DIRECT_CH = 7;  // ch 8, SA: MANUAL, the sticks straight to the base (no lidar guard)
 constexpr int RC_SPEED_CH = 6;   // ch 7, SC: the speed mode, up slow, middle medium, down fast (as mode_manager reads it)
 // MANUAL / RAW by SC (Dec 2, Fernando: the speed modes' tops, not 1 m/s): full stick's speed (m/s) and turn (rad/s),
-// as mode_manager's speed_slow / medium / fast and rc_turn_slow / medium / fast; slow drives on the kid profile's limits
-constexpr float MANUAL_SPEEDS[3] = {prm::KID_LIMITS[0], 2.0f, prm::ADULT_LIMITS[0]};
-constexpr float MANUAL_TURNS[3] = {2.0f, 3.0f, 4.0f};
+// as mode_manager's speed_slow / medium / fast and turn_slow / medium / fast; slow drives on the kid profile's limits.
+// Dec 5 (Fernando): nothing drives above 2 m/s for now, RC direct included
+constexpr float MANUAL_SPEEDS[3] = {prm::KID_LIMITS[0], 1.4f, 2.0f};
+constexpr float MANUAL_TURNS[3] = {2.0f, 2.5f, 3.0f};
 
 enum Fault : uint16_t {
     F_LINK_LOST = 1 << 0,        // no CMD for CMD_TIMEOUT

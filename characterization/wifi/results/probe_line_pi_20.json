@@ -1,0 +1,121 @@
+{
+ "test": "age_probe",
+ "time": "2026-12-05T15:40:46",
+ "seconds": 30.0,
+ "streams": {
+  "scan": {
+   "topic": "/scan_filtered",
+   "n": 385,
+   "hz": 12.83,
+   "age_ms": {
+    "p50": 134.2,
+    "p95": 152.7,
+    "max": 505.2,
+    "mean": 138.7
+   },
+   "longest_gap_s": 0.34
+  },
+  "pose_robot": {
+   "topic": "/pose",
+   "n": 16,
+   "hz": 0.53,
+   "age_ms": {
+    "p50": 528.4,
+    "p95": 935.6,
+    "max": 935.6,
+    "mean": 532.8
+   },
+   "longest_gap_s": 4.68
+  },
+  "pose_pc": {
+   "topic": "/offload/pose",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "map_robot": {
+   "topic": "/map",
+   "n": 16,
+   "hz": 0.53,
+   "age_ms": {
+    "p50": 201.0,
+    "p95": 1976.8,
+    "max": 1976.8,
+    "mean": 323.4
+   },
+   "longest_gap_s": 2.3
+  },
+  "map_pc": {
+   "topic": "/offload/map",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "grid_robot": {
+   "topic": "/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "grid_pc": {
+   "topic": "/offload/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_robot": {
+   "topic": "/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_pc": {
+   "topic": "/offload/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  }
+ },
+ "odom": {
+  "v_max": 1.894,
+  "moving_s": 5.7,
+  "pose_robot_while_moving": 14,
+  "pose_pc_while_moving": 0
+ }
+}

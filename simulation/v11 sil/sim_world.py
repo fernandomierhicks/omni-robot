@@ -284,6 +284,37 @@ class World:
                 return dict(ok=True, **rec)
         return dict(ok=False, message="no room on the route there")
 
+    def scatter(self, n: int = 1, seed: int = 0, away: float = 1.5, kind: str | None = None) -> dict:
+        """Dec 4 (the dynamic house, simulation/v13 final): n obstacles not yet out set down at random free spots in the
+        rooms (World._place: not a hallway or doorway, touching nothing), each >= away m from the robot and 0.9 m from
+        the others out, as if someone left them there anywhere, not only on the route. Undo with undrop."""
+        rng = np.random.default_rng(int(seed))
+        first = len(self.toys)
+        names = arm_objects.SETS["obstacles"]
+        free = [first + i for i, nm in enumerate(names)
+                if nm != "ball_big" and kind in (None, nm) and first + i not in self.placed]
+        rng.shuffle(free)
+        rx, ry, _ = self.core.r.pose()
+        keep = [((float(rx), float(ry)), float(away))]
+        for k in self.placed:
+            q = self.d.qpos[self.adr[k]:self.adr[k] + 2]
+            keep.append(((float(q[0]), float(q[1])), 0.9))
+        out = []
+        P = self._people()
+        for k in free[:max(0, int(n))]:
+            if self._place(k, rng, keep):
+                q = self.d.qpos[self.adr[k]:self.adr[k] + 2]
+                xy = [round(float(q[0]), 2), round(float(q[1]), 2)]
+                keep.append(((xy[0], xy[1]), 0.9))
+                self.placed.append(k)
+                self._drop_use[k] = float(self.d.time)
+                rec = dict(obj=int(k), kind=names[k - first], xy=xy, t=round(float(self.d.time), 2),
+                           dist=round(math.hypot(xy[0] - rx, xy[1] - ry), 2), scattered=True)
+                P.stats["drops"].append(rec)
+                out.append(rec)
+        mujoco.mj_fwdPosition(self.m, self.d)
+        return dict(ok=bool(out), placed=out, message=f"{len(out)} of {min(len(free), int(n))} set down")
+
     def undrop(self, which="all") -> str:
         """Things picked up again: one obstacle index, or all the dropped ones."""
         first = len(self.toys)

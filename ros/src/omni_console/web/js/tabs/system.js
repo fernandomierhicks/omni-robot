@@ -1,6 +1,6 @@
 // @ts-check
 /* System: the robot's software as the supervisor runs it (start, stop, restart, the log), the robot computer and
-   power. This is what the Launcher's ROS buttons did. The sim's fault injection is in Test › Faults. */
+   power. This is what the Launcher's ROS buttons did. The sim's fault injection is in Check › Faults. */
 import { html, useEffect, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { useStore } from "../ros.js";
 import { runningStep, saveStepArgs, startStep, stepArgs, stopStep, sysCall } from "../system.js";
@@ -50,7 +50,7 @@ export function SystemTab() {
       return steps.length ? html`<h3>${title}</h3><div class="steps">${steps.map((/** @type {any} */ step) => html`<${Step} key=${step.id} step=${step} running=${run?.step === step.id} />`)}</div>` : null;
     })}
     <${Log} />
-    ${sup.sim && html`<p class="dim">Fault injection (break the sim robot on purpose): <a href="#faults">Test › Faults</a>.</p>`}
+    ${sup.sim && html`<p class="dim">Fault injection (break the sim robot on purpose): <a href="#faults">Check › Faults</a>.</p>`}
   </div>`;
 }
 

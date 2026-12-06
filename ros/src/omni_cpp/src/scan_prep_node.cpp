@@ -55,7 +55,7 @@ public:
         floor_ = P::flag(*this, "floor", true, "drop the lidar's floor returns (needs /lidar/tilt_cal)");
         deskew_ = P::flag(*this, "deskew", true, "de-skew each scan with odom at every sample's time");
         n_key_ = (int)P::integer(*this, "deskew_keys", 11, 2, 100, "odom poses looked up per scan for the de-skew");
-        self_radius_ = P::number(*this, "self_radius", 0.25, 0.0, 0.6,
+        self_radius_ = P::number(*this, "self_radius", 0.23, 0.0, 0.6,
                                  "m: returns closer than this to base_link are the robot's own body, dropped (0: off)");
         order_ = P::integer(*this, "time_order", 1, -1, 1, "1: the scan's array runs with time, -1: against it", true) >= 0 ? 1 : -1;
         double latency = P::number(*this, "latency", 0.0, 0.0, 0.5, "s: the lidar's stamp latency (refine_stamps)", true);

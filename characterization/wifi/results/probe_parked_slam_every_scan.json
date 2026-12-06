@@ -1,0 +1,115 @@
+{
+ "test": "age_probe",
+ "time": "2026-12-04T22:02:23",
+ "seconds": 60.0,
+ "streams": {
+  "scan": {
+   "topic": "/scan_filtered",
+   "n": 779,
+   "hz": 12.98,
+   "age_ms": {
+    "p50": 131.9,
+    "p95": 144.2,
+    "max": 349.5,
+    "mean": 133.4
+   },
+   "longest_gap_s": 0.14
+  },
+  "pose_robot": {
+   "topic": "/pose",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "pose_pc": {
+   "topic": "/offload/pose",
+   "n": 779,
+   "hz": 12.98,
+   "age_ms": {
+    "p50": 142.1,
+    "p95": 158.8,
+    "max": 350.8,
+    "mean": 143.7
+   },
+   "longest_gap_s": 0.15
+  },
+  "map_robot": {
+   "topic": "/map",
+   "n": 30,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 175.0,
+    "p95": 218.1,
+    "max": 498.6,
+    "mean": 183.9
+   },
+   "longest_gap_s": 2.01
+  },
+  "map_pc": {
+   "topic": "/offload/map",
+   "n": 30,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 190.4,
+    "p95": 225.8,
+    "max": 226.9,
+    "mean": 188.4
+   },
+   "longest_gap_s": 2.03
+  },
+  "grid_robot": {
+   "topic": "/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "grid_pc": {
+   "topic": "/offload/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_robot": {
+   "topic": "/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_pc": {
+   "topic": "/offload/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  }
+ }
+}

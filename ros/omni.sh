@@ -76,6 +76,7 @@ copy_back() {                       # maps and results into the repo
 
 stop_all() {                        # everything this script started, in any ROS domain
     pkill -INT -f "ros2 launch omni_bringup" 2>/dev/null || true
+    pkill -TERM -f "final/dynamic.py" 2>/dev/null || true      # the arm step's busy house
     sleep 3
     pkill -9 -f "omni_sim/|omni_perception/|omni_bringup/|omni_mcu/|omni_catch/|omni_cpp/|omni_console/|omni_slam/|omni_face/|omni_arm/|rosbridge_websocket|rosapi_node|rviz2|foxglove_bridge|slam_toolbox|ekf_node|teleop_node|nav2_|controller_server|planner_server|bt_navigator|behavior_server|smoother_server|velocity_smoother|collision_monitor|lifecycle_manager|component_container" 2>/dev/null || true
     echo "stopped"
@@ -107,7 +108,28 @@ case "$cmd" in
                 localize)  ros2 launch omni_bringup localization.launch.py "$@" ;;
                 nav)       ros2 launch omni_bringup navigation.launch.py "$@" ;;
                 robot)     ros2 launch omni_bringup robot.launch.py "$@" ;;
-                arm)       ros2 launch omni_bringup arm.launch.py "$@" ;;
+                # arm: two options of this script's own, not the launch's (Dec 5): robot:=final (default; the robot
+                # cad/v17 draws, simulation/v13 final through OMNI_SIM_STUDY) or v11 (the older model, earlier results);
+                # busy:=true (the dynamic house beside it: v13's dynamic.py, people walking, things set down and taken
+                # away, inner doors shut and reopened; world home only)
+                arm)       args=(); robot=final; busy=false; world=home
+                           for a in "$@"; do
+                               case "$a" in
+                                   robot:=*) robot="${a#robot:=}" ;;
+                                   busy:=*)  busy="${a#busy:=}" ;;
+                                   *)        [[ "$a" == world:=* ]] && world="${a#world:=}"; args+=("$a") ;;
+                               esac
+                           done
+                           V13="$REPO/simulation/v13 final"
+                           [ "$robot" = final ] && export OMNI_SIM_STUDY="$(cat "$V13/final_env.json")"
+                           if [ "$busy" = true ] && [ "$world" = home ]; then
+                               mkdir -p "$HOME/omni_data/dynamic"
+                               python3 -u "$V13/dynamic.py" "$HOME/omni_data/dynamic" --port "${OMNI_CONTROL_PORT:-9873}" \
+                                   > "$HOME/omni_data/dynamic/dynamic.log" 2>&1 &
+                               DYNP=$!
+                               trap 'kill -TERM $DYNP 2>/dev/null || true; copy_back' EXIT
+                           fi
+                           ros2 launch omni_bringup arm.launch.py "${args[@]}" ;;
                 auto-map)  ros2 launch omni_bringup auto_map.launch.py "$@" ;;
                 tour)      ros2 launch omni_bringup tour.launch.py "$@" ;;
                 goals)     ros2 launch omni_bringup goals.launch.py "$@" ;;

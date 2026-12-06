@@ -8,6 +8,8 @@ import math
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from omni_console.ai_tasks import TaskBook                                    # noqa: E402
@@ -30,9 +32,13 @@ def ready(nav=True, t=100.0) -> Console:
 
 
 def medium(c: Console):
-    """mode_manager reports the medium speed mode (the adult profile at 2 m/s: the console's driving before Dec 1)."""
-    c.on_speed_mode(json.dumps(dict(mode="medium", source="console", cap=2.0, console="medium", radio=False,
-                                    caps=dict(slow=0.8, medium=2.0, fast=3.68))))
+    """mode_manager reports the medium speed mode (the adult profile; Dec 5: 1.4 m/s, 2.5 rad/s)."""
+    c.on_speed_mode(json.dumps(dict(mode="medium", source="console", cap=1.4, console="medium", radio=False,
+                                    caps=dict(slow=0.8, medium=1.4, fast=2.0),
+                                    turns=dict(slow=2.0, medium=2.5, fast=3.0))))
+
+
+MEDIUM_TURN = math.degrees(2.5)
 
 
 def lease(c: Console, sess: str = S, ttl: float = 3.0):
@@ -93,30 +99,40 @@ def test_spin_five_times_as_fast_as_allowed():
     r = ai(c, "move", steps=[{"do": "spin", "turns": 5}], turn_rate="max")
     assert r.ok, r.message
     lim = r.data["result"]["limits"]
-    assert lim["turn_rate_deg_s"] == 180.0 and lim["profile"] == "adult"
+    assert lim["turn_rate_deg_s"] == pytest.approx(MEDIUM_TURN, abs=0.1) and lim["profile"] == "adult"
+    assert lim["speed_mode"] == "medium" and lim["turn_asked"] == "max"
     assert c.mission == "PROGRAM" and c.owner(c.now) == "ai"
     est = r.data["result"]["estimated_s"]
-    assert 10.0 < est < 13.0                                         # 1800 deg at 180 deg/s, plus the ends
+    assert 12.5 < est < 16.0                                         # 1800 deg at 143 deg/s, plus the ends
     tid = r.data["task_id"]
     drive(c, 30.0, until=lambda c: c.mission != "PROGRAM")
     t = c.command("task", dict(task_id=tid)).data
     assert t["state"] == "SUCCEEDED", t
     assert abs(t["evidence"]["turned_deg"] - 1800.0) < 2.0
     assert abs(t["evidence"]["duration_s"] - est) < 0.15 * est     # the estimate is good to 15% (smoke test's bar)
-    assert t["evidence"]["max_turn_rate_deg_s"] <= 180.5
+    assert t["evidence"]["max_turn_rate_deg_s"] <= MEDIUM_TURN + 0.5
     assert c.mission == "MANUAL" and c.owner(c.now) is None
 
 
-def test_the_ceilings_cap_a_request_and_say_so():
+def test_the_speed_mode_caps_a_request_and_says_so():
+    """Dec 5: the speed mode is the one limit; the AI asks slow / medium / fast or a number, never more."""
     c = ready()
-    c.command("set", dict(key="ai.max_turn", value=90))
     r = ai(c, "move", steps=[{"do": "turn", "deg": 90}], turn_rate=200, speed=3.0)
     lim = r.data["result"]["limits"]
-    assert lim["turn_rate_deg_s"] == 90.0 and lim["turn_rate_capped"] and lim["speed_capped"]
+    assert lim["turn_rate_deg_s"] == pytest.approx(MEDIUM_TURN, abs=0.1) and lim["speed_m_s"] == 1.4
+    assert lim["turn_rate_capped"] and lim["speed_capped"]
+    c = ready()
+    r = ai(c, "move", steps=[{"do": "turn", "deg": 90}], turn_rate="slow", speed="fast", request_id="tiers")
+    lim = r.data["result"]["limits"]
+    assert lim["turn_rate_deg_s"] == pytest.approx(math.degrees(2.0), abs=0.1) and lim["turn_asked"] == "slow"
+    assert lim["speed_m_s"] == 1.4 and lim["asked"] == "fast" and lim["speed_capped"]   # fast asked, medium in force
     c2 = ready()
-    c2.on_speed_mode(json.dumps(dict(mode="slow", source="console", caps=dict(slow=0.8, medium=2.0, fast=3.68))))
+    c2.on_speed_mode(json.dumps(dict(mode="slow", source="console", caps=dict(slow=0.8, medium=1.4, fast=2.0),
+                                     turns=dict(slow=2.0, medium=2.5, fast=3.0))))
     r = ai(c2, "move", steps=[{"do": "spin", "turns": 1}], turn_rate="max")
-    assert abs(r.data["result"]["limits"]["turn_rate_deg_s"] - math.degrees(2.0)) < 0.1   # the kid firmware's
+    assert abs(r.data["result"]["limits"]["turn_rate_deg_s"] - math.degrees(2.0)) < 0.1   # slow's
+    c3 = ready()
+    assert ai(c3, "move", steps=[{"do": "spin", "turns": 1}], speed="warp").data["error"] == "bad_request"
 
 
 def test_a_retry_with_the_same_request_id_is_the_same_task():
@@ -242,6 +258,42 @@ def test_goto_a_saved_place_with_evidence():
     c.on_nav_done(c.goal["seq"], "aborted", c.now + 5)
     t = c.ai_book.get(r.data["task_id"])
     assert t.state == "FAILED" and t.result["error"] == "nav2_aborted"
+
+
+def test_goto_speed_is_asked_slow_medium_fast_under_the_speed_mode():
+    """Dec 5 (Fernando): the speed mode is the one limit; an AI goal asks slow (the default), medium or fast (or m/s)
+    and never gets more than the mode in force (medium here)."""
+    c = ready()
+    r = ai(c, "goto", x=2.0, y=0.0)
+    lim = next(f for f in r.effects if f[0] == "nav_limits")
+    assert lim[1] == pytest.approx(0.8) and len(lim) == 5
+    res = c.ai_book.get(r.data["task_id"]).result["limits"]
+    assert res["speed_m_s"] == pytest.approx(0.8) and res["asked"] == "slow (default)" and res["speed_mode"] == "medium"
+    assert c.speed_cap() == dict(speed=0.8, reason="the AI asked slow (default)")
+    c.on_nav_done(c.goal["seq"], "succeeded", c.now + 5)
+    r = ai(c, "goto", x=3.0, y=0.0, speed=1.2)
+    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.2)
+    c.on_nav_done(c.goal["seq"], "succeeded", c.now + 5)
+    r = ai(c, "goto", x=3.0, y=1.0, speed="fast")                    # fast asked, medium in force: medium's
+    t = c.ai_book.get(r.data["task_id"])
+    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.4)
+    assert t.result["limits"]["speed_capped"] is True
+    c.on_nav_done(c.goal["seq"], "succeeded", c.now + 5)
+    assert ai(c, "goto", x=3.0, y=1.0, speed=-1).data["error"] == "bad_request"
+    r = c.command("goto", dict(x=1.0, y=1.0))                       # the operator's own goal: the mode's top
+    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.4)
+
+
+def test_operator_goto_top_speed_setting_stays_under_the_speed_mode():
+    """goto.max_speed 0: automatic, up to the speed mode; above 0: at most that, and the mode still caps it."""
+    c = ready()
+    c.values["goto.max_speed"] = 1.0
+    r = c.command("goto", dict(x=2.0, y=1.0))
+    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.0)
+    c.on_nav_done(c.goal["seq"], "succeeded", c.now + 5)
+    c.values["goto.max_speed"] = 1.9
+    r = c.command("goto", dict(x=1.0, y=1.0))
+    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.4)
 
 
 def test_goto_needs_navigation_and_a_map_pose():

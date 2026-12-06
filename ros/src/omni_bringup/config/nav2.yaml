@@ -184,6 +184,10 @@ controller_server:
       line_replan: 0.5                     # m: a replanned route (or the robot) this far off the line makes a new one
       line_check: 4.0                      # m of the line ahead checked on the local costmap each cycle: blocked
                                            # (something the lidar marked) -> a new line from Nav2's newest plan
+      line_check_cost: 190.0                 # Dec 4: also blocked by something new nearer the line than this local cost
+                                           # (inflation 3 from r 0.24: 190 = 0.33 m from the centre) that the grid the
+                                           # line was built on didn't have: a person who stops beside it (v13 final);
+                                           # 253 = inscribed only, as before
       guard_radius: 0.24                   # mode_manager's guard_radius
       guard_buffer: 0.15                   # mode_manager's guard_buffer 0.10 + 5 cm for the map's error
       guard_decel: 2.5

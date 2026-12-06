@@ -46,7 +46,7 @@ FEED_STATES = {0: "IDLE", 1: "SEAT", 2: "RUN", 3: "DONE"}
 CMD_FMT = struct.Struct("<Q4B6fQ3fQ2fHH")
 STATE_FMT = struct.Struct("<3Q4BH4B9f3f2f3f2B2HfHH3H4f4f4f2B8h")
 IMU_FMT = struct.Struct("<Q4f3f3f")
-INFO_FMT = struct.Struct("<QH12s2B8h4B4B")
+INFO_FMT = struct.Struct("<QH12s2B8h4B4Bf")     # + i_bus, the battery current (protocol 12, Dec 3)
 TIME_FMT = struct.Struct("<QB3xII")
 DIAG_FMT = struct.Struct("<Q4H4H4H4H6H4B4HI2HI")     # protocol 11 (Dec 1): the drive motors' and CAN1's health, 10 Hz
 assert DIAG_FMT.size == 76, "DiagBody layout changed: update protocol.h"
@@ -85,7 +85,7 @@ def reset_text(bits: int) -> str:
     if 0 < st < len(LOOP_STAGES):
         s += ("; " if s else "") + "the loop was " + LOOP_STAGES[st]
     return s
-assert (CMD_FMT.size, STATE_FMT.size, IMU_FMT.size, INFO_FMT.size, TIME_FMT.size) == (76, 188, 48, 48, 20), \
+assert (CMD_FMT.size, STATE_FMT.size, IMU_FMT.size, INFO_FMT.size, TIME_FMT.size) == (76, 188, 48, 52, 20), \
     "protocol.h changed"
 
 
@@ -256,13 +256,14 @@ class Info:
     rc: tuple            # 8 channels, -1..1
     t_rotor: tuple = (0, 0, 0, 0)    # protocol 3: each drive motor's winding and driver temperature, deg C
     t_mos: tuple = (0, 0, 0, 0)
+    i_bus: float = 0.0               # protocol 12: the main battery's current, A (+ = out of the pack; 0: not measured)
     t_host: float = math.nan
 
     @classmethod
     def unpack(cls, body: bytes) -> "Info":
         v = INFO_FMT.unpack(body)
         return cls(v[0], v[1], v[2].split(b"\0", 1)[0].decode("ascii", "replace"), bool(v[3]), bool(v[4]),
-                   tuple(c / 1000.0 for c in v[5:13]), tuple(v[13:17]), tuple(v[17:21]))
+                   tuple(c / 1000.0 for c in v[5:13]), tuple(v[13:17]), tuple(v[17:21]), v[21])
 
 
 @dataclass

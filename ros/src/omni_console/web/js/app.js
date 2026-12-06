@@ -4,20 +4,21 @@
             hand and Call among them; the gamepad also drives from every page), what ran (and each mode's page)
      Map    places, routes, rooms, SLAM, and the tasks that use them (Go To, Patrol, Explore)
      Arm    the fitted payload (Catch on the catch robot)
-     See    cameras and vision
-     Test   check it works: preflight, bring-up, calibration, the base's samples, each wheel motor, the lidar, the
-            IMU, the sim's faults
+     Sensors cameras, vision, the lidar, the IMU, the base's samples, each wheel motor (Dec 5: was See, with Test's
+            sensors moved in)
+     Check  check it works: preflight, bring-up, calibration, the sim's faults (was Test)
      Robot  look inside or tune it (a menu): health, logbook, face, settings, RC, system, version, ROS
-   The robot lists its features and their workspaces (features.js), and says which can start now and why not (status
+   The workspaces are a rail on the left (Dec 5: the map gets the height). The robot lists its features and their workspaces (features.js), and says which can start now and why not (status
    "avail": its caps and its preflight); whatever can't is greyed everywhere with those words. Each page's address is
    its feature id (#goto, #tidy, #manual, ...), the same as before the workspaces, so links and
-   ros/tools/console_smoke.py keep working. The status bar
-   is always at the bottom. The robot serves this page (omni_console's supervisor, or console_web) and the page talks
+   ros/tools/console_smoke.py keep working. The status band
+   is always at the top. The robot serves this page (omni_console's supervisor, or console_web) and the page talks
    to it through rosbridge (ros.js) and, for starting and stopping its software, to the supervisor (system.js). */
 import { html, render, useEffect, useState } from "../vendor/htm-preact-standalone.mjs";
 import { useDriveLoop } from "./drive.js";
 import { availability, features, isServer, payloadLabel, visible, WORKSPACES } from "./features.js";
 import { PAGE_VERSION, command, connect, useStore } from "./ros.js";
+import { Icon } from "./icons.js";
 import { StatusBar } from "./statusbar.js";
 import { runningStep, startStep, stepArgs } from "./system.js";
 import { ArmTab } from "./tabs/arm.js";
@@ -195,19 +196,22 @@ function App() {
   labels.payload = payloadLabel(list, st);
   const bar = WORKSPACES.filter(([g]) => g !== "robot" && inGroup(g).length);
   const robotPages = inGroup("robot");
-  const sub = group && group !== "robot" ? inGroup(group) : [];
+  const sub = group && group !== "robot" && tab !== "home" ? inGroup(group) : [];   // Home lists its tasks itself
   const Page = PAGES[tab] || (cur ? FeatureTab : HomeTab);
   const needsRobot = !!cur && !st && !isServer(cur);           // its software isn't answering: offer to start it
+  const WS_ICON = /** @type {Record<string, string>} */ ({ home: "home", map: "slam", payload: "arm", see: "cam", test: "check", robot: "robot" });
   return html`
-    <nav class="tabbar">
-      <span class="brand">omni console</span>
+    <${StatusBar} />
+    <div class="shell">
+    <nav class="tabbar rail">
       ${bar.map(([g]) => html`<button key=${g} class=${`tab${group === g ? " sel" : ""}${inGroup(g).some((x) => availability(x, st).ok) ? "" : " off"}`}
-        title=${inGroup(g).some((x) => availability(x, st).ok) ? "" : availability(inGroup(g)[0], st).why} onClick=${() => open(g)}>
-        ${labels[g]}${inGroup(g).some(live) && html`<span class="live" title="A task here is running"></span>`}</button>`)}
+        title=${inGroup(g).some((x) => availability(x, st).ok) ? labels[g] : availability(inGroup(g)[0], st).why} onClick=${() => open(g)}>
+        <${Icon} name=${WS_ICON[g] || "web"} size=${24} /><span>${labels[g]}</span>${inGroup(g).some(live) && html`<span class="live" title="A task here is running"></span>`}</button>`)}
       <span class="sep"></span>
       <span class="menu-wrap">
-        <button class=${`tab${group === "robot" ? " sel" : ""}`} onClick=${() => setMenu(!menu)} aria-haspopup="true" aria-expanded=${menu}>
-          ${group === "robot" && cur ? `Robot: ${cur.label}` : "Robot"} ▾</button>
+        <button class=${`tab${group === "robot" ? " sel" : ""}`} onClick=${() => setMenu(!menu)} aria-haspopup="true" aria-expanded=${menu}
+          title=${group === "robot" && cur ? `Robot: ${cur.label}` : "Robot"}>
+          <${Icon} name="robot" size=${24} /><span>Robot ▸</span></button>
         ${menu && html`<div class="menu" onMouseLeave=${() => setMenu(false)}>
           ${robotPages.map((x) => {
             const a = availability(x, st);
@@ -216,6 +220,7 @@ function App() {
           })}</div>`}
       </span>
     </nav>
+    <div class="col">
     ${sub.length > 1 && html`<nav class="subbar">${sub.map((x) => {
       const a = availability(x, st);
       return html`<button key=${x.id} class=${`sub${tab === x.id ? " sel" : ""}${a.ok ? "" : " off"}`}
@@ -226,7 +231,7 @@ function App() {
     ${fw && html`<${Banner} red=${true} title="Firmware mismatch.">${fw} (Version tab)<//>`}
     <main class="page" onClick=${() => menu && setMenu(false)}>${needsRobot
       ? html`<${NeedsRobot} feature=${cur} />` : html`<${Page} feature=${cur} />`}</main>
-    <${StatusBar} />`;
+    </div></div>`;
 }
 
 render(html`<${App} />`, /** @type {HTMLElement} */ (document.getElementById("app")));

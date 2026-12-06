@@ -33,5 +33,6 @@ setup(
         "mission_node = omni_console.mission_node:main",
         "console_web = omni_console.web_server:main",
         "supervisor = omni_console.supervisor:main",
+        "host_agent = omni_console.host_agent:main",
     ]},
 )

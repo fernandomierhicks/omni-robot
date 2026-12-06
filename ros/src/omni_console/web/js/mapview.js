@@ -46,7 +46,8 @@ export function MapView(p) {
   const [follow, setFollow] = useState(true);
   const view = useRef({ cx: 0, cy: 0, scale: 50, fitted: false, follow: true, dirty: true, mapSeq: -1, mapKey: "",
     refitUntil: 0, fitSeq: -1, setFollow: /** @type {any} */ (null),
-    img: /** @type {HTMLCanvasElement | null} */ (null), w: 0, h: 0, drag: /** @type {any} */ (null),
+    img: /** @type {HTMLCanvasElement | null} */ (null), floorImg: /** @type {HTMLCanvasElement | null} */ (null),
+    floorSeq: -1, w: 0, h: 0, drag: /** @type {any} */ (null),
     pointers: new Map(), colors: /** @type {Record<string, string>} */ ({}) });
   view.current.follow = follow;
   view.current.setFollow = setFollow;
@@ -71,10 +72,11 @@ export function MapView(p) {
     ro.observe(cv);
     // redraw when the robot sent something new (a reference check per frame) or the view moved
     let raf = 0;
-    let last = { map: null, scan: null, plan: null, status: null };
+    let last = { map: null, scan: null, plan: null, status: null, floor: null };
     const loop = () => {
-      if (last.map !== store.map || last.scan !== store.scan || last.plan !== store.plan || last.status !== store.status) {
-        last = { map: store.map, scan: store.scan, plan: store.plan, status: store.status };
+      if (last.map !== store.map || last.scan !== store.scan || last.plan !== store.plan || last.status !== store.status
+          || last.floor !== store.floor) {
+        last = { map: store.map, scan: store.scan, plan: store.plan, status: store.status, floor: store.floor };
         v.dirty = true;
       }
       if (v.dirty) { v.dirty = false; draw(cv, v, props.current); }
@@ -249,6 +251,35 @@ function mapImage(m, c) {
   return cv;
 }
 
+/** The D435's height map (/floor_obstacles/classes: class x 20) as an image: obstacles red, drops purple, low things
+ *  orange, steps faint yellow, faded marks faint red; floor and unknown transparent, so the lidar's map shows through.
+ *  The height map keeps an obstacle until the camera sees the floor there again, the lidar sees through it or the robot
+ *  drives over it (Dec 4); one away from the walls unseen for fade_time fades (Nav2 may cross it to look again).
+ *  @param {any} m @param {Record<string, string>} c */
+function floorImage(m, c) {
+  const { width: w, height: h } = m.info;
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
+  const img = ctx.createImageData(w, h);
+  const rgb = (/** @type {string} */ hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+  /** @type {Record<number, number[]>} rgba by class x 20 */
+  const col = { 40: [...rgb(c["yellow"] || "#ffd54f"), 60], 60: [...rgb(c["orange"] || "#ff9800"), 220],
+    80: [...rgb(c["red"] || "#ff5252"), 255], 100: [176, 82, 255, 255], 120: [...rgb(c["red"] || "#ff5252"), 90] };
+  const data = m.data;
+  for (let j = 0; j < h; j++) {
+    const row = (h - 1 - j) * w;
+    for (let i = 0; i < w; i++) {
+      const k = col[data[j * w + i]];
+      if (!k) continue;
+      const o = (row + i) * 4;
+      img.data[o] = k[0]; img.data[o + 1] = k[1]; img.data[o + 2] = k[2]; img.data[o + 3] = k[3];
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+
 /** @param {HTMLCanvasElement} cv @param {any} v @param {any} p */
 function draw(cv, v, p) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
@@ -295,6 +326,16 @@ function draw(cv, v, p) {
     const [sx, sy] = S(i.origin.position.x, i.origin.position.y + i.height * i.resolution);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(v.img, sx, sy, i.width * i.resolution * v.scale, i.height * i.resolution * v.scale);
+  }
+  // the D435's obstacles over it (only while the height map runs: its classes came in the last 10 s)
+  const fl = store.floor;
+  if (fl && frame === "map" && performance.now() - store.tFloor < 10000) {
+    if (v.floorSeq !== store.floorSeq) { v.floorImg = floorImage(fl, c); v.floorSeq = store.floorSeq; }
+    const i = fl.info;
+    const [sx, sy] = S(i.origin.position.x, i.origin.position.y + i.height * i.resolution);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(/** @type {HTMLCanvasElement} */ (v.floorImg), sx, sy, i.width * i.resolution * v.scale,
+      i.height * i.resolution * v.scale);
   }
 
   const plan = store.plan;

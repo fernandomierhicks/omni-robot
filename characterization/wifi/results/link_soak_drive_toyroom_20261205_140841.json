@@ -1,0 +1,84 @@
+{
+ "time": "2026-12-05T14:06:08",
+ "host": "192.168.1.90",
+ "client": "FernandoDesktop",
+ "label": "drive_toyroom",
+ "python": "3.11.7",
+ "test": "soak",
+ "seconds": 150.0,
+ "ping_hz": 50.0,
+ "ping": {
+  "sent": 7500,
+  "answered": 7500,
+  "loss_pct": 0.0,
+  "rtt_ms": {
+   "n": 7500,
+   "p50": 3.596,
+   "p95": 10.232,
+   "p99": 142.622,
+   "max": 511.167,
+   "mean": 7.96
+  },
+  "outages": {
+   "longest_ms": 517.7,
+   "over_100ms": 14,
+   "over_250ms": 4,
+   "over_500ms": 1,
+   "expected_ms": 20.0
+  }
+ },
+ "to_pc_frames": {
+  "kb": 50.0,
+  "fps": 6.0,
+  "asked": 900,
+  "complete": 900,
+  "loss_pct": 0.0,
+  "delivery_ms": {
+   "n": 900,
+   "p50": 9.012,
+   "p95": 20.051,
+   "p99": 163.574,
+   "max": 517.674,
+   "mean": 13.565
+  },
+  "outages": {
+   "longest_ms": 673.1,
+   "over_100ms": 886,
+   "over_250ms": 10,
+   "over_500ms": 1,
+   "expected_ms": 166.7
+  }
+ },
+ "to_pi_results": {
+  "kb": 2.0,
+  "fps": 10.0,
+  "sent": 1500,
+  "acked": 1500,
+  "loss_pct": 0.0,
+  "delivery_ms": {
+   "n": 1500,
+   "p50": 6.431,
+   "p95": 17.997,
+   "p99": 168.378,
+   "max": 450.693,
+   "mean": 10.551
+  }
+ },
+ "level_dbm": {
+  "n": 7500,
+  "p50": -42,
+  "p95": -38,
+  "p99": -36,
+  "max": -36,
+  "mean": -42.01
+ },
+ "tx_mbps": {
+  "n": 7500,
+  "p50": 433.3,
+  "p95": 433.3,
+  "p99": 433.3,
+  "max": 433.3,
+  "mean": 433.3
+ },
+ "rows_file": "link_soak_drive_toyroom_20261205_140608.jsonl"
+}

@@ -70,7 +70,7 @@ typedef struct {
     uint32_t beam_feed_exit;       // 1 = the feed-exit beam is blocked
     uint32_t estop;                // 1 = the e-stop chain is open (motor power is off)
     uint32_t bumper;               // 1 = a bumper switch is pressed
-    float v_bus;                   // V, battery (ADC through a divider)
+    float v_bus;                   // V, battery (the INA3221's CH1 bus voltage on the robot; else an ADC divider)
     // RC receiver (ELRS / CRSF): link up, channels -1..1
     uint32_t rc_ok;
     float rc[8];
@@ -94,7 +94,7 @@ typedef struct {
     uint32_t imu_raw_n;
     FwImuRaw imu_raw[FW_IMU_RAW_MAX];
     uint32_t loop_us;
-    uint32_t _pad3;
+    float i_bus;                   // Dec 3: A, the main battery's current (+ = out of the pack; 0 = not measured)
 } FwHwInputs;
 
 typedef struct {

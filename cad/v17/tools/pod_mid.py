@@ -503,9 +503,9 @@ def tower_screw_xy():
 
 
 def deck_pilot(xy):
-    """Dec 1: the deck's pilot Ø for a pod screw at xy (pod frame): the lug bolt (M3 x 50 up through the lug and beam, 12 mm in the deck)
-    Ø3.0 (Fernando: "fork beam 50 mm fastener should go to 3 mm holes"), the rest (hangers, beam, towers' fix: 10-15 mm of thread) Ø2.9"""
-    return M3_LONG_PILOT if math.dist(xy, LUG_BOLT) < 0.01 else M3_PILOT
+    """the deck's pilot Ø for a pod screw at xy (pod frame): Ø2.9 for every one (Dec 3, Fernando: every M3 thread Ø2.9; Dec 1 the lug bolt's,
+    12 mm in the deck, was Ø3.0)"""
+    return M3_PILOT
 
 
 def up_screw_xy():
@@ -714,6 +714,7 @@ def build(info=None):
                  pod_retainer=L.build_retainer())
     recs_moving = (recs_moving + R.ring_screw_recs(R.OUTER_ARM, 'o') + R.ring_screw_recs(R.INNER_ARM, 'i') + R.motor_screw_recs()
                    + [R.retainer_screw_rec()])
+    parts, info['thread_relief'] = H.relieve(parts, recs_moving + static_recs())   # Dec 4: no M3 threads more than 10 mm (was 20)
     return parts, recs_moving, static_recs(), info
 
 

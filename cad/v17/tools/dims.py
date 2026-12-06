@@ -217,29 +217,32 @@ PIVOT_HEAD_D, PIVOT_HEAD_RECESS = 7.0, 2.6   # counterbore for the M3 pan head i
 PIVOT_SCREW_L = 16.0               # M3 pan head: all of it threaded into the keel (9.4), boss (1) and pin (5.6 of 6.9)
 LOBE_R = 15.0                      # fork pivot lobe radius
 M3_PILOT, M3_CLR = 2.9, 3.4         # v17 (Fernando, Nov 30: "2.8 mm is too tight to thread on and screws keep stripping"): the M3
-                                   # thread-forming pilot, by the length of thread in the part (Dec 1, Fernando's rule, m3_pilot()):
-M3_SHORT_PILOT, M3_SHORT_THREAD = 2.85, 10.0   # under 10 mm of thread: Ø2.85 (a firmer grab on a short thread);
-M3_LONG_PILOT, M3_LONG_THREAD = 3.0, 30.0      # over 30 mm: Ø3.0 (a long thread drives hard); 10..30: M3_PILOT Ø2.9;
-M3_SIDE_PILOT = 2.8                # printed sideways (the pilot across the print layers, > 45 deg off the part's print axis): Ø2.8, any length.
-M3_RULE_BAND = 0.5                 # a thread within this of 10 or 30 may take either neighbour (the build keeps the printed part's)
-                                   # Exceptions (the hole audits list them, hardware.PILOT_RULE_EXCEPT): the hub's roller-axle pilots (wheel_motor
-                                   # PILOT_D 2.7, sideways: Fernando Nov 14, they come out large), the lug bolt's pilot in the deck (Ø3.0, Fernando
-                                   # Dec 1: "fork beam 50 mm fastener", 12 mm of thread), the deck's 10 mm grid (Ø2.9 for any accessory, his pick)
+                                   # thread-forming pilot. Dec 3 (Fernando, from the M3 coupon's relief rows: "the screw didn't heat up and I
+                                   # stopped stripping screws"): EVERY M3 thread is Ø2.9 for at most M3_THREAD_MAX mm (Dec 4: 10 mm);
+                                   # where a screw would thread further, the part has a Ø M3_RELIEF_D relief bore from the screw's entry, a 45
+                                   # deg cone, then the Ø2.9 pilot for the last M3_THREAD_MAX mm (coupon_m3 rows R3.2: hardware.relieve cuts it).
+M3_RELIEF_D = 3.2                  # Dec 3: the relief bore ahead of the thread (the coupon's R3.2 row: the screw passes it without cutting)
+M3_THREAD_MAX = 10.0               # Dec 4 (Fernando: "more than 10 mm of thread should be a pass-through hole of 3.2 ... this avoids
+                                   # stripping"): at most 10 mm of Ø2.9 thread, the rest Ø3.2 (was 20, Dec 3). Threads under 10 mm keep their
+                                   # length (the >= 6 mm engagement rule stands). The deck's grid pilots (no screw of their own): the top 10 mm
+                                   # Ø2.9, the bottom 10 mm Ø3.2 (chassis_mid.accessory_holes)
+# The Dec 1 rule by thread length (< 10 mm Ø2.85, 10-30 Ø2.9, > 30 Ø3.0, sideways Ø2.8) is superseded Dec 3; the names stay so the modules
+# that read them follow (every one is Ø2.9 now). Exception kept: the hub's roller-axle pilots (wheel_motor PILOT_D 2.7: Fernando Nov 14,
+# printed sideways they come out large; Dec 3: "except the ones used to attach rollers to wheels").
+M3_SHORT_PILOT, M3_SHORT_THREAD = M3_PILOT, 10.0
+M3_LONG_PILOT, M3_LONG_THREAD = M3_PILOT, 30.0
+M3_SIDE_PILOT = M3_PILOT
+M3_RULE_BAND = 0.5
 
 
 def m3_pilot(thread, sideways=False):
-    """Fernando's pilot rule (Dec 1): the Ø of an M3 thread-forming pilot for `thread` mm of thread in a printed part"""
-    if sideways:
-        return M3_SIDE_PILOT
-    return M3_SHORT_PILOT if thread < M3_SHORT_THREAD else M3_LONG_PILOT if thread > M3_LONG_THREAD else M3_PILOT
+    """Fernando's pilot rule (Dec 3): Ø2.9 for any M3 thread-forming pilot (the thread kept to M3_THREAD_MAX by a relief: hardware.relieve)"""
+    return M3_PILOT
 
 
 def m3_pilot_ok(d, thread, sideways=False):
-    """is a Ø d pilot right for `thread` mm (either neighbour within M3_RULE_BAND of a boundary)?"""
-    ok = {m3_pilot(thread, sideways)}
-    if not sideways:
-        ok |= {m3_pilot(thread - M3_RULE_BAND), m3_pilot(thread + M3_RULE_BAND)}
-    return any(abs(d - o) < 0.02 for o in ok)
+    """is a Ø d pilot right for `thread` mm? (Dec 3: Ø2.9 whatever the length; the length itself is checked as thread_over_max)"""
+    return abs(d - m3_pilot(thread, sideways)) < 0.02
 M3_SNUG = 3.2                      # Nov 13 (Fernando, cad/solidworks.md 18): an M3 snug in a printed part it does not thread into (the screw as a shaft or
                                    # steel core in a PLA sleeve, stub or spigot); prints ~3.05-3.1
 M3_SOFT_PILOT = 2.9                # round 14 (Fernando): a gentle thread-forming pilot, through the whole hole, allowed across print layers

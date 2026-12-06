@@ -34,6 +34,8 @@ class BallParams:
     meas: float = 0.03                  # m: a detection's error (est: the D435's depth noise at 2-3 m on a ball)
     gate: float = 0.6                   # m: farther from the prediction is a new ball (or a new throw)
     lost: float = 0.5                   # s
+    ring_share: float = 0.3             # ball-coloured points 1.5-2.5 radii from the ball's centre, as a share of the
+                                        #   ball's own: more is the edge of something bigger (est)
 
 
 class BallTracker:
@@ -80,6 +82,10 @@ class BallTracker:
         if len(near) < self.p.min_px:
             return None
         m = np.median(near, axis=0)
+        d = np.linalg.norm(Q - m, axis=1)
+        if ((d > 1.5 * rad) & (d < 2.5 * rad)).sum() > self.p.ring_share * len(near):
+            return None                  # the colour goes on past a ball's size: a piece of something bigger (Dec 5,
+                                         #   v13 home: the living room's brick hearth, 1.8 m long, held as the ball)
         width = np.ptp(near[:, :2] @ np.array([-m[1], m[0]]) / max(1e-6, math.hypot(m[0], m[1])))
         z_top = np.percentile(near[:, 2], 95)
         if width < 0.4 * self.p.diameter or width > 1.6 * self.p.diameter:

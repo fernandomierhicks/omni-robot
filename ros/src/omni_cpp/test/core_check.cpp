@@ -33,7 +33,7 @@
 //   mux     ... | catch <18 numbers: drive tx ty tyaw v_end t_brake coast a_brake tilt t_tilt tilt_after fly fire>
 //   guard   cfg <radius> <buffer> <decel> <latency> <touch> <self_margin> [slide 0|1 [fan_time]] | pts <n> + a line of x y pairs
 //           | scan <angle_min> <inc> <rmin> <rmax> <max_gap> <full> + a line of ranges (nan = none): the points become
-//           the guard's (prints the count and how many were filled) | free <ux> <uy> | speed <free>
+//           the guard's (prints the count and how many were filled) | free <ux> <uy> | speed <free> | limitm <vx> <vy> <wz> <mvx> <mvy>
 //           | limit <vx> <vy> <wz> (prints vx vy wz limit free limited) | safe <vx> <vy> <wz> (prints 1 if within the law)
 //           | brakes <scale> <max> <n> + n dirs + n vals (Dec 2: the braking table) | decel <ux> <uy> (prints it)
 //   line    grid <w> <h> <res> <ox> <oy> + a line of w x h 0/1 (row 0 = y lowest) | at <x> <y> | free <x> <y> <ux> <uy> <r>
@@ -805,6 +805,11 @@ int main(int argc, char** argv) {
                 double vx, vy, wz;
                 is >> vx >> vy >> wz;
                 GuardResult g = guard.limit(vx, vy, wz);
+                nums({g.vx, g.vy, g.wz, g.limit, g.free, g.limited ? 1.0 : 0.0});
+            } else if (op == "limitm") {
+                double vx, vy, wz, mvx, mvy;
+                is >> vx >> vy >> wz >> mvx >> mvy;
+                GuardResult g = guard.limit_moving(vx, vy, wz, mvx, mvy);
                 nums({g.vx, g.vy, g.wz, g.limit, g.free, g.limited ? 1.0 : 0.0});
             } else if (op == "safe") {
                 double vx, vy, wz;

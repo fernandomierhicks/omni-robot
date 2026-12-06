@@ -190,7 +190,7 @@ def test_link_decodes_and_encodes_like_the_python():
         if i % 20 == 0:
             msgs.append(P.frame(P.MSG_INFO, i, P.INFO_FMT.pack(t_mcu, 4, b"abc123", 1, 0,
                                                                *[rnd.randint(-1000, 1000) for _ in range(8)],
-                                                               *[rnd.randint(20, 90) for _ in range(8)])))
+                                                               *[rnd.randint(20, 90) for _ in range(8)], 0.0)))
         if i % 200 == 0:
             msgs.append(P.frame(P.MSG_TIME, i, P.TIME_FMT.pack(t_mcu, P.TE_SYNC, i // 200, 0)))
         if i % 97 == 0:

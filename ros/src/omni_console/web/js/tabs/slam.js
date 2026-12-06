@@ -24,7 +24,7 @@ export function localizeSteps(st, placedAgo, loadingAgo) {
   out.push({ id: "map", title: `Map '${slam.map || "?"}'`, state: mapUp ? "ok" : loadingAgo > SLAM_SLOW_S ? "problem" : "working",
     text: mapUp ? "loaded: SLAM is running on it" : "loading: starting SLAM on the saved map",
     fix: loadingAgo > SLAM_SLOW_S && !mapUp ? `SLAM hasn't come up in ${Math.round(loadingAgo)} s. The console starts it again by itself; `
-      + "if it keeps failing, read Robot › System's log, and check the lidar (Test › Lidar)." : undefined });
+      + "if it keeps failing, read Robot › System's log, and check the lidar (Sensors › Lidar)." : undefined });
   // 2. where the robot is: the operator says
   const waiting = !!slam.await_pose;
   out.push({ id: "pose", title: "Robot's position", state: waiting ? (mapUp ? "todo" : "waiting") : "ok",
@@ -37,7 +37,7 @@ export function localizeSteps(st, placedAgo, loadingAgo) {
   if (!waiting && mapUp) {
     if (!lidarOk) {
       match = { state: "problem", text: "no lidar scans are arriving" };
-      fix = "Nothing to match: check Test › Lidar (the robot step's Lidar switch, the cable).";
+      fix = "Nothing to match: check Sensors › Lidar (the robot step's Lidar switch, the cable).";
     } else if (loc?.relocalize === "searching" && placedAgo < SEARCH_SLOW_S) {
       match = { state: "working", text: "searching the whole map" };
     } else if (loc?.relocalize && loc?.level !== "OK") {

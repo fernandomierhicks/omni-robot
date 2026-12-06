@@ -53,6 +53,9 @@ class BallTrackNode(Node):
                                   live=self, attr="ball_min_px")
         self.bp.max_range = p.number("max_range_m", 4.5, "m: farther is not the ball", (1.0, 8.0), live=self,
                                      attr="ball_max_range")
+        self.bp.ring_share = p.number("ring_share", 0.3, "ball-coloured points 1.5-2.5 radii out, as a share of the "
+                                      "ball's: more is the edge of something bigger (a brick hearth)", (0.0, 5.0),
+                                      live=self, attr="ball_ring_share")
         self.stride = p.number("stride", 2, "use every n-th pixel (CPU against range)", (1, 8), live=self)
         c = ArmConfig(config_path(config)).cameras[0]
         T = np.eye(4)
@@ -74,7 +77,8 @@ class BallTrackNode(Node):
             return
         self.on = bool(m.data)
         if self.on:
-            for k, v in (("diameter", "ball_diameter"), ("min_px", "ball_min_px"), ("max_range", "ball_max_range")):
+            for k, v in (("diameter", "ball_diameter"), ("min_px", "ball_min_px"), ("max_range", "ball_max_range"),
+                         ("ring_share", "ball_ring_share")):
                 setattr(self.bp, k, getattr(self, v, getattr(self.bp, k)))
             self.bp.min_px = max(5, int(self.bp.min_px // max(1, int(self.stride)) ** 2))
             self.tracker = BallTracker(self.bp)

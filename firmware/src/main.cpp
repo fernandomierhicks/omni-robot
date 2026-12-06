@@ -37,6 +37,7 @@
 #include <Arduino.h>
 #include <FlexCAN_T4.h>
 #include <SPI.h>
+#include <Wire.h>
 
 #include "board_teensy41.h"
 #include "can_phase.h"
@@ -58,7 +59,11 @@ DMAMEM static uint8_t g_log_ring[128 * 1024] __attribute__((aligned(32)));
 static uint32_t g_loop_us = 0;                    // the last loop's work, us (STATE's tick record: LogTick loop_us)
 
 // -- hardware constants (VERIFY at assembly) ----------------------------------------------------------------------
-static constexpr float V_BUS_DIVIDER = 11.0f;          // 100k / 10k divider on A17
+static constexpr float V_BUS_DIVIDER = 11.0f;          // 100k / 10k divider on A17 (not wired on the robot: the INA3221 below)
+#ifndef INA_SHUNT_OHM
+#define INA_SHUNT_OHM 0.1f                             // CH1's shunt: 0.1 ohm (Fernando, Dec 3; the CJMCU-3221's stock one).
+#endif                                                 // The chip reads +-163.8 mV across it: 1.64 A full scale at 0.1 ohm;
+                                                       // a lower shunt for more current: -DINA_SHUNT_OHM=<ohm>
 static constexpr float ADC_REF = 3.3f;
 static constexpr float FEED_COUNTS_PER_REV = 464.64f;  // Pololu 25D 9.7:1, 48 CPR encoder at the output
 static constexpr int FEED_DIR[2] = {1, -1};            // the two feed wheels counter-rotate
@@ -66,6 +71,80 @@ static constexpr uint8_t ROBOCLAW_ADDR = 0x80;
 static constexpr uint8_t SERVO_ID = 1;
 static constexpr int TILT_DIR = 1;                     // servo steps per +tilt
 static constexpr int TILT_ZERO = 2048;                 // servo position at a level module
+
+// -- the main battery's voltage and current: an INA3221 on Wire, CH1 (Dec 3) -----------------------------------------
+// The module's A0 pin FLOATS (Dec 3, on the robot's Teensy: the chip answered at 0x40, 0x41 and 0x43 from one transaction
+// to the next, so a fixed address failed ~80% of the reads): every transaction tries the last address that answered, then
+// the other three (a NACK costs ~30 us); tying A0 to GND on the module makes it 0x40 for good. CH1 only, 4-sample
+// averages, 1.1 ms conversions (a new pair every ~9 ms). One register is read per call from the 1 kHz loop, every 10 ms
+// (bus and shunt alternately: ~50 Hz each, ~0.1 ms a transaction at 400 kHz). A reading older than 0.25 s is not used:
+// the pack then reads 0 V, the fail-safe side (the core's low-battery fault stop), never a stale healthy number
+#ifdef V_BUS_INA3221
+struct Ina3221 {
+    static constexpr uint16_t CONFIG = 0x4327;   // CH1 on, CH2 / CH3 off, 4 averages, 1.1 ms + 1.1 ms, continuous
+    uint8_t addr = 0x40;                         // the last address that answered
+    bool present = false;                        // the manufacturer / die ID read (TI 0x5449, 0x3220)
+    float v = 0, i = 0, mv = 0;                  // V, A, shunt mV
+    uint32_t t_v_us = 0, t_i_us = 0;             // when each was read (micros32); 0 = never
+    uint32_t next_us = 0, n_err = 0, n_ok = 0, n_cfg = 0;
+    uint8_t phase = 0;
+
+    bool rd1(uint8_t a, uint8_t reg, uint16_t& out) {
+        Wire.beginTransmission(a);
+        Wire.write(reg);
+        if (Wire.endTransmission(false) != 0) return false;
+        if (Wire.requestFrom((int)a, 2) != 2) return false;
+        out = (uint16_t)(Wire.read() << 8);
+        out |= Wire.read();
+        return true;
+    }
+    bool wr1(uint8_t a, uint8_t reg, uint16_t val) {
+        Wire.beginTransmission(a);
+        Wire.write(reg);
+        Wire.write((uint8_t)(val >> 8));
+        Wire.write((uint8_t)val);
+        return Wire.endTransmission() == 0;
+    }
+    bool rd(uint8_t reg, uint16_t& out) {        // the last good address first, then the others
+        for (uint8_t k = 0; k < 4; ++k) {
+            uint8_t a = 0x40 + ((addr - 0x40 + k) & 3);
+            if (rd1(a, reg, out)) { addr = a; return true; }
+        }
+        return false;
+    }
+    bool wr(uint8_t reg, uint16_t val) {
+        for (uint8_t k = 0; k < 4; ++k) {
+            uint8_t a = 0x40 + ((addr - 0x40 + k) & 3);
+            if (wr1(a, reg, val)) { addr = a; return true; }
+        }
+        return false;
+    }
+    bool identify() {
+        uint16_t man = 0, die = 0;
+        present = rd(0xFE, man) && rd(0xFF, die) && man == 0x5449 && die == 0x3220;
+        return present && wr(0x00, CONFIG);
+    }
+    void take_v(uint32_t now) { uint16_t r; if (rd(0x02, r)) { v = ((int16_t)r >> 3) * 0.008f; t_v_us = now ? now : 1; ++n_ok; } else ++n_err; }
+    void take_i(uint32_t now) { uint16_t r; if (rd(0x01, r)) { mv = ((int16_t)r >> 3) * 0.04f; i = mv * 1e-3f / INA_SHUNT_OHM; t_i_us = now ? now : 1; ++n_ok; } else ++n_err; }
+    void begin() {
+        Wire.begin();
+        Wire.setClock(400000);
+        for (int k = 0; k < 8 && !identify(); ++k) delay(2);
+        delay(25);                               // the first pair, so the first tick has a real pack voltage
+        take_v(micros());
+        take_i(micros());
+    }
+    void poll(uint32_t now) {                    // micros32; called once a tick
+        if ((int32_t)(now - next_us) < 0) return;
+        next_us = now + 10000;
+        if (!present) { identify(); return; }    // never seen (or its ID unread): keep trying
+        if (++n_cfg % 200 == 0) { wr(0x00, CONFIG); return; }     // (a reset chip falls back to its slow default)
+        if (phase++ & 1) take_i(now); else take_v(now);
+    }
+    static bool fresh(uint32_t t, uint32_t now) { return t && (uint32_t)(now - t) < 250000u; }
+};
+static Ina3221 g_ina;
+#endif
 
 // -- watchdog ------------------------------------------------------------------------------------------------------
 // WDOG1, 0.5 s: (WT + 1) x 0.5 s. A hung loop resets the MCU; after the reset it boots DISARMED and the drive motors'
@@ -322,17 +401,24 @@ static StsServo g_servo;
 //   runtime: streams silent for STREAM_TIMEOUT_MS or a sensor reset -> GRACE (its own retry) -> a reset pulse (not
 //     blocking: RESET_LOW) -> WAIT_RESET -> required reports -> CONFIG_AUX -> WAIT_DATA -> NOMINAL; a failed attempt
 //     retries every RETRY_MS. While it recovers no samples go out, so the core's IMU_SILENT shows it (50 ms)
-// Rates (Dec 2, the SD log): the accelerometer at 500 Hz and the calibrated gyro at 400 Hz, their tops (CEVA's stable
-// request points; a request rounds up to the next rate the hub has), the game rotation vector at 100 Hz as before. Every
-// report goes to the SD log as it came (FwImuRaw, its own time). The robot computer still gets 100 Hz samples: one per
-// 4 gyro reports, the gyro and accelerometer averaged over them (a box filter: point samples of the rollers' spikes
-// aliased, as the sim's accel_avg models), stamped at the gyro reports' mean time, with the newest game RV.
+// Rates (Dec 3, measured on this robot's BNO085, 8 s each, the production reset / enable / drain sequence): the hub's
+// output is shared and the accelerometer is what starves. Dec 2's 400 Hz gyro + 500 Hz accelerometer + 100 Hz game RV gave
+// 244 + 47 + 61 Hz (the robot computer's /imu fell to 61 Hz). Delivered, Hz (rv / gyro / accel): requests 100 / 400 / 500
+// -> 60 / 240 / 46; 100 / 200 / 200 -> 100 / 201 / 164; 100 / 100 / 200..500 -> 100 / 100 / 254..281 (a request above
+// ~250 gets ~281: the hub's next period); 100 / 125 / 400 -> 100 / 200 / 138; no RV, 400 / 500 -> 297 / 94; accelerometer
+// alone 500 -> 509; gyro-integrated RV 400 + accelerometer 200 -> 396 + 44; the raw reports didn't enable. So: the game
+// rotation vector at 100 Hz and the calibrated gyro at 100 Hz (the EKF's rate, back at 100 Hz) and the accelerometer
+// requested at 400 Hz, which delivers ~281 Hz (the SD log's vibration channel; the wheeled-leg robot's note in
+// wheeled-leg-robot/components/characterization/IMU_Adafruit found the same sharing). Every report goes to the SD log as
+// it came (FwImuRaw, its own time). The robot computer gets 100 Hz samples: one per gyro report (HOST_DIV 1), the
+// accelerometer averaged over the ~2.8 reports since the last sample (a box filter: point samples of the rollers' spikes
+// aliased, as the sim's accel_avg models), stamped at the gyro report's time, with the newest game RV.
 // The game RV's yaw restarts at 0 after a sensor reset; the driver turns it back to the last yaw it sent so heading stays
 // continuous (any turn during the gap is lost from the IMU's yaw).
 struct Bno085 {
     static constexpr uint32_t RV_HZ = 100;                // heading: the EKF needs no more
-    static constexpr uint32_t GYRO_HZ = 400;
-    static constexpr uint32_t ACCEL_HZ = 500;
+    static constexpr uint32_t GYRO_HZ = 100;              // (the host's rate; a higher gyro takes the accelerometer's share)
+    static constexpr uint32_t ACCEL_HZ = 400;             // asked 400, delivered ~281 Hz
     static constexpr uint32_t HOST_HZ = 100;              // the samples to the robot computer
     static constexpr uint32_t HOST_DIV = GYRO_HZ / HOST_HZ;
     static constexpr uint32_t STREAM_TIMEOUT_MS = 100;
@@ -680,6 +766,9 @@ void setup() {
     analogWriteFrequency(pin::IR_EMIT, 38000);   // the beams' receivers are 38 kHz demodulators
     analogWrite(pin::IR_EMIT, 128);
     analogReadResolution(12);
+#ifdef V_BUS_INA3221
+    g_ina.begin();                               // before the watchdog: the first pack reading
+#endif
     g_bno.begin();
     sh2_op_timeout_us = 60000;                   // from here the watchdog runs: a silent sensor may hold the loop 60 ms,
                                                  // never the 0.5 s that resets the MCU (the boot exchange above needs 3 s)
@@ -772,8 +861,15 @@ static void read_inputs(uint64_t t_us) {
     // normally-closed switches to ground: closed (low) = clear; pressed or a broken wire (high, the pull-up) = hit.
     // The core ignores it without HAS_BUMPERS (the arm robot has none yet: todo.md)
     in.bumper = (digitalReadFast(pin::BUMPER_FRONT) || digitalReadFast(pin::BUMPER_REAR)) ? 1 : 0;
-#ifdef BENCH_V_BUS
-    in.v_bus = BENCH_V_BUS;                      // env arm_bench: no divider on A17, a fixed bench supply (not measured)
+#if defined(V_BUS_INA3221)
+    {
+        uint32_t t32 = (uint32_t)t_us;
+        g_ina.poll(t32);
+        in.v_bus = Ina3221::fresh(g_ina.t_v_us, t32) ? g_ina.v : 0.0f;    // stale or absent: 0 V (the low-battery stop)
+        in.i_bus = Ina3221::fresh(g_ina.t_i_us, t32) ? g_ina.i : 0.0f;
+    }
+#elif defined(BENCH_V_BUS)
+    in.v_bus = BENCH_V_BUS;                      // env arm_bench_*: no divider on A17, a fixed bench supply (not measured)
 #else
     in.v_bus = analogRead(pin::V_BUS) * ADC_REF / 4095.0f * V_BUS_DIVIDER;
 #endif

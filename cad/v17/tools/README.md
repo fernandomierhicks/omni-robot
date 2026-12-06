@@ -22,7 +22,7 @@ Rules kept by every module (Nov 14 cleanup):
 | `d435_riser.py motion / render` | the arm's planned poses and moves (cache), the D435 mount pictures | `validation/d435` |
 | `upper.py all` | the second floor and everything on it; its check against the base and the D435's (`d435_riser.check_mount`) | `validation/upper`, `step_export/upper` |
 | `arm_sweep.py [robot_ring]` | the SO-101's meshes through every planned move against the whole robot | `validation/upper/arm_sweep*.json` |
-| `harness_route.py`, `harness.py all` | the leads' routes; the leads drawn and checked | `validation/harness`, `step_export/harness` |
+| `harness_route.py`, `harness.py all` | the leads' routes; the leads drawn and checked (Dec 3: its `ties` and `grid` stages are retired: the floor's tie pairs and grid come from `upper.floor_layout`) | `validation/harness`, `step_export/harness` |
 | `jst_xh.py` | the real JST XHP-2 / -3 / -4 / -6 plugs, re-stacked from JST's XHP-4 STEP (`reference/parts/JST_XHP-4.stp`); `harness.py` places them in the carrier's headers and on the blocks (Nov 18) | `step_export/jst_xh` |
 | `harness_table.py` | Nov 18: the leads as a table (from, to, through which floor and slot, length) | `validation/harness/harness_table.md` |
 | `electrical_step.py` | Nov 18: one review STEP of the electrics and the harness in the robot (context, blocks, cradles, the carrier with its Teensy / CAN models, leads, plugs) | `step_export/electrical`, `validation/electrical` |

@@ -51,6 +51,7 @@ CLR_SLIDE = 1.0                                                          # to a 
                                                                          # (chassis.SLIDE_CLR: the members keep 1 mm off it too)
 CLR_SLOT = 0.0                                                           # inside a cable slot the lead may lie against its edge (it is tied there)
 START_R = 10.0
+TIGHT = 2.0                                                              # Dec 4: extra clearance for the pulled-taut legs (grid +-PITCH/2)
 SCAN_Z, SCAN_MARGIN = F.LIDAR['plane'], 3.0
 R_MAX = 216.0                                                            # inside the bumper (r 222.2) and the floor's rim (218)
 VAL = HN.VAL
@@ -221,8 +222,8 @@ def endpoint(port_name, P, ends, lead=None):
     p, d = np.array(pt['p'], float), np.array(pt['d'], float)
     if pt['drawn']:
         return p + d * 1.5, p
-    Lc = HN.plug_len(port_name, pt)
-    return p + d * (Lc + HN.stub_len(port_name, lead)), p
+    rear, dr = HN.plug_rear(port_name, pt)                               # Dec 4: an up-angle plug's lead leaves upward
+    return rear + dr * HN.stub_len(port_name, lead), p
 
 
 def rdp(pts, tol):
@@ -306,6 +307,8 @@ def main():
     d_a = ndimage.distance_transform_edt(~arm, sampling=PITCH)
     slide = {nm: drop_sweep(o, nm) for nm, o in occ_pod.items()}
     d_s = ndimage.distance_transform_edt(~occ_s, sampling=PITCH)
+    np.savez_compressed(VAL / f'dist_static_p{PITCH:g}.npz', d=d_s.astype(np.float16), org=ORG, pitch=PITCH)   # Dec 4: harness.py places the
+                                                                                                         # inline connectors where it is open
     d_m = ndimage.distance_transform_edt(~occ_m, sampling=PITCH)
     d_sl = {nm: ndimage.distance_transform_edt(~o, sampling=PITCH) for nm, o in slide.items()}
     in_slot = np.zeros(SHAPE, bool)
@@ -338,6 +341,7 @@ def main():
         for s_ in (sa, sb):
             zone |= np.sqrt((XX - s_[0]) ** 2 + (YY - s_[1]) ** 2 + (ZZ - s_[2]) ** 2) < START_R
         fr = free | (zone & (RR <= R_MAX))
+        fr_t = fr & ((d_s > r + CLR_STATIC + TIGHT) | zone | slot_col)   # Dec 4: the taut legs keep TIGHT more (the drawn fillets cut corners)
         G, ids, fi = graph(fr)
         ca, cb = cells([sa])[0], cells([sb])[0]
         ia, ib = int(ids[tuple(ca)]), int(ids[tuple(cb)])
@@ -371,9 +375,9 @@ def main():
             sx, sy = HN.slot_xy(*pin)
             lo, hi = np.array([sx, sy, HN.SLOT_Z[0]]), np.array([sx, sy, HN.SLOT_Z[1]])
             a_, b2 = (lo, hi) if pts[i0][2] < pts[i1][2] else (hi, lo)
-            wp = np.vstack([shortcut(np.vstack([pts[:i0], a_]), fr), shortcut(np.vstack([b2, pts[i1 + 1:]]), fr)])
+            wp = np.vstack([shortcut(np.vstack([pts[:i0], a_]), fr_t), shortcut(np.vstack([b2, pts[i1 + 1:]]), fr_t)])
         else:
-            wp = shortcut(pts, fr)
+            wp = shortcut(pts, fr_t)
         out[c['id']] = dict(reachable=True, a=c['a'], b=c['b'], lead=c['lead'], od=od, r_class=r, length_mm=round(float(dd[ib]) + float(np.linalg.norm(sa - pa)) + float(np.linalg.norm(sb - pb))),
                             clear_static_mm=round(float(cs[outside].min()), 1) if outside.any() else None,
                             clear_moving_mm=round(float(cm[outside].min()), 1) if outside.any() else None,

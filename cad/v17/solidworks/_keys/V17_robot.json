@@ -1,0 +1,16 @@
+{
+ "frame": "V17_frame-1",
+ "mounts": "V17_mounts-1",
+ "bumper": "V17_bumper-1",
+ "battery": "V17_battery-1",
+ "reference": "V17_reference-1",
+ "upper": "V17_upper-1",
+ "electronics": "V17_electronics-1",
+ "arm": "V17_arm-1",
+ "fasteners": "V17_fasteners-1",
+ "harness": "V17_harness-1",
+ "pod_FL": "V17_pod_FL-1",
+ "pod_RL": "V17_pod_RL-1",
+ "pod_RR": "V17_pod_RR-1",
+ "pod_FR": "V17_pod_FR-1"
+}

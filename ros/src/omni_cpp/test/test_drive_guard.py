@@ -257,3 +257,20 @@ def test_the_speed_law_uses_the_way_s_own_braking():
     lim = diag[-1][3]
     assert lim == pytest.approx(law_a(d - R, 0.8 * VALS[2]), abs=1e-6)
     assert lim < law(d - R)                                              # weaker braking at 60 deg: less speed
+
+
+def test_motion_still_heading_into_an_obstacle_keeps_no_command_into_it():
+    """Dec 4 (v13 final): a person's legs 0.10 m ahead of the rim, the robot still moving 0.5 m/s at them, the follower's
+    command swung to the side and slightly forward (its own way reads clear): limit() keeps the forward part,
+    limit_moving() drops it, so the firmware brakes the motion into them at its full rate; moving away, at rest, or
+    under the law by the margin, nothing changes."""
+    post = " ".join(f"{R + 0.10 + 0.06 * math.cos(a):.4f} {0.06 * math.sin(a):.4f}"
+                    for a in np.linspace(0, 2 * math.pi, 24, endpoint=False))
+    out = g(["pts", post, "limit 0.2 0.8 0", "limitm 0.2 0.8 0 0.5 0", "limitm 0.2 0.8 0 -0.5 0",
+             "limitm 0.2 0.8 0 0.02 0", "limitm 0.2 0.8 0 0.05 0"])
+    plain, moving, away, rest, slow = out
+    assert plain[0] > 0.05                                    # limit alone: the command's forward part stays
+    assert moving[0] <= 1e-9 and moving[5] == 1.0             # nothing into it while carried at it
+    assert moving[1] == pytest.approx(0.8, abs=0.05)          # the sideways part kept
+    assert away[:3] == plain[:3] and rest[:3] == plain[:3]    # moving away / at rest: as limit()
+    assert slow[:3] == plain[:3]                              # within the law (+ margin): as limit()

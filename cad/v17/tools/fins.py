@@ -83,14 +83,38 @@ PED_FLAT = 1.0                             # a flat on the tube's front (x), PED
 
 # ---- the second floor (upper.py) ------------------------------------------------------------------------------------------------------------
 FLOOR2_UNDER = 176.5                       # second floor underside (layout F; v14's height, kept)
-FLOOR2_TOP = FLOOR2_UNDER + 5.0            # its top (upper.Z_TOP)
+FLOOR2_T = 10.0                            # Dec 3 (Fernando): a plain 10 mm plate (was 5 + bosses, lips and ribs); it grows up (the lidar's top
+                                           # is 3.8 under it and the fins' flanges fill the band below), the arm stays put (the riser 5 shorter)
+FLOOR2_TOP = FLOOR2_UNDER + FLOOR2_T       # its top (upper.Z_TOP): 186.5
 
 # ---- fins ------------------------------------------------------------------------------------------------------------------------------------
 SUPPORT_PLANE_BAND = (148.0, 170.0)        # only the web crosses this band (robot z); the scan plane is 163
-FIN_WEB, FIN_FLANGE = 5.0, 16.0            # web in the scan band; top flange under the floor
-FIN_LEG = dict(spine=(4.0, 7.0), side=(4.0, 4.5), front=(4.0, 4.5))   # the lower body's half width from z 120 up / at the deck (it flares)
+# Dec 3 (Fernando: "the fins seem to thin out towards the bottom, why? they should be able to be the same thickness throughout"): one
+# thickness FIN_T from the deck to the floor. Before: a 16 mm flange under the floor, 8 mm below the scan band, flaring to 9 (14 the spine)
+# at the deck, a 5 mm web in the band (the legs were v14's, drawn between its pods). Kept: in the scan band the fin is no wider than the cone
+# of its own lidar shadow (wedge(): the 5 mm web's shadow at the fin's near end), so the blind angle does not grow; the cone is narrower
+# than FIN_T only near the lidar (u < u_full), and there the fin widens again under the band on a 45 deg chamfer (it prints upside down)
+FIN_T = 10.0                               # Dec 3: the fins' one thickness (room for an Ø6 harness channel with 2 mm walls)
+FIN_WEB, FIN_FLANGE = 5.0, FIN_T           # web at the fin's near end in the scan band (sets its shadow); the flange is the fin itself now
+FIN_LEG = dict(spine=(FIN_T / 2, FIN_T / 2), side=(FIN_T / 2, FIN_T / 2), front=(FIN_T / 2, FIN_T / 2))   # half widths from z 120 up / at
+                                           # the deck: one thickness (the height map's lower edge reads them)
+# Dec 3 (Fernando: "keep the arches under them, can you add channels or large diameter holes at the top of the arches where we could route
+# thinner harnesses thru the top deck?"): an Ø ARCH_CHANNEL['d'] hole up from each arch's crown through the fin's top (along the print axis:
+# no support), where the fin is full width through the scan band and clear of its pilots; upper.py cuts the floor over it (Ø 'floor_d')
+ARCH_CHANNEL = dict(d=6.0, floor_d=7.0, pilot_wall=2.0)
+# Dec 3 (Fernando: "add holes on the edge of the fins to help us zip tie harnesses to the back of them when they run up to the upper deck"):
+# tie slots by each fin's tail (its far end from the lidar, where the leads climb in its shadow to the floor's harness slots): a tunnel
+# across the fin, w along it, h tall, with a 45 deg gable under it (the fins print upside down: the roof as printed), `bar` of fin between
+# it and the tail; the strap goes through and round the tail's edge. One every `pitch` from the deck to the flange
+TIE_EDGE = dict(w=3.0, h=5.0, bar=3.0, pitch=25.0, wall=1.5, z_margin=6.0)
+# Dec 3 (Fernando: "add lego like features, shallow recesses / pegs between fins and lower + upper deck, for easy alignment"): the lower deck
+# already has them (FOOT_KEY, v17); the floor gets shallow keys on its underside (it prints top down, so they grow up) into pockets in each
+# fin's top (FLANGE_KEY: the fin's top less `inset` each side, `end` short of each floor screw's keep, `h` tall, pockets `depth`, `clr` a side)
+FLANGE_KEY = dict(h=2.0, inset=2.0, screw_keep=5.0, clr=0.15, depth=2.2, min_len=10.0)
 SPINE = dict(bearing=180.0, top=(44.0, 336.0),   # Nov 15 evening: from u 44 (was 50; the lidar's body is at u 38), so its nose reaches the deck as a foot
- floor=(80.0, 182.0, 230.0, 275.0, 328.0), web_from=54.3)   # web_from: no web in the
+ floor=(80.0, 182.0, 230.0, 275.0, 320.0), web_from=54.3)   # web_from: no web in the
+# Dec 3: the last floor screw u 328 -> 320: v17's whole-height pilots merged it with the tail foot screw's (u 326.9) into one slot (upper
+# check: 4.6 mm of thread); 320 is 6.9 mm clear
                                            # band nearer the lidar than this (v14's nose cove: the spine's shadow 5.3 deg, not 5.7)
 SIDE = dict(bearing=136.7, top=(78.0, 238.0), floor=(86.0, 119.0, 155.0, 205.0, 232.0))   # the nose (u 78) under the arm riser's rear corner
 FRONT = dict(bearing=36.0, top=(84.0, 109.0), floor=(105.0,), web=6.0)   # floor screw at u 105: v14's long bolt's place
@@ -121,8 +145,8 @@ ARCH = dict(foot=18.0, span_max=64.0, span_min=26.0, h=22.0)   # lightening arch
 FIN_SCREW_L, FIN_PILOT_DEPTH = 25.0, 10.0  # feet: M3 x 25 up through the 20 mm deck (head counterbored 2.9): 7.9 of thread, a short
                                            # regular thread for a Ø2.8 pilot (cad/solidworks.md 18); the pilot runs on 2 mm past the tip
 FLOOR_PILOT_DEPTH = 7.0                    # the floor's M3 x 12 down into the flange
-FIN_PILOT = M3_SHORT_PILOT                 # Dec 1 (Fernando's rule, dims.m3_pilot): both threads in a fin are under 10 mm (the feet's 7.9-9.9,
-                                           # the floor's ~7), along the print axis: Ø2.85
+FIN_PILOT = M3_PILOT                       # Dec 3 (Fernando): Ø2.9 (both threads in a fin are under 20 mm: the feet's 7.9-9.9, the floor's 8),
+                                           # along the print axis; Dec 1 Ø2.85
 SCREW_PITCH = 34.0                         # feet longer than 2 x this get a screw near each end and more between
 FOOT_TWO = 22.0                            # Nov 15 evening: feet at least this long get two screws (one near each end), shorter ones one
 
@@ -143,10 +167,28 @@ def floor_pts(kind, side=1):
 
 
 def fin_cross_section(kind):
-    """across the fin against z: the lower body flaring toward the deck, only the web through the scan band, the flange under the floor"""
-    (w_up, w_deck), w, f, (b0, b1) = FIN_LEG[kind], FIN_WEB / 2, FIN_FLANGE / 2, SUPPORT_PLANE_BAND
-    half = [(w_deck, Z1 - 2.0), (w_up, 120.0), (w_up, b0 - 8.0), (w, b0), (w, b1), (f, b1 + 2.5), (f, FLOOR2_UNDER + 1.0)]
-    return Polygon([(x, z) for x, z in half] + [(-x, z) for x, z in reversed(half)])
+    """across the fin against z: Dec 3, one thickness FIN_T from under the deck's top to over the floor's underside (the scan band's limit
+    is the shadow cone, cut in build_fin)"""
+    t = FIN_T / 2
+    return Polygon([(-t, Z1 - 2.0 - FOOT_KEY['h']), (t, Z1 - 2.0 - FOOT_KEY['h']), (t, FLOOR2_UNDER + 1.0), (-t, FLOOR2_UNDER + 1.0)])
+
+
+def band_cut(cone, u0, u1):
+    """Dec 3: what the shadow cone takes from the full-thickness fin in the scan band (fin frame, u along, v across, z up; before turning
+    into the robot): the fin's strip less the cone, over the band, and under the band the same widening back to FIN_T on a 45 deg chamfer
+    (as printed, upside down, that face is a 45 deg overhang). None where the cone is FIN_T wide over the whole fin"""
+    (b0, b1), t = SUPPORT_PLANE_BAND, FIN_T / 2
+    strip = sbox(u0 - 2.0, -t - 1.0, u1 + 2.0, t + 1.0)
+    out = strip.difference(cone)
+    if out.is_empty or out.area < 0.01:
+        return None
+    s = B.solid_of(out, b0, b1 + 0.01)
+    for k in range(1, int(math.ceil(t * 2)) + 1):                        # the chamfer under the band: the cone grown 0.5 mm per 0.5 mm down
+        g = strip.difference(cone.buffer(0.5 * k, 8))
+        if g.is_empty or not any(q.area > 1.0 for q in getattr(g, 'geoms', [g])):   # (solid_of drops pieces under 1 mm2)
+            break
+        s = s + B.solid_of(g, b0 - 0.5 * k, b0 - 0.5 * (k - 1) + 0.01)
+    return s
 
 
 def wedge(u_near, web, u_far):
@@ -158,6 +200,20 @@ def wedge(u_near, web, u_far):
 
 def lidar_env():
     return cyl(LIDAR['d'] / 2, LIDAR['h'], (LIDAR_X, 0, LIDAR_BASE_Z + LIDAR['h'] / 2))
+
+
+_LIDAR_MODEL = []
+
+
+def lidar_model():
+    """Dec 3 (Fernando: "use this step file for lidar: components/lidar/RPLIDAR A2.STEP"): the vendor A2 (reference/parts, the same file)
+    as one solid in the robot frame, for the assembly STEPs; the cylinder envelope stays for the height map, keep-outs and harness.
+    Part frame: Y up (base -9.3), X -> robot y, Z -> robot x (sw_robot_parts.PERM)."""
+    if not _LIDAR_MODEL:
+        s = b.import_step(str(W.ROOT / 'reference' / 'parts' / 'RPLIDAR A2.STEP'))
+        pl = b.Plane(origin=(LIDAR_X, 0.0, LIDAR_BASE_Z + 9.3), x_dir=(0, 1, 0), z_dir=(1, 0, 0))   # part Y -> z x x = robot z
+        _LIDAR_MODEL.append(s.moved(b.Location(pl)))
+    return _LIDAR_MODEL[0]
 
 
 def pedestal_screws():
@@ -236,7 +292,8 @@ def build_pedestal():
     p, PED_MARKS[:] = LB.engrave(p, [dict(text='FRONT', size=4.5, origin=(xf, 0.0, (zf0 + zf1) / 2), normal=(1, 0, 0), up=(0, 0, 1))] + arms)
     if PED_KEEPOUT['solid'] is not None:                               # Dec 1: 4 mm off the front wheels (the tube's foot and the flange)
         v0 = p.volume
-        p = p - PED_KEEPOUT['solid']
+        for k in (PED_KEEPOUT.get('cuts') or [PED_KEEPOUT['solid']]):   # Dec 3: one pose at a time (the fused union's cut could run away
+            p = p - k                                                  # to 30 GB of memory); the same shape
         sols = sorted(p.solids(), key=lambda s: -s.volume) if hasattr(p, 'solids') else [p]
         p = sols[0]
         PED_KEEPOUT['cut_mm3'] = round(v0 - p.volume, 1)
@@ -360,7 +417,7 @@ def fin_profile(kind, side, hmap, deck_free):
     forbid = union_all([sbox(u - 0.5, Z1 - 5.0, u + 0.5, z) for u, z in zip(us, zl) if z > Z1 + 1e-6] or [Polygon()])
     prof = outline.difference(forbid.buffer(R_EDGE, 16)) if not forbid.is_empty else outline
     feet = contact_runs(prof)
-    arches = []
+    arches, crowns = [], []
     for a, c in feet:                                  # lightening arches in the long feet
         L_ = c - a
         if L_ < 2 * ARCH['foot'] + ARCH['span_min']:
@@ -377,6 +434,7 @@ def fin_profile(kind, side, hmap, deck_free):
             h = min(ARCH['h'], 0.6 * span)
             pts = [(s0 + span / 2 + span / 2 * math.cos(t), Z1 + h * math.sin(t)) for t in np.linspace(0, math.pi, 25)]
             arches.append(Polygon(pts + [(s0, Z1 - 1.0), (s0 + span, Z1 - 1.0)]).buffer(0))
+            crowns.append((s0 + span / 2, Z1 + h))
     if arches:
         prof = prof.difference(union_all(arches))
     if 'web_from' in FIN_DIMS[kind]:                  # no web in the scan band nearer the lidar than web_from (the flange stays)
@@ -385,7 +443,8 @@ def fin_profile(kind, side, hmap, deck_free):
     if prof.geom_type == 'MultiPolygon':
         prof = max(prof.geoms, key=lambda q: q.area)
     rep = dict(edge_min_z=round(float(zl.min()), 1), edge_max_z=round(float(zl.max()), 1), deck_ok_mm=int(ok.sum()), length_mm=int(len(us)),
-               feet=[[round(a, 1), round(c, 1)] for a, c in contact_runs(prof)], arches=len(arches))
+               feet=[[round(a, 1), round(c, 1)] for a, c in contact_runs(prof)], arches=len(arches),
+               arch_crowns=[[round(u, 1), round(z, 1)] for u, z in crowns])
     return prof, rep
 
 
@@ -431,7 +490,10 @@ def build_fin(kind, side, hmap, deck_free, screw_ok, seam_ok=lambda g: g):
     zp, (b0, b1) = LIDAR['plane'], SUPPORT_PLANE_BAND
     band = prof.intersection(sbox(-1e3, zp - 0.5, 1e3, zp + 0.5)).bounds
     cone = wedge(band[0], S.get('web', FIN_WEB), u1 + 2.0)
-    s = s & (B.solid_of(fin_cross_section(kind), u0 - 2.0, u1 + 2.0).rotate(b.Axis.X, 90).rotate(b.Axis.Z, 90) + B.solid_of(cone, b0 - 8.0, b1 + 2.5))
+    s = s & B.solid_of(fin_cross_section(kind), u0 - 2.0, u1 + 2.0).rotate(b.Axis.X, 90).rotate(b.Axis.Z, 90)   # Dec 3: one thickness
+    bc = band_cut(cone, u0, u1)                                                        # ... less what the shadow cone takes in the band
+    if bc is not None:
+        s = s - bc
     lc, d, bearing = fin_axis(kind, side)
     s = s.rotate(b.Axis.Z, bearing).moved(b.Location((*lc, 0)))
     screws = foot_screws(kind, side, prof, screw_ok)
@@ -441,12 +503,26 @@ def build_fin(kind, side, hmap, deck_free, screw_ok, seam_ok=lambda g: g):
     pilots = [u for u, _ in screws] + [float(u) for u in FIN_DIMS[kind]['floor']]
     for x, y in [xy for _, xy in screws] + floor_pts(kind, side):                      # v17: every pilot the fin's whole height (the feet's M3 x 25
         s = s - cyl(FIN_PILOT / 2, FLOOR2_UNDER - Z1 + 2 * FOOT_KEY['h'] + 2.0, (x, y, (Z1 + FLOOR2_UNDER) / 2))   # from below, the floor's from above)
+    # Dec 3: harness channels up from the arches' crowns (fin full width through the band there, clear of every pilot)
+    u_full = (FIN_T / 2) / (S.get('web', FIN_WEB) / 2 / band[0])
+    cd, chan_u = ARCH_CHANNEL['d'], []
+    for uc, zc in rep.get('arch_crowns', []):
+        for du in sorted(np.arange(-6.0, 6.1, 1.0), key=abs):            # (arches are >= 26 wide: the channel stays over the void)
+            u = float(uc + du)
+            if u < u_full + cd / 2 or any(abs(u - up) < cd / 2 + FIN_PILOT / 2 + ARCH_CHANNEL['pilot_wall'] for up in pilots):
+                continue
+            if not prof.contains(sbox(u - cd / 2 - ARCH_CHANNEL['pilot_wall'], zc + 1.0, u + cd / 2 + ARCH_CHANNEL['pilot_wall'], FLOOR2_UNDER - 0.5)):
+                continue
+            x, y = fin_xy(kind, u, side)
+            s = s - cyl(cd / 2, FLOOR2_UNDER - Z1 + 2.0, (float(x), float(y), (Z1 + FLOOR2_UNDER) / 2))
+            chan_u.append(u)
+            break
     ties, tie_u = 0, []
     for u0 in TIE_FIN_U.get(kind, ()):                                                 # zip-tie slots through the plate over its free edge
         for du in sorted(np.arange(-TIE_FIN_SEARCH, TIE_FIN_SEARCH + 0.1, 1.0), key=abs):
             u = float(u0 + du)
             hw = TIE_FIN_SLOT[0] / 2
-            if any(abs(u - up) < TIE_SCREW_KEEP for up in pilots) or any(abs(u - ut) < 4 * hw for ut in tie_u):
+            if any(abs(u - up) < TIE_SCREW_KEEP for up in pilots + chan_u) or any(abs(u - ut) < 4 * hw for ut in tie_u):
                 continue                                                               # Nov 14 audit: a slot across a pilot halved it
             cols = [prof.intersection(sbox(uu - 0.01, -1e3, uu + 0.01, 1e3)) for uu in (u - hw - 1.0, u, u + hw + 1.0)]
             if any(c.is_empty for c in cols):
@@ -465,11 +541,67 @@ def build_fin(kind, side, hmap, deck_free, screw_ok, seam_ok=lambda g: g):
             ties += 1
             tie_u.append(u)
             break
+    # Dec 3: tie slots by the tail, for the leads climbing behind the fin (the strap through the slot and round the tail's edge)
+    E = TIE_EDGE
+    ew = E['w'] / 2
+    ue = u1 - E['bar'] - ew
+    edge_z = []
+    if not any(abs(ue - up) < ew + FIN_PILOT / 2 + E['wall'] for up in pilots + chan_u):
+        col = prof.intersection(sbox(ue - ew - E['wall'], -1e3, u1, 1e3))
+        z_lo = (col.bounds[1] if not col.is_empty else Z1) + E['z_margin']
+        zb = z_lo
+        while zb + ew + E['h'] < FLOOR2_UNDER - FLANGE_KEY['depth'] - E['z_margin']:
+            zt = zb + ew + E['h']
+            if prof.contains(sbox(ue - ew - E['wall'], zb - E['wall'], u1 - 0.5, zt + E['wall'])):
+                cx, cy = fin_xy(kind, ue, side)
+                pent = [(-ew, zt), (ew, zt), (ew, zb + ew), (0.0, zb), (-ew, zb + ew)]
+                cut = b.extrude(b.Plane.XZ * b.Polygon(*pent, align=None), amount=FIN_T, both=True)
+                s = s - cut.rotate(b.Axis.Z, bearing).moved(b.Location((float(cx), float(cy), 0.0)))
+                edge_z.append(round(zb, 1))
+                zb += E['pitch']
+            else:
+                zb += 2.0
+    # Dec 3: the pockets in the fin's top for the floor's keys (upper.py puts the keys under the floor)
+    fkeys = flange_key_plans(kind, side, chan_u)
+    for k in fkeys:
+        s = s - B.prism(k.buffer(FLANGE_KEY['clr'], 16), FLOOR2_UNDER - FLANGE_KEY['depth'], FLOOR2_UNDER + 1.0)
     sec = cone.intersection(sbox(band[0], -FIN_FLANGE, band[2], FIN_FLANGE))           # the wedge at the scan plane
     sec = affinity.translate(affinity.rotate(sec, bearing, origin=(0, 0)), *lc)
     rep.update(screws=len(screws), screw_u=[round(u, 1) for u, _ in screws], tie_slots=ties, tie_u=[round(u, 1) for u in tie_u],
-               keys=len(keys), key_area_mm2=round(sum(k.area for k in keys), 1))
+               keys=len(keys), key_area_mm2=round(sum(k.area for k in keys), 1), thickness=FIN_T, u_full_width_in_band=round(u_full, 1),
+               channels_u=[round(u, 1) for u in chan_u], channels_xy=[[round(float(v), 2) for v in fin_xy(kind, u, side)] for u in chan_u],
+               tail_tie_u=round(ue, 1), tail_tie_z=edge_z,
+               flange_keys=[[[round(x, 2), round(y, 2)] for x, y in k.exterior.coords] for k in fkeys])
     return s, [xy for _, xy in screws], sec, rep, keys
+
+
+def flange_key_plans(kind, side, chan_u=()):
+    """Dec 3: the floor's locating keys over a fin (robot plan): its top strip less FLANGE_KEY['inset'] each side, broken round each floor
+    screw (screw_keep) and harness channel; pieces shorter than min_len dropped. upper.py trims them to the floor's quadrants"""
+    S = FIN_DIMS[kind]
+    u0, u1 = S['top']
+    hw = FIN_T / 2 - FLANGE_KEY['inset']
+    keep = [(u, FLANGE_KEY['screw_keep']) for u in S['floor']] + [(u, ARCH_CHANNEL['d'] / 2 + 2.0) for u in chan_u]
+    edges = sorted([(u0 + 2.0, u0 + 2.0)] + [(u - k, u + k) for u, k in keep] + [(u1 - 2.0, u1 - 2.0)])
+    lc, d, _ = fin_axis(kind, side)
+    nv = np.array([-d[1], d[0]])
+    out = []
+    for (_, a), (c, _) in zip(edges[:-1], edges[1:]):
+        if c - a >= FLANGE_KEY['min_len']:
+            q = Polygon([tuple(lc + d * u + nv * v) for u, v in ((a, -hw), (c, -hw), (c, hw), (a, hw))])
+            out.append(q.buffer(-1.0, 16).buffer(1.0, 16))
+    return out
+
+
+def fin_top():
+    """Dec 3: the fins' top interface chassis_mid wrote (validation/chassis_mid/fin_top.json): {'channels': [(x, y)], 'keys': [Polygon]};
+    empty when chassis_mid has not run since"""
+    import json
+    f = TOOLS.parent / 'validation' / 'chassis_mid' / 'fin_top.json'
+    if not f.exists():
+        return dict(channels=[], keys=[])
+    j = json.loads(f.read_text(encoding='utf-8'))
+    return dict(channels=[tuple(p) for p in j['channels']], keys=[Polygon(k) for k in j['keys']])
 
 
 def foot_keys(kind, side, prof, seam_ok):

@@ -14,9 +14,16 @@ mode_manager:
     rate: 100.0                    # Hz: /mcu/cmd, also the MCU's heartbeat (read-only)
     # the speed mode (Dec 1, Fernando): all driving, set by the RC's switch C while the radio is linked, else the console
     speed_mode: slow               # at every start (read-only)
+    # the limit stack (Dec 5, Fernando): each mode a top speed and turn rate for every driver (RC, sticks, Nav2, tasks,
+    # the AI), nothing above speed_ceiling; the firmware's MANUAL (RC direct) uses the same, compiled in (firmware.h)
+    speed_ceiling: 2.0             # m/s: nothing drives faster for now (read-only)
     speed_slow: 0.8                # m/s: slow, under the firmware's kid profile (gentle accel, jerk, turns) (live)
-    speed_medium: 2.0              # m/s: medium, adult profile (the robot's top speed Nov 27-30) (live)
-    speed_fast: 3.68               # m/s: fast, adult profile: its physical top straight ahead (live)
+    speed_medium: 1.4              # m/s: medium, adult profile (live)
+    speed_fast: 2.0                # m/s: fast, adult profile (live)
+    turn_slow: 2.0                 # rad/s (115 deg/s): the kid profile's cap (live)
+    turn_medium: 2.5               # rad/s (143 deg/s) (live)
+    turn_fast: 3.0                 # rad/s (172 deg/s); the adult profile caps 4.0 (live)
+    arm_out_turn: 1.05             # rad/s (60 deg/s) while the arm is out; its speed and accel caps: robot_arm.json (live)
     rc_speed_channel: 7            # the speed switch's RC channel: TX15 SC, up slow, middle medium, down fast (live)
     arm_out_timeout: 0.5           # s: /arm/out older than this counts as arm out (live)
     lock_timeout: 1.0              # s: a true /cmd_vel/lock holds this long (live)
@@ -30,11 +37,7 @@ mode_manager:
     # the RC through the robot computer (protocol 10): its sticks from /mcu/state while the drive switch (ch 5) is on
     rc_priority: 200               # above every twist source: a person at the sticks wins (read-only)
     rc_timeout: 0.2                # s: the sticks stay fresh this long (/mcu/state at 200 Hz) (live)
-    # rad/s at full yaw stick by speed mode (Dec 2, Fernando: 2.0 suited slow only; the firmware's MANUAL / RAW use
-    # the same, compiled in: firmware.h MANUAL_TURNS) (live)
-    rc_turn_slow: 2.0              # the kid profile's cap
-    rc_turn_medium: 3.0
-    rc_turn_fast: 4.0              # the adult profile's cap
+    # full yaw stick is the speed mode's turn_* above (rc_turn_* until Dec 5)
     rc_deadband: 0.04              # of full travel, each stick (live)
     rc_expo: 0.0                   # 0 linear .. 1 cubic (live)
     rc_bypass_channel: 6           # the RC channel holding the guard off while high (1-8, 0 = none) (live)
@@ -55,6 +58,9 @@ mode_manager:
     guard_latency: 0.10            # s: a lower limit to the wheels braking: tick, link, jerk ramp, motor (est) (live)
     guard_touch_speed: 0.05        # m/s: the creep at the buffer, falling to 0 at contact (live)
     guard_self_margin: 0.01        # m: returns this far inside the rim are the robot itself (live)
+    guard_moving_margin: 0.10      # m/s: the robot's measured motion this far over the law toward what it would hit drops
+                                   # every part of the command into it (Dec 4, v13 final: a swinging command released the
+                                   # brake 0.1 m from a person); < 0 off (live)
     guard_slide: true              # cut only the part of the motion into an obstacle, glide along it (Nov 24) (live)
     guard_max_gap: 30.0            # deg: empty scan runs narrower than this filled from their flanks: blind wedges (live)
     guard_no_scan_speed: 0.3       # m/s: the cap once the scans stop coming (the lidar lost) (live)
@@ -105,9 +111,11 @@ scan_prep:
   ros__parameters:
     margin: 0.3                    # m: returns this far short of the predicted floor hit are kept (live)
     deskew_keys: 11                # odom poses per scan for the de-skew (live)
-    self_radius: 0.25              # m: returns closer than this to base_link are the robot's own body (fins, pedestal,
-                                   # riser, arm), dropped from every scan (Dec 1, Fernando: they kept Nav2 from driving).
-                                   # The v16 bumper is r 0.2325; 0 = off. VERIFY against the real scan (live)
+    self_radius: 0.23              # m: returns closer than this to base_link are the robot's own body (fins, pedestal,
+                                   # riser, arm), dropped from every scan (Dec 1, Fernando: they kept Nav2 from driving;
+                                   # measured 2-11 cm from the centre). Dec 4: 0.23, inside the guard's rim (guard_radius
+                                   # 0.24, less guard_self_margin): at 0.25 the last cm before contact was invisible and the
+                                   # guard read clear there (v13 final). v17's bumper r 0.229; 0 = off. VERIFY on the real scan (live)
     time_order: -1                 # -1: the A2M8 turns clockwise, so /scan's array runs against time (rplidar_node and
                                    # the sim's A2M8; the sim's lidar:=a2m12 runs with it: stack.py sets 1) (read-only)
     refine_stamps: false           # re-time scans from their spacing: for sllidar-style stamps only (read-only)
@@ -175,6 +183,8 @@ arm_node:                          # omni_arm's arm_brain
   ros__parameters:
     health_grace: 0.5              # s of unhealthy servo feedback a tidy rides through (live)
     hw_stale: 2.0                  # s without /arm/hw: the driver isn't running (live)
+    plan_time: 5.0                 # s: a goal's free search at most when no via pose gives a clear way (live)
+    floor_z: 0.0                   # m: the lowest any link may reach; the arm clamped on a bench: 0.22 (read-only)
 
 catch_perception:
   ros__parameters:
@@ -194,6 +204,7 @@ ball_track:                        # omni_arm: the Goalie's ball (asleep until t
     diameter_m: 0.22               # m: a play ball (est; set it to the ball you use) (live)
     min_pixels: 40                 # fewer ball-coloured pixels with depth: not seen (live)
     max_range_m: 4.5               # m (live)
+    ring_share: 0.3                # more ball colour just past the ball's size: something bigger (est) (live)
     stride: 2                      # every n-th pixel: CPU against range (live)
 
 realsense:                         # omni_arm: the real D435's driver (hardware.launch.py depth:=true)
@@ -217,6 +228,23 @@ height_map:                        # omni_arm (depth_layer:=height)
     v_unknown: 0.25                # m/s right at floor the camera hasn't seen (live)
     floor_limit: true              # the limits for unseen floor and low things; Fast mode on a full map: off (live)
     trust_edges: false             # a suspected drop at a drawn ramp / step / rug edge doesn't slow it; Fast mode on a full map: on (live)
+    obstacle_ttl: 0.0              # s an obstacle out of sight stays; 0 = until the camera sees the floor there again (live)
+    # memory (Dec 4, Fernando: remembered until seen gone; one lidar + D435 map; height_map.py's module notes)
+    fade_time: 300.0               # s: an obstacle away from walls not seen this long fades to a cost Nav2 may cross, to look again (live)
+    wall_keep: 0.30                # m: one this near the lidar map's walls / furniture never fades (live)
+    wall_skip: 0.15                # m: obstacle cells this near them stay out of Nav2's grid (wall faces, jambs) (live)
+    obs_grow: 0.05                 # m: obstacles grow this much in Nav2's grid (edge marks, SLAM's steps) (live)
+    wall_trust: 1.2                # m: one within wall_keep of the walls counts once seen from this near (live)
+    fade_cost: 40                  # a faded mark's occupancy at twice fade_time (99 as it starts fading) (live)
+    lidar_clear: true              # the lidar clears marks it sees through (only those the camera saw reach its plane) (live)
+    lidar_rate: 5.0                # Hz of scans used for it (live)
+    lidar_scans: 5                 # scans through a mark, none returning near it, to clear it (live)
+    scan_topic: /scan              # (read-only)
+    one_frame: true                # a tall thing within 1.5 m is an obstacle from one frame (live)
+    near_rate: 5.0                 # Hz: the classes round the robot and their grid update between full grids; 0 = none (live)
+    near_radius: 4.0               # m (live)
+    camera_tf: true               # the D435's pose from TF (robot_frames: as built / calibrated), not the config's riser pose (read-only)
+    keep_catalog: false           # each start begins with an empty floor catalog: shoes and toys move (read-only)
 
 tag_slam:                          # omni_slam
   ros__parameters:
@@ -242,6 +270,21 @@ loc_monitor:                       # omni_slam (Nov 28): the scan against the sa
     reloc_local_r: 2.0             # m: of two near-equal fits, the one this near the last good pose wins (live)
     door_range: 6.0                # m: doors judged within this (read-only)
 
+slam_arbiter:                      # omni_slam (Dec 5): map -> odom while SLAM runs on the main PC (the console starts it)
+  ros__parameters:
+    lost_s: 1.5                    # s: the PC's map -> odom this old: the robot's own SLAM takes over (read-only; Wi-Fi
+                                   # stalls of 0.5-0.7 s ride through, characterization/wifi Dec 5)
+    regain_s: 5.0                  # s: the PC steady this long: it takes back over (read-only)
+    start: robot                   # the source at start, until the PC has been steady (read-only)
+    transform_timeout: 0.2         # s: map -> odom stamped this far ahead, as slam_toolbox does (read-only)
+    rate: 20.0                     # Hz: map -> odom published (read-only)
+    robot_map_topic: /slam_robot/map   # the robot's slam_toolbox's map in standby (read-only)
+
+host_agent:                        # omni_console (Dec 5): this computer's load and modules on /omni/hosts
+  ros__parameters:
+    role: robot                    # the robot computer (the main PC runs ros/tools/pc_agent.sh: role pc) (read-only)
+    rate: 1.0                      # Hz (read-only)
+
 tag_detector:                      # omni_slam (on the robot; the sim's bridge detects its own)
   ros__parameters:
     rate: 10.0                     # Hz: frames searched at most (live)
@@ -252,6 +295,12 @@ tag_detector:                      # omni_slam (on the robot; the sim's bridge d
 omni_face:
   ros__parameters:
     facing_deg: 0.0                # deg: which way the face looks on the body (read-only)
+
+omni_console:                      # omni_console's mission_node: the trip log (trip_log.py, Dec 5)
+  ros__parameters:
+    triplog: true                  # the robot once a second, always, without Rec (read-only)
+    triplog_max_mb: 500            # MB: the folder at most, the oldest hours go (~0.13 MB an hour of running) (read-only)
+    triplog_flush_s: 10.0          # s between flushes: what a power loss can lose (read-only)
 
 image_preview:                     # omni_perception: the console's camera previews
   ros__parameters:

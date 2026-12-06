@@ -162,8 +162,41 @@ def bed_of(stem, s):
 WRITTEN = {}                                                           # stem -> True if the STEP changed this run
 
 
+def sw_fix(s, rgb):
+    """Dec 4: SolidWorks imports a solid whose one face carries very many holes (v17's deck_RL top: 134 inner loops, valid in OCC) as 0
+    solid bodies; split in strips along x and fused back without unifying, the face comes in pieces and it imports as 1 (both halves alone import
+    too; ShapeFix did not help). Applied to one-colour solids with a face over SPLIT_LOOPS inner loops; the geometry is unchanged"""
+    if not (isinstance(rgb, tuple) and len(rgb) == 3) or not hasattr(s, 'solids') or len(s.solids()) != 1:
+        return s
+    orig, s = s, s.solids()[0]                                         # chassis_mid's parts come as compounds of one solid
+    if max(len(f.inner_wires()) for f in s.faces()) <= SPLIT_LOOPS:
+        return orig
+    import math
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
+    bb = s.bounding_box()
+    n = math.ceil(max(len(f.inner_wires()) for f in s.faces()) / SPLIT_TO)   # strips along x, so each piece of the face keeps ~SPLIT_TO
+    xs = [bb.min.X - 1 + (bb.size.X + 2) * k / n for k in range(n + 1)]
+    def strip(x0, x1):
+        return s & b.Box(x1 - x0, bb.size.Y + 2, bb.size.Z + 2, align=(b.Align.MIN,) * 3).moved(b.Location((x0, bb.min.Y - 1, bb.min.Z - 1)))
+    acc = strip(xs[0], xs[1]).wrapped
+    for k in range(1, n):
+        f = BRepAlgoAPI_Fuse(acc, strip(xs[k], xs[k + 1]).wrapped)
+        f.Build()
+        acc = f.Shape()
+    u = b.Shape.cast(acc)
+    out = u.solids()[0] if len(u.solids()) == 1 else None
+    if out is None or not out.is_valid or abs(out.volume - s.volume) > 1e-3 * s.volume:
+        print(f'  sw_fix: split failed, kept as is', flush=True)
+        return orig
+    print(f'  sw_fix: split in {n} strips', flush=True)
+    return out
+
+
+SPLIT_LOOPS, SPLIT_TO = 100, 70
+
+
 def write_step_part(s, rgb, stem):
-    WRITTEN[stem] = write_part(s, rgb, STEPS / f'{stem}.step', stem, keep_same=True)
+    WRITTEN[stem] = write_part(sw_fix(s, rgb), rgb, STEPS / f'{stem}.step', stem, keep_same=True)
 
 
 def plunger_manifest():

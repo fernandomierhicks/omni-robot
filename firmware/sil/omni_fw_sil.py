@@ -56,7 +56,7 @@ class HwInputs(C.Structure):
         ("can_err_flags", C.c_uint32), ("can_fltconf", C.c_uint32), ("can_tec", C.c_uint32), ("can_rec", C.c_uint32),
         ("can_rx_overrun", C.c_uint32), ("can_tx_full", C.c_uint32), ("reset_cause", C.c_uint32),
         # Dec 2, the SD log: the BNO085's reports as they came; the board's last loop (us, 0 = not measured)
-        ("imu_raw_n", C.c_uint32), ("imu_raw", ImuRaw * IMU_RAW_MAX), ("loop_us", C.c_uint32), ("_pad3", C.c_uint32),
+        ("imu_raw_n", C.c_uint32), ("imu_raw", ImuRaw * IMU_RAW_MAX), ("loop_us", C.c_uint32), ("i_bus", C.c_float),
     ]
 
 

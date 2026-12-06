@@ -32,7 +32,10 @@ NODES = {
     "tag_slam": SRC / "omni_slam" / "omni_slam" / "tag_slam_node.py",
     "tag_detector": SRC / "omni_slam" / "omni_slam" / "tag_detector.py",
     "loc_monitor": SRC / "omni_slam" / "omni_slam" / "loc_monitor_node.py",
+    "slam_arbiter": SRC / "omni_slam" / "omni_slam" / "slam_arbiter_node.py",
+    "host_agent": SRC / "omni_console" / "omni_console" / "host_agent.py",
     "omni_face": SRC / "omni_face" / "omni_face" / "face_node.py",
+    "omni_console": SRC / "omni_console" / "omni_console" / "mission_node.py",
     "image_preview": SRC / "omni_perception" / "omni_perception" / "image_preview.py",
     "people": SRC / "omni_perception" / "omni_perception" / "people_node.py",
 }

@@ -9,7 +9,8 @@ the Base tab's 200 Hz samples). This node reads its own high-rate inputs as raw 
 tflite.py, cdr.py) and decodes one message when it publishes, and takes the MCU's state at 10 Hz (/mcu/state_10hz).
 
 Service    /console/command   omni_interfaces/ConsoleCommand: verb + JSON args (missions.py VERBS)
-Also: the session logs (session_log.py: <state_dir>/logs/sessions), the throw log and leaderboard (throws.jsonl),
+Also: the trip log (trip_log.py: the robot once a second, always, ~/omni_data/triplog), the session logs
+(session_log.py: <state_dir>/logs/sessions), the throw log and leaderboard (throws.jsonl),
 Health's counters (health.json), the kids' programs (programs.json), the calibration results (calibration.json), and
 per map its places, routes, no-go zones and edges (<map>.places.json, which it turns into Nav2's filter masks).
 
@@ -105,12 +106,15 @@ from omni_console.missions import NAV_MISSIONS, NEW_MAP, VERSION, Console, load_
 from omni_console.people import detect as detect_people
 from omni_console.people import from_tracks
 from omni_console.child_proc import ChildProc
+from omni_console.hosts import fresh_hosts
 from omni_console.recorder import Recorder
+from omni_console.trip_log import TripLog
+from omni_params import Params
 from omni_params.spin import spin
 from omni_console.nav_bringup import NavBringup
 from omni_console.nav_why import CpuSampler, explain as nav_explain
-from omni_console.slam import (localization_params, map_start, pose_record, resume_pose, saved_maps,
-                               write_map_image)
+from omni_console.slam import (localization_params, map_start, pc_slam_request, pose_record, resume_pose, saved_maps,
+                               standby_params, write_map_image)
 from omni_console.tflite import TfLite
 from omni_console.throws import ThrowLog, kmh
 from omni_console.zones import covers, masks as zone_masks
@@ -325,14 +329,33 @@ class SlamSupervisor:
         self.start_pose = None                      # where the localization was told the robot is (map frame)
         self.busy = False
         self.lock = threading.Lock()
+        # where SLAM runs (Dec 5): "robot", or "pc": the PC's slam_toolbox (host_agent there) gives map -> odom through
+        # omni_slam's slam_arbiter, the robot's own in standby beside it as the fallback
+        self.host = "robot"
+        self.arbiter = ChildProc("slam_arbiter", self._arbiter_cmd(), log_dir / "slam_arbiter.log", log=log)
         # at once, not at the first start: under the sim's clock a slam_toolbox left from an earlier session stamps
         # map -> odom in that session's future, and the TF buffers then refuse the new one's as old data until the
         # new clock passes it (Nav2's for 690 s, Nov 5)
         self._reap_orphan()
 
-    def start(self, mode: str, map_name: str | None, pose, done):
+    def start(self, mode: str, map_name: str | None, pose, done, host: str | None = None):
+        """host: where it runs from now ("robot" | "pc"); None keeps the current one."""
         self.busy = True
+        if host is not None:
+            self.host = host
         threading.Thread(target=self._switch, args=(mode, map_name, pose, done), daemon=True).start()
+
+    def _arbiter_cmd(self) -> list:
+        cmd = ["ros2", "run", "omni_slam", "slam_arbiter", "--ros-args",
+               "-p", f"use_sim_time:={'true' if self.sim_time else 'false'}"]
+        try:                                        # its values: robot.yaml's slam_arbiter section
+            from ament_index_python.packages import get_package_share_directory
+            yml = Path(get_package_share_directory("omni_bringup")) / "config" / "robot.yaml"
+            if yml.is_file():
+                cmd += ["--params-file", str(yml)]
+        except Exception:                           # noqa: BLE001 (not installed: its own defaults, the same values)
+            pass
+        return cmd
 
     def _pgid_file(self) -> Path:
         return self.log_path.parent / "slam_toolbox.pgid"
@@ -372,12 +395,24 @@ class SlamSupervisor:
             self._reap_orphan()
             if mode == "mapping":
                 params, launch = self.mapping_params, "online_async_launch.py"
+                if self.host == "pc":
+                    text = standby_params(Path(self.mapping_params).read_text())
+                    f = tempfile.NamedTemporaryFile("w", suffix="_console_slam_standby.yaml", delete=False)
+                    f.write(text)
+                    f.close()
+                    params = f.name
             else:
                 text = localization_params(self.loc_template, str(self.maps_dir / map_name), pose or (0, 0, 0))
+                if self.host == "pc":
+                    text = standby_params(text)
                 f = tempfile.NamedTemporaryFile("w", suffix="_console_slam_localization.yaml", delete=False)
                 f.write(text)
                 f.close()
                 params, launch = f.name, "localization_launch.py"
+            if self.host == "pc":                   # map -> odom from the arbiter: the PC's, else this one's
+                self.arbiter.start()
+            else:
+                self.arbiter.stop(wait=True)
             out = open(self.log_path, "ab")
             self.proc = subprocess.Popen(
                 ["ros2", "launch", "slam_toolbox", launch, f"slam_params_file:={params}",
@@ -386,7 +421,8 @@ class SlamSupervisor:
             self._pgid_file().write_text(str(self.proc.pid))
             self.mode, self.map = mode, map_name
             self.start_pose = [float(v) for v in (pose or (0.0, 0.0, 0.0))] if mode == "localization" else None
-            self.log(f"slam_toolbox {mode}{' on ' + map_name if map_name else ''} (log {self.log_path})")
+            self.log(f"slam_toolbox {mode}{' on ' + map_name if map_name else ''}"
+                     f"{' in standby (SLAM on the PC)' if self.host == 'pc' else ''} (log {self.log_path})")
         done(mode, map_name)
 
     def _stop(self):
@@ -415,6 +451,7 @@ class SlamSupervisor:
     def shutdown(self):
         with self.lock:
             self._stop()
+        self.arbiter.stop(wait=True)
 
 
 class McuBlackBox:
@@ -453,7 +490,8 @@ class MissionNode(Node):
         # where the console's driving goes: the mode manager's "manual" input (priority 90, above Nav2's /cmd_vel),
         # under its lidar guard; stack.py passes /cmd_vel without the firmware (v10's bridge)
         cmd_vel_topic = P("cmd_vel_topic", "/cmd_vel/manual").value
-        # a slower computer's top navigation speed, m/s (stack.py nav_profile:=pi); 0 = the console's settings only
+        # a study's navigation speed, m/s (stack.py nav_profile:=studyX); 0 = the speed mode and the console's settings
+        # (the Pi profile's 0.6 m/s cap went Dec 5: the speed mode is the one limit)
         self.speed_cap = float(P("speed_cap", 0.0).value)
         map_name = P("map", "").value or None
         mapping_params = P("slam_mapping_params", "").value
@@ -475,6 +513,20 @@ class MissionNode(Node):
         self.ai_path = state_dir / "ai_tasks.json"
         self.bringup_path = state_dir / "bringup.json"          # the Test workspace's bring-up results (checks.py)
         self.sessions_dir = state_dir / "logs" / "sessions"
+        # the trip log (trip_log.py, Dec 5): the robot once a second, always, the oldest files going past a size;
+        # ● Rec stays the high-rate recorder. Values: robot.yaml omni_console
+        p = Params(self)
+        trip_dir = p.text("triplog_dir", os.environ.get("OMNI_TRIPLOG_DIR", ""),
+                          "where the trip log goes; '' = ~/omni_data/triplog on the robot, <state_dir>/triplog in the sim")
+        trip_dir = trip_dir or ("~/omni_data/triplog" if self.log_source == "robot" else str(state_dir / "triplog"))
+        trip_mb = p.number("triplog_max_mb", 500, "MB: the trip log's folder at most (the oldest files go)", (10, 50000))
+        trip_flush = p.number("triplog_flush_s", 10.0, "s between the trip log's flushes: what a power loss loses",
+                              (1.0, 120.0))
+        self.trip = (TripLog(trip_dir, max_bytes=trip_mb * 1e6, flush_s=trip_flush,
+                             header=dict(source=self.log_source, host=platform.node()))
+                     if p.flag("triplog", True, "the trip log on (the robot once a second, always)") else None)
+        self.trip_paused = None
+        self.last_status = None            # publish_status's dict: the trip log's sample
         saved = load_json(self.settings_path)
         self.core = Console(migrate_settings(saved.get("settings"), saved.get("rev")),
                             programs=load_json(self.programs_path).get("programs"),
@@ -539,6 +591,15 @@ class MissionNode(Node):
                                     log=lambda m: self.get_logger().warn(m)) if face_cmd else None)
         self.p_bb = self.create_publisher(String, "/mcu_link/record", LATCHED)     # the recorder's black box
         self.p_bb.publish(String(data=json.dumps(dict(name=""))))  # a console that (re)starts records nothing yet
+        # SLAM on the PC (Dec 5): the PC's host_agent runs the job the latched request names; a (re)started console asks
+        # for none (its SLAM starts on the robot)
+        self.p_pc_req = self.create_publisher(String, "/omni/pc/request", LATCHED)
+        self.p_pc_req.publish(String(data=json.dumps(pc_slam_request(False))))
+        self.hosts_t, self.host_reports = {}, {}     # "host/role" -> monotonic time last heard, its last report
+        self.arbiter_state = None
+        self.create_subscription(String, "/omni/hosts", self.on_hosts, 10)
+        self.create_subscription(String, "/slam_arbiter/state", self.on_arbiter, 5)
+        self.arbiter_t = -math.inf
         self.p_status = self.create_publisher(String, "/console/status", 10)
         self.p_schema = self.create_publisher(String, "/console/schema", LATCHED)
         self.p_version = self.create_publisher(String, "/console/version", LATCHED)
@@ -584,6 +645,8 @@ class MissionNode(Node):
         lm = self.load = LoadMeter(self.get_logger().warn)
         self.create_subscription(String, "/mcu/link", self.on_link, 5)
         self.create_subscription(String, "/drive_guard/state", self.on_guard, 5)
+        self.limits, self.limits_t = None, -1e9      # mode_manager's limit stack (/drive_limits, 10 Hz): the band's chip
+        self.create_subscription(String, "/drive_limits", self.on_limits, 5)
         self.create_subscription(String, "/localization/health", self.on_loc_health, 5)     # omni_slam, 2 Hz
         self.create_subscription(String, "/doors/state", self.on_doors, 2)                  # omni_slam, 1 Hz
         self.create_subscription(String, "/robot_mode", self.on_robot_mode, LATCHED)
@@ -766,6 +829,12 @@ class MissionNode(Node):
         """mode_manager's lidar guard (/drive_guard/state, 10 Hz): status, limit, free distance, the scan's age."""
         try:
             self.guard_state, self.guard_t = json.loads(m.data), time.monotonic()
+        except ValueError:
+            pass
+
+    def on_limits(self, m: String):
+        try:
+            self.limits, self.limits_t = json.loads(m.data), time.monotonic()
         except ValueError:
             pass
 
@@ -1132,8 +1201,8 @@ class MissionNode(Node):
             elif kind == "nav_cancel":
                 self.cancel_goal()
             elif kind == "nav_limits":
-                v, w, facing, spin = fx[1:]
-                if self.speed_cap > 0.0:
+                v, w, facing, spin = fx[1:5]
+                if self.speed_cap > 0.0:                # a study's speed (nav_profile studyX)
                     v = min(v, self.speed_cap)
                 self.set_params("velocity_smoother", [
                     Parameter("max_velocity", Parameter.Type.DOUBLE_ARRAY, [v, v, w]),
@@ -1153,7 +1222,8 @@ class MissionNode(Node):
                 self.p_controller.publish(String(data=fx[1]))
             elif kind == "slam_start":
                 if self.slam is not None:
-                    self.slam.start(fx[1], fx[2], fx[3], self.on_slam_started)
+                    self.slam.start(fx[1], fx[2], fx[3], self.on_slam_started, fx[4] if len(fx) > 4 else None)
+                    self.send_pc_request(fx[1], fx[2], fx[3])
             elif kind == "slam_save":
                 self.save_map(fx[1])
             elif kind == "initial_pose":
@@ -1201,7 +1271,8 @@ class MissionNode(Node):
                            external=[round(float(v), 3) for v in m.external], strained=[bool(v) for v in m.strained],
                            force=[round(float(v), 2) for v in m.tool_force], load_model=m.load_model,
                            reflexes=int(m.reflexes), reflex=m.reflex, reflex_active=bool(m.reflex_active),
-                           current=[round(float(v), 3) for v in m.current], servo_notes=list(m.servo_notes))
+                           current=[round(float(v), 3) for v in m.current], servo_notes=list(m.servo_notes),
+                           estop=bool(getattr(m, "estop", False)))
         self.t_arm_hw = time.monotonic()
         self.arm_merged()
 
@@ -1402,7 +1473,7 @@ class MissionNode(Node):
                 future.add_done_callback(state_done)
         if not in_map and now - self.t_slam_up > 40.0 and now - self.t_slam_retry > 60.0:
             self.t_slam_retry = now
-            self.emit("warn", f"SLAM ({self.slam.mode}) gave no map frame in 40 s (no lidar scans to match? Test > Lidar): "
+            self.emit("warn", f"SLAM ({self.slam.mode}) gave no map frame in 40 s (no lidar scans to match? Sensors › Lidar): "
                               "starting it again")
             # where the robot was told it is (Load, Set position) unless the map frame had it: a restart must not put it
             # back at the map's start
@@ -1410,6 +1481,36 @@ class MissionNode(Node):
                     else self.slam.start_pose or (0.0, 0.0, 0.0))
             self.core.set_slam(busy=True)
             self.slam.start(self.slam.mode, self.slam.map, pose, self.on_slam_started)
+
+    def send_pc_request(self, mode, map_name, pose):
+        """The PC's SLAM job (latched /omni/pc/request): the robot's own job while SLAM runs on the PC, else none."""
+        on = self.slam is not None and self.slam.host == "pc"
+        self.p_pc_req.publish(String(data=json.dumps(pc_slam_request(on, mode, map_name, pose, self.slam.sim_time
+                                                                     if self.slam else False))))
+
+    def on_hosts(self, m: String):
+        try:
+            r = json.loads(m.data)
+            key = f"{r['host']}/{r['role']}"
+        except (ValueError, KeyError, TypeError):
+            return
+        self.host_reports[key] = r
+        self.hosts_t[key] = time.monotonic()
+
+    def on_arbiter(self, m: String):
+        try:
+            self.arbiter_state = json.loads(m.data)
+            self.arbiter_t = time.monotonic()
+        except ValueError:
+            pass
+
+    def update_hosts(self):
+        """The fresh host reports into the core (status "hosts"), and SLAM's PC side (the agent's job, the arbiter)."""
+        now = time.monotonic()
+        self.core.hosts = fresh_hosts(self.host_reports, self.hosts_t, now)
+        pc = self.core.pc_agent()
+        arb = self.arbiter_state if now - self.arbiter_t < 2.0 else None
+        self.core.set_slam(pc=None if pc is None else pc.get("pc_slam"), arbiter=arb)
 
     def stop_interrupted(self):
         """After a restart: the goal or the tidy an interrupted AI task left running is stopped, never resumed."""
@@ -1445,6 +1546,7 @@ class MissionNode(Node):
         if self.ai_cleanup:
             self.stop_interrupted()
         names = set(self.get_node_names())
+        self.update_hosts()
         self.check_nav()
         nav = self.nav_active and self.nav.server_is_ready()
         self.core.set_caps(nav=nav, catch="catch_behavior" in names, collision=nav and "collision_monitor" in names,
@@ -1495,7 +1597,26 @@ class MissionNode(Node):
             self.cam_sub = None
         self.health_tick()
         self.session_tick()
+        self.trip_tick()
         self.flush_events()
+
+    def trip_tick(self):
+        """1 Hz: the trip log's sample (the status publish_status last sent), and a word when it can't write."""
+        t = self.trip
+        if t is None or self.last_status is None:
+            return
+        i = self.info
+        try:
+            if self.n_caps % 10 == 1 or t.header.get("map") != self.core.map_name:    # the version file: now and then
+                t.set_header(map=self.core.map_name, software=load_json(self.version_file) or None, console=VERSION,
+                             firmware=None if i is None else dict(build=i["build"], protocol=i["protocol"]))
+            t.sample(self.last_status)
+        except Exception as e:                       # noqa: BLE001  (never let the log stop the console)
+            t.paused = f"sample failed: {e}"
+        if t.paused != self.trip_paused:
+            self.trip_paused = t.paused
+            if t.paused:
+                self.emit("warn", f"Trip log paused: {t.paused}")
 
     def health_tick(self):
         """1 Hz: the Health tab's history and counters (and balls fired, from the MCU's fire counter)."""
@@ -1630,6 +1751,11 @@ class MissionNode(Node):
         self.p_events.publish(String(data=json.dumps(dict(t=time.time(), level=level, text=text, source=source))))
         if self.session is not None and (level != "info" or source == "console"):
             self.session.write("event", level=level, text=text, source=source)
+        if self.trip is not None and (level != "info" or source == "console"):
+            try:
+                self.trip.event(level, text, source)
+            except Exception:                        # noqa: BLE001
+                pass
 
     def flush_events(self):
         for level, text in self.core.pop_events():
@@ -1771,6 +1897,7 @@ class MissionNode(Node):
         s["manual"] = dict(active=tw is not None, cmd=None if tw is None else [round(v, 2) for v in tw])
         g = self.guard_state
         s["guard"] = None if g is None or now - self.guard_t > 1.0 else g     # mode_manager's lidar guard, 10 Hz
+        s["limits"] = None if now - self.limits_t > 1.0 else self.limits       # what mode_manager enforces now
         s["lidar"] = self.lidar_health()
         s["lidar_test"] = self.read_lidar_test()
         rows = checks.preflight(s, self.fw_expected)     # the Test workspace; failures refuse the starts they block
@@ -1778,6 +1905,7 @@ class MissionNode(Node):
         s["preflight"] = checks.brief(rows)
         s["avail"] = self.core.unavailable()             # {feature: why} for what can't start: the page greys these
         s["rec"] = self.recorder.status()                # the flight recorder: the status bar's REC button
+        self.last_status = s                             # the trip log's next sample (trip_tick, 1 Hz)
         self.p_status.publish(String(data=json.dumps(s)))
         self.save()
         self.flush_events()
@@ -1803,6 +1931,9 @@ class MissionNode(Node):
         if self.session is not None:
             self.session.close()
             self.session = None
+        if self.trip is not None:
+            self.trip.event("info", "the robot's software stopped")
+            self.trip.close()
         save_json(self.health_path, self.core.health.saved())
         if self.slam is not None:
             self.slam.shutdown()

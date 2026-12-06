@@ -11,7 +11,7 @@ Here every frame adds evidence to the map's own cells, and a cell is judged on w
   fused      per cell a running mean of those (recent frames weigh more, capped at N_MAX; a look CHANGE away
              restarts it: a moved thing clears in a couple of frames), the evidence count, when it was last seen. A cell keeps its state while out of view (under the camera's 0.34 m blind zone, behind
              or beside the robot)
-  classes    UNKNOWN   too little evidence, an obstacle not seen again for OBS_TTL (it may have gone), or a drop not
+  classes    UNKNOWN   too little evidence, an obstacle not seen again for obs_ttl (it may have gone; 0 = kept until seen gone), or a drop not
                        yet confirmed (deep under the floor but seen from far or briefly: never known floor)
              FLOOR     its 90th percentile under STEP_MIN over the local floor (BASE_R round it: relief)
              STEP      raised STEP_MIN..OBS_H over a big region (STEP_AREA): a rug, a sill, a raised floor. Drivable
@@ -52,6 +52,27 @@ Here every frame adds evidence to the map's own cells, and a cell is judged on w
   labels     an AI's (or a person's) word on a cell overrides the class (floor, step, low, obstacle) until the cell
              is seen to change by LABEL_CHANGE
 
+Memory (Dec 4, Fernando: "remember it unless it confirms it is no longer there"; one logical lidar + D435 map). The map
+starts empty at every start (it lives in memory only) and keeps what it saw. A mark goes away only on evidence:
+  camera     the camera sees the floor in its cells (CHANGE restarts the cell's evidence: a moved thing clears in a
+             couple of frames)
+  lidar      lidar_clear(): the scan plane (scan_h over the floor, 163 mm) passing through a mark the camera saw reach
+             that plane (band: points within LIDAR_BAND of it; a shoe under the plane or a sofa's overhang over it is
+             never the lidar's to clear) for LIDAR_N scans with no return within a cell of it, while the camera isn't
+             looking there (LIDAR_UNSEEN): a person's legs that walked away, a chair moved. The lidar's longer range
+             clears what the camera can't see again
+  driven     the robot drove over it (walk(): its centre's trail, WALK_R either side, inside its body): nothing can
+             be there. Marked as a time, so the camera seeing the thing again later (it was pushed back) marks it again
+  fading     an OBSTACLE region not seen for fade_time and not within wall_keep of what the lidar's map has (walls,
+             furniture: things there stay put) becomes FADED: in the costmap a cost the planner avoids but may cross
+             (fade_val: from 99 at fade_time to fade_cost at twice it), and the speed limit slows to v_min before it so
+             the camera looks again on the way: seen there, it is an obstacle again (and the route goes round); gone,
+             it clears. Things in the middle of a room move; things by the walls don't (Fernando)
+Faster reaction (Dec 4; Nov 29: shoes dropped 1.4-2.4 m ahead were hit in 3 of 7): a tall thing near the camera is an
+obstacle from one frame (ONE_RANGE, ONE_H; it lapses after ONE_TTL unless seen again), an OBSTACLE on the way ahead
+slows the robot to stop short of it (speed_limit), and classes_window() judges only the cells round the robot (the far
+ones can't have changed) so the node can run it several times a second, also on a Pi.
+
 Every threshold is an estimate (sim, Nov 5), to tune against the real D435 (characterization/realsense).
 """
 
@@ -63,8 +84,8 @@ import numpy as np
 
 from omni_arm import floor_vision as fv
 
-UNKNOWN, FLOOR, STEP, LOW, OBSTACLE, DROP = 0, 1, 2, 3, 4, 5
-NAMES = ("unknown", "floor", "step", "low", "obstacle", "drop")
+UNKNOWN, FLOOR, STEP, LOW, OBSTACLE, DROP, FADED = 0, 1, 2, 3, 4, 5, 6
+NAMES = ("unknown", "floor", "step", "low", "obstacle", "drop", "faded")
 
 RANGE = 2.5             # m from the camera (along its axis)
 MIN_PTS = 3             # points a cell needs in a frame to count as seen
@@ -79,7 +100,8 @@ DROP_H = 0.05           # m under the floor: a drop
 TOP = 0.60              # m: the robot's top; higher things are out of its way
 STEP_AREA = 0.10        # m^2: a raised region this big (or STEP_LEN long) is a level step, not a thing
 STEP_LEN = 0.40
-OBS_TTL = 120.0         # s: an obstacle not seen again goes UNKNOWN (slow, not blocked)
+OBS_TTL = 120.0         # s: an obstacle not seen again goes UNKNOWN (slow, not blocked); HeightMap.obs_ttl,
+                        # the node's obstacle_ttl (robot.yaml 0, Dec 3: kept until the camera sees the floor there)
 CHANGE = 0.008          # m: a look this far from the cell's fused height restarts its evidence (a thing moved,
                         # or a 12 mm one arrived; an obstacle still needs OBS_H in OBS_N frames)
 DROP_SHADOW = 0.6       # m: unseen cells next to a drop are the drop's shadow (the lower floor just past an edge
@@ -127,6 +149,29 @@ REG_MIN = 30           # overlapping smooth cells a frame needs to register its 
                         # stored against the last z)
 REG_TOL, REG_AGREE = 0.012, 0.5   # m, share: that many of them within this of the median, else the frame is dropped
 LABELS = {"floor": FLOOR, "rug": STEP, "step": STEP, "low": LOW, "toy": LOW, "obstacle": OBSTACLE, "drop": DROP}
+# memory (module notes, Dec 4)
+FADE_TIME = 300.0       # s: an obstacle away from walls not seen this long fades (HeightMap.fade_time; 0 = never)
+WALL_KEEP = 0.30        # m: an obstacle region this near the lidar's map (walls, furniture) never fades
+WALL_SKIP = 0.15        # m: obstacle cells this near the lidar's map's occupied cells stay out of Nav2's grid
+WALL_TRUST = 1.2        # m: an obstacle within wall_keep of the lidar's walls reaches Nav2 only once its evidence
+                        # was seen from this near (the D435's depth error smears a wall's foot 10-20 cm onto the floor
+                        # in front of it when seen from 2 m and more; held by the memory it shut a 0.7 m hall, Dec 4)
+OBS_GROW = 0.05         # m: obstacles grow this much in Nav2's grid (the marks are a thing's edges, on 5 cm cells, in
+                        # a map that steps 2-8 cm with SLAM: a shoe passed at the robot's radius from its marks was
+                        # grazed, Dec 4, sim)
+FADE_COST = 40          # occupancy (0-100) of a faded mark at its oldest (2 x fade_time); 99 when it starts fading
+SCAN_H = 0.163          # m over the floor: the lidar's plane (the node takes it from TF)
+LIDAR_BAND = 0.03       # m: a cell whose points reach this near the scan plane is the lidar's to vouch for
+LIDAR_N = 5             # scans through a mark, none returning within a cell of it, to clear it
+LIDAR_RANGE = 2.5       # m: rays checked this far (past ~2.5 m the A2M8's beams are 4 cm apart: a chair leg slips by)
+LIDAR_UNSEEN = 1.0      # s: the camera hasn't seen the cell this long (what it sees now, it judges itself)
+# faster reaction (module notes)
+ONE_RANGE = 1.5         # m: a cell seen this near is judged from one frame
+ONE_H = 0.06            # m of relief that one frame needs (twice OBS_H)
+ONE_TTL = 2.0           # s: a one-frame mark not seen again within this lapses (a flying pixel isn't remembered)
+V_STOP = 0.15           # m/s: an obstacle on the way ahead brakes the robot to this at it (over 0.1: the heading
+                        # then follows the velocity, not a yaw that faces the thing)
+DRIVE_STEP = 0.40       # m: a pose step longer than this (a SLAM jump) doesn't count as driven
 
 
 def stop_speed(d: float, brake: float, latency: float = 0.0) -> float:
@@ -180,13 +225,28 @@ class HeightMap:
         self.n_reg, self.n_unreg = 0, 0                # frames registered on the map / dropped as not agreeing
         self.brake, self.latency = BRAKE, 0.0          # the speed limit's stopping law (stop_speed; the node's params)
         self.v_min = V_MIN                             # m/s: right at floor the camera hasn't seen (the node's)
+        self.obs_ttl = OBS_TTL                         # s an obstacle out of sight stays one; 0 = until seen gone
         self.floor_limit = True                        # False: no limit for unseen floor and low things (a full map,
                                                        # the console's Fast mode); a suspected drop still slows it
         self.trust_edges = False                       # True: suspected drops at a drawn edge don't slow it (module notes)
         self.edges: list = []                          # trusted drawn edges: (n, 2) polylines, map frame
         self._bands = (None, [])                       # (geometry key, a cell mask per trusted edge: EDGE_JOIN band)
+        # memory (module notes, Dec 4)
+        self.band = np.zeros((0, 0), np.float32)       # fused share of looks whose points reach the scan plane
+        self.lidar_free = np.zeros((0, 0), np.int16)   # scans through the cell since the last return near it
+        self.driven = np.zeros((0, 0))                 # when the robot last drove over it (0 = never)
+        self.fade_time, self.wall_keep, self.fade_cost = FADE_TIME, WALL_KEEP, FADE_COST
+        self.scan_h, self.lidar_n = SCAN_H, LIDAR_N
+        self.one_frame = True                          # a tall thing near the camera from one frame
+        self.wall_band = None                          # cells within wall_keep of the lidar map's occupied ones
+        self.wall_skip, self.obs_grow, self.wall_trust = WALL_SKIP, OBS_GROW, WALL_TRUST
+        self.wall_near = None                          # cells within wall_skip of them (occupancy leaves them out)
+        self.fade_val = np.zeros((0, 0), np.int8)      # the last classes()'s faded marks' occupancy (0 = none)
+        self.level_hint = None                         # the last full classes()'s level mask (classes_window)
+        self.n_lidar_cleared = self.n_driven = 0       # cells cleared by the lidar, marks driven over (counters)
 
-    _FIELDS = ("n", "med", "p80", "low", "t", "near", "close", "label", "label_h", "walked")
+    _FIELDS = ("n", "med", "p80", "low", "t", "near", "close", "label", "label_h", "walked", "band", "lidar_free",
+               "driven")
 
     @property
     def shape(self):
@@ -207,10 +267,26 @@ class HeightMap:
         self.res, self.origin = res, (ox, oy)
         for k in self._FIELDS:
             setattr(self, k, new[k])
+        self.wall_band, self.wall_near, self.level_hint = None, None, None
         return True
 
-    def walk(self, x0: float, y0: float, x1: float, y1: float, r: float = WALK_R):
-        """The robot drove from (x0, y0) to (x1, y1) (map frame): the cells within r of that segment are walked."""
+    def set_walls(self, walls: np.ndarray | None):
+        """The lidar map's occupied cells (the map's own grid): obstacle regions within wall_keep of them never fade, and
+        obstacle cells within wall_skip of them stay out of occupancy() (the camera's marks of a wall's face or a door's
+        jamb, a cell or two in front of where the lidar put it: Nav2 has the wall already, and inflated they narrowed
+        doorways, Dec 4)."""
+        if walls is None or self.res is None or walls.shape != self.n.shape:
+            self.wall_band = self.wall_near = None
+            return
+        w = walls.astype(bool)
+        k = int(math.ceil(self.wall_keep / self.res))
+        self.wall_band = fv._dilate(w, k) if k > 0 else w
+        k = int(round(self.wall_skip / self.res))
+        self.wall_near = fv._dilate(w, k) if k > 0 else None
+
+    def walk(self, x0: float, y0: float, x1: float, y1: float, r: float = WALK_R, t: float | None = None):
+        """The robot drove from (x0, y0) to (x1, y1) (map frame): the cells within r of that segment are walked; with t
+        (and a step under DRIVE_STEP: not a SLAM jump) they are driven over at t (module notes: memory)."""
         if self.res is None or not self.walked.size:
             return
         k = int(math.ceil(r / self.res)) + 1
@@ -226,7 +302,72 @@ class HeightMap:
         dx, dy = x1 - x0, y1 - y0
         L2 = dx * dx + dy * dy
         u = np.clip(((cx - x0) * dx + (cy - y0) * dy) / L2, 0.0, 1.0) if L2 > 1e-12 else 0.0
-        self.walked[i0:i1, j0:j1] |= np.hypot(cx - x0 - u * dx, cy - y0 - u * dy) <= r
+        under = np.hypot(cx - x0 - u * dx, cy - y0 - u * dy) <= r
+        self.walked[i0:i1, j0:j1] |= under
+        if t is not None and L2 < DRIVE_STEP ** 2:
+            sub = self.driven[i0:i1, j0:j1]
+            marked = under & (self.p80[i0:i1, j0:j1] - self.z >= OBS_H) & (self.t[i0:i1, j0:j1] > sub)
+            self.n_driven += int(marked.sum())
+            sub[under] = t
+
+    def lidar_clear(self, t: float, origin, angles: np.ndarray, ranges: np.ndarray) -> int:
+        """One scan (map frame: the lidar at origin (x, y), each beam's direction and range, inf / nan = no return):
+        the camera's marks that reach the scan plane, which the beams pass through for lidar_n scans with no return
+        within a cell of them and which the camera hasn't seen for LIDAR_UNSEEN, are forgotten (module notes: memory).
+        Returns how many cells were forgotten."""
+        if self.res is None or not self.n.size:
+            return 0
+        H, W = self.n.shape
+        ox, oy = float(origin[0]), float(origin[1])
+        # only the cells within LIDAR_RANGE of the lidar (views: writes go to the map)
+        k = int(math.ceil(LIDAR_RANGE / self.res)) + 2
+        ci, cj = int(math.floor((oy - self.origin[1]) / self.res)), int(math.floor((ox - self.origin[0]) / self.res))
+        i0, i1, j0, j1 = max(0, ci - k), min(H, ci + k + 1), max(0, cj - k), min(W, cj + k + 1)
+        if i0 >= i1 or j0 >= j1:
+            return 0
+        win = np.s_[i0:i1, j0:j1]
+        free = self.lidar_free[win]
+        cand = ((self.n[win] >= 1.0) & (self.band[win] >= 0.5) & (self.p80[win] - self.z >= OBS_H)
+                & (self.t[win] < t - LIDAR_UNSEEN))
+        free[~cand] = 0
+        if not cand.any():
+            return 0
+        angles, ranges = np.asarray(angles, float), np.asarray(ranges, float)
+        ok = np.isfinite(ranges) & (ranges > 0.05)
+        if not ok.any():
+            return 0
+        a, r = angles[ok], ranges[ok]
+        h, w = i1 - i0, j1 - j0
+        wx0, wy0 = self.origin[0] + j0 * self.res, self.origin[1] + i0 * self.res
+        # the cells each beam passes through, short of its return by a cell and a half, within LIDAR_RANGE
+        L = np.minimum(r - 1.5 * self.res, LIDAR_RANGE)
+        step = self.res / 2
+        s = np.arange(step, max(float(L.max()), step) + 1e-9, step)
+        ss = np.broadcast_to(s, (len(a), len(s)))
+        keep = ss < L[:, None]
+        jj = np.floor((ox + ss * np.cos(a)[:, None] - wx0)[keep] / self.res).astype(int)
+        ii = np.floor((oy + ss * np.sin(a)[:, None] - wy0)[keep] / self.res).astype(int)
+        on = (ii >= 0) & (ii < h) & (jj >= 0) & (jj < w)
+        passed = np.zeros((h, w), bool)
+        passed[ii[on], jj[on]] = True
+        # the returns (within LIDAR_RANGE + a cell) and the cells round them
+        nr = r <= LIDAR_RANGE + self.res
+        hj = np.floor((ox + r[nr] * np.cos(a[nr]) - wx0) / self.res).astype(int)
+        hi = np.floor((oy + r[nr] * np.sin(a[nr]) - wy0) / self.res).astype(int)
+        hon = (hi >= 0) & (hi < h) & (hj >= 0) & (hj < w)
+        hit = np.zeros((h, w), bool)
+        hit[hi[hon], hj[hon]] = True
+        hit = fv._dilate(hit, 1)
+        free[cand & hit] = 0
+        free[cand & passed & ~hit] += 1
+        gone = cand & (free >= self.lidar_n)
+        n = int(gone.sum())
+        if n:
+            for f in self._FIELDS:
+                if f not in ("walked", "driven"):
+                    getattr(self, f)[win][gone] = 0
+            self.n_lidar_cleared += n
+        return n
 
     def set_edges(self, edges: list) -> int:
         """The map's drawn edges ([{"points": [[x, y], ...], "height": m, "kind": ...}], map frame); keeps the ones
@@ -275,7 +416,7 @@ class HeightMap:
 
     def update(self, t: float, pts: np.ndarray, cam_xy=None):
         """One frame: (x, y, h) points in the map frame; cam_xy: the camera's place in it (each cell's range)."""
-        self.t_frame = t
+        self.t_frame = max(self.t_frame, t)               # the node also marks frames as they arrive (camera health)
         if self.res is None or pts is None or not len(pts):
             return
         i, j, ok = self.ij(pts[:, :2])
@@ -294,6 +435,8 @@ class HeightMap:
         med = h[starts + (counts - 1) // 2]
         p80 = h[starts + ((counts - 1) * 9) // 10]          # the 90th percentile (field name kept: p80)
         lo = h[starts + (counts - 1) // 10]               # the 10th percentile: one flying pixel isn't a drop
+        # points at the lidar's plane (heights over this frame's floor): the lidar would see this thing (lidar_clear)
+        inband = np.add.reduceat((np.abs(h - self.scan_h) < LIDAR_BAND).astype(np.int32), starts) >= 2
         rng_ = dist[starts]
         ci, cj = ids // W, ids % W
         # the frame's floor against the map's datum: the smooth cells both see (module notes: datum)
@@ -315,6 +458,8 @@ class HeightMap:
         self.p80[ci, cj] = (1 - w) * self.p80[ci, cj] + w * p80
         self.low[ci, cj] = (1 - w) * self.low[ci, cj] + w * lo
         self.near[ci, cj] = (1 - w) * self.near[ci, cj] + w * rng_
+        self.band[ci, cj] = (1 - w) * self.band[ci, cj] + w * inband
+        self.lidar_free[ci, cj] = 0                       # the camera's look is the newer word
         cl0 = self.close[ci, cj]
         self.close[ci, cj] = np.where(cl0 > 0, np.minimum(cl0, rng_ + 1e-3), rng_ + 1e-3)
         self.n[ci, cj] = np.minimum(n0 + 1.0, N_MAX)
@@ -370,8 +515,11 @@ class HeightMap:
             return np.zeros(0, int), np.zeros(0, int)
         H, W = self.n.shape
         k = int(math.ceil(r / self.res)) + 1
-        ci, cj = int((y - self.origin[1]) / self.res), int((x - self.origin[0]) / self.res)
-        ii, jj = np.mgrid[max(0, ci - k):min(H, ci + k + 1), max(0, cj - k):min(W, cj + k + 1)]
+        ci, cj = int(math.floor((y - self.origin[1]) / self.res)), int(math.floor((x - self.origin[0]) / self.res))
+        i0, i1, j0, j1 = max(0, ci - k), min(H, ci + k + 1), max(0, cj - k), min(W, cj + k + 1)
+        if i0 >= i1 or j0 >= j1:            # off the map (Dec 3: carried by hand, SLAM put the robot outside the grid)
+            return np.zeros(0, int), np.zeros(0, int)
+        ii, jj = np.mgrid[i0:i1, j0:j1]
         cx, cy = self.xy(ii, jj)
         near = np.hypot(cx - x, cy - y) < r
         return ii[near], jj[near]
@@ -385,6 +533,11 @@ class HeightMap:
         c[seen] = FLOOR
         med, p80 = self.med - self.z, self.p80 - self.z   # against the robot's floor (module notes: datum)
         surf, level, flat = self.levels(seen, med)        # floors at other heights a walkable surface joins on
+        if getattr(self, "_win", False):
+            if self.level_hint is not None and self.level_hint.shape == level.shape:
+                level = level | (self.level_hint & seen)  # classes_window: floors joined outside the window
+        else:
+            self.level_hint = level                       # for the windows until the next full pass
         deep = seen & (med <= -DROP_H) & ~level
         rel = p80 - self.base(seen & ~deep, level, med, p80)   # relief over the local floor: low things, obstacles
         if level.any():                                   # at a second floor's edge: against the higher one round it
@@ -400,6 +553,9 @@ class HeightMap:
             c[small & (rel >= LOW_H) & (rel < OBS_H) & (self.n >= LOW_N)] = LOW
         # the robot's own floor (flat) is never an obstacle, even beside a lower floor that pulls its relief up
         c[seen & (rel >= OBS_H) & (p80 < TOP) & (self.n >= OBS_N) & ~level & ~flat] = OBSTACLE
+        if self.one_frame:                                # a tall thing near the camera, from one frame (module notes)
+            c[(self.n >= 1.0) & (self.n < OBS_N) & (self.near <= ONE_RANGE) & (self.t >= t - ONE_TTL)
+              & (rel >= ONE_H) & (p80 < TOP) & ~level & ~flat] = OBSTACLE
         c[level & (med >= STEP_MIN)] = STEP          # a raised floor up a ramp; a lower one stays FLOOR
         c[deep] = UNKNOWN                                 # a drop until shown otherwise: never known floor
         drop = deep & (self.n >= DROP_N) & (self.near <= DROP_RANGE)
@@ -421,8 +577,12 @@ class HeightMap:
         drop = self._grow(drop, unseen | deep, k)         # into the unseen shadow next to it
         c[drop] = DROP
         self.suspect = self._grow(deep & ~drop, unseen & ~drop, k)   # a suspected drop and its shadow: slow there
-        stale = (c == OBSTACLE) & (self.t < t - OBS_TTL)
-        c[stale] = UNKNOWN
+        # the robot drove over it after the camera last saw it there: gone (module notes: memory)
+        c[(c == OBSTACLE) & (self.driven > self.t)] = FLOOR
+        if self.obs_ttl > 0:                              # 0 (the robot's, Dec 3): kept until the camera sees it gone
+            stale = (c == OBSTACLE) & (self.t < t - self.obs_ttl)
+            c[stale] = UNKNOWN
+        self.fade_val = self._fade(c, t)
         lab = self.label != 0
         c[lab] = self.label[lab]
         if robot_xy is not None:                          # the robot stands there: nothing can be (footprint)
@@ -430,6 +590,77 @@ class HeightMap:
             under = (c[i, j] == OBSTACLE) | (c[i, j] == DROP)
             c[i[under], j[under]] = FLOOR
         return c
+
+    def _fade(self, c: np.ndarray, t: float) -> np.ndarray:
+        """Obstacle regions away from the walls not seen for fade_time -> FADED in c (in place); their occupancy (99 at
+        fade_time down to fade_cost at twice it; 0 elsewhere) is returned (module notes: memory)."""
+        val = np.zeros(c.shape, np.int8)
+        if self.fade_time <= 0:
+            return val
+        obs = c == OBSTACLE
+        if not obs.any():
+            return val
+        lab, nl = fv._label(obs)
+        idx = lab[obs]
+        last = np.zeros(nl + 1)
+        np.maximum.at(last, idx, self.t[obs])            # when each region was last seen (its newest cell)
+        age = t - last
+        old = age > self.fade_time
+        if self.wall_band is not None and self.wall_band.shape == c.shape:
+            walled = np.bincount(idx, weights=self.wall_band[obs], minlength=nl + 1) > 0
+            old &= ~walled
+        old[0] = False
+        if not old.any():
+            return val
+        f = old[lab]
+        c[f] = FADED
+        k = np.clip((age - self.fade_time) / self.fade_time, 0.0, 1.0)
+        v = np.round(99 - (99 - float(self.fade_cost)) * k).astype(np.int8)
+        val[f] = v[lab[f]]
+        return val
+
+    def window(self, x: float, y: float, r: float):
+        """A HeightMap over the cells within r (a square) of (x, y) whose arrays are views of this one's (writes go
+        here), and its slice of this map; (None, None) off the map."""
+        if self.res is None:
+            return None, None
+        H, W = self.n.shape
+        k = int(math.ceil(r / self.res))
+        ci, cj = int(math.floor((y - self.origin[1]) / self.res)), int(math.floor((x - self.origin[0]) / self.res))
+        i0, i1, j0, j1 = max(0, ci - k), min(H, ci + k + 1), max(0, cj - k), min(W, cj + k + 1)
+        if i1 - i0 < 3 or j1 - j0 < 3:
+            return None, None
+        sl = np.s_[i0:i1, j0:j1]
+        sub = HeightMap.__new__(HeightMap)
+        sub.__dict__.update(self.__dict__)
+        sub.res, sub.origin = self.res, (self.origin[0] + j0 * self.res, self.origin[1] + i0 * self.res)
+        for f in self._FIELDS:
+            setattr(sub, f, getattr(self, f)[sl])
+        sub.wall_band = self.wall_band[sl] if self.wall_band is not None else None
+        sub.wall_near = self.wall_near[sl] if self.wall_near is not None else None
+        sub.level_hint = self.level_hint[sl] if self.level_hint is not None else None
+        sub._bands, sub._win = (None, []), True
+        return sub, sl
+
+    def classes_window(self, t: float, prev: np.ndarray, robot_xy, r: float, margin: float = 1.0) -> np.ndarray:
+        """classes() for the cells round the robot only (within r), written into a copy of prev (the last full
+        classes()) inside r - margin (the window's edge sees fewer neighbours: its filters differ there). Floors joined
+        to the robot's outside the window come from the last full pass (level_hint). The far cells can't have changed:
+        the camera reaches 2.5 m, the lidar's clearing as far (module notes: faster reaction)."""
+        out = prev.copy()
+        sub, sl = self.window(robot_xy[0], robot_xy[1], r)
+        inner, isl = self.window(robot_xy[0], robot_xy[1], max(r - margin, self.res))
+        if sub is None or inner is None:
+            return out
+        c = sub.classes(t, robot_xy)
+        di, dj = isl[0].start - sl[0].start, isl[1].start - sl[1].start
+        hi, wi = isl[0].stop - isl[0].start, isl[1].stop - isl[1].start
+        out[isl] = c[di:di + hi, dj:dj + wi]
+        if self.suspect.shape == self.n.shape:
+            self.suspect[isl] = sub.suspect[di:di + hi, dj:dj + wi]
+        if self.fade_val.shape == self.n.shape:
+            self.fade_val[isl] = sub.fade_val[di:di + hi, dj:dj + wi]
+        return out
 
     @staticmethod
     def _grow(mask: np.ndarray, into: np.ndarray, steps: int) -> np.ndarray:
@@ -521,9 +752,38 @@ class HeightMap:
         return maximum_filter(np.where(floorish, med, -np.inf).astype(np.float64), size=k, mode="constant",
                               cval=-np.inf).astype(np.float32)
 
-    def occupancy(self, classes: np.ndarray) -> np.ndarray:
-        """nav_msgs/OccupancyGrid data for Nav2: 100 where an obstacle or a drop is, -1 elsewhere (row-major)."""
-        return np.where((classes == OBSTACLE) | (classes == DROP), 100, -1).astype(np.int8).ravel()
+    def occupancy(self, classes: np.ndarray, fade_val: np.ndarray | None = None) -> np.ndarray:
+        """nav_msgs/OccupancyGrid data for Nav2: 100 where an obstacle or a drop is, a faded mark's cost (fade_val, the
+        last classes()'s by default: under 100, so the planner may cross it; Nav2's StaticLayer needs
+        trinary_costmap false to keep it), -1 elsewhere (row-major). Obstacles within wall_skip of the lidar map's walls
+        and those within wall_keep seen only from farther than wall_trust are left out (by_walls), and the rest grow by obs_grow;
+        drops are never left out."""
+        fv_ = self.fade_val if fade_val is None else fade_val
+        obs = classes == OBSTACLE
+        skip = self.by_walls(classes)
+        if skip is not None:
+            obs = obs & ~skip                             # (before growing: a far-seen wall foot doesn't grow either)
+        k = int(round(self.obs_grow / self.res)) if self.res else 0
+        if k > 0 and obs.any():
+            obs = fv._dilate(obs, k)
+        if self.wall_near is not None and self.wall_near.shape == classes.shape:
+            obs = obs & ~self.wall_near
+        out = np.where(obs | (classes == DROP), 100, -1).astype(np.int8)
+        if fv_.shape == classes.shape:
+            f = classes == FADED
+            out[f] = np.maximum(fv_[f], 1)
+        return out.ravel()
+
+    def by_walls(self, classes: np.ndarray) -> np.ndarray | None:
+        """The obstacle cells the lidar's walls account for (set_walls): within wall_skip of them, or within wall_keep
+        and seen only from farther than wall_trust (the wall's foot smeared by depth error); None without walls."""
+        skip = None
+        if self.wall_near is not None and self.wall_near.shape == classes.shape:
+            skip = self.wall_near.copy()
+        if self.wall_band is not None and self.wall_band.shape == classes.shape and self.wall_trust > 0:
+            far = self.wall_band & (self.near > self.wall_trust)
+            skip = far if skip is None else skip | far
+        return skip
 
     def speed_limit(self, classes: np.ndarray, t: float, x: float, y: float, heading: float,
                     v_max: float) -> tuple:
@@ -536,8 +796,11 @@ class HeightMap:
         half = ROBOT_RADIUS + 0.05
         H, W = classes.shape
         k = int(math.ceil((LOOK + half) / self.res)) + 1
-        ci, cj = int((y - self.origin[1]) / self.res), int((x - self.origin[0]) / self.res)
-        ii, jj = np.mgrid[max(0, ci - k):min(H, ci + k + 1), max(0, cj - k):min(W, cj + k + 1)]
+        ci, cj = int(math.floor((y - self.origin[1]) / self.res)), int(math.floor((x - self.origin[0]) / self.res))
+        i0, i1, j0, j1 = max(0, ci - k), min(H, ci + k + 1), max(0, cj - k), min(W, cj + k + 1)
+        if i0 >= i1 or j0 >= j1:                          # off the map: nothing the camera saw is near
+            return (min(self.v_min, v_max), "off the map") if self.floor_limit else (v_max, "clear")
+        ii, jj = np.mgrid[i0:i1, j0:j1]
         cx, cy = self.xy(ii, jj)
         along = (cx - x) * c + (cy - y) * s
         across = -(cx - x) * s + (cy - y) * c
@@ -560,6 +823,26 @@ class HeightMap:
             vl = max(stop_speed(d, self.brake, self.latency), V_LOW)
             if vl < v:
                 v, why = vl, f"a low thing {d:.2f} m ahead"
+        # Dec 4 (faster reaction): an obstacle on the way ahead (the planner hasn't gone round it yet: its grid, the
+        # costmap and the plan each take their time) brakes the robot to stop short of it; a faded mark to v_min, so the
+        # camera looks again before the robot gets there (module notes: memory). Not limited by floor_limit. Not for the
+        # marks by the lidar's walls (wall_skip: Nav2's grid leaves them out too): heading at a wall before a turn, its
+        # face's marks braked every leg to ~0.6 m/s (Dec 4, sim)
+        obs = path & (cl == OBSTACLE)
+        skip = self.by_walls(classes)
+        if skip is not None:
+            obs &= ~skip[ii, jj]
+        if obs.any():
+            d = max(float(along[obs].min()) - ROBOT_RADIUS - 0.10, 0.0)
+            vo = max(stop_speed(d, self.brake, self.latency), V_STOP)
+            if vo < v:
+                v, why = vo, f"an obstacle {d:.2f} m ahead"
+        fad = path & (cl == FADED)
+        if fad.any():
+            d = max(float(along[fad].min()) - ROBOT_RADIUS - 0.10, 0.0)
+            vf = max(stop_speed(d, self.brake, self.latency), self.v_min)
+            if vf < v:
+                v, why = vf, f"an old mark {d:.2f} m ahead (looking again)"
         if self.suspect.shape == classes.shape:
             sus = (along > 0) & (along < ROBOT_RADIUS + EDGE_LOOK) & (np.abs(across) < half) & self.suspect[ii, jj]
             if self.trust_edges and self.edges and sus.any():

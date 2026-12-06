@@ -11,7 +11,8 @@
 // and unknown cells are obstacles), and the follower drives that (omni_follow set_line); otherwise it keeps the line
 // it has (Nav2 replans about every second along the same route) unless something now blocks it: every cycle the
 // next line_check m of the line are checked on the local costmap (the lidar's marks at 5 Hz; inscribed or lethal
-// cost) and, with each plan, the rest of it on the global costmap; a blocked line is rebuilt from Nav2's newest plan
+// cost, or line_check_cost and above where the line's own grid was free: something new beside the line, Dec 4) and,
+// with each plan, the rest of it on the global costmap; a blocked line is rebuilt from Nav2's newest plan
 // (NavFn plans round what the lidar marked), at once if that plan is newer than the line, else from the next one.
 // Its parameters: a_acc, line_clear_min,
 // line_max_shift, line_budget_ms, guard_radius / guard_buffer / guard_decel / guard_latency (the lidar guard's law
@@ -100,6 +101,7 @@ public:
         lc_.guard_latency = num("guard_latency", lc_.guard_latency);
         replan_dev_ = num("line_replan", replan_dev_);
         check_dist_ = num("line_check", check_dist_);
+        check_cost_ = (int)num("line_check_cost", check_cost_);
         std::string topic = text("line_costmap_topic", "/global_costmap/costmap");
         s_grid_ = n->create_subscription<nav_msgs::msg::OccupancyGrid>(
             topic, rclcpp::QoS(1).transient_local().reliable(), [this](nav_msgs::msg::OccupancyGrid::ConstSharedPtr m) {
@@ -254,7 +256,21 @@ private:
             unsigned int mx, my;
             if (!cm->worldToMap(gc * L[k].x - gs * L[k].y + gx0, gs * L[k].x + gc * L[k].y + gy0, mx, my)) break;
             unsigned char c = cm->getCost(mx, my);
-            if (c >= nav2_costmap_2d::INSCRIBED_INFLATED_OBSTACLE && c != nav2_costmap_2d::NO_INFORMATION) return true;
+            if (c == nav2_costmap_2d::NO_INFORMATION) continue;
+            if (c >= nav2_costmap_2d::INSCRIBED_INFLATED_OBSTACLE) return true;
+            // Dec 4 (v13 final: a person stopped 0.3 m beside the line; the robot kept the line and grazed their legs at
+            // 0.9 m/s): something nearer the line than line_check_cost's distance that the grid the line was built on
+            // didn't have (so a doorway it was planned through never counts)
+            if (c >= check_cost_ && grid_keep_) {
+                const auto& i = grid_keep_->info;
+                int cx = (int)std::floor((L[k].x - i.origin.position.x) / i.resolution);
+                int cy = (int)std::floor((L[k].y - i.origin.position.y) / i.resolution);
+                if (cx >= 0 && cy >= 0 && cx < (int)i.width && cy < (int)i.height) {
+                    int8_t was = grid_keep_->data[cy * i.width + cx];
+                    // Nav2's OccupancyGrid: costs 1..252 -> 1 + 97 (c - 1) / 251, inscribed 99, lethal 100
+                    if (was >= 0 && was < 1 + 97 * (check_cost_ - 1) / 251) return true;
+                }
+            }
         }
         return false;
     }
@@ -360,6 +376,7 @@ private:
     LineConfig lc_;
     double replan_dev_ = 0.5;
     double check_dist_ = 4.0;                      // m of the line ahead checked on the local costmap each cycle
+    int check_cost_ = 190;                         // local cost (inflation) a new obstacle near the line must reach (253: off)
     bool want_line_ = false;                       // the line is blocked: the next plan makes a new one
     rclcpp::Time line_plan_stamp_{0, 0, RCL_ROS_TIME};   // the plan the line came from
     P2 goal_{1e9, 1e9};

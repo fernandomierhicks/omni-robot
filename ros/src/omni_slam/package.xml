@@ -17,6 +17,9 @@
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>visualization_msgs</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
   <exec_depend>omni_interfaces</exec_depend>
   <exec_depend>omni_calib</exec_depend>
   <exec_depend>python3-numpy</exec_depend>

@@ -19,6 +19,8 @@ Generated from `lib/omni_fw/board_teensy41.h` by `sil/build_sil.py --pins` (the 
 | 14 | Serial3 TX: RoboClaw (feed motors) |
 | 15 | Serial3 RX: RoboClaw (feed motors) |
 | 17 | Serial4 TX (half duplex): STS3250 tilt servo bus |
+| 18 | I2C0 SDA: INA3221 (CH1: battery voltage and current) |
+| 19 | I2C0 SCL: INA3221 |
 | 22 | CAN1 TX: DM-2325 x4 |
 | 23 | CAN1 RX: DM-2325 x4 |
 | 24 | CAM_TRIG: both OV9782 FSIN (external trigger, 120 Hz; level shift to DOVDD, VERIFY) |
@@ -39,4 +41,4 @@ Generated from `lib/omni_fw/board_teensy41.h` by `sil/build_sil.py --pins` (the 
 | 40 | A16: 12 V rail |
 | 41 | A17: battery voltage (divider) |
 
-34 of 42 header pins used, 8 spare: 0 1 16 18 19 20 21 34
+36 of 42 header pins used, 6 spare: 0 1 16 20 21 34

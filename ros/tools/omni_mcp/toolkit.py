@@ -101,7 +101,8 @@ def make_tools(robot) -> list:
     @tool(voice=False)
     def robot_capabilities() -> dict:
         """What the robot can do for you: the AI verbs, the arm's named poses, find's colours and shapes, the speed and
-        turn limits (yours, ai.max_speed / ai.max_turn, then the firmware's profile), saved places, cameras, and what
+        turn limits (the speed mode in force, the one limit for every driver, and each mode's speed and turn rate),
+        saved places, cameras, and what
         is deliberately not available. Read-only."""
         return robot.capabilities()
 
@@ -123,21 +124,25 @@ def make_tools(robot) -> list:
 
     @tool(moves=True)
     def robot_goto(place: str | None = None, x: float | None = None, y: float | None = None, yaw_deg: float = 0.0,
-                   timeout_s: float = 120.0, request_id: str | None = None) -> dict:
+                   speed: float | Literal["slow", "medium", "fast", "max"] | None = None, timeout_s: float = 120.0,
+                   request_id: str | None = None) -> dict:
         """Drive to a saved place (robot_places) or to x, y, yaw_deg in the map frame, with Nav2 (needs navigation and
-        a localized robot; the arm stowed). timeout_s <= 300. Returns a task_id once accepted: follow it with
-        robot_task. Its evidence is Nav2's result and the pose on arrival with its distance to the goal."""
-        return robot.goto(place, x, y, yaw_deg, timeout_s, request_id)
+        a localized robot; the arm stowed). speed: "slow", "medium" or "fast" as the person asked (default slow), "max"
+        or m/s; never above the speed mode in force, which the operator sets (robot_capabilities). timeout_s <= 300. Returns a task_id once accepted: follow it with robot_task. Its evidence is Nav2's
+        result and the pose on arrival with its distance to the goal; result.limits says the speed used."""
+        return robot.goto(place, x, y, yaw_deg, timeout_s, request_id, speed)
 
     @tool(moves=True)
-    def robot_move(steps: list[dict], speed: float | Literal["max"] | None = None,
-                   turn_rate: float | Literal["max"] | None = None, timeout_s: float | None = None,
+    def robot_move(steps: list[dict], speed: float | Literal["slow", "medium", "fast", "max"] | None = None,
+                   turn_rate: float | Literal["slow", "medium", "fast", "max"] | None = None,
+                   timeout_s: float | None = None,
                    request_id: str | None = None) -> dict:
         """Bounded relative moves, run by the robot's Program runner on its odometry. steps: blocks, e.g.
         [{"do": "spin", "turns": 5}], [{"do": "forward", "m": 0.5}, {"do": "turn", "deg": -90}]:
         forward / back / left / right {"m": 0.05-3}, turn {"deg": -360..360, + = left}, spin {"turns": 0.25-5},
-        wiggle {}, wait {"s": 0.1-30}, repeat {"times": 1-20, "body": [...]}. speed m/s and turn_rate deg/s, or "max":
-        capped by the AI's limits and the firmware's profile (the reply says what it used). Driving (not turning in
+        wiggle {}, wait {"s": 0.1-30}, repeat {"times": 1-20, "body": [...]}. speed (m/s) and turn_rate (deg/s):
+        "slow", "medium" or "fast" as the person asked, "max", or a number; never above the speed mode in force (the
+        reply says what it used). Driving (not turning in
         place) needs navigation running (its collision monitor); the arm must be stowed. Returns a task_id with the
         estimated duration once accepted: follow it with robot_task; the evidence is the turn and distance the
         odometry measured."""

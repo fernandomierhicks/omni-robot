@@ -675,6 +675,7 @@ void Firmware::send_info(const FwHwInputs& in) {
     // the direct switch (SA) asks for MANUAL: 1 middle, 2 down (RAW, Dec 2)
     b.rc_manual = !in.rc_ok || in.rc[RC_DIRECT_CH] <= -0.5f ? 0 : (in.rc[RC_DIRECT_CH] > 0.5f ? 2 : 1);
     for (int i = 0; i < 8; ++i) b.rc[i] = rc_permille(in.rc[i]);
+    b.i_bus = in.i_bus;
     for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
         b.dm_t_rotor[i] = fb_[i].t_rotor;
         b.dm_t_mos[i] = fb_[i].t_mos;

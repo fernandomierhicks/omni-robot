@@ -35,6 +35,7 @@ struct GuardConfig {
     double touch_speed = 0.05;    // m/s: the creep at the buffer, falling to 0 at contact
     double self_margin = 0.01;    // m: points this far inside the rim are the robot's own structure
     double max_fan_deg = 90.0;    // deg: the most a turn sweeps the way's heading
+    double moving_margin = 0.10;  // m/s: limit_moving acts when the measured motion is this far over the law (<0: off)
     bool slide = true;            // cut only the part into what it would hit (false: scale it all)
     // s a turn sweeps the way over; < 0: the whole stop (latency + v / decel), for a driver holding a body-fixed twist
     // (a stick held while turning). A closed-loop driver that resends its world-fixed way every cycle (Nav2) turns
@@ -85,6 +86,11 @@ public:
     bool safe(double vx, double vy, double wz) const;
     // the asked body twist, capped
     GuardResult limit(double vx, double vy, double wz) const;
+    // Dec 4 (v13 final, a head-on person: the follower's command swung round them, each new way read clear, and the
+    // robot's own motion, still 0.5 m/s into them, never braked): limit() as above, then, if the robot's measured
+    // translation (mvx, mvy) can't stop buffer short along its own way, no part of the command into that obstacle is
+    // kept (and the rest capped along its way), so the firmware brakes the motion into it at its full rate
+    GuardResult limit_moving(double vx, double vy, double wz, double mvx, double mvy) const;
 
 private:
     struct Way {

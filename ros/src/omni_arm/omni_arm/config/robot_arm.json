@@ -650,6 +650,23 @@
     "r": 0.004
    }
   ],
+  "base_capsules": [
+   {
+    "name": "arm_base_link0",
+    "body": "arm_base",
+    "a": [
+     0.0388353,
+     -8.97657e-09,
+     0.0624
+    ],
+    "b": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "r": 0.03
+   }
+  ],
   "inertials": [
    {
     "body": "arm_shoulder",

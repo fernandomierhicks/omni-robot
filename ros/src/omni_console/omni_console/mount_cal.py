@@ -47,10 +47,13 @@ BOARD_HEADINGS = (0.0, 90.0, 180.0, 270.0)
 BOARD_WINDOW_DEG = 22.0
 
 DEFAULT_PRIORS = {
-    # Dec 1 (Fernando's photos): the A2M8 on its older orange pedestal on the front centreline, the BNO085 on a standoff
-    # just behind it, a little left. The drawing's values for the start: est until the run says
+    # Dec 3: the temporary mount (cad/v16/lidar_d435_mount): the A2M8 in its ring at the CAD place, square to the robot;
+    # the BNO085 on two 10 mm standoffs on its pad behind the lidar, left (board centre (69, 28) mm, top z 120). The IMU's
+    # rotation isn't in the CAD: yaw 180 from the Dec 1 recordings, pitch 0 on the flat pad (VERIFY: the run measures it)
     "laser": dict(xyz=[0.120, 0.0, 0.163], rpy_deg=[0.0, 0.0, 0.0]),
-    "imu_link": dict(xyz=[0.091, 0.014, 0.110], rpy_deg=[0.0, -9.5, 180.0]),   # Dec 1 recordings: yawed 180, pitched -9.5
+    # rest readings: Dec 3 pitch -16.1, Dec 4 -14.3 (the runs put the tilt at -11.4 plus accelerometer bias; the EKF needs
+    # the whole reading: sensor_mounts.json's note)
+    "imu_link": dict(xyz=[0.069, 0.028, 0.120], rpy_deg=[0.25, -14.3, 180.0]),
     # Dec 2: the D435 under the lidar on the temporary mount (cad/v16/lidar_d435_mount, the 15 deg base; 10 and 20 are
     # the other prints: set the pitch to the one fitted). d435_link is its depth origin, the left imager: the camera's
     # centre (204, 0, 133) mm, 8.3 mm along the view and 17.5 mm left (as the sim's model places it)

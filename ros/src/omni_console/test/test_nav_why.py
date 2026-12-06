@@ -15,7 +15,7 @@ def test_the_dec2_pi_failure_names_tf_age_overload_and_lost():
 
 def test_planner_codes_say_what_blocked_it():
     ok = dict(map_odom_age=0.02, scan_age=0.1, loc=dict(level="OK"), load=1.0, cpus=4, busy=30.0)
-    assert explain("aborted", 208, "", ok).startswith("No path: a wall, a shut door or a no-go zone")
+    assert explain("aborted", 208, "", ok).startswith("No path: a wall, a shut door, a no-go zone or something on the floor")
     assert "Also" not in explain("aborted", 206, "", ok)                     # nothing else wrong: one cause
     assert explain("aborted", 105, "", ok).startswith("The robot made no progress")
 

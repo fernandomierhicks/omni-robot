@@ -64,9 +64,15 @@ def test_the_as_built_sensor_mounts_apply_to_the_arm_robots_frames():
 def test_the_as_built_imu_mount_reproduces_the_rest_reading_and_flips_the_axes():
     import json
     from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    q = json.loads((root / "config" / "sensor_mounts.json").read_text())["imu_link"]["quat"]
-    R = quat_to_R(q)                                   # imu -> base_link
-    a_imu = R.T @ np.array([0.0, 0.0, 9.7])           # the rest accelerometer in the board's frame
+    # the Dec 1 mount (one standoff behind the old pedestal): yaw 180, pitch -9.5 reproduced that evening's rest reading
+    R_dec1 = quat_to_R([0.082808, 0.0, 0.996566, 0.0])
+    a_imu = R_dec1.T @ np.array([0.0, 0.0, 9.7])      # the rest accelerometer in the board's frame
     assert np.allclose(a_imu, [1.6, 0.0, 9.57], atol=0.05)      # Dec 1 recordings: (+1.5..1.63, ~0, +9.59)
+    # Dec 3: the board on the temporary mount (cad/v16/lidar_d435_mount), its yaw kept (VERIFY by a run); its tilt
+    # from that evening's rest reading on the floor, (+2.79, -0.02, +9.64) m/s^2 in imu_link
+    root = Path(__file__).resolve().parents[1]
+    imu = json.loads((root / "config" / "sensor_mounts.json").read_text())["imu_link"]
+    R = quat_to_R(imu["quat"])                         # imu -> base_link
+    g = R @ np.array([2.79, -0.02, 9.64])
+    assert np.allclose(imu["xyz"], [0.069, 0.028, 0.12]) and np.hypot(g[0], g[1]) < 0.05   # gravity straight down
     assert R[0, 0] < -0.95 and R[1, 1] < -0.95                  # board x = backward, y = right: ax, ay opposite the body's

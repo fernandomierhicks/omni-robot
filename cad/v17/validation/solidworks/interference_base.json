@@ -1,0 +1,7133 @@
+{
+ "seconds": 34,
+ "interferences": 639,
+ "part_part": [
+  {
+   "components": [
+    "V17_upper-1/V17_housing_switch-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-9/V17_roller_tread_m-1"
+   ],
+   "files": [
+    "housing_switch",
+    "roller_tread_m"
+   ],
+   "mm3": 26.086
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_switch-1",
+    "V17_electronics-1/V17_switch_main-1"
+   ],
+   "files": [
+    "housing_switch",
+    "switch_main"
+   ],
+   "mm3": 4.991
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_switch-1",
+    "V17_electronics-1/V17_switch_main-1"
+   ],
+   "files": [
+    "housing_switch",
+    "switch_main"
+   ],
+   "mm3": 4.991
+  }
+ ],
+ "vendor_internal_count": 152,
+ "harness_bundled_count": 0,
+ "harness_lead_into_own_plug_count": 0,
+ "sleeve_press_fit_count": 0,
+ "spigot_press_fit_count": 16,
+ "bearing_press_fit_count": 104,
+ "contact_count": 0,
+ "vendor_internal": [
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Rotation_Pitch_SO101-1",
+    "V17_arm-1/V17_arm_Wrist_Roll_Follower_SO101-1"
+   ],
+   "files": [
+    "arm_Rotation_Pitch_SO101",
+    "arm_Wrist_Roll_Follower_SO101"
+   ],
+   "mm3": 1993.679
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Motor_holder_SO101_Base-1",
+    "V17_arm-1/V17_arm_Wrist_Roll_Follower_SO101-1"
+   ],
+   "files": [
+    "arm_Motor_holder_SO101_Base",
+    "arm_Wrist_Roll_Follower_SO101"
+   ],
+   "mm3": 1910.97
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a-2",
+    "V17_arm-1/V17_arm_Wrist_Roll_Follower_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a",
+    "arm_Wrist_Roll_Follower_SO101"
+   ],
+   "mm3": 505.394
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a__2-1",
+    "V17_arm-1/V17_arm_Wrist_Roll_Pitch_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a__2",
+    "arm_Wrist_Roll_Pitch_SO101"
+   ],
+   "mm3": 338.847
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_motor_holder_SO101-1",
+    "V17_arm-1/V17_arm_WaveShare_Mounting_Plate_SO101-1"
+   ],
+   "files": [
+    "arm_Base_motor_holder_SO101",
+    "arm_WaveShare_Mounting_Plate_SO101"
+   ],
+   "mm3": 141.024
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a-4",
+    "V17_arm-1/V17_arm_Wrist_Roll_Pitch_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a",
+    "arm_Wrist_Roll_Pitch_SO101"
+   ],
+   "mm3": 36.612
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Motor_holder_SO101_Wrist-1",
+    "V17_arm-1/V17_arm_STS3215_03a-4"
+   ],
+   "files": [
+    "arm_Motor_holder_SO101_Wrist",
+    "arm_STS3215_03a"
+   ],
+   "mm3": 20.321
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a-2",
+    "V17_arm-1/V17_arm_Motor_holder_SO101_Base-1"
+   ],
+   "files": [
+    "arm_STS3215_03a",
+    "arm_Motor_holder_SO101_Base"
+   ],
+   "mm3": 13.188
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_SO101-1",
+    "V17_arm-1/V17_arm_STS3215_03a-1"
+   ],
+   "files": [
+    "arm_Base_SO101",
+    "arm_STS3215_03a"
+   ],
+   "mm3": 12.175
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_SO101-1",
+    "V17_arm-1/V17_arm_STS3215_03a-1"
+   ],
+   "files": [
+    "arm_Base_SO101",
+    "arm_STS3215_03a"
+   ],
+   "mm3": 12.175
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a-5",
+    "V17_arm-1/V17_arm_Wrist_Roll_Follower_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a",
+    "arm_Wrist_Roll_Follower_SO101"
+   ],
+   "mm3": 10.234
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_motor_holder_SO101-1",
+    "V17_arm-1/V17_arm_STS3215_03a-1"
+   ],
+   "files": [
+    "arm_Base_motor_holder_SO101",
+    "arm_STS3215_03a"
+   ],
+   "mm3": 6.212
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a__2-1",
+    "V17_arm-1/V17_arm_Wrist_Roll_Pitch_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a__2",
+    "arm_Wrist_Roll_Pitch_SO101"
+   ],
+   "mm3": 4.074
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a__2-1",
+    "V17_arm-1/V17_arm_Wrist_Roll_Pitch_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a__2",
+    "arm_Wrist_Roll_Pitch_SO101"
+   ],
+   "mm3": 4.074
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a-5",
+    "V17_arm-1/V17_arm_Moving_Jaw_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a",
+    "arm_Moving_Jaw_SO101"
+   ],
+   "mm3": 1.714
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a-1",
+    "V17_arm-1/V17_arm_Rotation_Pitch_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a",
+    "arm_Rotation_Pitch_SO101"
+   ],
+   "mm3": 1.642
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_motor_holder_SO101-1",
+    "V17_arm-1/V17_arm_Base_SO101-1"
+   ],
+   "files": [
+    "arm_Base_motor_holder_SO101",
+    "arm_Base_SO101"
+   ],
+   "mm3": 1.533
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_xt30_pin_1-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_lead_neg-1"
+   ],
+   "files": [
+    "xt30_pin_1",
+    "lead_neg"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_xt30_pin_1-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_lead_neg-1"
+   ],
+   "files": [
+    "xt30_pin_1",
+    "lead_neg"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_xt30_pin_2_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_lead_pos_m-1"
+   ],
+   "files": [
+    "xt30_pin_2_m",
+    "lead_pos_m"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_xt30_pin_2_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_lead_pos_m-1"
+   ],
+   "files": [
+    "xt30_pin_2_m",
+    "lead_pos_m"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_xt30_pin_2-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_lead_pos-1"
+   ],
+   "files": [
+    "xt30_pin_2",
+    "lead_pos"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_xt30_pin_2-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_lead_pos-1"
+   ],
+   "files": [
+    "xt30_pin_2",
+    "lead_pos"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_xt30_pin_1-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_lead_neg-1"
+   ],
+   "files": [
+    "xt30_pin_1",
+    "lead_neg"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_xt30_pin_1-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_lead_neg-1"
+   ],
+   "files": [
+    "xt30_pin_1",
+    "lead_neg"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_xt30_pin_2-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_lead_pos-1"
+   ],
+   "files": [
+    "xt30_pin_2",
+    "lead_pos"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_xt30_pin_2-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_lead_pos-1"
+   ],
+   "files": [
+    "xt30_pin_2",
+    "lead_pos"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_xt30_pin_2_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_lead_pos_m-1"
+   ],
+   "files": [
+    "xt30_pin_2_m",
+    "lead_pos_m"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_xt30_pin_2_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_lead_pos_m-1"
+   ],
+   "files": [
+    "xt30_pin_2_m",
+    "lead_pos_m"
+   ],
+   "mm3": 0.846
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_motor_holder_SO101-1",
+    "V17_arm-1/V17_arm_WaveShare_Mounting_Plate_SO101-1"
+   ],
+   "files": [
+    "arm_Base_motor_holder_SO101",
+    "arm_WaveShare_Mounting_Plate_SO101"
+   ],
+   "mm3": 0.338
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_motor_holder_SO101-1",
+    "V17_arm-1/V17_arm_Base_SO101-1"
+   ],
+   "files": [
+    "arm_Base_motor_holder_SO101",
+    "arm_Base_SO101"
+   ],
+   "mm3": 0.122
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_STS3215_03a-2",
+    "V17_arm-1/V17_arm_Upper_arm_SO101-1"
+   ],
+   "files": [
+    "arm_STS3215_03a",
+    "arm_Upper_arm_SO101"
+   ],
+   "mm3": 0.014
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_hanger_inner_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_bearing_627_inner_m-1"
+   ],
+   "files": [
+    "rx_hanger_inner_RR",
+    "bearing_627_inner_m"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_beam_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_bearing_627_inner_m-1"
+   ],
+   "files": [
+    "rx_beam_FL",
+    "bearing_627_inner_m"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_beam_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_bearing_627_inner_m-1"
+   ],
+   "files": [
+    "rx_beam_RR",
+    "bearing_627_inner_m"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_hanger_outer_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_bearing_627_outer_m-1"
+   ],
+   "files": [
+    "rx_hanger_outer_RR",
+    "bearing_627_outer_m"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_hanger_inner_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_bearing_627_inner_m-1"
+   ],
+   "files": [
+    "rx_hanger_inner_FL",
+    "bearing_627_inner_m"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_hanger_outer_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_bearing_627_outer_m-1"
+   ],
+   "files": [
+    "rx_hanger_outer_FL",
+    "bearing_627_outer_m"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_hanger_inner_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_bearing_627_inner-1"
+   ],
+   "files": [
+    "rx_hanger_inner_RL",
+    "bearing_627_inner"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_hanger_inner_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_bearing_627_inner-1"
+   ],
+   "files": [
+    "rx_hanger_inner_FR",
+    "bearing_627_inner"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_hanger_outer_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_bearing_627_outer-1"
+   ],
+   "files": [
+    "rx_hanger_outer_FR",
+    "bearing_627_outer"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_hanger_outer_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_bearing_627_outer-1"
+   ],
+   "files": [
+    "rx_hanger_outer_RL",
+    "bearing_627_outer"
+   ],
+   "mm3": 6.692
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_beam_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_bearing_627_inner-1"
+   ],
+   "files": [
+    "rx_beam_FR",
+    "bearing_627_inner"
+   ],
+   "mm3": 6.675
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_beam_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_bearing_627_inner-1"
+   ],
+   "files": [
+    "rx_beam_RL",
+    "bearing_627_inner"
+   ],
+   "mm3": 6.675
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_bearing_627_outer-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_pin-1"
+   ],
+   "files": [
+    "bearing_627_outer",
+    "rx_pin"
+   ],
+   "mm3": 6.133
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_bearing_627_outer_m-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_pin_m-1"
+   ],
+   "files": [
+    "bearing_627_outer_m",
+    "rx_pin_m"
+   ],
+   "mm3": 6.133
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_bearing_627_outer_m-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_pin_m-1"
+   ],
+   "files": [
+    "bearing_627_outer_m",
+    "rx_pin_m"
+   ],
+   "mm3": 6.133
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_bearing_627_outer-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_pin-1"
+   ],
+   "files": [
+    "bearing_627_outer",
+    "rx_pin"
+   ],
+   "mm3": 6.133
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-3/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-3/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-2/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-2/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-5/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-5/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-5/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-5/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-12/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-12/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-7/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-7/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-7/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-7/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-2/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-2/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-10/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-10/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-9/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-9/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-9/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-9/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-4/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-4/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-1/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-1/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-6/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-6/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-4/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-4/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-1/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-1/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-8/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-8/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-6/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-6/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-11/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-11/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-8/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-8/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-3/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-3/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-3/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-3/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-7/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-7/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-5/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-5/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-9/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-9/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-12/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-12/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-6/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-6/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-4/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-4/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-1/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-1/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-2/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-2/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-10/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-10/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-8/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-8/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-5/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-5/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-11/V17_roller_sleeve-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_roller-11/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-3/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-3/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-12/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-12/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-7/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-7/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-9/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-9/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-1/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-1/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-4/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-4/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-5/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-5/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-10/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-10/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-1/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-1/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-4/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-4/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-3/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-3/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-2/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-2/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-8/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-8/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-11/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-11/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-9/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-9/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-6/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-6/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-5/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-5/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-3/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-3/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-2/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-2/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-1/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-1/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-4/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-4/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-10/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-10/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-7/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-7/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-10/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-10/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-12/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-12/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-8/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-8/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-12/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-12/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-6/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-6/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-6/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-6/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-12/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-12/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-2/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-2/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-7/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-7/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-6/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-6/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-11/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-11/V17_bearing_687_m-2"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-10/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-10/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-10/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-10/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-8/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-8/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-2/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-2/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-12/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-12/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-11/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-11/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-9/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-9/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-11/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-11/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-5/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-5/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-4/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-4/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-11/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-11/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-1/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-1/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-7/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-7/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-7/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-7/V17_bearing_687-1"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-9/V17_roller_sleeve-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_roller-9/V17_bearing_687-2"
+   ],
+   "files": [
+    "roller_sleeve",
+    "bearing_687"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-3/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-3/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-6/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-6/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-8/V17_roller_sleeve_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_roller_m-8/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-9/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-9/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-3/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-3/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-12/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-12/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-5/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-5/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-4/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-4/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-1/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-1/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-10/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-10/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-2/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-2/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-11/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-11/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-8/V17_roller_sleeve_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_roller_m-8/V17_bearing_687_m-1"
+   ],
+   "files": [
+    "roller_sleeve_m",
+    "bearing_687_m"
+   ],
+   "mm3": 13.99
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_outer_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_bearing_627_outer_m-1"
+   ],
+   "files": [
+    "pod_fork_outer_FL",
+    "bearing_627_outer_m"
+   ],
+   "mm3": 12.081
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_outer_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_bearing_627_outer_m-1"
+   ],
+   "files": [
+    "pod_fork_outer_RR",
+    "bearing_627_outer_m"
+   ],
+   "mm3": 12.081
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_outer_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_bearing_627_outer-1"
+   ],
+   "files": [
+    "pod_fork_outer_FR",
+    "bearing_627_outer"
+   ],
+   "mm3": 12.081
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_inner_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_bearing_627_inner_m-1"
+   ],
+   "files": [
+    "pod_fork_inner_RR",
+    "bearing_627_inner_m"
+   ],
+   "mm3": 12.081
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_inner_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_bearing_627_inner-1"
+   ],
+   "files": [
+    "pod_fork_inner_RL",
+    "bearing_627_inner"
+   ],
+   "mm3": 12.081
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_inner_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_bearing_627_inner_m-1"
+   ],
+   "files": [
+    "pod_fork_inner_FL",
+    "bearing_627_inner_m"
+   ],
+   "mm3": 12.081
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_inner_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_bearing_627_inner-1"
+   ],
+   "files": [
+    "pod_fork_inner_FR",
+    "bearing_627_inner"
+   ],
+   "mm3": 12.081
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_outer_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_bearing_627_outer-1"
+   ],
+   "files": [
+    "pod_fork_outer_RL",
+    "bearing_627_outer"
+   ],
+   "mm3": 12.081
+  }
+ ],
+ "fastener_over_thread": [
+  {
+   "components": [
+    "V17_electronics-1/V17_plug_d435-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-8"
+   ],
+   "files": [
+    "plug_d435",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 28.511
+  }
+ ],
+ "threads": 483,
+ "thread_rows": [
+  {
+   "components": [
+    "V17_upper-1/V17_riser_adapter-1",
+    "V17_fasteners-1/V17_fst_M4x25_flat-3"
+   ],
+   "files": [
+    "riser_adapter",
+    "fst_M4x25_flat"
+   ],
+   "mm3": 27.549
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_riser_adapter-1",
+    "V17_fasteners-1/V17_fst_M4x25_flat-4"
+   ],
+   "files": [
+    "riser_adapter",
+    "fst_M4x25_flat"
+   ],
+   "mm3": 27.549
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_riser_adapter-1",
+    "V17_fasteners-1/V17_fst_M4x25_flat-2"
+   ],
+   "files": [
+    "riser_adapter",
+    "fst_M4x25_flat"
+   ],
+   "mm3": 27.549
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_riser_adapter-1",
+    "V17_fasteners-1/V17_fst_M4x25_flat-1"
+   ],
+   "files": [
+    "riser_adapter",
+    "fst_M4x25_flat"
+   ],
+   "mm3": 27.549
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_conv_19v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-26"
+   ],
+   "files": [
+    "conv_19v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 11.064
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_conv_19v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-25"
+   ],
+   "files": [
+    "conv_19v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 11.064
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-11"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-11"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-9"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-9"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-6"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-6"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-5"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-5"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-12"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-12"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-4"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-4"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-3"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-3"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-10"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-10"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-7"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-7"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-8"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-8"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-2"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-2"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-11"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-11"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-9"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-9"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-5"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-5"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-6"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-6"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-12"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-12"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-4"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-4"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-3"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-3"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-8"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-8"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-10"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-10"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x50_pan-7"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_hub_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x50_pan-7"
+   ],
+   "files": [
+    "wheel_hub_m",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x50_pan-2"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_hub-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x50_pan-2"
+   ],
+   "files": [
+    "wheel_hub",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.254
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_outer_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x45_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_FL",
+    "fst_M3x45_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_outer_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x45_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_RR",
+    "fst_M3x45_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_outer_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x45_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_RL",
+    "fst_M3x45_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_outer_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_RR",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_outer_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x45_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_FR",
+    "fst_M3x45_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_outer_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_FL",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_outer_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_RL",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_outer_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "pod_fork_outer_FR",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 9.21
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_d435-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-14"
+   ],
+   "files": [
+    "d435",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 8.531
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_d435-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-13"
+   ],
+   "files": [
+    "d435",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 8.531
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_beam_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x35_pan-2"
+   ],
+   "files": [
+    "rx_beam_RR",
+    "fst_M3x35_pan"
+   ],
+   "mm3": 7.831
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_beam_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x35_pan-2"
+   ],
+   "files": [
+    "rx_beam_FL",
+    "fst_M3x35_pan"
+   ],
+   "mm3": 7.831
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x30_pan-7"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x30_pan-3"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x30_pan-5"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x30_pan-3"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x30_pan-5"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x30_pan-3"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x30_pan-5"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x30_pan-5"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x30_pan-3"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x30_pan-6"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x30_pan-4"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x30_pan-6"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x30_pan-7"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x30_pan-4"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x30_pan-6"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x30_pan-6"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x30_pan-7"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x30_pan-7"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x30_pan-4"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x30_pan-4"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 6.904
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_mic_array-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-9"
+   ],
+   "files": [
+    "mic_array",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.807
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_mic_array-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-10"
+   ],
+   "files": [
+    "mic_array",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.807
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_mic_array-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-12"
+   ],
+   "files": [
+    "mic_array",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.807
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_mic_array-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-11"
+   ],
+   "files": [
+    "mic_array",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.807
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_rplidar-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-2"
+   ],
+   "files": [
+    "rplidar",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.48
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_rplidar-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-3"
+   ],
+   "files": [
+    "rplidar",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.48
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_rplidar-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-4"
+   ],
+   "files": [
+    "rplidar",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.48
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_rplidar-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-1"
+   ],
+   "files": [
+    "rplidar",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 6.48
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M2p5x10_pan-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M2p5x10_pan-4",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M2p5x10_pan-4",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M2p5x10_pan-2",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M2p5x10_pan-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M2p5x10_pan-2",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M2p5x10_pan-3",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M2p5x10_pan-3",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_stator_m-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator_m"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M2p5x10_pan-4",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M2p5x10_pan-3",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M2p5x10_pan-2",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M2p5x10_pan-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M2p5x10_pan-2",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M2p5x10_pan-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M2p5x10_pan-3",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M2p5x10_pan-4",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_stator-1"
+   ],
+   "files": [
+    "fst_M2p5x10_pan",
+    "ak40_stator"
+   ],
+   "mm3": 6.111
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-35"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-34"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-33"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-39"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-38"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-40"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-31"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-36"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-29"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-30"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-32"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-37"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x30_pan-2"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x30_pan-2"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x30_pan-1"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x30_pan-2"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x30_pan-1"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x30_pan-1"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x30_pan-2"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x30_pan-1"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 5.978
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 5.746
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 5.746
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 5.746
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x50_pan-1"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x50_pan"
+   ],
+   "mm3": 5.746
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-41"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.329
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-42"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 5.329
+  },
+  {
+   "components": [
+    "V17_electronics-1/V17_usb_hub-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-6"
+   ],
+   "files": [
+    "usb_hub",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 5.164
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x40_pan-1"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x40_pan-1"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x40_pan-2"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x40_pan-2"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x40_pan-2"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x40_pan-2"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x40_pan-1"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x40_pan-1"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 4.773
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-19"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x14_pan-1"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x14_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x14_pan-2"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x14_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x14_pan-4"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x14_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-23"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x14_pan-3"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x14_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-20"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-21"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-22"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-24"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.634
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_beam_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3x35_pan-1"
+   ],
+   "files": [
+    "rx_beam_RL",
+    "fst_M3x35_pan"
+   ],
+   "mm3": 4.591
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_beam_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3x35_pan-1"
+   ],
+   "files": [
+    "rx_beam_FR",
+    "fst_M3x35_pan"
+   ],
+   "mm3": 4.591
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_riser_arm-1",
+    "V17_fasteners-1/V17_fst_M3x30_pan-2"
+   ],
+   "files": [
+    "riser_arm",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_riser_arm-1",
+    "V17_fasteners-1/V17_fst_M3x30_pan-1"
+   ],
+   "files": [
+    "riser_arm",
+    "fst_M3x30_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-9"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-7"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-4"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-6"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_beam_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3x35_pan-1"
+   ],
+   "files": [
+    "rx_beam_RR",
+    "fst_M3x35_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_beam_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3x35_pan-1"
+   ],
+   "files": [
+    "rx_beam_FL",
+    "fst_M3x35_pan"
+   ],
+   "mm3": 4.588
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-11"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.17
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-25"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.17
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-10"
+   ],
+   "files": [
+    "floor2_RL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.17
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-26"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.17
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-12"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.17
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-9"
+   ],
+   "files": [
+    "floor2_RL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 4.17
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-1"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.708
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-8"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-2"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-4"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-6"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-7"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face_crown-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-56"
+   ],
+   "files": [
+    "housing_face_crown",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face_crown-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-57"
+   ],
+   "files": [
+    "housing_face_crown",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-5"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-3"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-1"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-4"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-12"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-6"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_front_L-1",
+    "V17_fasteners-1/V17_fst_M3x22_pan-1"
+   ],
+   "files": [
+    "support_front_L",
+    "fst_M3x22_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-13"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-11"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-9"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-10"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-8"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-7"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-5"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_front_R-1",
+    "V17_fasteners-1/V17_fst_M3x22_pan-2"
+   ],
+   "files": [
+    "support_front_R",
+    "fst_M3x22_pan"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x18_flat-1"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x18_flat"
+   ],
+   "mm3": 3.707
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x18_flat-2"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x18_flat"
+   ],
+   "mm3": 3.706
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-2"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.706
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x18_pan-3"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x18_pan"
+   ],
+   "mm3": 3.705
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_imu-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-40"
+   ],
+   "files": [
+    "bracket_imu",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.7
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_imu-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-41"
+   ],
+   "files": [
+    "bracket_imu",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.7
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-3"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 3.66
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-2"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 3.658
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-1"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 3.654
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-5"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 3.654
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-10"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 3.652
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-8"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 3.652
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_outer_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x10_flat-3"
+   ],
+   "files": [
+    "pod_fork_outer_FR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_inner_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x10_flat-6"
+   ],
+   "files": [
+    "pod_fork_inner_RR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_inner_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x10_flat-4"
+   ],
+   "files": [
+    "pod_fork_inner_RR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_inner_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x10_flat-5"
+   ],
+   "files": [
+    "pod_fork_inner_RR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_inner_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x10_flat-4"
+   ],
+   "files": [
+    "pod_fork_inner_FL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_outer_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x10_flat-3"
+   ],
+   "files": [
+    "pod_fork_outer_RL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_outer_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x10_flat-2"
+   ],
+   "files": [
+    "pod_fork_outer_FL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_outer_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x10_flat-3"
+   ],
+   "files": [
+    "pod_fork_outer_FL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_inner_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x10_flat-5"
+   ],
+   "files": [
+    "pod_fork_inner_RL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-18"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-16"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-13"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_outer_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x10_flat-2"
+   ],
+   "files": [
+    "pod_fork_outer_RR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-17"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-15"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-14"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-12"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-13"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-9"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-23"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-22"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-3"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_inner_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x10_flat-4"
+   ],
+   "files": [
+    "pod_fork_inner_RL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-1"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-25"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-7"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-6"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-8"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-21"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-4"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-27"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-14"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-16"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-28"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-20"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-19"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-2"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-18"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-11"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-24"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-10"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_inner_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x10_flat-5"
+   ],
+   "files": [
+    "pod_fork_inner_FL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-15"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-5"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-17"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_inner_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x10_flat-4"
+   ],
+   "files": [
+    "pod_fork_inner_FR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_inner_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x10_flat-5"
+   ],
+   "files": [
+    "pod_fork_inner_FR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_outer_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x10_flat-2"
+   ],
+   "files": [
+    "pod_fork_outer_RL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_inner_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x10_flat-6"
+   ],
+   "files": [
+    "pod_fork_inner_FL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_outer_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x10_flat-1"
+   ],
+   "files": [
+    "pod_fork_outer_RL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_outer_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x10_flat-1"
+   ],
+   "files": [
+    "pod_fork_outer_RR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_fork_outer_RR-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x10_flat-3"
+   ],
+   "files": [
+    "pod_fork_outer_RR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_fork_inner_RL-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x10_flat-6"
+   ],
+   "files": [
+    "pod_fork_inner_RL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_inner_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x10_flat-6"
+   ],
+   "files": [
+    "pod_fork_inner_FR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_outer_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x10_flat-1"
+   ],
+   "files": [
+    "pod_fork_outer_FR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_fork_outer_FR-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x10_flat-2"
+   ],
+   "files": [
+    "pod_fork_outer_FR",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_fork_outer_FL-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x10_flat-1"
+   ],
+   "files": [
+    "pod_fork_outer_FL",
+    "fst_M3x10_flat"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-26"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 3.475
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x40_pan-1"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 3.383
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x40_pan-2"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x40_pan"
+   ],
+   "mm3": 3.383
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-3"
+   ],
+   "files": [
+    "deck_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-28"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-44"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-27"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-42"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-36"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-35"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-32"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-33"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-37"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-38"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-45"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-43"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-29"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-31"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-34"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-30"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_conv_19v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-26"
+   ],
+   "files": [
+    "bracket_conv_19v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_conv_19v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-25"
+   ],
+   "files": [
+    "bracket_conv_19v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_RL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-2"
+   ],
+   "files": [
+    "deck_RL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_conv_12v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-21"
+   ],
+   "files": [
+    "bracket_conv_12v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-4"
+   ],
+   "files": [
+    "deck_FR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_conv_12v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-22"
+   ],
+   "files": [
+    "bracket_conv_12v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_conv_12v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-23"
+   ],
+   "files": [
+    "bracket_conv_12v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_conv_12v-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-24"
+   ],
+   "files": [
+    "bracket_conv_12v",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_frame-1/V17_deck_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-1"
+   ],
+   "files": [
+    "deck_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.244
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-39"
+   ],
+   "files": [
+    "floor2_FR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 3.22
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-7"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-15"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-14"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-12"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-18"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-13"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-17"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-20"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-6"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-10"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-5"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-8"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-9"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-19"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_RR-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-11"
+   ],
+   "files": [
+    "floor2_RR",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face_crown-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-11"
+   ],
+   "files": [
+    "housing_face_crown",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face_crown-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-10"
+   ],
+   "files": [
+    "housing_face_crown",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face_crown-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-12"
+   ],
+   "files": [
+    "housing_face_crown",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face_crown-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-9"
+   ],
+   "files": [
+    "housing_face_crown",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_tray_carrier-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-5"
+   ],
+   "files": [
+    "tray_carrier",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_tray_carrier-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-8"
+   ],
+   "files": [
+    "tray_carrier",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_tray_carrier-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-6"
+   ],
+   "files": [
+    "tray_carrier",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_tray_carrier-1",
+    "V17_fasteners-1/V17_fst_M3x8_pan-7"
+   ],
+   "files": [
+    "tray_carrier",
+    "fst_M3x8_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_floor2_FL-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-16"
+   ],
+   "files": [
+    "floor2_FL",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.966
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_pod_retainer_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_fst_M3x25_pan-1"
+   ],
+   "files": [
+    "pod_retainer_m",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_pod_retainer-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_fst_M3x25_pan-1"
+   ],
+   "files": [
+    "pod_retainer",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_pod_retainer-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_fst_M3x25_pan-1"
+   ],
+   "files": [
+    "pod_retainer",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-54"
+   ],
+   "files": [
+    "housing_face",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-50"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-52"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-51"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-48"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-53"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_housing_face-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-55"
+   ],
+   "files": [
+    "housing_face",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-46"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-49"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_deck_bin-1",
+    "V17_fasteners-1/V17_fst_M3x10_pan-47"
+   ],
+   "files": [
+    "deck_bin",
+    "fst_M3x10_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_3-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-46"
+   ],
+   "files": [
+    "post_deck_3",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_0-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-27"
+   ],
+   "files": [
+    "post_deck_0",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_1-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-44"
+   ],
+   "files": [
+    "post_deck_1",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_1-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-28"
+   ],
+   "files": [
+    "post_deck_1",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_3-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-30"
+   ],
+   "files": [
+    "post_deck_3",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_0-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-43"
+   ],
+   "files": [
+    "post_deck_0",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_2-1",
+    "V17_fasteners-1/V17_fst_M3x16_pan-45"
+   ],
+   "files": [
+    "post_deck_2",
+    "fst_M3x16_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_post_deck_2-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-29"
+   ],
+   "files": [
+    "post_deck_2",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_pod_retainer_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_fst_M3x25_pan-1"
+   ],
+   "files": [
+    "pod_retainer_m",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 2.78
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_stator_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_stator_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_stator_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_stator_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_stator_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_stator_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_stator-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_stator",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_stator_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_stator_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_stator_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_stator_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_stator-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_stator",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_stator-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_stator",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_stator-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_stator",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_stator_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_stator_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_stator-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_stator",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_stator-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_stator",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 2.454
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_rotor_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_rotor_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_rotor_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_rotor_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_rotor-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_rotor",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_rotor-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_rotor",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_motor_m-1/V17_ak40_rotor_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_rotor_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_rotor_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-3"
+   ],
+   "files": [
+    "ak40_rotor_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_rotor-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_rotor",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_rotor-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_rotor",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_rotor_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-1"
+   ],
+   "files": [
+    "ak40_rotor_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_motor-1/V17_ak40_rotor-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_rotor",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_motor_m-1/V17_ak40_rotor_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_rotor_m",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_motor-1/V17_ak40_rotor-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M2p5x5_pan-2"
+   ],
+   "files": [
+    "ak40_rotor",
+    "fst_M2p5x5_pan"
+   ],
+   "mm3": 1.608
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_cartridge_cap_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x12_flat-1"
+   ],
+   "files": [
+    "wheel_cartridge_cap_m",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_cartridge_cap-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x12_flat-2"
+   ],
+   "files": [
+    "wheel_cartridge_cap",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_cartridge_cap-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x12_flat-3"
+   ],
+   "files": [
+    "wheel_cartridge_cap",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_cartridge_cap-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x12_flat-3"
+   ],
+   "files": [
+    "wheel_cartridge_cap",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_cartridge_cap_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x12_flat-1"
+   ],
+   "files": [
+    "wheel_cartridge_cap_m",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_cartridge_cap_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x12_flat-3"
+   ],
+   "files": [
+    "wheel_cartridge_cap_m",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_cartridge_cap_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x12_flat-3"
+   ],
+   "files": [
+    "wheel_cartridge_cap_m",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_wheel_cartridge_cap_m-1",
+    "V17_pod_RR-1/V17_unsprung_RR-1/V17_wheel_m-1/V17_fst_M3x12_flat-2"
+   ],
+   "files": [
+    "wheel_cartridge_cap_m",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_wheel_cartridge_cap-1",
+    "V17_pod_FR-1/V17_unsprung_FR-1/V17_wheel-1/V17_fst_M3x12_flat-1"
+   ],
+   "files": [
+    "wheel_cartridge_cap",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_cartridge_cap-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x12_flat-2"
+   ],
+   "files": [
+    "wheel_cartridge_cap",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_wheel_cartridge_cap_m-1",
+    "V17_pod_FL-1/V17_unsprung_FL-1/V17_wheel_m-1/V17_fst_M3x12_flat-2"
+   ],
+   "files": [
+    "wheel_cartridge_cap_m",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_wheel_cartridge_cap-1",
+    "V17_pod_RL-1/V17_unsprung_RL-1/V17_wheel-1/V17_fst_M3x12_flat-1"
+   ],
+   "files": [
+    "wheel_cartridge_cap",
+    "fst_M3x12_flat"
+   ],
+   "mm3": 1.386
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_R-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-10"
+   ],
+   "files": [
+    "support_side_R",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 0.931
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-5"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 0.931
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_side_L-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-8"
+   ],
+   "files": [
+    "support_side_L",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 0.931
+  },
+  {
+   "components": [
+    "V17_mounts-1/V17_support_spine-1",
+    "V17_fasteners-1/V17_fst_M3x25_pan-1"
+   ],
+   "files": [
+    "support_spine",
+    "fst_M3x25_pan"
+   ],
+   "mm3": 0.931
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_inner_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_inner_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-4"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_inner_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_inner_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-3"
+   ],
+   "files": [
+    "rx_tower_inner_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_rx_tower_outer_FR-1",
+    "V17_pod_FR-1/V17_pod_static_FR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_rx_tower_outer_RL-1",
+    "V17_pod_RL-1/V17_pod_static_RL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_rx_tower_outer_RR-1",
+    "V17_pod_RR-1/V17_pod_static_RR-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_RR",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_rx_tower_outer_FL-1",
+    "V17_pod_FL-1/V17_pod_static_FL-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "rx_tower_outer_FL",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.752
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_computer_0-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-9"
+   ],
+   "files": [
+    "bracket_computer_0",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 0.49
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_computer_3-1",
+    "V17_fasteners-1/V17_fst_M3x12_pan-12"
+   ],
+   "files": [
+    "bracket_computer_3",
+    "fst_M3x12_pan"
+   ],
+   "mm3": 0.49
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_d435_riser-1",
+    "V17_fasteners-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "bracket_d435_riser",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.419
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_d435_riser-1",
+    "V17_fasteners-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "bracket_d435_riser",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.419
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_d435_riser-1",
+    "V17_fasteners-1/V17_fst_M3_hexnut-2"
+   ],
+   "files": [
+    "bracket_d435_riser",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.412
+  },
+  {
+   "components": [
+    "V17_upper-1/V17_bracket_d435_riser-1",
+    "V17_fasteners-1/V17_fst_M3_hexnut-1"
+   ],
+   "files": [
+    "bracket_d435_riser",
+    "fst_M3_hexnut"
+   ],
+   "mm3": 0.412
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_SO101-1",
+    "V17_fasteners-1/V17_fst_M4x25_flat-3"
+   ],
+   "files": [
+    "arm_Base_SO101",
+    "fst_M4x25_flat"
+   ],
+   "mm3": 0.021
+  },
+  {
+   "components": [
+    "V17_arm-1/V17_arm_Base_SO101-1",
+    "V17_fasteners-1/V17_fst_M4x25_flat-4"
+   ],
+   "files": [
+    "arm_Base_SO101",
+    "fst_M4x25_flat"
+   ],
+   "mm3": 0.021
+  }
+ ],
+ "d435_fov_rows": [
+  {
+   "components": [
+    "V17_reference-1/V17_env_d435_fov_depth-1",
+    "V17_reference-1/V17_env_d435_fov_rgb-1"
+   ],
+   "files": [
+    "env_d435_fov_depth",
+    "env_d435_fov_rgb"
+   ],
+   "mm3": 43965630.865
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_env_d435_fov_depth-1",
+    "V17_electronics-1/V17_d435-1"
+   ],
+   "files": [
+    "env_d435_fov_depth",
+    "d435"
+   ],
+   "mm3": 17.021
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_env_d435_fov_rgb-1",
+    "V17_electronics-1/V17_d435-1"
+   ],
+   "files": [
+    "env_d435_fov_rgb",
+    "d435"
+   ],
+   "mm3": 8.244
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_env_d435_fov_rgb-1",
+    "V17_electronics-1/V17_d435-1"
+   ],
+   "files": [
+    "env_d435_fov_rgb",
+    "d435"
+   ],
+   "mm3": 0.484
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_env_d435_fov_depth-1",
+    "V17_electronics-1/V17_d435-1"
+   ],
+   "files": [
+    "env_d435_fov_depth",
+    "d435"
+   ],
+   "mm3": 0.104
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_env_d435_fov_rgb-1",
+    "V17_electronics-1/V17_d435-1"
+   ],
+   "files": [
+    "env_d435_fov_rgb",
+    "d435"
+   ],
+   "mm3": 0.044
+  },
+  {
+   "components": [
+    "V17_reference-1/V17_env_d435_fov_rgb-1",
+    "V17_electronics-1/V17_d435-1"
+   ],
+   "files": [
+    "env_d435_fov_rgb",
+    "d435"
+   ],
+   "mm3": 0.044
+  }
+ ],
+ "note": "fastener rows under 10 mm3 are screws thread-formed into their pilots",
+ "pass": false,
+ "suppressed": [
+  "V17_harness"
+ ]
+}

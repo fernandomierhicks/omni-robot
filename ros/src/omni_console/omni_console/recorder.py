@@ -2,7 +2,8 @@
 the sim to the real robot, in two parts that one ● Rec starts and stops together. ROS-free: it runs `ros2 bag record` as
 a child process (the robot's own environment: domain, localhost discovery) and asks mcu_link for the other part through
 a hook (mission_node's: the latched /mcu_link/record); mission_node serves it to the page (the status bar's REC button,
-verbs record / recordings) and the AI.
+verbs record / recordings) and the AI. Between recordings, the trip log (trip_log.py, Dec 5) keeps the robot once a
+second, always; its lines name the recording running then.
 
   <name>.mcu.bin   the MCU black box (Dec 2, omni_cpp blackbox.hpp in mcu_link): every byte the Teensy sent and every
                    CMD sent to it, at full rate with the host's times (STATE 200 Hz, IMU 100 Hz, DIAG and INFO 10 Hz,

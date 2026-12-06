@@ -7,7 +7,16 @@ camera, the stereo pods, the bin, the robot's keep-out volumes).
                                with a straight down the wrist's roll also turns the grasp to yaw (the opening's
                                direction, rad); damped least squares on the four joints that place the tool, the roll
                                solved after. None when out of reach or out of the joints' ranges
-  ArmKinematics.clear(q)       the arm's capsules against the floor and the robot's keep-out volumes
+  ArmKinematics.clear(q)       the arm against itself (every pair of links that aren't joined, the base's housing
+                               included), the floor and the robot's keep-out volumes: always all three
+  ArmKinematics.pose(q)        the tool point and the fingers' pitch and roll (pose_of: the 5 joints' own terms)
+  ArmKinematics.ik_pose(p, pitch, roll)   joint angles for a tool point, pitch and roll: the general reach
+
+Orientation of a 5-joint arm: the fingers always lie in the arm's vertical plane (the pan sets the plane, lift, elbow
+and wrist flex the point and the fingers' angle in it), so a pose is the tool point, the fingers' pitch (0 level, +90
+straight down, -90 straight up) and their roll about themselves, counted from where the wrist roll's zero puts the
+opening (fixed finger toward the moving one) relative to the arm's plane and turning with that joint: roll = the wrist
+roll's angle whatever the other joints do. The heading follows from the point: no sixth number to give.
 
 Joint angles are radians in the sim's (and LeRobot's "new calibration") convention: 0 = the middle of each joint's
 range. Frames: base_link = the floor under the wheel circle's centre, x forward, z up (REP-103); the tool frame's x runs
@@ -35,6 +44,38 @@ def config_path(name: str = "") -> Path:
     return CONFIG.with_name(f"robot_arm_{name}.json")
 JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper")
 DOWN = np.array([0.0, 0.0, -1.0])
+UP = np.array([0.0, 0.0, 1.0])
+# the arm's bodies root to tip; a pair next to each other here (and the gripper with its jaw) shares a joint and isn't
+# checked against each other
+BODY_ORDER = ("arm_base", "arm_shoulder", "arm_upper_arm", "arm_lower_arm", "arm_wrist", "arm_gripper", "arm_jaw")
+BODY_WORDS = {"arm_base": "base", "arm_shoulder": "shoulder", "arm_upper_arm": "upper arm",
+              "arm_lower_arm": "forearm", "arm_wrist": "wrist", "arm_gripper": "gripper", "arm_jaw": "moving jaw"}
+# m: two of the arm's own capsules may overlap this much. The capsules are round and cover the links' square corners,
+# so they are fatter than the links: the official folded rest pose (stow), where the real arm doesn't touch itself,
+# overlaps the shoulder's and the wrist's by 6.7 mm
+SELF_SLACK = 0.008
+
+
+def seg_dist(p1, q1, p2, q2) -> np.ndarray:
+    """The shortest distance between segments p1-q1 and p2-q2, each (n, 3): (n,)."""
+    d1, d2, r = q1 - p1, q2 - p2, p1 - p2
+    a = np.einsum("ij,ij->i", d1, d1)
+    e = np.einsum("ij,ij->i", d2, d2)
+    f = np.einsum("ij,ij->i", d2, r)
+    c = np.einsum("ij,ij->i", d1, r)
+    b = np.einsum("ij,ij->i", d1, d2)
+    a_, e_ = np.maximum(a, 1e-12), np.maximum(e, 1e-12)
+    den = a * e - b * b
+    s = np.where(den > 1e-12, np.clip((b * f - c * e) / np.where(den > 1e-12, den, 1.0), 0.0, 1.0), 0.0)
+    s = np.where(a < 1e-12, 0.0, s)
+    t = (b * s + f) / e_
+    lo, hi = t < 0.0, t > 1.0
+    s = np.where(lo, np.clip(-c / a_, 0.0, 1.0), np.where(hi, np.clip((b - c) / a_, 0.0, 1.0), s))
+    s = np.where(a < 1e-12, 0.0, s)
+    t = np.clip(t, 0.0, 1.0)
+    t = np.where(e < 1e-12, 0.0, t)
+    s = np.where((e < 1e-12) & (a >= 1e-12), np.clip(-c / a_, 0.0, 1.0), s)
+    return np.linalg.norm(p1 + d1 * s[:, None] - (p2 + d2 * t[:, None]), axis=1)
 
 
 def quat_mat(q) -> np.ndarray:
@@ -93,6 +134,7 @@ class ArmConfig:
         self.pads = a["pads"]
         self.wrist_cam = a["wrist_cam"]
         self.capsules = a["capsules"]
+        self.base_capsules = a.get("base_capsules", [])   # the base's housing: fixed, checked against the arm only
         self.servos = a["servos"]
         # each moving body's mass and centre in its own frame (the official model's; design.md 4.5)
         self.inertials = [dict(body=l["body"], mass=float(l["mass"]), com=np.array(l["com"], float))
@@ -122,6 +164,31 @@ class ArmKinematics:
         self.lo, self.hi = c.ranges[:, 0], c.ranges[:, 1]
         self._caps = [(cap["body"], np.array(cap["a"]), np.array(cap["b"]), cap["r"]) for cap in c.capsules]
         self.mount = self._fixed[0][:3, 3].copy()
+        # self-collision: the moving capsules plus the base's, every pair on bodies that aren't joined
+        self._self_caps = self._caps + [(cap["body"], np.array(cap["a"]), np.array(cap["b"]), cap["r"])
+                                        for cap in c.base_capsules]
+        rank = {b: k for k, b in enumerate(BODY_ORDER)}
+        bodies = [cap[0] for cap in self._self_caps]
+
+        def joined(u, v):
+            if u == v:
+                return True
+            if {u, v} == {"arm_gripper", "arm_jaw"}:
+                return True
+            return u in rank and v in rank and abs(rank[u] - rank[v]) == 1 and "arm_jaw" not in (u, v)
+        self._pairs = np.array([(i, j) for i in range(len(bodies)) for j in range(i + 1, len(bodies))
+                                if not joined(bodies[i], bodies[j])], int).reshape(-1, 2)
+        self._pair_r = np.array([self._self_caps[i][3] + self._self_caps[j][3] for i, j in self._pairs])
+        # the arm's plane: its left is the shoulder lift's axis made level, signed so that pan 0 faces +x
+        l0 = self._left_raw(np.zeros(6))
+        self._left_sign = 1.0 if np.cross(l0, UP)[0] >= 0 else -1.0
+        # roll counts from the wrist roll's own zero and turns with it (pose()): the geometric roll there, and its sign
+        self._roll0, self._roll_sign = 0.0, 1.0
+        r0 = self.pose(np.zeros(6))[2]
+        q = np.zeros(6)
+        q[4] = 0.1
+        self._roll0 = r0
+        self._roll_sign = 1.0 if math.remainder(self.pose(q)[2] - r0, 2 * math.pi) > 0 else -1.0
 
     # -- forward ------------------------------------------------------------------------------------------------
     def fk(self, q) -> dict:
@@ -259,6 +326,98 @@ class ArmKinematics:
         """The opening direction (tool z: from the fixed finger toward the moving one), base_link."""
         return self.tool(q)[:3, 2]
 
+    # -- poses: point, pitch, roll (the module docstring) -------------------------------------------------------------
+    def _left_raw(self, q) -> np.ndarray:
+        z = self._chain(q)[1][1][1]                      # the shoulder lift's axis in base_link
+        h = np.array([z[0], z[1], 0.0])
+        return h / max(1e-9, np.linalg.norm(h))
+
+    def left(self, q) -> np.ndarray:
+        """The arm plane's left (level, unit): pan 0 has it at +y."""
+        return self._left_sign * self._left_raw(q)
+
+    def _pitch_roll(self, T, left) -> tuple[float, float]:
+        x, z = T[:3, 0], T[:3, 2]
+        pitch = math.asin(max(-1.0, min(1.0, -float(x[2]))))
+        z0 = left - (left @ x) * x
+        z0 /= max(1e-9, np.linalg.norm(z0))
+        roll = math.atan2(float(x @ np.cross(z0, z)), float(z0 @ z))
+        return pitch, math.remainder(self._roll_sign * (roll - self._roll0), 2 * math.pi)
+
+    def _tool_left(self, q):
+        """(the tool's 4 x 4, the arm plane's left) from one pass down the chain."""
+        T, frames = self._chain(q)
+        z = frames[1][1]
+        h = np.array([z[0], z[1], 0.0])
+        return T, self._left_sign * h / max(1e-9, np.linalg.norm(h))
+
+    def pose(self, q) -> tuple[np.ndarray, float, float]:
+        """(the tool point (base_link, m), the fingers' pitch, their roll (rad)) at q."""
+        T, left = self._tool_left(q)
+        pitch, roll = self._pitch_roll(T, left)
+        return T[:3, 3].copy(), pitch, roll
+
+    def ik_pose(self, p, pitch: float, roll: float, seed=None, tol_pos: float = 0.002,
+                tol_ang: float = math.radians(1.5), all_solutions: bool = False):
+        """Joint angles (6; the gripper's from seed) that put the tool point at p with the fingers at pitch and roll
+        (rad), or None. Every start that converges is a solution (elbow up or down, the roll's two turns); the one
+        nearest seed among those clear of the robot and itself, else the nearest of any (the caller's clear() says
+        why it can't go). all_solutions: the list instead, nearest first."""
+        p = np.asarray(p, float)
+        seed = np.zeros(6) if seed is None else np.asarray(seed, float).copy()
+        pan0 = math.atan2(-(p[1] - self.mount[1]), p[0] - self.mount[0])
+        r0 = float(np.clip(roll, self.lo[4], self.hi[4]))          # roll is the wrist roll's angle, near enough
+        starts = [seed[:5]] + [np.array([pan0, *s, r0]) for s in (
+            [0.6, 0.3, 0.5], [-0.6, 0.9, 1.0], [0.6, -0.4, 1.3], [-1.2, 1.4, 0.4], [0.2, 1.2, -0.6], [-1.0, -0.8, -1.0])]
+        sols = []
+        for k, s in enumerate(starts):
+            if k == 1 and sols and not all_solutions and self.clear(sols[0])[0] \
+                    and np.max(np.abs(sols[0][:5] - seed[:5])) < 0.5:
+                return sols[0]                           # the seed's own branch: no jump to another posture
+            q = self._solve5(p, pitch, roll, s, seed[5])
+            if q is None:
+                continue
+            q6 = np.concatenate([q, [seed[5]]])
+            P, pi, ro = self.pose(q6)
+            if (np.linalg.norm(P - p) < tol_pos and abs(pi - pitch) < tol_ang
+                    and abs(math.remainder(ro - roll, 2 * math.pi)) < tol_ang):
+                if not any(np.allclose(q6[:5], o[:5], atol=0.02) for o in sols):
+                    sols.append(q6)
+        sols.sort(key=lambda q6: float(np.sum(np.abs(q6[:5] - seed[:5]))))
+        if all_solutions:
+            return sols
+        for q6 in sols:
+            if self.clear(q6)[0]:
+                return q6
+        return sols[0] if sols else None
+
+    def _solve5(self, p, pitch, roll, q0, grip, iters=80):
+        """Damped least squares on the five joints for point, pitch and roll (a numerical Jacobian)."""
+        w = 0.15                                          # m per rad of angle error
+        lam = 1e-5
+
+        def resid(q):
+            T, left = self._tool_left(np.concatenate([q, [grip]]))
+            pi, ro = self._pitch_roll(T, left)
+            return np.concatenate([T[:3, 3] - p, [w * (pi - pitch), w * math.remainder(ro - roll, 2 * math.pi)]])
+        q = np.clip(np.asarray(q0, float), self.lo[:5], self.hi[:5])
+        for _ in range(iters):
+            e = resid(q)
+            if np.linalg.norm(e[:3]) < 3e-4 and np.linalg.norm(e[3:]) < 5e-3 * w:
+                return q
+            J = np.empty((5, 5))
+            h = 1e-6
+            for k in range(5):
+                dq = q.copy()
+                dq[k] += h
+                J[:, k] = (resid(dq) - e) / h
+            step = -np.linalg.solve(J.T @ J + lam * np.eye(5), J.T @ e)
+            m = np.max(np.abs(step))
+            if m > 0.3:
+                step *= 0.3 / m
+            q = np.clip(q + step, self.lo[:5], self.hi[:5])
+        return q
+
     # -- collisions -----------------------------------------------------------------------------------------------
     def capsules(self, q, fk=None):
         """[(a, b, r)] in base_link."""
@@ -269,17 +428,40 @@ class ArmKinematics:
             out.append((T[:3, :3] @ a + T[:3, 3], T[:3, :3] @ b + T[:3, 3], r))
         return out
 
-    def points(self, q, n: int = 5):
+    def points(self, q, n: int = 5, fk=None):
         P, R = [], []
         s = np.linspace(0.0, 1.0, n)
-        for a, b, r in self.capsules(q):
+        for a, b, r in self.capsules(q, fk):
             P.append(a + np.outer(s, b - a))
             R.append(np.full(n, r))
         return np.vstack(P), np.concatenate(R)
 
+    def self_check(self, q, fk=None) -> tuple[float, str]:
+        """(the smallest gap between two of the arm's own links that aren't joined, m (negative: they overlap), which
+        two). Fixed bodies (the base) included."""
+        if not len(self._pairs):
+            return math.inf, ""
+        fk = fk or self.fk(q)
+        A, B = [], []
+        for body, a, b, r in self._self_caps:
+            T = fk["arm_jaw"] if body == "arm_jaw" else fk[body]
+            A.append(T[:3, :3] @ a + T[:3, 3])
+            B.append(T[:3, :3] @ b + T[:3, 3])
+        A, B = np.array(A), np.array(B)
+        i, j = self._pairs[:, 0], self._pairs[:, 1]
+        gap = seg_dist(A[i], B[i], A[j], B[j]) - self._pair_r
+        k = int(np.argmin(gap))
+        u, v = self._self_caps[i[k]][0], self._self_caps[j[k]][0]
+        return float(gap[k]), f"{BODY_WORDS.get(u, u)} and {BODY_WORDS.get(v, v)}"
+
     def clear(self, q, allow_bin: bool = False, floor_margin: float | None = None) -> tuple[bool, str]:
-        """(ok, what it hits). allow_bin: the bin's box may be entered from above (a drop)."""
-        P, r = self.points(q)
+        """(ok, what it hits): the arm itself first (its links overlapping by more than SELF_SLACK), then the floor
+        and the robot's keep-outs. allow_bin: the bin's box may be entered from above (a drop)."""
+        fk = self.fk(q)
+        gap, pair = self.self_check(q, fk)
+        if gap < -SELF_SLACK:
+            return False, f"arm itself ({pair})"
+        P, r = self.points(q, fk=fk)
         x, y, z = P.T
         rho = np.hypot(x, y)
         for k in self.cfg.keep_out:
@@ -303,7 +485,8 @@ class ArmKinematics:
                     continue
                 lo, hi = np.array(k["min"]), np.array(k["max"])
                 if np.any(np.all((P > lo - r[:, None]) & (P < hi + r[:, None]), axis=1)):
-                    return False, k["note"].split(":")[0]
+                    name = k["note"].split(":")[0]               # callers say "hit the <name>"
+                    return False, name[4:] if name.startswith("the ") else name
         return True, ""
 
     def path_clear(self, q0, q1, step: float = 0.05, **kw) -> tuple[bool, str]:

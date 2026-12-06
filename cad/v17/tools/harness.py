@@ -31,6 +31,8 @@ WIRE = {10: (5.0, 0.00328, 40.0), 12: (4.0, 0.00521, 30.0), 14: (3.3, 0.00828, 2
 # ---- leads (what is routed): OD of the bundle as drawn, tightest bend (centreline radius) allowed, what is in it. All ASSUMED (VERIFY)
 LEADS = {
     'motor': (8.0, 16.0, '2 x 18 AWG silicone (bus +/-) + 2 twisted pairs 26 AWG (CAN in, CAN out) in braided sleeve'),
+    'motor_thin': (4.0, 8.0, "the drive's own thin wires from its XT30(2+2) through the fork's harness tunnel (pod_rx.HARNESS_GUIDE Ø5; "
+                   'Fernando, Dec 3: "fits in a 4 mm hole, wago connectors on the other side"), up the service loop to the Wagos'),
     'bat': (9.0, 12.0, "the pack's own XT90 pigtail, 2 x 10 AWG (HRB 6S 3300: VERIFY connector, gauge and length)"),
     'pair12': (7.0, 14.0, '2 x 12 AWG silicone, twisted'),
     'pair18': (5.0, 10.0, '2 x 18 AWG silicone, twisted'),
@@ -45,7 +47,7 @@ LEADS = {
     'sig6': (4.5, 14.0, '6 x 26 AWG in a jacket: CAN H / L (a twisted pair), I2C 3V3 / GND / SDA / SCL (Nov 19: no pack sense pair)'),
     'i2c4': (4.0, 12.0, '4 x 26 AWG in a jacket (3V3, GND, SDA, SCL; or 5 V, GND, TX, RX)'),
     'imu8': (4.5, 14.0, '8 x 26 AWG in a jacket (the BNO085: J4 power + J3 data)'),
-    'btn2': (3.0, 8.0, '2 x 24 AWG, jacketed (the main button to the anti-spark switch)'),
+    'btn2': (3.0, 8.0, "2 x 24 AWG, jacketed (the e-stop's NC contact to the carrier)"),
     'imu': (5.0, 15.0, '10 x 26 AWG (SPI 4 + INT, RST, WAKE, BOOTN + 3V3 / GND), round jacket'),
     'multi4': (4.5, 18.0, '4 x 22 AWG in a jacket (button contacts + LED)'),
 }
@@ -69,16 +71,24 @@ CONN = {
     'USB-C': ((12.4, 6.5, 21.0), 'USB-C plug overmould', 'D435 bench cable size; others ASSUMED'),
     'micro-B': ((11.0, 7.0, 25.0), 'USB micro-B plug overmould', 'ASSUMED'),
     'HDMI-A': ((21.0, 9.0, 24.0), 'HDMI-A plug on an FPC adapter board', 'ASSUMED'),
-    'DC5525': ((10.0, 10.0, 32.0), '5.5 / 2.5 mm DC barrel plug', 'BMAX: VERIFY the barrel size'),
+    'DC5525': ((10.0, 10.0, 32.0), '5.5 / 2.5 mm DC barrel plug', 'M5 Ultra: VERIFY the barrel size'),
     'Dupont1x8': ((20.3, 2.5, 18.0), 'Dupont 1 x 8 housing on the BNO085 header', 'drawn by upper.py'),
-    'spade': ((7.6, 5.5, 19.5), "4.8 mm fully insulated receptacles on the main switch's tabs (drawn by upper.main_switch)", 'ASSUMED'),
+    'spade': ((7.6, 5.5, 19.5), "4.8 mm fully insulated receptacles on the power rocker's tabs (drawn by electrical.rocker)", 'ASSUMED'),
+    # Dec 4: the connectors of the reworked power chain and the new devices (sizes ASSUMED unless a maker's figure is given)
+    'DC5521': ((10.0, 10.0, 32.0), "5.5 / 2.1 mm DC barrel plug (the servo bus adapter's DC in)", 'ASSUMED size'),
+    'Dupont1x6': ((15.2, 2.5, 18.0), "Dupont 1 x 6 housing on the INA226 board's header", 'ASSUMED'),
+    'micro-B RA': ((11.0, 7.0, 12.0), "micro-B, 90 deg up-angle plug (the Teensy's: its lead rises clear of the bin deck's post)", 'ASSUMED'),
+    'XT30 pair': ((10.2, 5.2, 30.0), 'Amass XT30U pair, mated, inline (floor 2 lifts off: unplug here)', 'ASSUMED size'),
+    'fuse': ((16.0, 12.0, 48.0), 'inline ATC blade fuse holder (12 AWG leads), 30 A blade, on the + wire', 'ASSUMED size (typical sealed holder)'),
+    'Wago': ((13.1, 8.1, 76.0), "four WAGO 221-412 lever connectors staggered along the bundle (bus +/-, CAN H / L), tied down on the deck "
+             "past the service loop. The 221 takes 0.2-4 mm2: the 26 AWG CAN wires (0.13) need ferrules or a 22 AWG pigtail (VERIFY)",
+             'WAGO 221-412: 13.1 x 8.1 x 18.6 each'),
     'lidar': ((12.0, 6.0, 12.0), "the A2's own lead where it leaves its base (a side edge, Fernando Nov 30)", 'which edge ASSUMED (VERIFY on the unit)'),
 }
 
 # ---- ports (robot frame, mm): p = where the plug meets its device; d = the way the plug points out; dev; conn; drawn = an upper.py plug + lead
 # already ends here (p is then that lead's end and the route starts there). Nov 18 (Fernando: power down): the electrics' ports are
 # electrical.py's (its blocks on both floors, the carrier pcb/v1's connectors, the Teensy's USB); the computer's are on its two panels.
-COMPUTER = dict(xy=(-70.0, 0.0), l=112.0, w=126.0, z0=184.5)          # upper.BLOCK['computer'] (yaw 0): front panel at x -14, rear at x -126
 
 
 def ports():
@@ -87,37 +97,37 @@ def ports():
 
     def add(name, p, d, dev, conn, drawn=False, note=''):
         P[name] = dict(p=[round(float(v), 1) for v in p], d=[round(float(v), 4) for v in d], dev=dev, conn=conn, drawn=drawn, note=note)
-    # computer (BMAX B8A Pro envelope, under the bin; port layout ASSUMED from the maker's photos: front 2 x USB-A 3 + USB-C, rear DC,
-    # HDMI, 2 x USB-A 2 -- VERIFY)
-    xf = COMPUTER['xy'][0] + COMPUTER['l'] / 2
-    xr = COMPUTER['xy'][0] - COMPUTER['l'] / 2
-    z = COMPUTER['z0']
-    add('pc_usb3_1', (xf, -40.0, z + 20.0), (1, 0, 0), 'computer', 'USB-A', False, 'front USB-A 3: the D435')
-    add('pc_usb3_2', (xf, -22.0, z + 20.0), (1, 0, 0), 'computer', 'USB-A', False, 'front USB-A 3: the Teensy')
-    add('pc_usbc', (xf, 12.0, z + 20.0), (1, 0, 0), 'computer', 'USB-C', False, 'front USB-C: the USB hub')
-    add('pc_usb2_1', (xr, 32.0, z + 15.0), (-1, 0, 0), 'computer', 'USB-A', False, 'rear USB-A 2: the mic array')
-    add('pc_usb2_2', (xr, 32.0, z + 32.0), (-1, 0, 0), 'computer', 'USB-A', False, 'rear USB-A 2: the lidar\'s adapter')
-    add('pc_hdmi', (xr, 0.0, z + 22.0), (-1, 0, 0), 'computer', 'HDMI-A', False, 'rear HDMI: the face')
-    add('pc_dc', (xr, -40.0, z + 22.0), (-1, 0, 0), 'computer', 'DC5525', False, 'rear DC in, 19 V')
+    # computer (Dec 3: the GMKtec M5 Ultra, devices.computer; port positions ASSUMED from its photo, VERIFY): upper.py draws the plugs and
+    # their bent leads on the ports in use; the routes start at the leads' ends
+    import devices as LS
+    import upper as U
+    at = U.BLOCK['computer']
+    c, s_ = math.cos(math.radians(at['yaw'])), math.sin(math.radians(at['yaw']))
+    conn_of = dict(usb_c='USB-C', usb_a3='USB-A', usb_a2='USB-A', hdmi='HDMI-A', dc_barrel='DC5525', usb_c_ra='USB-C', usb_a3_ra='USB-A',
+                   dc_barrel_ra='DC5525')
+    for k, (e, n, kind, what) in LS.computer()['pc_leads'].items():
+        p = (at['xy'][0] + c * e[0] - s_ * e[1], at['xy'][1] + s_ * e[0] + c * e[1], at['z0'] + e[2])
+        add(k, p, (c * n[0] - s_ * n[1], s_ * n[0] + c * n[1], n[2]), 'computer', conn_of[kind], True, what + ' (drawn lead end)')
     for k, (p, d, dev, conn, note) in EL.ports().items():                  # the electrics (both floors) and the carrier
         if conn == 'XH':
             conn = {'J3': 'XH6', 'J4': 'XH2', 'J6': 'XH2', 'J10': 'XH2', 'J12': 'XH4', 'J13': 'XH4',
                     'J15': 'XH4', 'J20': 'XH3', 'J21': 'XH4', 'J19': 'XH5'}.get(k.split('_')[1], 'XH6')
-        add(k, p, d, dev, conn, False, note)
+        if k == 'teensy_usb':                                              # Dec 4: an up-angle plug (a straight one met the bin deck's post)
+            conn = 'micro-B RA'
+        add(k, p, d, dev, conn, conn == 'pigtail', note)                   # a converter's pigtail is drawn (electrical.py): the lead goes on
+    for k, (p, d) in EL.rocker_ports().items():                            # Dec 4: the power rocker on floor 1 (electrical.rocker)
+        add(k, p, d, 'switch_main', 'spade', True, "the power rocker's tab, its 4.8 mm receptacle drawn (electrical.rocker_receptacles): "
+            + ('in, from the pack' if k == 'sw_in' else 'out, to the fuse and the INA226'))
     add('bat_deck', (-128.0, -17.0, 101.0), (0, 0, 1), 'battery', 'lead', True, "the pack's 12 AWG lead out of the deck's lead hole "
         '(chassis_mid.LEAD_HOLE), drawn from the XT90 pair under the deck (battery_items)')
     # devices
-    add('imu', (25.6, -40.0, 211.0), (0, 0, 1), 'imu', 'Dupont1x8', True, 'BNO085 header housing, lead up (drawn)')
-    add('d435', (59.8, -60.8, 197.6), (-1, 0, 0), 'd435', 'USB-C', True, "the D435's USB-C lead end at the riser's rear (d435_riser.py)")
-    add('sa_usb', (41.0, 75.5, 243.0), (0, 0, 1), 'servo_adapter', 'USB-C', True, 'servo bus adapter USB-C (drawn lead end)')
-    add('sa_dc', (41.5, 22.5, 214.0), (0, 1, 0), 'servo_adapter', 'DC5525', False, 'servo bus adapter DC in (ASSUMED on the +y end, over its USB-C)')
+    add('imu', (25.6 + U.IMU_DX, -40.0, 211.0), (0, 0, 1), 'imu', 'Dupont1x8', True, 'BNO085 header housing, lead up (drawn)')
+    import d435_riser as D
+    add('d435', (D.LEAD_END_X - 2.2, -60.8, 197.6), (-1, 0, 0), 'd435', 'USB-C', True, "the D435's USB-C lead end at the riser's rear (d435_riser.py)")
     add('lidar', (120.0 - 38.5 * 0.7071, -38.5 * 0.7071, 136.0), (-0.7071, -0.7071, 0), 'lidar', 'lidar', False, "A2M8 base: its lead "
         "leaves from a side edge (Fernando, Nov 30), drawn toward the right rear (which edge: VERIFY)")
-    add('lidar_ad_in', (-80.0, -146.0, 189.0), (0, -1, 0), 'lidar_adapter', 'lidar', False, 'A2M8 USB adapter board, lidar in')
-    add('lidar_ad_usb', (-80.0, -124.0, 189.0), (0, 1, 0), 'lidar_adapter', 'micro-B', False, 'A2M8 USB adapter board, USB out')
-    import upper as U
-    add('switch_main', U.SWITCH_PORT, U.SWITCH_PORT_DIR, 'switch_main', 'spade', True, "the main button (Fernando's rocker, latching = "
-        "the e-stop) on floor 2's rear rim: the lead leaves its two drawn 4.8 mm receptacles (upper.main_switch) toward the floor's middle")
+    add('estop', U.ESTOP_PORT, U.ESTOP_PORT_DIR, 'estop', 'screw', True, "the e-stop's NC block (IDEC HW1B-V4F11-R, M3.5 screw "
+        "terminals): its 2-wire lead leaves under the block (upper.estop_stand)")
     add('disp_hdmi', (-154.8, -19.0, 322.0), (0, 0, -1), 'display', 'HDMI-A', False, '5 in panel HDMI, at its bottom edge (ASSUMED)')
     add('disp_pwr', (-154.8, 20.0, 322.0), (0, 0, -1), 'display', 'micro-B', False, '5 in panel 5 V (micro-USB power only, ASSUMED)')
     add('mic_usb', (-163.0, -64.0, 410.0), (0, -1, 0), 'mic_array', 'micro-B', False, 'USB mic array (ASSUMED micro-B at its -y end)')
@@ -182,6 +192,32 @@ def plug_len(port, pt):
     return CONN[pt['conn']][0][2] if pt['conn'] in CONN else 0.0
 
 
+RA_UP = ('micro-B RA',)              # Dec 4: right-angle plugs: the body along d, then the cable up out of its rear end
+RA_BOOT = 8.0                        # the up-angle plug's boot above the body
+
+
+def plug_rear(port, pt):
+    """(where the lead leaves the plug, the way it leaves): a drawn port's own end; an up-angle plug's boot top, upward; else the plug's rear
+    along d"""
+    p, d = np.array(pt['p'], float), np.array(pt['d'], float)
+    if pt['drawn']:
+        return p, d
+    if pt['conn'] in RA_UP:
+        (w, h, L), _, _ = CONN[pt['conn']]
+        return p + d * (L - h / 2) + np.array([0.0, 0.0, h / 2 + RA_BOOT]), np.array([0.0, 0.0, 1.0])
+    return p + d * plug_len(port, pt), d
+
+
+def ra_plug(p, d, kind):
+    """an up-angle cable plug: the body from the port along d, its boot rising from the body's rear end"""
+    import build123d as b
+    (w, h, L), _, _ = CONN[kind]
+    p, d = np.asarray(p, float), np.asarray(d, float) / np.linalg.norm(d)
+    top = p + d * (L - h / 2) + np.array([0.0, 0.0, h / 2])
+    boot = b.Solid.make_cone(h / 2 - 0.5, 2.6, RA_BOOT, b.Plane(origin=tuple(top - np.array([0, 0, 0.5])), z_dir=(0, 0, 1)))
+    return obox(p, d, L, w, h).fuse(boot)
+
+
 def xh_plug(port, pt):
     """the real XHP-n at a port: contacts across the header's row (the carrier's footprint rotation), else obox's horizontal across"""
     import electrical as EL
@@ -204,13 +240,14 @@ def corner_radii(pts, R):
     scaled down together; an end leg serves only its one corner). Returns [(index, turn angle, radius)]"""
     pts = [np.asarray(p, float) for p in pts]
     n = len(pts)
+    Rv = list(R) if np.ndim(R) else [R] * n                              # Dec 4: a radius per corner (a lead whose wires change)
     th = [0.0] * n
     for i in range(1, n - 1):
         u, w = pts[i] - pts[i - 1], pts[i + 1] - pts[i]
         lu, lw = np.linalg.norm(u), np.linalg.norm(w)
         if lu > 1e-6 and lw > 1e-6:
             th[i] = math.acos(max(-1.0, min(1.0, float((u / lu) @ (w / lw)))))
-    t = [R * math.tan(a / 2) if a >= math.radians(2) else 0.0 for a in th]
+    t = [Rv[i] * math.tan(a / 2) if a >= math.radians(2) else 0.0 for i, a in enumerate(th)]
     for _ in range(3):
         for k in range(n - 1):                                           # leg k joins corners k and k + 1
             leg = float(np.linalg.norm(pts[k + 1] - pts[k])) * 0.98
@@ -247,8 +284,9 @@ def fillet_path(pts, R, step_deg=15.0):
 
 
 def bends(pts, R):
-    """the radius each corner gets in fillet_path"""
-    return [r for _, _, r in corner_radii(pts, R)]
+    """[(the radius each corner gets in fillet_path, the radius allowed there)]"""
+    Rv = list(R) if np.ndim(R) else [R] * len(pts)
+    return [(r, Rv[i]) for i, _, r in corner_radii(pts, R)]
 
 
 def tube(pts, od, bend_r=None):
@@ -265,7 +303,6 @@ def tube(pts, od, bend_r=None):
     return b.Compound(segs) if len(segs) > 1 else segs[0]                  # a compound: fusing the chain gave shapes OCC could not mesh
 
 
-LIDAR_AD = dict(x=(-95.0, -65.0), y=(-146.0, -124.0), z=(184.5, 192.5))   # the A2M12's USB adapter board (Slamtec, ~30 x 22: VERIFY), zip-tied
 def battery_items():
     """v15 (Nov 14): the pack hangs under the deck's centre (chassis_mid.BATTERY), its XT90 end toward the rear. Its pigtail runs into the
     mated XT90 pair under the deck behind it; the board's 12 AWG lead runs from the pair to the deck's lead hole and up through it (drawn
@@ -288,21 +325,28 @@ def battery_items():
     return out
 
 
+def used_ports():
+    """the ports a routed lead plugs into (Dec 4: a spare socket, e.g. the block's 5 V XT30 or the hub's second port, gets no plug)"""
+    return {c[k] for c in CONNECTIONS if c.get('route') for k in ('a', 'b')}
+
+
 def new_items():
-    """{name: solid}: a plug on every port upper.py does not draw (the motors' are the CAD's), the lidar's adapter, the battery items"""
-    import pod as Pd
+    """{name: solid}: a plug on every used port upper.py / electrical.py does not draw (the motors' are the CAD's), the battery items.
+    Dec 4: the lidar's USB adapter is electrical.py's block (its floor-2 cradle)"""
     out = {}
+    used = used_ports()
     for k, pt in ports().items():
-        if pt['drawn'] or pt['conn'] not in CONN or k.startswith(('motor_', 'estop', 'switch')):
+        if pt['drawn'] or pt['conn'] not in CONN or k.startswith('motor_') or k not in used:
             continue
         (w, h, L_), _, _ = CONN[pt['conn']]
         if pt['conn'] in XH_REAL:
             out[f'plug_{k}'] = xh_plug(k, pt)
         elif pt['conn'] in USB_MOULD:
             out[f'plug_{k}'] = usb_plug(pt['p'], pt['d'], pt['conn'])
+        elif pt['conn'] in RA_UP:
+            out[f'plug_{k}'] = ra_plug(pt['p'], pt['d'], pt['conn'])
         else:
             out[f'plug_{k}'] = obox(pt['p'], pt['d'], L_, w, h)
-    out['lidar_adapter'] = Pd.box(*LIDAR_AD['x'], *LIDAR_AD['y'], *LIDAR_AD['z'])
     out.update(battery_items())
     return out
 
@@ -368,69 +412,71 @@ SVC_DECK = 'bin deck lift: unplug at the computer, or 150 mm slack'
 SVC_F1 = 'first floor: reached between the fins through the lidar layer, or with the second floor lifted (unplug at the slot\'s top first)'
 MOTOR_SOCKET = {'FL': 'blk_m1', 'FR': 'blk_m2', 'RL': 'blk_m3', 'RR': 'blk_m4'}
 CONNECTIONS = [
-    # power, first floor: the pack -> anti-spark switch -> fuse -> INA226 -> XT30 block -> drives, 12 V and 5 V converters
+    # power, first floor (Dec 4, Fernando: no anti-spark module; the rocker switches the pack itself, on floor 1 by the INA226): the pack ->
+    # the rocker (+ wire; the - wire runs on beside it) -> the 30 A inline fuse -> the INA226's shunt (high side) -> the XT30 block -> drives
+    # and the two converters. Shortest chain: lead hole, rocker, INA226 and block lie in a row on the deck's rear right
     dict(id='BAT', a='battery', b='bat_deck', sig='6S pack (18-25.2 V) in: the pack, its pigtail, the XT90 pair under the deck, the board '
          "lead up through the deck's lead hole", conn='XT90 pair', lead='bat', awg=10, amps=30.0, route=False,
          survive='battery removal (v15): robot on its stand, unplug the XT90 under the deck, open the straps, the pack drops out'),
-    dict(id='BAT_AS', a='bat_deck', b='as_in', sig="6S in: the pack's lead from the deck's lead hole to the anti-spark switch",
-         conn='lead / XT60', lead='pair12', awg=12, amps=30.0, route=True, survive=SVC_F1),
-    dict(id='AS_INA', a='as_out', b='ina226_in', sig='6S switched, through the 30 A inline fuse (blade holder on this lead)',
-         conn='XT60 both ends', lead='pair12', awg=12, amps=30.0, route=True, survive=SVC_F1),
-    dict(id='INA_BLK', a='ina226 IN-', b='block bus', sig='6S metered, into the distribution block',
-         conn="inside the block (the INA226 stands on its side)", lead=None, awg=12, amps=30.0, route=False, survive=''),
+    dict(id='BAT_SW', a='bat_deck', b='sw_in', sig="6S in: the pack's lead from the deck's lead hole to the power rocker (+ on its in tab; "
+         "the - wire goes on with the chain to the block)", conn='lead / 4.8 mm receptacle', lead='pair12', awg=12, amps=30.0, route=True,
+         survive=SVC_F1),
+    dict(id='SW_CS', a='sw_out', b='cs_in', sig="6S switched, through the 30 A inline blade fuse (its holder in this lead), to the INA226's "
+         'IN+ pad (soldered); the - wire alongside', conn='4.8 mm receptacle / soldered pad', lead='pair12', awg=12, amps=30.0, route=True,
+         survive=SVC_F1, inline=[dict(kind='fuse', pref=0.5, lo=20.0, hi=-20.0, zmax=148.0)]),
+    dict(id='CS_BLK', a='cs_out', b='blk_in', sig="6S metered: the INA226's IN- pad (soldered) to the block's bus in (XT60); the - wire "
+         'alongside', conn='soldered pad / XT60', lead='pair12', awg=12, amps=30.0, route=True, survive=SVC_F1),
     dict(id='BAL', a='battery', b=None, sig='6S balance lead (charging only)', conn='JST XH 7P', lead=None, awg=22, amps=0.0, route=False,
          survive="stays with the pack; its XH7 tucked against the pack's front end"),
 ] + [dict(id=f'M_{n}', a=f'motor_{n}', b=MOTOR_SOCKET[n], sig='drive bus 6S + CAN1 in / out (the chain runs through every drive lead)',
           conn='XT30(2+2)-F at the motor / XT30 + XH4 at the block', lead='motor', awg=18, amps=7.3, route=True, survive=SVC_POD)
      for n in ('FR', 'FL', 'RR', 'RL')] + [
-    dict(id='BLK_12', a='blk_12', b='c12v_in', sig='6S to the 12 V converter', conn='XT30 both ends', lead='pair18', awg=18, amps=6.0,
-         route=True, survive=SVC_F1),
-    dict(id='BLK_5', a='blk_5', b='c5v_in', sig='6S to the 5 V converter', conn='XT30 both ends', lead='pair20', awg=20, amps=1.5,
-         route=True, survive=SVC_F1),
-    dict(id='BLK_19', a='blk_19', b='c19v_in', sig='6S up to the 19 V converter (second floor)', conn='XT30 both ends', lead='pair18', awg=18,
-         amps=4.5, route=True, survive=SVC_F1),
-    dict(id='SIG_DOWN', a='blk_sig', b='carrier_J21', sig="one signal lead, carrier <-> distribution block: CAN1 H / L to J6 (U2's "
-         "120 ohm is this end of the chain), the INA226's I2C to J21; short breakouts at both ends (Nov 19: J1's pack sense pair gone, "
-         "the INA226 reads the pack voltage; drawn to J21)",
-         conn='XH2 + XH4 at each end', lead='sig6', awg=26, amps=0.1, route=True, survive=SVC_F1),
-    dict(id='BUTTON', a='switch_main', b='as_btn', sig='the main button (latching = off / e-stop) to the anti-spark switch\'s control input',
-         conn='spades / XH2', lead='btn2', awg=24, amps=0.05, route=True, survive=SVC_F1),
+    dict(id='BLK_12', a='c12v_in', b='blk_12', sig="6S to the 12 V converter: its own input pigtail, trimmed, an XT30 crimped on, plugged "
+         "into the block (Dec 4)", conn='XT30 at the block', lead='pair18', awg=18, amps=6.0, route=True, survive=SVC_F1),
+    # Dec 3 (Fernando): no 5 V converter (an inline 5 V buck in each 5 V load's lead): BLK_5 and C5_OUT gone, the block's '5' XT30 a spare
+    dict(id='BLK_19', a='c19v_in', b='blk_19', sig="6S to the 19 V converter (on the deck, right lens): its input pigtail, trimmed, an "
+         "XT30 crimped on (Dec 4)", conn='XT30 at the block', lead='pair18', awg=18, amps=4.5, route=True, survive=SVC_F1),
+    dict(id='SIG_DOWN', a='blk_can', b='carrier_J6', sig="CAN1 H / L: the carrier (U2's 120 ohm is this end of the chain) to the drives' "
+         'chain at the block (Dec 4: its own lead; the INA226 has its own)', conn='XH2 both ends', lead='can', awg=26, amps=0.1, route=True,
+         survive=SVC_F1),
+    dict(id='I2C_226', a='cs_sig', b='carrier_J21', sig="I2C to the INA226 (robot total current, the pack's voltage): its 6-pin header "
+         '(Dupont 1 x 6) to J21', conn='Dupont 1 x 6 / XH4', lead='i2c4', awg=26, amps=0.01, route=True, survive=SVC_F1),
+    dict(id='ESTOP', a='estop', b='carrier_J19', sig="the e-stop's NC contact (Dec 4: a signal only; the Teensy reads it and stops the drives "
+         'over CAN; no contactor)', conn='M3.5 screw terminals / XH5', lead='btn2', awg=24, amps=0.01, route=True, survive=''),
     # rails: the converters' outputs through the INA3221 (second floor) to their loads
-    dict(id='C12_OUT', a='c12v_out', b='ina3221_1_in', sig='12 V out, up to the INA3221 CH1', conn='XT30 / XH2', lead='pair18', awg=18,
-         amps=6.7, route=True, survive=SVC_F1),
-    dict(id='C5_OUT', a='c5v_out', b='ina3221_3_in', sig='5 V out, up to the INA3221 CH3', conn='XT30 / XH2', lead='pair20', awg=20,
-         amps=2.5, route=True, survive=SVC_F1),
-    dict(id='C19_OUT', a='c19v_out', b='ina3221_2_in', sig='19 V out to the INA3221 CH2', conn='XT30 / XH2', lead='pair18', awg=18, amps=4.5,
-         route=True, survive=''),
-    dict(id='R12', a='ina3221_1_out', b='sa_dc', sig='12 V to the servo bus adapter (the SO-101)', conn='XH2 / DC 5.5x2.1 (Waveshare: VERIFY)',
+    dict(id='C12_OUT', a='c12v_out', b='ina3221_1_in', sig="12 V out: the converter's output pigtail, an inline XT30 pair on floor 1 (floor 2 "
+         'lifts off), up the left slot to the INA3221 CH1 pads (soldered, Dec 4)', conn='XT30 pair inline / soldered', lead='pair18', awg=18,
+         amps=6.7, route=True, survive=SVC_F1 + '; floor 2 lift: unplug the inline XT30', inline=[dict(kind='XT30 pair', pref=60.0, lo=25.0, hi=-25.0, zmax=140.0)]),
+    dict(id='C19_OUT', a='c19v_out', b='ina3221_2_in', sig="19 V out: the output pigtail, an inline XT30 pair on floor 1, up the right slot "
+         'to the INA3221 CH2 pads (soldered)', conn='XT30 pair inline / soldered', lead='pair18', awg=18, amps=4.5, route=True,
+         survive=SVC_F1 + '; floor 2 lift: unplug the inline XT30', inline=[dict(kind='XT30 pair', pref=60.0, lo=25.0, hi=-25.0, zmax=140.0)]),
+    dict(id='R12', a='ina3221_1_out', b='sa_dc', sig='12 V to the servo bus adapter (the SO-101)', conn='soldered / DC 5.5 x 2.1',
          lead='pair18', awg=18, amps=6.7, route=True, survive=SVC_ARM + ' (the DC plug at the servo adapter)'),
-    dict(id='R19', a='ina3221_2_out', b='pc_dc', sig='19 V to the computer', conn='XH2 / DC 5.5x2.5', lead='pair18', awg=18, amps=4.5,
+    dict(id='R19', a='ina3221_2_out', b='pc_dc', sig='19 V to the computer', conn='soldered / DC 5.5 x 2.5', lead='pair18', awg=18, amps=4.5,
          route=True, survive=SVC_DECK),
-    dict(id='R5_DISP', a='ina3221_3_out', b='disp_pwr', sig='5 V to the face display and the speaker amp (branch at the crown)',
-         conn='XH2 / micro-B', lead='pair20', awg=20, amps=2.0, route=True, survive=SVC_DECK),
-    dict(id='R5_HUB', a='ina3221_3_out', b='hub_pwr', sig='5 V to the powered USB hub', conn='XH2 both ends', lead='pair20', awg=20, amps=1.5,
+    dict(id='R5_DISP', a='ina3221_1_out', b='disp_pwr', sig='12 V, an inline 5 V buck in the lead (Dec 3; the 12 V rail ASSUMED), to the face display and the speaker amp (branch at the crown)',
+         conn='soldered / micro-B', lead='pair20', awg=20, amps=2.0, route=True, survive=SVC_DECK),
+    dict(id='R5_HUB', a='ina3221_1_out', b='hub_pwr', sig='12 V, an inline 5 V buck in the lead (Dec 3; the 12 V rail ASSUMED), to the powered USB hub', conn='soldered / XH2', lead='pair20', awg=20, amps=1.5,
          route=True, survive=''),
     dict(id='SBUS', a='servo_adapter', b='SO-101 base servo', sig='Feetech TTL half-duplex bus + 12 V', conn='5264 3P (SO-101 kit cable)',
          lead=None, awg=None, amps=6.6, route=False, survive='arm kit: inside the SO-101, routed by its own clips'),
     # the carrier
-    dict(id='CAN1', a='carrier_J6', b='blk_can', sig="CAN1 H / L to the drives' chain: in SIG_DOWN (its breakouts)", conn='XH2 both ends',
-         lead=None, awg=26, amps=0.1, route=False, survive=''),
-    dict(id='I2C_226', a='carrier_J21', b='ina226_i2c', sig='I2C to the INA226 (robot total current): in SIG_DOWN (its breakouts)',
-         conn='XH4 both ends', lead=None, awg=26, amps=0.01, route=False, survive=''),
-    dict(id='I2C_3221', a='carrier_J12', b='ina3221_i2c', sig='I2C to the INA3221 (12 V, 19 V, 5 V)', conn='XH4 both ends', lead='i2c4',
+    dict(id='I2C_3221', a='carrier_J12', b='ina3221_i2c', sig='I2C to the INA3221 (12 V, 19 V): XH4 at the carrier, soldered to its '
+         'I2C row (Dec 4)', conn='XH4 / soldered', lead='i2c4',
          awg=26, amps=0.01, route=True, survive=''),
     dict(id='IMU', a='carrier_J3', b='imu', sig='BNO085: J3 data (SCL/SCK, SDA/MISO, AD0/MOSI, CS, INT, RST) + J4 power, in one jacket',
          conn='XH6 + XH2 / the board\'s header', lead='imu8', awg=26, amps=0.05, route=True, survive=''),
     dict(id='TEENSY', a='teensy_usb', b='pc_usb3_2', sig='USB 2 (Teensy native CDC; also the Teensy\'s power)', conn='micro-B / USB-A', lead='usb2',
          awg=None, amps=0.3, route=True, survive=''),
     # data
-    dict(id='D435', a='d435', b='pc_usb3_1', sig='USB 3 (5 Gb/s)', conn='USB-C / USB-A', lead='usb3', awg=None, amps=0.7, route=True,
+    dict(id='D435', a='d435', b='pc_usb3_1', sig='USB 3 (5 Gb/s)', conn='USB-C both ends', lead='usb3', awg=None, amps=0.7, route=True,
          survive=SVC_ARM + ' (USB-C at the camera; the lead stays on the floor)'),
     dict(id='SO101', a='sa_usb', b='hub_d1', sig='USB (servo bus adapter), through the hub', conn='USB-C / USB-A', lead='usbc', awg=None, amps=0.1, route=True,
          survive=SVC_ARM + ' (USB-C at the adapter)'),
-    dict(id='HUB', a='hub_up', b='pc_usbc', sig='USB 2 uplink of the hub', conn='USB-C both ends', lead='usbc', awg=None, amps=0.1, route=True,
+    dict(id='HUB', a='hub_up', b='pc_usbc', sig='USB 2 uplink of the hub', conn='USB-C / USB-A', lead='usbc', awg=None, amps=0.1, route=True,
          survive=''),
-    dict(id='LIDAR', a='lidar', b='lidar_ad_in', sig="A2M8 UART + 5 V (its own lead)", conn='A2M8 connector both ends', lead='lidar',
+    dict(id='LIDAR', a='lidar', b='lidar_ad_in', sig="A2M8 UART + 5 V (its own lead, ~300 mm: the route must stay shorter)",
+         conn="the A2's own lead / XH2.54-5P at the adapter", lead='lidar',
          awg=None, amps=0.6, route=True, survive='second floor lift: unplug at the adapter'),
     dict(id='LIDARUSB', a='lidar_ad_usb', b='pc_usb2_2', sig='USB 2 (A2M8 adapter)', conn='micro-B / USB-A', lead='usb2', awg=None,
          amps=0.6, route=True, survive=SVC_DECK),
@@ -481,12 +527,12 @@ def power_budget():
         ('motor', 'drive, accelerating at the traction limit at 2 m/s', None, round(4 * p_trac), f'est: mu 1, 9.63 kg, {trac_t:.2f} N m / wheel ({i_trac:.1f} A)'),
         ('motor', 'drive, all four at peak torque at 2 m/s (not reachable on a floor)', None, round(4 * p_peak), 'ceiling: 4.1 N m, 7.3 A each (motors.csv)'),
         ('12V', 'SO-101, 6 x STS3215 12 V: holding / moving', 12.0, 80.0, 'est: 2.7 A stall each (servos.csv); peak = two joints at stall + four at 0.3 A'),
-        ('19V', 'computer (BMAX B8A Pro 8745HS) incl. its USB loads (D435 <= 3.5 W, A2M12 ~2.5 W, mic, adapter)', 30.0, 65.0,
+        ('19V', 'computer (GMKtec M5 Ultra 7730U, 15 W TDP; Dec 3) incl. its USB loads (D435 <= 3.5 W, A2M12 ~2.5 W, mic, adapter)', 30.0, 65.0,
          'est: typical robot load; peak = the maker\'s 19 V / 3.42 A adapter (VERIFY)'),
         ('5V', 'powered USB hub (its own draw; the Teensy and its board ride on the computer USB, in the 19 V line)', 0.5, 1.0, 'est'),
         ('5V', '5 in display (backlight)', 3.5, 5.0, 'est (VERIFY on the panel)'),
         ('5V', 'speaker amp, 3 W into 4 ohm', 0.3, 3.6, 'est'),
-        ('bat', 'anti-spark switch (idle), INA226, INA3221', 0.2, 0.3, 'est'),
+        ('bat', 'INA226, INA3221 (Dec 4: no anti-spark module)', 0.05, 0.1, 'est'),
     ]
     rails = {}
     for rail, what, typ, pk, _ in loads:
@@ -523,11 +569,14 @@ def power_budget():
             wires.append(dict(id=c['id'], awg=c['awg'], peak_A=c['amps'], rated_A=amp, ok=amp >= c['amps']))
     return dict(pack=PACK, loads=[dict(rail=a, load=b_, typ_W=c, peak_W=d, source=e) for a, b_, c, d, e in loads], rails=rails, converters=conv,
                 converter_choice=rec, converter_parts=parts, battery=bat, fuses=fuses, wires=wires,
-                computer_direct_from_battery=('no: the BMAX takes 19 V (maker: 19 V / 3.42 A); the pack is 25.2 V full, 22.2 nominal, 21 V at the stop. '
-                                              'Feed it from the 19 V buck-boost on the battery side of the e-stop (an e-stop must not reboot the '
-                                              'computer). Only a PC rated for a wide input (e.g. 12-28 V) could take the pack directly.'),
-                notes=['e-stop cuts the motor bus and the arm (contactor / anti-spark); the computer, MCU, lidar and face stay up',
-                       'regen: the AK40-10s brake into the bus; with the contactor open at speed the back-EMF at the 44.9 rad/s cap is ~25 V '
+                computer_direct_from_battery=('no: the M5 Ultra takes 19 V (its adapter VERIFY); the pack is 25.2 V full, 22.2 nominal, 21 V at the stop. '
+                                              'Feed it from the 19 V converter after the power rocker (Dec 4: the e-stop is a signal, so it never '
+                                              'reboots the computer). Only a PC rated for a wide input (e.g. 12-28 V) could take the pack directly.'),
+                notes=['Dec 4: the power rocker (floor 1, by the INA226) switches the whole pack; the e-stop (floor 2) is a signal to the Teensy '
+                       '(carrier J19), which stops the drives over CAN; the computer, MCU, lidar and face stay up (no contactor)',
+                       'the rocker carries the whole 30 A peak: a typical Ø20 snap-in rocker is rated 10-16 A (VERIFY its rating; if lower, '
+                       'it switches a relay / MOSFET instead, or the fuse drops to its rating)',
+                       'regen: the AK40-10s brake into the bus; with the rocker opened at speed the back-EMF at the 44.9 rad/s cap is ~25 V '
                        '(10:1, KV 170): a 30 V TVS on the motor bus (VERIFY)',
                        'all values est unless sourced; nothing measured'])
 
@@ -554,15 +603,14 @@ def inventory(routes=None):
 def stub_len(port, lead):
     """straight lead behind a new plug before its first bend (the route starts there): one bend radius, at least 3 mm, so the first
     bend can take its full radius (bends() reports any that cannot)"""
-    return max(3.0, LEADS[lead][1]) if lead else 3.0
+    return max(3.0, min(LEADS[lead][1], 12.0)) if lead else 3.0
 
 
 # where each lead crosses the floor in the right slot: u along the side fin's ray (dims.HARNESS_SLOT_U 245..272, ends at 238.5 / 278.5),
 # one behind another on the ray so each stays inside the fin's shadow (half width 7.7 mm at u 238.5 against a Ø8 bundle's 4)
 # Nov 18 (power down): only the converters' feed / outputs and the thin signal leads climb; the battery and the drives stay on floor 1
-SLOT_U_LEAD = {'BLK_19': 243.5, 'C5_OUT': 250.5, 'SIG_DOWN': 257.5, 'BUTTON': 264.5, 'LIDAR': 275.0}   # 5 up the right slot, 1 up the
-SLOT_U_LEAD_L = {'C12_OUT': 246.0}                                    # left: 6 crossings. Nov 18: BUTTON to slot R (the main button moved
-                                                                     # to the rear rim's right half, its anti-spark switch on the right)
+SLOT_U_LEAD = {'C19_OUT': 243.5, 'SIG_DOWN': 250.5, 'I2C_226': 257.5, 'LIDAR': 275.0}   # Dec 4: 4 up the right slot, 1 up the left
+SLOT_U_LEAD_L = {'C12_OUT': 246.0}                                    # (the converters' outputs, the CAN and INA226 leads, the lidar)
 SLOT_Z = (138.0, 192.0)              # the lead runs straight up the slot's axis between these heights. v15 (Nov 14): was 146 / 188, but a
                                      # bundle's R16 bends at the run's ends then reached into the scan band (z 163 +- 3 + r) off the ray
 
@@ -614,9 +662,7 @@ def lead_polyline(run, P, rid=None):
             pts = (leg + pts) if key == 'a' else (pts + leg[::-1])
             ends.append(None)
             continue
-        pt = P[name]
-        p, d = np.array(pt['p'], float), np.array(pt['d'], float)
-        rear = p if pt['drawn'] else p + d * plug_len(name, pt)
+        rear, _ = plug_rear(name, P[name])
         ends.append(rear)
     out = ([ends[0]] if ends[0] is not None else []) + pts + ([ends[1]] if ends[1] is not None else [])
     keep = [out[0]]
@@ -626,24 +672,134 @@ def lead_polyline(run, P, rid=None):
     return np.array(keep)
 
 
+def arc(path):
+    return np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+
+
+def cut(path, s0, s1):
+    """the part of a polyline between arc lengths s0 and s1 (ends interpolated)"""
+    sl = arc(path)
+    s0, s1 = max(0.0, s0), min(sl[-1], s1)
+    if s1 - s0 < 0.2:
+        return None
+    pts = [np.interp(s0, sl, path[:, k]) for k in range(3)]
+    out = [np.array(pts)] + [q for q, t in zip(path, sl) if s0 < t < s1]
+    out.append(np.array([np.interp(s1, sl, path[:, k]) for k in range(3)]))
+    return np.array(out)
+
+
+def point_at(path, s):
+    """(point, unit tangent) at arc length s"""
+    sl = arc(path)
+    q = np.array([np.interp(s, sl, path[:, k]) for k in range(3)])
+    i = int(np.clip(np.searchsorted(sl, s), 1, len(path) - 1))
+    t = path[i] - path[i - 1]
+    return q, t / np.linalg.norm(t)
+
+
+WAGO_AFTER = 5.0                   # Dec 4: the motor lead's Wagos start at least this far past the service loop's top (on the deck)
+INLINE_CLR = 0.0                   # an inline item's cross-section's half diagonal + this from every static part (the router's distance field)
+_DIST = {}
+
+
+def dist_static():
+    """(d, org, pitch): harness_route's distance to the static world (mm) on its grid"""
+    if not _DIST:
+        D = np.load(sorted(VAL.glob('dist_static_p*.npz'))[0])
+        _DIST.update(d=D['d'].astype(np.float32), org=D['org'], pitch=float(D['pitch']))
+    return _DIST['d'], _DIST['org'], _DIST['pitch']
+
+
+def place_inline(fp, spec):
+    """(arc length of the item's centre, found): the nearest to spec['pref'] in [lo, hi] where the straight box along the path's tangent
+    keeps its half diagonal + INLINE_CLR off every static part and stays under zmax (pref / lo / hi: mm from the start, a fraction in
+    (0, 1) of the length, negative from the end)"""
+    (w, h, L), _, _ = CONN[spec['kind']]
+    tot = arc(fp)[-1]
+    sval = lambda v: v * tot if 0 < v < 1 else (tot + v if v < 0 else v)   # noqa: E731
+    pref, lo, hi = sval(spec['pref']), max(sval(spec['lo']), L / 2), min(sval(spec['hi']), tot - L / 2)
+    d, org, pitch = dist_static()
+    need = max(w, h) / 2 + INLINE_CLR
+
+    def ok(sc):
+        q, t = point_at(fp, sc)
+        for f in np.linspace(-L / 2, L / 2, max(3, int(L / 2.0))):
+            p_ = q + t * f
+            ij = np.floor((p_ - org) / pitch).astype(int)
+            if p_[2] > spec['zmax'] or (ij < 0).any() or (ij >= np.array(d.shape)).any() or d[tuple(ij)] < need:
+                return False
+        return True
+    for sc in sorted(np.arange(lo, hi + 0.01, 2.0), key=lambda v: abs(v - pref)):
+        if ok(sc):
+            return float(sc), True
+    return float(min(max(pref, lo), hi)), False
+PROF = {}                          # rid -> [(s0, s1, r)]: the drawn tube pieces' radii along the lead's path (between them: inline items)
+
+
 def build():
-    """{name: solid} of the leads (tubes along the routes) and the new purchased items, plus each lead's bend record"""
+    """{name: solid} of the leads (tubes along the routes), the inline items (fuse, XT30 pairs, the motors' Wagos) and the new purchased
+    items, plus each lead's bend record. Dec 4: a motor lead is the drive's thin wires (motor_thin) through the fork's tunnel and up the
+    service loop to its Wagos, then the bundle (motor)"""
     rf = VAL / 'routes.json'
     runs = json.loads(rf.read_text())['runs']
     P = ports()
     items = new_items()
     info, paths = {}, {}
+    PROF.clear()
     for k, r in runs.items():
         if not r.get('reachable'):
             continue
+        c = next(c_ for c_ in CONNECTIONS if c_['id'] == k)
         od, R, _ = LEADS[r['lead']]
         pl = lead_polyline(r, P, k)
-        items[f'lead_{k}'] = tube(pl, od, R)
-        paths[k] = fillet_path(pl, R)
-        got = bends(pl, R)
-        info[k] = dict(od=od, bend_r_allowed=R, bends=len(got), tightest_bend_r=round(min(got), 1) if got else None,
-                       bends_under_allowed=sum(1 for g in got if g < R - 0.05), length_drawn_mm=round(float(np.sum(np.linalg.norm(np.diff(fillet_path(pl, R), axis=0), axis=1)))))
+        Rv = np.full(len(pl), R)
+        inline = list(c.get('inline', []))
+        thin = None
+        if k.startswith('M_'):
+            od_t, R_t, _ = LEADS['motor_thin']
+            nl = len(motor_legs()[k[2:]])                                # the leg's points and the loop's top S
+            Rv[:nl] = R_t
+            thin = (od_t, R_t, pl[nl - 1])
+        fp = fillet_path(pl, Rv)
+        sl = arc(fp)
+        if thin is not None:
+            s_S = float(sl[int(np.argmin(np.linalg.norm(fp - thin[2], axis=1)))])
+            Lw = CONN['Wago'][0][2]
+            inline.insert(0, dict(kind='Wago', pref=s_S + WAGO_AFTER + Lw / 2, lo=s_S + WAGO_AFTER + Lw / 2, hi=-10.0, zmax=150.0))
+        cuts, prof, s_prev, placed = [], [], 0.0, []
+        for n, spec in enumerate(inline):
+            sc, found = place_inline(fp, spec)
+            kind = spec['kind']
+            placed.append(dict(kind=kind, s_mm=round(sc), clear=found))
+            (w, h, L), _, _ = CONN[kind]
+            q, t = point_at(fp, sc)
+            items[f'inline_{k}_{n}'] = obox(q - t * L / 2, t, L, w, h)
+            cuts.append((sc - L / 2, sc + L / 2))
+        for n, (a_, b_) in enumerate(cuts + [(sl[-1], sl[-1])]):
+            r_ = (thin[0] if thin is not None and n == 0 else od) / 2
+            prof.append((s_prev, a_, r_))
+            s_prev = b_
+        PROF[k] = prof
+        pieces = [(cut(fp, a_, b_), r_) for a_, b_, r_ in prof]
+        tubes = [tube(q, 2 * r_) for q, r_ in pieces if q is not None and len(q) > 1]
+        import build123d as b
+        items[f'lead_{k}'] = b.Compound([t_ for tb in tubes for t_ in (tb.solids() if isinstance(tb, b.Compound) else [tb])])
+        paths[k] = fp
+        got = bends(pl, Rv)
+        info[k] = dict(od=od, bend_r_allowed=R, bends=len(got), tightest_bend_r=round(min(g for g, _ in got), 1) if got else None,
+                       bends_under_allowed=sum(1 for g, a_ in got if g < a_ - 0.05), length_drawn_mm=round(float(sl[-1])),
+                       inline=placed)
+        if thin is not None:
+            info[k].update(od_thin=thin[0], bend_r_allowed_thin=thin[1])
     return items, info, paths
+
+
+def radii(rid, sl):
+    """the drawn radius at each arc length (NaN inside an inline item)"""
+    out = np.full(len(sl), np.nan)
+    for a_, b_, r_ in PROF[rid]:
+        out[(sl >= a_) & (sl <= b_)] = r_
+    return out
 
 
 # ---- zip-tie anchors through the second floor ----------------------------------------------------------------------------------------------
@@ -728,7 +884,9 @@ def tie_filter(cand, floor, others, lower):
 
 
 def ties_stage():
-    """place the floor's zip-tie anchors (validation/harness/ties.json); paste the list into upper.TIES_FLOOR"""
+    """RETIRED Dec 3 (v17): the floor's tie pairs are computed by upper.floor_layout (the 10 mm grid's cells). Was: place the floor's
+    zip-tie anchors (validation/harness/ties.json); paste the list into upper.TIES_FLOOR"""
+    raise SystemExit("harness.py ties: retired Dec 3, the floor's ties come from upper.floor_layout")
     import fins as F
     import upper as U
     runs = json.loads((VAL / 'routes.json').read_text())['runs']
@@ -747,7 +905,8 @@ def ties_stage():
 
 # ---- M3 pilots on a square grid through the second floor (Nov 11, Fernando: "to attach things later") ---------------------------------------
 def grid_stage():
-    """place the floor's grid pilots (validation/harness/grid.json); paste the list into upper.GRID_PILOTS. A grid point (dims.GRID_PITCH, shifted
+    """RETIRED Dec 3 (v17): the floor's 10 mm grid is computed by upper.floor_layout. Was: place the floor's grid pilots
+    (validation/harness/grid.json); paste the list into upper.GRID_PILOTS. A grid point (dims.GRID_PITCH, shifted
     GRID_OFFSET off the tie grid) is kept when:
      * the plate round it is plain: its boss's circle + GRID_KEEP lies inside one quadrant's plate at mid-thickness (no edge, seam, notch, slot,
        tie slot, hole or other pilot);
@@ -759,6 +918,7 @@ def grid_stage():
     from shapely.geometry import Point, Polygon
     import fins as F
     import upper as U
+    raise SystemExit("harness.py grid: retired Dec 3, the floor's grid comes from upper.floor_layout")
     from dims import GRID_PITCH, GRID_OFFSET, GRID_KEEP, GRID_TOP_R, GRID_TOP_H, TIE_KEEP
     U.GRID_PILOTS = ()                                                     # place from scratch
     printed, bought, vendor, hw, _ = U.build()
@@ -863,8 +1023,9 @@ def lead_r(rid):
     return LEADS[next(c for c in CONNECTIONS if c['id'] == rid)['lead']][0] / 2
 
 
-DRAWN_PLUG = {'imu': 'plug_imu', 'd435': 'plug_d435', 'sa_usb': 'plug_servo_adapter_0',
-              'bat_deck': 'lead_pb_xt90'}   # v15: the routed BAT_AS continues the drawn lead out of the deck's hole
+DRAWN_PLUG = {'imu': 'plug_imu', 'd435': 'plug_d435',                    # Dec 3: the servo adapter's plug went with its riser board
+              'bat_deck': 'lead_pb_xt90',   # v15: the routed BAT_SW continues the drawn lead out of the deck's hole
+              'sw_in': 'plug_switch_main_0', 'sw_out': 'plug_switch_main_1', 'estop': 'estop'}
 
 
 def check(items, info, paths):
@@ -896,24 +1057,31 @@ def check(items, info, paths):
     print('world samples', len(P), flush=True)
     ends = motor_ends()
     leg_len = {k: float(sum(np.linalg.norm(np.diff(np.array(v), axis=0), axis=1))) for k, v in motor_legs().items()}
-    static, inside, fov_hits = {}, {}, {}
+    static, inside, fov_hits, over_inline = {}, {}, {}, {}
     for rid, path in paths.items():
         c = next(c for c in CONNECTIONS if c['id'] == rid)
-        r = lead_r(rid)
         own = {f'plug_{c["a"]}', f'plug_{c["b"]}'} | {DRAWN_PLUG[q] for q in (c['a'], c['b']) if q in DRAWN_PLUG}
-        if rid.startswith('CAN_'):
-            own |= {f'plug_{c["a"]}'}
+        own |= {k for k in plugs if k.startswith(f'inline_{rid}_')}      # Dec 4: its own fuse / XT30 pair / Wagos sit on it
+        for q_ in (c['a'], c['b']):                                       # a converter lead leaves its pigtail's four wires (all drawn)
+            if q_.startswith(('c12v_', 'c19v_')):
+                own |= {k for k in names if k.startswith('wire_') and f'conv_{q_[1:4]}' in k}
         q, sl = samples(path)
-        keep = (sl > r + 1.5) & (sl < sl[-1] - r - 1.5)                    # its two ends sit against their plugs
-        q = q[keep]
+        rr = radii(rid, sl)
+        r0 = np.nanmax(rr)
+        keep = (sl > r0 + 1.5) & (sl < sl[-1] - r0 - 1.5) & ~np.isnan(rr)   # its two ends sit against their plugs
+        q, rr = q[keep], rr[keep]
         d, ix = tree.query(q, k=12)
         best = (1e9, None)
         for col in range(d.shape[1]):
-            for dd, j in zip(d[:, col], ix[:, col]):
+            for dd, j, r in zip(d[:, col], ix[:, col], rr):
                 lb = names[I[j]]
                 if lb in own:
                     continue
                 cl = float(dd) - r
+                if lb.startswith('inline_'):                          # another lead's inline connector: they lie in one bundle
+                    if cl < 0:
+                        over_inline.setdefault(rid, set()).add(lb)
+                    continue
                 if lb.startswith('env_d435_fov'):
                     if cl < 0:
                         fov_hits[rid] = lb
@@ -925,7 +1093,7 @@ def check(items, info, paths):
         for p_ in q[::6]:
             v = b.Vector(*p_)
             for nm, s_, bb in zip(names, shapes, bbs):
-                if nm in own or not (bb.min.X <= p_[0] <= bb.max.X and bb.min.Y <= p_[1] <= bb.max.Y and bb.min.Z <= p_[2] <= bb.max.Z):
+                if nm in own or nm.startswith('inline_') or not (bb.min.X <= p_[0] <= bb.max.X and bb.min.Y <= p_[1] <= bb.max.Y and bb.min.Z <= p_[2] <= bb.max.Z):
                     continue
                 if s_.is_inside(v):
                     hits.append(nm)
@@ -934,10 +1102,11 @@ def check(items, info, paths):
     rep['leads_static_clearance_mm'] = dict(per_lead=static, under_0=[k for k, v in static.items() if v['min_mm'] < -0.05],
                                             under_2=[k for k, v in static.items() if v['min_mm'] < 2.0],
                                             centreline_inside_a_part=inside, in_d435_fields=fov_hits,
+                                            over_another_leads_inline={k: sorted(v) for k, v in over_inline.items()},
                                             note='centreline samples every 0.5 mm to the nearest surface sample of any part (~1 per mm2, +-0.3 mm) minus '
                                                  "the lead's radius; its own two plugs and its last r + 1.5 mm at each end left out")
     import electrical as EL
-    devs = ('computer', 'lidar_adapter', 'servo_adapter', 'display', 'mic_array', 'env_lidar', 'battery', 'carrier_pcb') + tuple(EL.BLOCKS) + tuple(f'bracket_{k}' for k in EL.BLOCKS)   # a plug on its own device is not a clash
+    devs = ('computer', 'servo_adapter', 'display', 'mic_array', 'env_lidar', 'battery', 'carrier_pcb') + tuple(EL.BLOCKS) + tuple(f'bracket_{k}' for k in EL.BLOCKS)   # a plug on its own device is not a clash
     ov = {}
     for a, sa in plugs.items():
         for c_, sc in dict(world, **fov).items():
@@ -980,11 +1149,16 @@ def check(items, info, paths):
         tm = cKDTree(Pm)
         for rid, path in paths.items():
             q, sl = samples(path)
+            rr = radii(rid, sl)
+            m_ = ~np.isnan(rr)
             if rid.startswith('M_'):                                    # its fixed leg and loop ride with its own fork, then 20 mm more
-                q = q[sl > leg_len[rid[2:]] + 20.0]
+                m_ &= sl > leg_len[rid[2:]] + 20.0
+            q, rr = q[m_], rr[m_]
+            if not len(q):                                              # all of it rides with its fork (a short motor lead)
+                continue
             d, ix = tm.query(q)
-            m = int(np.argmin(d))
-            cl = float(d[m]) - lead_r(rid)
+            m = int(np.argmin(d - rr))
+            cl = float(d[m] - rr[m])
             if rid not in mov or cl < mov[rid]['min_mm']:
                 mov[rid] = dict(min_mm=round(cl, 2), against=mnames[Im[ix[m]]], pose=pose)
     rep['moving_pods_min_mm'] = dict(per_lead=mov, under_4mm={k: v for k, v in mov.items() if v['min_mm'] < 4.0},
@@ -995,16 +1169,20 @@ def check(items, info, paths):
     ta = cKDTree(HR.ORG + (np.argwhere(occ) + 0.5) * HR.PITCH)
     arm = {}
     for rid, path in paths.items():
-        d, _ = ta.query(samples(path)[0])
-        arm[rid] = round(float(d.min()) - lead_r(rid) - HR.PITCH * math.sqrt(3) / 2, 1)
+        q, sl = samples(path)
+        rr = radii(rid, sl)
+        d, _ = ta.query(q[~np.isnan(rr)])
+        arm[rid] = round(float((d - rr[~np.isnan(rr)]).min()) - HR.PITCH * math.sqrt(3) / 2, 1)
     rep['arm_sweep_min_mm'] = dict(per_lead=arm, min=min(arm.values()), under_4mm={k: v for k, v in arm.items() if v < 4.0},
                                    note='to the nearest swept-arm cell centre minus half its diagonal and the lead radius (a lower bound on the grid)')
     sup = lidar_supports()
     band = {}
     for rid, path in paths.items():
-        r = lead_r(rid)
-        q, _ = samples(path)
-        q = q[np.abs(q[:, 2] - F.LIDAR['plane']) <= 3.0 + r]
+        q, sl = samples(path)
+        r = radii(rid, sl)
+        r = np.where(np.isnan(r), 4.0, r)                                  # an inline item (fuse, XT30 pair, Wago): about 4 mm half height
+        m_ = np.abs(q[:, 2] - F.LIDAR['plane']) <= 3.0 + r
+        q, r = q[m_], r[m_]
         if not len(q):
             continue
         dist = np.hypot(q[:, 0] - F.LIDAR_X, q[:, 1])

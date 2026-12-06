@@ -44,7 +44,7 @@ the bus board's USB port) and renders its cameras on sim time (MuJoCo, EGL in WS
            /sim/objects                               std_msgs/String JSON, 1 Hz: the things' true positions (world), their
                                                       catalog names, which are in the bin and how many, for scoring
 With arm_camera:=d435 (design.md 4.11) the depth comes from the RealSense D435 on the deck's nose instead, under the
-names realsense2_camera gives it on the robot (camera_name d435), at d435_hz (5) and on request:
+names realsense2_camera gives it on the robot (camera_name d435), at d435_hz (10) and on request:
            /d435/depth/image_rect_raw (+ /d435/depth/camera_info)   16UC1 mm, 480 x 270 (sil_pick.PickCameras' D435 model)
            /d435/depth/color/points                   sensor_msgs/PointCloud2 xyz, the depth decimated 4 x (the driver's
                                                       decimation filter): Nav2's depth layer
@@ -290,7 +290,7 @@ class Bridge(Node):
         self.arm = None
         if self.core.bus_sim is not None:
             bind = self.port.bind if self.port else "127.0.0.1"   # the MCU port's: the LAN when side:=sim
-            self.arm = ArmSide(self, P("servo_port", 5763).value, P("wrist_hz", 1.0).value, P("d435_hz", 5.0).value,
+            self.arm = ArmSide(self, P("servo_port", 5763).value, P("wrist_hz", 1.0).value, P("d435_hz", 10.0).value,
                                bind=bind, color_hz=P("color_hz", 2.0).value,
                                d435_noise=P("d435_noise", "realistic").value,    # | ideal: the Nov 4 model
                                front_hz=P("front_hz", 5.0).value, front_wh=tuple(P("front_wh", [960, 540]).value),
@@ -354,7 +354,7 @@ class Bridge(Node):
             if w is None:
                 return dict(ok=False, message="this step has no live world")
             return dict(ok=True, **w.scene())
-        robust = ("people", "person_event", "drop", "undrop", "stats")
+        robust = ("people", "person_event", "drop", "scatter", "undrop", "stats")
         if any(k in req for k in robust):
             if w is None:
                 return dict(ok=False, message="this step has no live world (the Robot and Arm robot steps have one)")
@@ -367,13 +367,15 @@ class Bridge(Node):
                 elif "drop" in req:             # {"drop": {"plan": [[x, y], ...], "ahead": m, "kind": name}}
                     e = dict(req["drop"])
                     rep = w.drop(e.pop("plan"), **e)
+                elif "scatter" in req:          # {"scatter": {"n": 1, "seed": s, "away": m}}: anywhere in the rooms
+                    rep = w.scatter(**dict(req["scatter"] or {}))
                 elif "undrop" in req:           # {"undrop": "all" | obstacle index}
                     rep = dict(ok=True, message=w.undrop(req["undrop"]))
                 else:                           # {"stats": {"reset": true}}
                     rep = dict(ok=True, **w.stats(**dict(req["stats"] or {})))
             except (ValueError, TypeError, KeyError) as e:
                 return dict(ok=False, message=f"{type(e).__name__}: {e}")
-            if any(k in req for k in ("people", "person_event", "drop", "undrop")):
+            if any(k in req for k in ("people", "person_event", "drop", "scatter", "undrop")):
                 self.get_logger().info(f"world: {json.dumps(rep)[:300]}")
             return dict(rep, t=round(self.core.d.time, 2))
         if any(k in req for k in ("person", "clutter", "thrower")):

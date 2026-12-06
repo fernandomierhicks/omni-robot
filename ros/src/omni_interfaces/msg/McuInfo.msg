@@ -8,3 +8,4 @@ bool rc_manual                # its switch asks for MANUAL (the MCU then takes t
 float32[8] rc                 # channels, -1..1
 uint8[4] motor_temp_c         # protocol 3: each DM-2325's winding (rotor) temperature, deg C
 uint8[4] driver_temp_c        # and its driver's (MOSFETs)
+float32 i_bus                 # protocol 12: the main battery's current, A (+ = out of the pack; 0: not measured)

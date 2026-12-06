@@ -84,7 +84,8 @@ RET_SCREW_L_RX = 25.0
 CB_D, CB_DEPTH = 7.2, 2.9          # flush counterbore for an M3 pan head (6.5 x 2.5)
 # motor plate (inner arm)
 MOTOR_SCREW_L_RX = 10.0            # 4 x M2.5 x 10 pan heads (3.8 into the motor), heads 1.8 under the plate's outer face
-TIE_PILOT, TIE_CB = 3.0, 6.8       # fork tie bolts: Ø3.0 pilot their whole length in the outer half, Ø3.4 through the inner half
+TIE_PILOT, TIE_CB = M3_PILOT, 6.8  # fork tie bolts: Ø3.4 through the inner half, a pilot in the outer half (Dec 3: Ø2.9, was Ø3.0 their whole
+                                   # length; hardware.relieve, called by pod_mid.build, opens all but the last 20 mm of each thread to Ø3.2)
 TENON_INSET, TENON_L, TENON_CLR = 2.5, 7.0, 0.05
 
 LEAD_TIE = False                   # the leads' zip-tie tunnel through the motor plate's rim (pod_lean): off in v15 (its support could not be

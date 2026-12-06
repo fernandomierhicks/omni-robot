@@ -11,7 +11,7 @@ import { store, update, useStore } from "./ros.js";
 
 /** @typedef {{id: string, label: string, group: string, needs: string[], optional: boolean, mission: string | null,
  *   card: string, start: {verb: string, args?: Record<string, any>, open?: boolean} | null, moves: boolean,
- *   hint: string, server?: boolean, base?: boolean}} Feature */
+ *   hint: string, server?: boolean, base?: boolean, home?: string, rank?: number}} Feature */
 
 /** @param {string} id @param {string} label @param {string} group @param {string} [hint] @returns {Feature} */
 const f = (id, label, group, hint = "") => ({ id, label, group, needs: [], optional: false, mission: null, card: "", start: null, moves: false, hint, server: true });
@@ -19,10 +19,10 @@ const f = (id, label, group, hint = "") => ({ id, label, group, needs: [], optio
 /** Without the supervisor's list either: the page server's own tools (the supervisor, camera_snap's cameras and lidar,
  * the session logs). */
 export const FALLBACK = [
-  f("home", "Overview", "home"), f("cameras", "Cameras", "see"), f("lidar", "Lidar", "test"), f("logbook", "Logbook", "robot"),
+  f("home", "Overview", "home"), f("cameras", "Cameras", "see"), f("lidar", "Lidar", "see"), f("logbook", "Logbook", "robot"),
   f("system", "System", "robot"), f("version", "Version", "robot"), f("ros", "ROS", "robot"),
 ];
-export const WORKSPACES = [["home", "Home"], ["map", "Map"], ["payload", "Payload"], ["see", "See"], ["test", "Test"],
+export const WORKSPACES = [["home", "Home"], ["map", "Map"], ["payload", "Payload"], ["see", "Sensors"], ["test", "Check"],
   ["robot", "Robot"]];
 
 /* A cap's meaning when the robot doesn't send "avail" (an older robot): checks.py NEED_TEXT is the robot's own */

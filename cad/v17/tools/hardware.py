@@ -214,8 +214,8 @@ HOLE_R = {3.0: (1.52, 1.58, 1.7),   # Dec 1: probe from r 1.52 (outside every pi
             # its pilot (v17 Nov 30 1.46, v16 1.42). M3 probe to r 1.58 (Nov 13 evening; was 1.68): plastic a snug Ø3.2 hole (r 1.6) leaves is not thread
  2.5: (1.05, 1.32, 1.45), 4.0: (1.7, 2.15, 2.25)}   # size: thread probe r in / out, clearance hole r
 PILOT_SIZES = (2.7, 2.8, 2.85, 2.9, 3.0)                         # Dec 1: the M3 pilot Ø the audit can tell apart (pilot_d)
-PILOT_RULE_EXCEPT = {'bolt_lug': (3.0, 'Fernando Dec 1: the lug bolt (M3 x 50) in Ø3.0'),
-                     'axle_': (2.7, 'Fernando Nov 14: the hub prints the roller-axle pilots sideways, they come out large')}
+PILOT_RULE_EXCEPT = {'axle_': (2.7, 'Fernando Nov 14: the hub prints the roller-axle pilots sideways, they come out large; Dec 3: '
+                               'the one exception to the Ø2.9 / 10 mm rule')}   # Dec 3: the lug bolt's Ø3.0 (Dec 1) is Ø2.9 like the rest
 STATION, PARTIAL = 1.0, (0.15, 0.9)                              # ring slices every mm; a slice between these fractions of a full ring is
                                                                  # partial (under 0.15: a nut slot or a pocket round the hole, by design)
 
@@ -241,8 +241,9 @@ def audit(recs, parts, up_of=lambda name: None, layer_limit_deg=45.0):
        (PILOT_RULE_EXCEPT: Fernando's named exceptions, listed under pilot_except instead).
     Returns dict(thread={screw: {part: mm}}, partial={screw / part: min fraction}, across_layers={screw / part: deg off the up axis},
     head={screw / part: mm3}, pilots={screw / part: [thread, sideways, Ø, rule Ø]}, pilot_rule={...same, the wrong ones}, pilot_except)"""
-    from dims import m3_pilot, m3_pilot_ok
-    out = dict(thread={}, partial={}, across_layers={}, soft_across_layers={}, head={}, no_hole={}, pilots={}, pilot_rule={}, pilot_except={})
+    from dims import m3_pilot, m3_pilot_ok, M3_THREAD_MAX
+    out = dict(thread={}, partial={}, across_layers={}, soft_across_layers={}, head={}, no_hole={}, pilots={}, pilot_rule={}, pilot_except={},
+               thread_over_max={})
     for n, r in enumerate(recs):
         if r['kind'] not in ('pan', 'flat') or r['size'] not in HOLE_R:
             continue
@@ -292,6 +293,8 @@ def audit(recs, parts, up_of=lambda name: None, layer_limit_deg=45.0):
                         out['pilot_except'][f'{key} / {name}'] = row + [ex[1]] + ([] if dm is not None and abs(dm - ex[0]) < 0.02 else ['NOT AS NAMED'])
                     elif dm is None or not m3_pilot_ok(dm, eng, side):
                         out['pilot_rule'][f'{key} / {name}'] = row
+                    if ex is None and eng > M3_THREAD_MAX + RELIEF_BAND:     # Dec 3: a thread longer than M3_THREAD_MAX (Dec 4: 10 mm; no relief cut)
+                        out['thread_over_max'][f'{key} / {name}'] = round(eng, 1)
             w = wall & s if up is not None else None                  # the half-hole check on our printed parts only (vendor holes are theirs)
             if w is None or w.volume < 1e-3:
                 continue
@@ -408,6 +411,53 @@ def pilot_d(p, d, L, s, eng):
         if x is not None and x.volume >= 0.5 * eng * math.pi * ((r0 + 0.01) ** 2 - r0 ** 2):
             return c
     return None
+
+
+RELIEF_BAND = 0.5                                                 # a thread this much over M3_THREAD_MAX is still within the rule (cone, rounding)
+
+
+def relieve(parts, recs, printed=lambda name: True):
+    """Dec 3 (Fernando, from the M3 coupon's relief rows: "the screw didn't heat up and I stopped stripping screws"): no M3 threads more than
+    dims.M3_THREAD_MAX (Dec 4: 10 mm, was 20) into a printed part. For every M3 pan / flat record and every part it threads into (plastic between the Ø2.9
+    pilot's radius and the thread probe's outer r 1.58), measured on the solid: where the thread runs from t0 (its entry, along the screw) to
+    t1 (the tip or the part's far face) and t1 - t0 > M3_THREAD_MAX + RELIEF_BAND, a Ø M3_RELIEF_D bore from t0 to t1 - M3_THREAD_MAX and a 45 deg
+    cone down to the pilot (coupon_m3's hole: clearance, cone, then the pilot at the far end). Only `printed(name)` parts are cut.
+    Returns (parts, report {screw#n / part: [thread before, relief length, thread kept]})"""
+    from dims import M3_PILOT, M3_RELIEF_D, M3_THREAD_MAX
+    rp, rr = M3_PILOT / 2, M3_RELIEF_D / 2
+    r_in, r_out = rp + 0.02, HOLE_R[3.0][1]
+    out = {}
+    for n, r in enumerate(recs):
+        if r['kind'] not in ('pan', 'flat') or r['size'] != 3.0:
+            continue
+        p, d = np.asarray(r['p'], float), np.asarray(r['d'], float)
+        d = d / np.linalg.norm(d)
+        L = float(r['L'])
+        probe = b.Solid.make_cylinder(r_out, L, _plane(p, d)) - b.Solid.make_cylinder(r_in, L + 0.2, _plane(p - 0.1 * d, d))
+        for name, s in list(parts.items()):
+            if not printed(name) or not _bbox_near(probe, s):
+                continue
+            x = probe & s
+            if x is None or x.volume < 1e-3:
+                continue
+            eng = x.volume / (math.pi * (r_out ** 2 - r_in ** 2))
+            if eng <= M3_THREAD_MAX + RELIEF_BAND:
+                continue
+            ts = [float((np.array(tuple(v)) - p) @ d) for v in x.vertices()]
+            t0, t1 = max(0.0, min(ts)), min(L, max(ts))
+            cut = (t1 - M3_THREAD_MAX) - t0
+            if cut <= 0.0:
+                continue
+            tool = (b.Solid.make_cylinder(rr, cut + 0.1, _plane(p + d * (t0 - 0.1), d))
+                    + b.Solid.make_cone(rr, rp, rr - rp, _plane(p + d * (t0 + cut - 1e-3), d)))
+            new = s - tool
+            if not new.is_valid or len(new.solids()) > len(s.solids()) or new.volume >= s.volume:   # Dec 4: a cut OCC got wrong
+                out[f"{r['name']}#{n} / {name}"] = [round(eng, 1), round(cut, 1), 'CUT FAILED: part kept unrelieved']
+                print('RELIEF FAILED', r['name'], name, flush=True)
+                continue
+            parts[name] = new
+            out[f"{r['name']}#{n} / {name}"] = [round(eng, 1), round(cut, 1), round(t1 - t0 - cut, 1)]
+    return parts, out
 
 
 def _soft(p, d, L, s, eng):

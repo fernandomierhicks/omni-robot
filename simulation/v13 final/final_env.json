@@ -1,0 +1,1 @@
+{"robot": "v13_final", "params": {"lidar_x": 0.12, "bumper_radius": 0.222, "pod_rate": 1100.0, "pod_preload": 13.6, "pod_damping_ratio": 0.1, "wheel_mu": 0.5}}

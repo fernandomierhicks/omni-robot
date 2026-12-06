@@ -1,10 +1,10 @@
 // @ts-check
-/* Test › Bring-up: the guided checks of design.md 8 (omni_console/checks.py BRINGUP), one at a time and attended. Each
+/* Check › Bring-up: the guided checks of design.md 8 (omni_console/checks.py BRINGUP), one at a time and attended. Each
    says what it proves, the preconditions to tick, the steps, what to expect, the numbers to write down and the status
    fields to watch live; its buttons send ordinary console verbs (nothing moves by itself). Pass, Fail or Skip stores the
    outcome on the robot with its configuration (bringup.json and the session log): measured results feed the models.
    Since Dec 2 only picking and AI control: the base's stages went (the robot drives and navigates); the lidar's boot
-   self-test is on Test › Lidar. */
+   self-test is on Sensors › Lidar. */
 import { html, useEffect, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { act, command, useStore } from "../ros.js";
 import { HelpBox, clock } from "../ui.js";

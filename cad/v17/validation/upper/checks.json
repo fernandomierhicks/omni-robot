@@ -1,0 +1,1462 @@
+{
+ "info": {
+  "through": {
+   "drilled": [
+    "bolt_arm_kit_M3x30#33 / riser_arm",
+    "bolt_arm_kit_M3x30#34 / riser_arm",
+    "bolt_speaker_cover#119 / housing_face_crown",
+    "bolt_speaker_cover#120 / housing_face_crown"
+   ],
+   "left": {
+    "bolt_face_crown#113 / housing_face": null,
+    "bolt_face_crown#114 / housing_face": null
+   }
+  },
+  "thread_relief": {},
+  "floor": {
+   "fin_channels": [
+    [
+     -91.9,
+     0.0
+    ],
+    [
+     -168.6,
+     0.0
+    ]
+   ],
+   "laps": [
+    {
+     "seam": "FL/RL",
+     "along": 40.0,
+     "screws": 0
+    },
+    {
+     "seam": "FL/RL",
+     "along": 95.0,
+     "screws": 2
+    },
+    {
+     "seam": "FL/RL",
+     "along": 150.0,
+     "screws": 2
+    },
+    {
+     "seam": "FL/RL",
+     "along": 195.0,
+     "screws": 2
+    },
+    {
+     "seam": "RR/FR",
+     "along": -40.0,
+     "screws": 2
+    },
+    {
+     "seam": "RR/FR",
+     "along": -125.0,
+     "screws": 0
+    },
+    {
+     "seam": "RR/FR",
+     "along": -155.0,
+     "screws": 0
+    },
+    {
+     "seam": "RR/FR",
+     "along": -195.0,
+     "screws": 2
+    },
+    {
+     "seam": "FL/FR",
+     "along": 20.0,
+     "screws": 2
+    },
+    {
+     "seam": "FL/FR",
+     "along": 70.0,
+     "screws": 2
+    },
+    {
+     "seam": "RR/RL",
+     "along": -30.0,
+     "screws": 0
+    },
+    {
+     "seam": "RR/RL",
+     "along": -80.0,
+     "screws": 0
+    },
+    {
+     "seam": "RR/RL",
+     "along": -125.0,
+     "screws": 0
+    },
+    {
+     "seam": "RR/RL",
+     "along": -170.0,
+     "screws": 2
+    },
+    {
+     "seam": "RR/RL",
+     "along": -205.0,
+     "placed": false
+    }
+   ],
+   "fin_keys": {
+    "FL": [
+     137.2,
+     155.3,
+     83.2
+    ],
+    "RL": [
+     20.3,
+     22.5,
+     197.1,
+     101.2
+    ],
+    "RR": [
+     24.1,
+     21.9,
+     180.7,
+     101.2
+    ],
+    "FR": [
+     137.2,
+     155.3,
+     83.2
+    ]
+   },
+   "pilots_per_quadrant": {
+    "FL": 301,
+    "RL": 298,
+    "RR": 319,
+    "FR": 286
+   },
+   "notch_removed_mm3": {
+    "FL": 19906.0,
+    "FR": 19834.0
+   },
+   "FL": {
+    "bbox": [
+     225.7,
+     231.0,
+     12.0
+    ],
+    "tabs": 6,
+    "sockets": 0
+   },
+   "RL": {
+    "bbox": [
+     217.9,
+     217.9,
+     12.0
+    ],
+    "tabs": 0,
+    "sockets": 8
+   },
+   "RR": {
+    "bbox": [
+     231.0,
+     231.0,
+     12.0
+    ],
+    "tabs": 8,
+    "sockets": 0
+   },
+   "FR": {
+    "bbox": [
+     212.3,
+     217.9,
+     12.0
+    ],
+    "tabs": 0,
+    "sockets": 6
+   },
+   "layout": {
+    "grid_pilots": 1190,
+    "tie_pairs": 131,
+    "ties_why": [
+     "slot R end 0",
+     "slot R end 1",
+     "slot L end 0",
+     "slot L end 1",
+     "lattice (-30, -220)",
+     "lattice (20, -220)",
+     "lattice (-50, -200)",
+     "lattice (50, -200)",
+     "lattice (-130, -180)",
+     "lattice (-80, -180)",
+     "lattice (-30, -180)",
+     "lattice (20, -180)",
+     "lattice (70, -180)",
+     "lattice (120, -180)",
+     "lattice (-150, -160)",
+     "lattice (-100, -160)",
+     "lattice (50, -160)",
+     "lattice (100, -160)",
+     "lattice (150, -160)",
+     "lattice (-130, -140)",
+     "lattice (-80, -140)",
+     "lattice (20, -140)",
+     "lattice (70, -140)",
+     "lattice (120, -140)",
+     "lattice (-150, -120)",
+     "lattice (-100, -120)",
+     "lattice (-50, -120)",
+     "lattice (50, -120)",
+     "lattice (100, -120)",
+     "lattice (150, -120)",
+     "lattice (-180, -100)",
+     "lattice (-130, -100)",
+     "lattice (-80, -100)",
+     "lattice (-30, -100)",
+     "lattice (20, -100)",
+     "lattice (70, -100)",
+     "lattice (120, -100)",
+     "lattice (170, -100)",
+     "lattice (-200, -80)",
+     "lattice (-150, -80)",
+     "lattice (-100, -80)",
+     "lattice (-50, -80)",
+     "lattice (0, -80)",
+     "lattice (50, -80)",
+     "lattice (100, -80)",
+     "lattice (150, -80)",
+     "lattice (-180, -60)",
+     "lattice (-130, -60)",
+     "lattice (-80, -60)",
+     "lattice (-30, -60)",
+     "lattice (20, -60)",
+     "lattice (70, -60)",
+     "lattice (120, -60)",
+     "lattice (-200, -40)",
+     "lattice (-150, -40)",
+     "lattice (-100, -40)",
+     "lattice (-50, -40)",
+     "lattice (0, -40)",
+     "lattice (50, -40)",
+     "lattice (150, -40)",
+     "lattice (-180, -20)",
+     "lattice (-130, -20)",
+     "lattice (-80, -20)",
+     "lattice (-30, -20)",
+     "lattice (20, -20)",
+     "lattice (-200, 0)",
+     "lattice (-150, 0)",
+     "lattice (-100, 0)",
+     "lattice (-50, 0)",
+     "lattice (0, 0)",
+     "lattice (50, 0)",
+     "lattice (-180, 20)",
+     "lattice (-130, 20)",
+     "lattice (-80, 20)",
+     "lattice (-30, 20)",
+     "lattice (20, 20)",
+     "lattice (70, 20)",
+     "lattice (-200, 40)",
+     "lattice (-150, 40)",
+     "lattice (-100, 40)",
+     "lattice (-50, 40)",
+     "lattice (0, 40)",
+     "lattice (50, 40)",
+     "lattice (100, 40)",
+     "lattice (150, 40)",
+     "lattice (-180, 60)",
+     "lattice (-130, 60)",
+     "lattice (-80, 60)",
+     "lattice (-30, 60)",
+     "lattice (20, 60)",
+     "lattice (70, 60)",
+     "lattice (120, 60)",
+     "lattice (170, 60)",
+     "lattice (-200, 80)",
+     "lattice (-150, 80)",
+     "lattice (-100, 80)",
+     "lattice (-50, 80)",
+     "lattice (50, 80)",
+     "lattice (100, 80)",
+     "lattice (150, 80)",
+     "lattice (-180, 100)",
+     "lattice (-130, 100)",
+     "lattice (-80, 100)",
+     "lattice (-30, 100)",
+     "lattice (20, 100)",
+     "lattice (70, 100)",
+     "lattice (120, 100)",
+     "lattice (170, 100)",
+     "lattice (-150, 120)",
+     "lattice (-100, 120)",
+     "lattice (-50, 120)",
+     "lattice (0, 120)",
+     "lattice (50, 120)",
+     "lattice (100, 120)",
+     "lattice (150, 120)",
+     "lattice (-130, 140)",
+     "lattice (-80, 140)",
+     "lattice (20, 140)",
+     "lattice (70, 140)",
+     "lattice (120, 140)",
+     "lattice (-100, 160)",
+     "lattice (-50, 160)",
+     "lattice (0, 160)",
+     "lattice (50, 160)",
+     "lattice (100, 160)",
+     "lattice (-30, 180)",
+     "lattice (20, 180)",
+     "lattice (70, 180)",
+     "lattice (-50, 200)",
+     "lattice (0, 200)",
+     "lattice (50, 200)"
+    ],
+    "grid_dropped": {
+     "edge_seam_or_flange": 273,
+     "near_screw": 14,
+     "on_fixed": 4
+    },
+    "pilot_d": 2.9,
+    "thread_mm": 10.0,
+    "used_by_holders": 23
+   }
+  },
+  "arm_pose": [
+   1.571,
+   -1.745,
+   1.449,
+   1.421,
+   0.0,
+   -0.17
+  ],
+  "fin_screws": 17,
+  "d435": {
+   "pose": {
+    "centre": [
+     190.81198914858916,
+     0.0,
+     193.0
+    ],
+    "tilt_down_deg": 30.0,
+    "roll_deg": 0.0
+   },
+   "notch_bounds": [
+    173.2,
+    -50.0,
+    248.0,
+    50.9
+   ],
+   "pocket_x0": 153.7,
+   "cradle_edges_rounded": "51/95"
+  }
+ },
+ "printed": {
+  "floor2_FL": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 334.3,
+   "bbox": [
+    225.4,
+    231.0,
+    12.0
+   ],
+   "up": "-z",
+   "bed": {
+    "height": 12.0,
+    "as_exported": [
+     225.4,
+     231.0
+    ],
+    "best": [
+     230.7,
+     230.7
+    ],
+    "rotate_deg": 92.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 21.3
+   }
+  },
+  "floor2_RL": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 326.2,
+   "bbox": [
+    217.9,
+    217.9,
+    12.0
+   ],
+   "up": "-z",
+   "bed": {
+    "height": 12.0,
+    "as_exported": [
+     217.9,
+     217.9
+    ],
+    "best": [
+     217.9,
+     217.9
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 34.1
+   }
+  },
+  "floor2_RR": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 350.8,
+   "bbox": [
+    231.0,
+    231.0,
+    12.0
+   ],
+   "up": "-z",
+   "bed": {
+    "height": 12.0,
+    "as_exported": [
+     231.0,
+     231.0
+    ],
+    "best": [
+     231.0,
+     231.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 21.0
+   }
+  },
+  "floor2_FR": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 316.9,
+   "bbox": [
+    212.3,
+    217.9,
+    12.0
+   ],
+   "up": "-z",
+   "bed": {
+    "height": 12.0,
+    "as_exported": [
+     212.3,
+     217.9
+    ],
+    "best": [
+     217.9,
+     215.2
+    ],
+    "rotate_deg": 89.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 34.1
+   }
+  },
+  "riser_arm": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 67.6,
+   "bbox": [
+    114.2,
+    134.0,
+    25.5
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 25.5,
+    "as_exported": [
+     114.2,
+     134.0
+    ],
+    "best": [
+     134.0,
+     114.2
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 118.0
+   }
+  },
+  "riser_adapter": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 96.4,
+   "bbox": [
+    105.0,
+    112.0,
+    10.1
+   ],
+   "up": "-z",
+   "bed": {
+    "height": 10.1,
+    "as_exported": [
+     105.0,
+     112.0
+    ],
+    "best": [
+     112.0,
+     105.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 140.0
+   }
+  },
+  "bracket_computer_0": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 1.4,
+   "bbox": [
+    16.5,
+    22.6,
+    20.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 20.0,
+    "as_exported": [
+     16.5,
+     22.6
+    ],
+    "best": [
+     20.4,
+     20.4
+    ],
+    "rotate_deg": 19.5,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 231.6
+   }
+  },
+  "bracket_computer_1": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 1.7,
+   "bbox": [
+    25.5,
+    22.6,
+    20.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 20.0,
+    "as_exported": [
+     25.5,
+     22.6
+    ],
+    "best": [
+     22.6,
+     22.0
+    ],
+    "rotate_deg": 49.5,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 229.4
+   }
+  },
+  "bracket_computer_2": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 1.7,
+   "bbox": [
+    25.5,
+    22.6,
+    20.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 20.0,
+    "as_exported": [
+     25.5,
+     22.6
+    ],
+    "best": [
+     22.6,
+     22.0
+    ],
+    "rotate_deg": 40.5,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 229.4
+   }
+  },
+  "bracket_computer_3": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 1.4,
+   "bbox": [
+    16.5,
+    22.6,
+    20.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 20.0,
+    "as_exported": [
+     16.5,
+     22.6
+    ],
+    "best": [
+     20.4,
+     20.4
+    ],
+    "rotate_deg": 70.5,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 231.6
+   }
+  },
+  "bracket_conv_12v": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 20.0,
+   "bbox": [
+    82.3,
+    82.3,
+    7.5
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 7.5,
+    "as_exported": [
+     82.3,
+     82.3
+    ],
+    "best": [
+     76.0,
+     76.0
+    ],
+    "rotate_deg": 5.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 176.0
+   }
+  },
+  "bracket_conv_19v": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 19.6,
+   "bbox": [
+    82.3,
+    82.3,
+    7.5
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 7.5,
+    "as_exported": [
+     82.3,
+     82.3
+    ],
+    "best": [
+     76.9,
+     76.0
+    ],
+    "rotate_deg": 85.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 175.1
+   }
+  },
+  "bracket_current_sensor": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 9.7,
+   "bbox": [
+    43.0,
+    36.5,
+    12.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 12.0,
+    "as_exported": [
+     43.0,
+     36.5
+    ],
+    "best": [
+     43.0,
+     36.5
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 209.0
+   }
+  },
+  "bracket_xt30_block": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 15.6,
+   "bbox": [
+    77.8,
+    77.8,
+    12.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 12.0,
+    "as_exported": [
+     77.8,
+     77.8
+    ],
+    "best": [
+     75.0,
+     35.0
+    ],
+    "rotate_deg": 45.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 177.0
+   }
+  },
+  "bracket_ina3221": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 5.1,
+   "bbox": [
+    60.0,
+    30.0,
+    9.5
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 9.5,
+    "as_exported": [
+     60.0,
+     30.0
+    ],
+    "best": [
+     47.8,
+     47.8
+    ],
+    "rotate_deg": 45.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 204.2
+   }
+  },
+  "bracket_servo_adapter": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 7.9,
+   "bbox": [
+    80.0,
+    60.0,
+    9.5
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 9.5,
+    "as_exported": [
+     80.0,
+     60.0
+    ],
+    "best": [
+     60.4,
+     59.7
+    ],
+    "rotate_deg": 36.5,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 191.6
+   }
+  },
+  "bracket_lidar_adapter": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 8.0,
+   "bbox": [
+    71.8,
+    66.8,
+    9.5
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 9.5,
+    "as_exported": [
+     71.8,
+     66.8
+    ],
+    "best": [
+     69.4,
+     69.3
+    ],
+    "rotate_deg": 4.5,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 182.6
+   }
+  },
+  "housing_switch": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 14.6,
+   "bbox": [
+    42.0,
+    38.0,
+    44.0
+   ],
+   "up": "+x",
+   "bed": {
+    "height": 42.0,
+    "as_exported": [
+     38.0,
+     44.0
+    ],
+    "best": [
+     44.0,
+     38.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 208.0
+   }
+  },
+  "tray_carrier": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 22.4,
+   "bbox": [
+    130.0,
+    90.0,
+    6.4
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 6.4,
+    "as_exported": [
+     130.0,
+     90.0
+    ],
+    "best": [
+     117.8,
+     87.4
+    ],
+    "rotate_deg": 78.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 134.2
+   }
+  },
+  "bracket_imu": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 4.6,
+   "bbox": [
+    51.0,
+    29.5,
+    9.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 9.0,
+    "as_exported": [
+     51.0,
+     29.5
+    ],
+    "best": [
+     51.0,
+     29.5
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 201.0
+   }
+  },
+  "housing_estop": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 51.9,
+   "bbox": [
+    80.0,
+    62.0,
+    72.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 72.0,
+    "as_exported": [
+     80.0,
+     62.0
+    ],
+    "best": [
+     80.0,
+     62.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 172.0
+   }
+  },
+  "post_deck_0": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 10.0,
+   "bbox": [
+    14.0,
+    14.0,
+    53.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 53.0,
+    "as_exported": [
+     14.0,
+     14.0
+    ],
+    "best": [
+     14.0,
+     14.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 238.0
+   }
+  },
+  "post_deck_1": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 10.0,
+   "bbox": [
+    14.0,
+    14.0,
+    53.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 53.0,
+    "as_exported": [
+     14.0,
+     14.0
+    ],
+    "best": [
+     14.0,
+     14.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 238.0
+   }
+  },
+  "post_deck_2": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 10.0,
+   "bbox": [
+    14.0,
+    14.0,
+    53.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 53.0,
+    "as_exported": [
+     14.0,
+     14.0
+    ],
+    "best": [
+     14.0,
+     14.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 238.0
+   }
+  },
+  "post_deck_3": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 10.0,
+   "bbox": [
+    14.0,
+    14.0,
+    53.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 53.0,
+    "as_exported": [
+     14.0,
+     14.0
+    ],
+    "best": [
+     14.0,
+     14.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 238.0
+   }
+  },
+  "deck_bin": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 256.1,
+   "bbox": [
+    218.0,
+    200.0,
+    6.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 6.0,
+    "as_exported": [
+     218.0,
+     200.0
+    ],
+    "best": [
+     218.0,
+     200.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 34.0
+   }
+  },
+  "housing_face": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 66.4,
+   "bbox": [
+    31.0,
+    135.4,
+    153.5
+   ],
+   "up": "+x",
+   "bed": {
+    "height": 31.0,
+    "as_exported": [
+     135.4,
+     153.5
+    ],
+    "best": [
+     153.5,
+     135.4
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 98.5
+   }
+  },
+  "housing_face_crown": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 35.9,
+   "bbox": [
+    57.0,
+    138.7,
+    16.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 16.0,
+    "as_exported": [
+     57.0,
+     138.7
+    ],
+    "best": [
+     138.4,
+     138.4
+    ],
+    "rotate_deg": 45.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 113.6
+   }
+  },
+  "housing_speaker_cover": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 3.5,
+   "bbox": [
+    48.0,
+    44.0,
+    2.0
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 2.0,
+    "as_exported": [
+     48.0,
+     44.0
+    ],
+    "best": [
+     48.0,
+     44.0
+    ],
+    "rotate_deg": 0.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 204.0
+   }
+  },
+  "bracket_d435_riser": {
+   "solids": 1,
+   "valid": true,
+   "volume_cm3": 15.7,
+   "bbox": [
+    31.1,
+    91.6,
+    24.5
+   ],
+   "up": "+z",
+   "bed": {
+    "height": 24.5,
+    "as_exported": [
+     31.1,
+     91.6
+    ],
+    "best": [
+     85.9,
+     85.9
+    ],
+    "rotate_deg": 135.0,
+    "limit": 252.0,
+    "fits": true,
+    "fits_as_exported": true,
+    "spare_mm": 166.1
+   }
+  }
+ },
+ "bed_fit_failures": [],
+ "overlaps_mm3": {},
+ "intended_fits_mm3": {
+  "housing_switch / switch_main": 9.98,
+  "note": "the rocker's snap fingers, modelled undeflected, ramp out through the panel's \u00d820.2 hole (their preload on the panel)"
+ },
+ "overlaps_with_boxed_models_mm3": {
+  "note": "against the bounding boxes of BOXED_IN_CHECK: not clashes by themselves. Nov 18 with the real models: the D435 lead clears the board; no part under the board reaches a standoff; the Teensy's pins sit in their sockets (the fit)"
+ },
+ "overlaps_with_base_mm3": {},
+ "lidar_top_to_floor_mm": 3.8,
+ "thread_engagement_mm": {
+  "bolt_seam_RL#0": 6.4,
+  "bolt_seam_RL#1": 6.4,
+  "bolt_seam_RL#2": 6.4,
+  "bolt_seam_RL#3": 6.4,
+  "bolt_seam_RL#4": 6.4,
+  "bolt_seam_RL#5": 6.4,
+  "bolt_seam_FR#6": 6.4,
+  "bolt_seam_FR#7": 6.4,
+  "bolt_seam_FR#8": 6.4,
+  "bolt_seam_FR#9": 6.4,
+  "bolt_seam_FR#10": 6.4,
+  "bolt_seam_FR#11": 6.4,
+  "bolt_seam_FR#12": 6.4,
+  "bolt_seam_FR#13": 6.4,
+  "bolt_seam_RL#14": 6.4,
+  "bolt_seam_RL#15": 6.4,
+  "bolt_floor_fin#16": 8.0,
+  "bolt_floor_fin#17": 8.0,
+  "bolt_floor_fin#18": 8.0,
+  "bolt_floor_fin#19": 8.0,
+  "bolt_floor_fin#20": 8.0,
+  "bolt_floor_fin#21": 8.0,
+  "bolt_floor_fin#22": 8.0,
+  "bolt_floor_fin#23": 8.0,
+  "bolt_floor_fin#24": 8.0,
+  "bolt_floor_fin#25": 8.0,
+  "bolt_floor_fin#26": 8.0,
+  "bolt_floor_fin#27": 8.0,
+  "bolt_floor_fin#28": 8.0,
+  "bolt_floor_fin#29": 8.0,
+  "bolt_floor_fin#30": 8.0,
+  "bolt_arm_kit_M3x40#31": 7.3,
+  "bolt_arm_kit_M3x40#32": 7.3,
+  "bolt_arm_kit_M3x30#33": 9.9,
+  "bolt_arm_kit_M3x30#34": 9.9,
+  "bolt_riser_foot#35": 8.0,
+  "bolt_riser_foot#36": 8.0,
+  "bolt_riser_foot#37": 8.0,
+  "bolt_riser_foot#38": 8.0,
+  "bolt_riser_ear#39": 8.0,
+  "bolt_riser_ear#40": 8.0,
+  "bolt_riser_fin#41": 8.0,
+  "bolt_riser_ear#42": 8.0,
+  "bolt_riser_ear#43": 8.0,
+  "bolt_riser_fin#44": 8.0,
+  "bolt_so101_base#45": 7.9,
+  "bolt_so101_base#46": 7.9,
+  "bolt_so101_base#47": 8.1,
+  "bolt_so101_base#48": 8.1,
+  "bolt_clip_computer#49": 9.0,
+  "bolt_clip_computer#50": 9.0,
+  "bolt_clip_computer#51": 9.0,
+  "bolt_clip_computer#52": 9.0,
+  "bolt_conv_12v_flange#53": 7.0,
+  "bolt_conv_12v_flange#54": 7.0,
+  "bolt_conv_12v_flange#55": 7.0,
+  "bolt_conv_12v_flange#56": 7.0,
+  "bolt_conv_12v_deck#57": 7.5,
+  "bolt_conv_12v_deck#58": 7.5,
+  "bolt_conv_12v_deck#59": 7.5,
+  "bolt_conv_19v_flange#60": 7.0,
+  "bolt_conv_19v_flange#61": 7.0,
+  "bolt_conv_19v_deck#62": 7.5,
+  "bolt_conv_19v_deck#63": 7.5,
+  "bolt_conv_19v_deck#64": 7.5,
+  "bolt_current_sensor_deck#65": 10.0,
+  "bolt_current_sensor_deck#66": 10.0,
+  "bolt_xt30_block_deck#67": 10.0,
+  "bolt_xt30_block_deck#68": 10.0,
+  "bolt_ina3221_floor#69": 7.0,
+  "bolt_ina3221_floor#70": 7.0,
+  "bolt_servo_adapter_floor#71": 7.0,
+  "bolt_servo_adapter_floor#72": 7.0,
+  "bolt_servo_adapter_floor#73": 7.0,
+  "bolt_servo_adapter_floor#74": 7.0,
+  "bolt_lidar_adapter_floor#75": 7.0,
+  "bolt_lidar_adapter_floor#76": 7.0,
+  "bolt_lidar_adapter_floor#77": 7.0,
+  "bolt_rocker_deck#78": 10.0,
+  "bolt_rocker_deck#79": 10.0,
+  "bolt_rocker_deck#80": 10.0,
+  "bolt_carrier#81": 6.4,
+  "bolt_carrier#82": 6.4,
+  "bolt_carrier#83": 6.4,
+  "bolt_carrier#84": 6.4,
+  "bolt_carrier_floor#85": 7.0,
+  "bolt_carrier_floor#86": 7.0,
+  "bolt_carrier_floor#87": 7.0,
+  "bolt_carrier_floor#88": 7.0,
+  "bolt_imu#89": 8.2,
+  "bolt_imu#90": 8.2,
+  "bolt_imu_base#91": 9.0,
+  "bolt_imu_base#92": 9.0,
+  "bolt_estop_housing#93": 7.0,
+  "bolt_estop_housing#94": 7.0,
+  "bolt_estop_housing#95": 7.0,
+  "bolt_estop_housing#96": 7.0,
+  "bolt_post_floor#97": 6.0,
+  "bolt_post_deck#98": 6.0,
+  "bolt_post_floor#99": 6.0,
+  "bolt_post_deck#100": 6.0,
+  "bolt_post_floor#101": 6.0,
+  "bolt_post_deck#102": 6.0,
+  "bolt_post_floor#103": 6.0,
+  "bolt_post_deck#104": 6.0,
+  "bolt_bin#105": 6.0,
+  "bolt_bin#106": 6.0,
+  "bolt_bin#107": 6.0,
+  "bolt_bin#108": 6.0,
+  "bolt_face_deck#109": 6.0,
+  "bolt_face_deck#110": 6.0,
+  "bolt_face_deck#111": 6.0,
+  "bolt_face_deck#112": 6.0,
+  "bolt_face_crown#113": 6.0,
+  "bolt_face_crown#114": 6.0,
+  "bolt_mic#115": 7.5,
+  "bolt_mic#116": 7.5,
+  "bolt_mic#117": 7.5,
+  "bolt_mic#118": 7.5,
+  "bolt_speaker_cover#119": 8.0,
+  "bolt_speaker_cover#120": 8.0,
+  "bolt_d435_camera#121": 0.0,
+  "bolt_d435_camera#122": 0.0,
+  "bolt_d435_cradle#123": 0.0,
+  "bolt_d435_cradle#125": 0.0
+ },
+ "screws_short_of_6mm": {},
+ "hole_audit": {
+  "screws": 125,
+  "partial_holes": {
+   "bolt_floor_fin#16 / floor2_FL": 0.49,
+   "bolt_floor_fin#16 / floor2_FR": 0.49,
+   "bolt_floor_fin#17 / floor2_RL": 0.49,
+   "bolt_floor_fin#17 / floor2_RR": 0.49,
+   "bolt_floor_fin#18 / floor2_RL": 0.49,
+   "bolt_floor_fin#18 / floor2_RR": 0.49,
+   "bolt_floor_fin#19 / floor2_RL": 0.49,
+   "bolt_floor_fin#19 / floor2_RR": 0.49,
+   "bolt_floor_fin#20 / floor2_RL": 0.49,
+   "bolt_floor_fin#20 / floor2_RR": 0.49
+  },
+  "threads_across_layers": {},
+  "heads_in_parts": {},
+  "no_hole": {
+   "bolt_mic#115 / mic_array": 3.5,
+   "bolt_mic#116 / mic_array": 3.5,
+   "bolt_mic#117 / mic_array": 3.5,
+   "bolt_mic#118 / mic_array": 3.5
+  },
+  "pilot_rule": {},
+  "thread_over_max": {},
+  "note": "thread_over_max: an M3 thread over 10 mm (Dec 4 rule, was 20). partial: a hole that is not a full circle in a part (straddles a seam or runs off an edge); across layers: a thread-forming pilot whose axis is > 45 deg off the printed part's print-up axis"
+ },
+ "holes_through (Nov 13)": {
+  "drilled": 4,
+  "left_blind_mm_of_plastic": {
+   "bolt_face_crown#113 / housing_face": null,
+   "bolt_face_crown#114 / housing_face": null
+  },
+  "blind_now": {
+   "bolt_face_crown#113 / housing_face": null,
+   "bolt_face_crown#114 / housing_face": null
+  },
+  "note": "blind_now includes the chassis parts these screws end in (the fins' flanges): chassis.py owns those holes"
+ },
+ "fastener_count": {
+  "M3x10_pan": 53,
+  "M3x18_pan": 13,
+  "M3x18_flat": 2,
+  "M3x40_pan": 2,
+  "M3x30_pan": 2,
+  "M3x12_pan": 31,
+  "M3x22_pan": 2,
+  "M4x25_flat": 4,
+  "M3x8_pan": 10,
+  "M3x16_pan": 4,
+  "M3x14_pan": 2,
+  "M3_hexnut": 2
+ },
+ "d435_riser": {
+  "pose": {
+   "centre": [
+    190.81198914858916,
+    0.0,
+    193.0
+   ],
+   "tilt_down_deg": 30.0,
+   "roll_deg": 0.0
+  },
+  "note": "nominal CAD; the camera is Intel's model, the plug a straight USB-C envelope (VERIFY on the cable)",
+  "arm_mm": {
+   "d435": {
+    "min": 13.3,
+    "by": "SO-101 base (fixed)"
+   },
+   "bracket_d435_riser": {
+    "min": 11.0,
+    "by": "SO-101 base (fixed)"
+   },
+   "plug_d435": {
+    "min": 17.8,
+    "by": "SO-101 base (fixed)"
+   }
+  },
+  "arm_rule": ">= 5 mm (camera, cradle), >= 4 mm (plug, lead) over every pose and move in validation/d435/arm_motion.json",
+  "lidar": {
+   "scan_z": 163.0,
+   "lowest_z": {
+    "d435": 178.09,
+    "bracket_d435_riser": 186.5,
+    "plug_d435": 190.63
+   },
+   "margin_mm": 15.09,
+   "added_blind_deg": 0.0,
+   "note": "nothing of the mount comes within 3 mm of the scan plane, so the lidar's blind angle stays the chassis' (chassis.py check: lidar.blind_total_deg)"
+  },
+  "bumper": {
+   "r_outer": 229.0,
+   "r_max": {
+    "d435": 209.4,
+    "bracket_d435_riser": 191.2,
+    "plug_d435": 199.9
+   },
+   "inside": true
+  },
+  "fov_overlaps_mm3": {
+   "env_d435_fov_depth": {},
+   "env_d435_fov_rgb": {},
+   "note": "frustums 500 mm from each lens (depth 89 x 58 deg from the left imager, RGB 69 x 42; lens positions VERIFY); arm at stow, front pods at bump"
+  },
+  "camera_static_gaps_mm": {
+   "floor2_FL": 2.72,
+   "floor2_FR": 2.72,
+   "riser_arm": 1.0,
+   "riser_adapter": 3.21,
+   "support_front_L": 8.5,
+   "support_front_R": 8.5
+  },
+  "plug_d435_static_gaps_mm": {
+   "riser_arm": 0.13,
+   "tray_carrier": 4.81,
+   "bracket_imu": 9.44
+  },
+  "view": {
+   "lens": [
+    198.0,
+    17.5,
+    188.8
+   ],
+   "notch_area_mm2": 6798.0,
+   "notch_bounds": [
+    173.2,
+    -50.0,
+    248.0,
+    50.9
+   ],
+   "nearest_floor_ahead_mm": 311.5,
+   "nearest_floor_any_mm": 311.5,
+   "robot_in_view_pct": 0.0,
+   "in_view_by_pct": {
+    "chassis": 0.0,
+    "pods_bump": 0.0,
+    "floor": 0.0
+   },
+   "without_floor": {
+    "nearest_floor_ahead_mm": 311.5,
+    "nearest_floor_any_mm": 311.5
+   },
+   "note": "ray cast of the depth image (61 x 41 rays) against the chassis, the pods at bump and the notched floor"
+  },
+  "view_25deg": {
+   "nearest_floor_ahead_mm": 336.0,
+   "robot_in_view_pct": 0.0
+  },
+  "floor_notch": {
+   "bounds": [
+    173.2,
+    -50.0,
+    248.0,
+    50.9
+   ],
+   "area_in_floor_mm2": 3984.0,
+   "removed_mm3": {
+    "FL": 19906.0,
+    "FR": 19834.0
+   },
+   "note": "plate and rim lip cut over |y| <= 46 from x 183.4 to the edge; the front seam lost its tab at x 190 (now 120) and its screws at 172 / 205 (one at 167): no fin, fin screw, boss or dovetail cut"
+  }
+ }
+}

@@ -319,7 +319,8 @@ def view_world():
     return view_world()
 
 
-Z_FLOOR, R_FLOOR, LIP = (176.5, 181.5), 218.0, (6.0, 6.0)            # second floor (upper.py): plate z, radius; rim lip width, depth
+Z_FLOOR, R_FLOOR, LIP = (176.5, 186.5), 218.0, (6.0, 0.0)            # second floor (upper.py): plate z, radius; rim lip width, depth
+                                                                       # (Dec 3: the plain 10 mm plate, no rim lip; fins.FLOOR2_*)
 NOTCH_CLR = 2.0                                                        # notch edges this far outside the depth field and the body
 
 
@@ -368,7 +369,7 @@ def floor_mesh(notch):
     lip = SP(0, 0).buffer(R_FLOOR, 360).difference(SP(0, 0).buffer(R_FLOOR - LIP[0], 360)).difference(notch)
     if plate.is_empty:
         return None
-    return mesh_of([B.prism(plate, *Z_FLOOR)] + ([B.prism(lip, Z_FLOOR[0] - LIP[1], Z_FLOOR[0])] if not lip.is_empty else []))
+    return mesh_of([B.prism(plate, *Z_FLOOR)] + ([B.prism(lip, Z_FLOOR[0] - LIP[1], Z_FLOOR[0])] if not lip.is_empty and LIP[1] > 0 else []))
 
 
 def evaluate(c, tilt, roll, notch=None):
@@ -400,13 +401,15 @@ def evaluate(c, tilt, roll, notch=None):
 # the ear. To take the camera out: unplug it, the two side screws out, slide the cradle forward out of the pocket (the notch is open in front)
 CZ, LENS_BACK, TILT = 193.0, 20.0, 30.0                                # body centre z (its top 1.9 under the adapter), lens behind the edge, deg down
 POSE = ((R_FLOOR - LENS_BACK - DEPTH_LENS[0] * math.cos(math.radians(TILT)), 0.0, CZ), TILT, 0.0)   # (centre, tilt, roll 0 = landscape)
-CRADLE_R = dict(plate_t=4.0, half_w=45.8, ear=(-28.0, -12.5), ear_y=36.0, top=211.0, bed=185.5, screw=(-22.0, -4.0), screw_l=14.0,
+# Dec 3: the cradle's bed is the floor's top (186.5, the 10 mm plate; was the old riser foot plate's top 185.5): 1 mm off its foot
+CRADLE_R = dict(plate_t=4.0, half_w=45.8, ear=(-28.0, -12.5), ear_y=36.0, top=211.0, bed=Z_FLOOR[1], screw=(-22.0, -4.0), screw_l=14.0,
                 cam_screw_l=8.0, clr=0.3)                               # Nov 13: M3 x 14 (was 12) to the nut in a hex recess in the ear's inner face                  # camera frame x / z, robot z; ear_y: inner face of each ear
 POCKET = dict(half_w=45.9, x0=None, plate_cut_x=177.0)               # riser: the pocket between the side walls' inner faces (y +-46)
 WALL = (46.0, 50.0)                                                    # riser extension side walls (y)
 PLUG = dict(l=21.0, across=12.4, deep=6.5, from_back=3.25, lead_d=4.5, slot_clr=0.6)   # straight USB-C plug (as the bench cable), out of
                                                                        # the camera's -y end through the riser's right wall
 RISER_SCREW = (158.0, 30.0)                                            # the riser extension's two floor screws (were (188, +-30): in the notch)
+LEAD_END_X = 100.0                                                     # Dec 3, later: the drawn lead ends at the riser's back (upper.RISER x0)
 
 
 def cam_loc(c=None, tilt=None):
@@ -476,7 +479,8 @@ def build_mount():
     a = to_r((xc, -45.0 - Q['l'], 0.0))
     rl = Q['lead_d'] / 2
     route = [a, a + (0, -2.0, 0), a + (0, -2.0 - rl - 2.25, 0) + (-rl - 2.25, 0, 0), (150.0, a[1] - 4.25 - rl, a[2]),
-             (138.0, -(56.0 + 2.5 + rl), a[2]), (62.0, -(56.0 + 2.5 + rl), a[2])]                 # outside the v10 riser (+-56) behind x 130
+             (138.0, -(56.0 + 2.5 + rl), a[2]), (LEAD_END_X, -(56.0 + 2.5 + rl), a[2])]           # beside the riser to its back (Dec 3,
+                                                                       # later: x 100, the shortened riser; was v10's 62)
     lead = None
     for p0, p1 in zip(route[:-1], route[1:]):
         p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
@@ -521,7 +525,20 @@ def floor_notch():
     c, t, r = POSE
     n = union_all([notch_for(c, t, r, 1.0), notch_for(c, 25.0, r, 1.0)])
     n = n.buffer(2.0, 16).buffer(-2.0, 16)                              # R2 in the inside corners
-    return n.union(MultiPoint_run(n)).intersection(SP(0, 0).buffer(R_FLOOR + 30.0, 360))
+    n = n.union(MultiPoint_run(n)).intersection(SP(0, 0).buffer(R_FLOOR + 30.0, 360))
+    # Dec 3 (Fernando: "make the opening smoother, maybe some fillets, right now it has sharp corners"): the plate's corners round the notch.
+    # Its two back corners are the camera body's (1.0 pad): a NOTCH_FILLET[0] fillet there leaves the body R(sqrt2 - 1) closer at the very
+    # corner (R2: 0.83, so 0.17 clear); the notch cannot grow sideways instead (the riser's foot ears start at |y| 48, 0.2 beside it). Where
+    # the notch meets the rim the plate's corners are rounded NOTCH_FILLET[1] (plate taken away, nothing comes closer).
+    ri, ro = NOTCH_FILLET
+    n = n.buffer(-ri, 32).buffer(ri, 32) if ri else n                     # plate into the notch's convex (back) corners: an opening
+    disc = SP(0, 0).buffer(R_FLOOR, 360)
+    plate = disc.difference(n)
+    rounded = plate.buffer(-ro, 32).buffer(ro, 32)                         # the plate's convex corners at the rim, rounded
+    return n.union(plate.difference(rounded).intersection(n.buffer(ro + 1.0)))
+
+
+NOTCH_FILLET = (2.0, 3.0)              # Dec 3: R at the notch's back corners (plate in; the camera body's pad limits it), R at the rim corners
 
 
 def MultiPoint_run(g, dx=30.0):

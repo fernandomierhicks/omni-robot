@@ -73,6 +73,35 @@ def test_ignores_a_red_rug_and_the_wrong_colour():
     assert tr.detect(f, rgb) is None
 
 
+def add_box(frame, rgb, lo, hi, color):
+    """An axis-aligned box (base_link lo..hi corners) drawn into the frame where it is nearer than what's there."""
+    T = frame.T_base_cam
+    v, u = np.mgrid[0:H, 0:W]
+    d = np.stack([(u - W / 2) / F, (v - H / 2) / F, np.ones_like(u, float)], axis=-1) @ T[:3, :3].T
+    o = T[:3, 3]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t1 = (np.asarray(lo) - o) / d
+        t2 = (np.asarray(hi) - o) / d
+    t_in = np.nanmax(np.minimum(t1, t2), axis=-1)
+    t_out = np.nanmin(np.maximum(t1, t2), axis=-1)
+    hit = (t_in < t_out) & (t_in > 0) & ~(np.nan_to_num(frame.depth, nan=np.inf) < t_in)
+    frame.depth[hit] = t_in[hit]
+    rgb[hit] = color
+
+
+def test_ignores_a_long_red_hearth_but_not_a_ball_before_it():
+    """Dec 5 (v13 home): the living room's brick hearth (1.8 m long, 0.15 m high) was held as the ball: a ball's colour
+    stops at its size, a hearth's goes on."""
+    tr = BallTracker(BallParams(color="red", diameter=0.22, min_px=20))
+    f, rgb = render((9.0, 9.0, 0.11))                            # no ball in view
+    add_box(f, rgb, (2.4, -0.9, 0.0), (2.6, 0.9, 0.15), (200, 40, 40))
+    assert tr.detect(f, rgb) is None
+    f, rgb = render((1.6, 0.3, 0.11))                            # a ball well before it, the hearth behind
+    add_box(f, rgb, (3.6, -0.9, 0.0), (3.8, -0.4, 0.15), (200, 40, 40))
+    c = tr.detect(f, rgb)
+    assert c is not None and math.hypot(c[0] - 1.6, c[1] - 0.3) < 0.05, c
+
+
 def test_tracks_a_rolling_ball_and_its_speed():
     tr = BallTracker(BallParams(color="red", diameter=0.22, min_px=20))
     pose = (0.0, 0.0, 0.0)

@@ -298,7 +298,7 @@ def drive_row(dm_err) -> dict:
                                                      "each motor's CAN status broadcast on?)", (BASE,))
     return _row("drive", "Drive motors", "fail",
                 f"The {_wheels(gone)} motor{'s' if len(gone) > 1 else ''} not answering on CAN (only {len(have)} of "
-                f"{N_WHEELS}): driving needs all four. Test › Motors turns the {_wheels(have)} "
+                f"{N_WHEELS}): driving needs all four. Sensors › Motors turns the {_wheels(have)} "
                 f"motor{'s' if len(have) > 1 else ''}", (BASE,))
 
 
@@ -407,7 +407,7 @@ def unavailable(rows: list | None, caps: dict, features) -> dict:
 # -- bring-up (design.md 8): guided, attended checks, in the order the build meets them ---------------------------------
 # Dec 2 (Fernando): the base's stages (3 Drive bench, 4 Rolling base, 5 Navigation: AK40-10 setup and scale, MCU link,
 # wheel signs, ramped stop, low battery, RC failsafe, odometry, lidar) are gone: the robot drives, navigates and was
-# calibrated on the floor (Test > Calibrate). The lidar's boot self-test is on Test > Lidar.
+# calibrated on the floor (Check › Calibrate). The lidar's boot self-test is on Sensors › Lidar.
 def _c(id_, step, title, why, pre, steps, expect, measure=(), watch=(), actions=(), sim=True):
     return dict(id=id_, step=step, title=title, why=why, pre=list(pre), steps=list(steps), expect=expect,
                 measure=[dict(key=k, label=lbl, unit=u) for k, lbl, u in measure], watch=list(watch),
@@ -480,13 +480,13 @@ BRINGUP = (
        [("stop_s", "time to stop after the take-over", "s")], ["ai.lease", "ai.owner", "ai.task.state", "mcu.mode"],
        [("Stop", "stop", {})], sim=False),
     _c("ai_limits", "6 AI control", "The AI's speed limits",
-       "The AI is capped below the robot's own limits: ai.max_speed and ai.max_turn (Settings, AI tab) under the "
-       "speed mode, and the lidar drive guard under everything.",
+       "The speed mode is the one limit for every driver, the AI included (Dec 5): the AI asks slow, medium or fast "
+       "and never gets more than the mode in force; the lidar drive guard under everything.",
        ["Clear floor, 2 m in front", "Speed slow"],
-       ["Ask the model to call robot_move with forward 1 m at speed 'max'.",
-        "Watch the speed in Base: it must not exceed ai.max_speed (0.5 m/s by default).",
+       ["Ask the model to call robot_move with forward 1 m at speed 'fast'.",
+        "Watch the speed in Base: it must not exceed the speed mode's top (slow: 0.8 m/s).",
         "Then ask for a forward move into a wall from 1 m: the guard must stop it short."],
-       "Peak speed at or under the setting; the guard stops the base ~10 cm short of the wall.",
+       "Peak speed at or under the speed mode's top; the guard stops the base ~10 cm short of the wall.",
        [("peak_speed", "peak speed", "m/s"), ("stop_gap_cm", "gap to the wall", "cm")],
        ["mcu.vx", "ai.limits.max_speed"], [("Stop", "stop", {})], sim=False),
     _c("ai_voice_brain", "6 AI control", "The voice brain (Claude Code on the PC)",

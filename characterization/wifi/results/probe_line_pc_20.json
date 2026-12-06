@@ -1,0 +1,121 @@
+{
+ "test": "age_probe",
+ "time": "2026-12-05T15:50:32",
+ "seconds": 30.0,
+ "streams": {
+  "scan": {
+   "topic": "/scan_filtered",
+   "n": 389,
+   "hz": 12.97,
+   "age_ms": {
+    "p50": 135.7,
+    "p95": 162.6,
+    "max": 473.2,
+    "mean": 139.3
+   },
+   "longest_gap_s": 0.36
+  },
+  "pose_robot": {
+   "topic": "/pose",
+   "n": 15,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 341.3,
+    "p95": 469.5,
+    "max": 469.5,
+    "mean": 343.5
+   },
+   "longest_gap_s": 8.48
+  },
+  "pose_pc": {
+   "topic": "/offload/pose",
+   "n": 15,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 152.3,
+    "p95": 181.9,
+    "max": 181.9,
+    "mean": 151.4
+   },
+   "longest_gap_s": 8.41
+  },
+  "map_robot": {
+   "topic": "/map",
+   "n": 15,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 190.7,
+    "p95": 878.1,
+    "max": 878.1,
+    "mean": 234.1
+   },
+   "longest_gap_s": 2.01
+  },
+  "map_pc": {
+   "topic": "/offload/map",
+   "n": 15,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 186.5,
+    "p95": 219.4,
+    "max": 219.4,
+    "mean": 187.9
+   },
+   "longest_gap_s": 2.01
+  },
+  "grid_robot": {
+   "topic": "/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "grid_pc": {
+   "topic": "/offload/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_robot": {
+   "topic": "/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_pc": {
+   "topic": "/offload/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  }
+ },
+ "odom": {
+  "v_max": 1.914,
+  "moving_s": 5.62,
+  "pose_robot_while_moving": 14,
+  "pose_pc_while_moving": 15
+ }
+}

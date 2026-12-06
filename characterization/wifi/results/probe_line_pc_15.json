@@ -1,0 +1,121 @@
+{
+ "test": "age_probe",
+ "time": "2026-12-05T15:49:02",
+ "seconds": 30.0,
+ "streams": {
+  "scan": {
+   "topic": "/scan_filtered",
+   "n": 392,
+   "hz": 13.07,
+   "age_ms": {
+    "p50": 134.3,
+    "p95": 170.8,
+    "max": 486.9,
+    "mean": 143.8
+   },
+   "longest_gap_s": 0.42
+  },
+  "pose_robot": {
+   "topic": "/pose",
+   "n": 13,
+   "hz": 0.43,
+   "age_ms": {
+    "p50": 260.6,
+    "p95": 345.0,
+    "max": 345.0,
+    "mean": 263.8
+   },
+   "longest_gap_s": 5.02
+  },
+  "pose_pc": {
+   "topic": "/offload/pose",
+   "n": 13,
+   "hz": 0.43,
+   "age_ms": {
+    "p50": 149.3,
+    "p95": 160.3,
+    "max": 160.3,
+    "mean": 147.6
+   },
+   "longest_gap_s": 5.06
+  },
+  "map_robot": {
+   "topic": "/map",
+   "n": 15,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 184.0,
+    "p95": 225.6,
+    "max": 225.6,
+    "mean": 193.2
+   },
+   "longest_gap_s": 2.01
+  },
+  "map_pc": {
+   "topic": "/offload/map",
+   "n": 15,
+   "hz": 0.5,
+   "age_ms": {
+    "p50": 189.6,
+    "p95": 227.7,
+    "max": 227.7,
+    "mean": 192.6
+   },
+   "longest_gap_s": 2.01
+  },
+  "grid_robot": {
+   "topic": "/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "grid_pc": {
+   "topic": "/offload/floor_obstacles/grid_updates",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_robot": {
+   "topic": "/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  },
+  "floor_pc": {
+   "topic": "/offload/floor_obstacles/grid",
+   "n": 0,
+   "hz": 0.0,
+   "age_ms": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "mean": null
+   },
+   "longest_gap_s": null
+  }
+ },
+ "odom": {
+  "v_max": 1.522,
+  "moving_s": 5.08,
+  "pose_robot_while_moving": 13,
+  "pose_pc_while_moving": 13
+ }
+}

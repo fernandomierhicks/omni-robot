@@ -179,6 +179,10 @@ D435_NOSE = dict(d435_pos=(0.19, 0.0, 0.1115), d435_tilt_deg=-7.5, arm_riser_poc
 # ~0.31 m, the sweet spot's distance)
 D435_RISER = dict(d435_pos=(0.1908, 0.0, 0.193), d435_tilt_deg=-30.0, arm_riser_pocket=0.010)
 D435_TILT = D435_RISER["d435_tilt_deg"]
+# Dec 2-3: where the robot actually has its D435 for now, the temporary mount under the lidar (cad/v16/lidar_d435_mount,
+# design.md 4.11; simulation/v12 as built: body centre (204, 0, 133) mm, 15 deg down assumed). Not the baseline: a study's
+# override (study_from_env {"d435": "asbuilt"}); the riser stays ARM's
+D435_ASBUILT = dict(d435_pos=(0.204, 0.0, 0.133), d435_tilt_deg=-15.0)
 D435_LOOK_BACK = 0.10
 # Nov 12 (Fernando: the sim's rollers are the latest CAD's): the arm robot rolls on cad/v13's bearing roller wheel as
 # wheel_quiet_2 draws it (rows -+17.25 mm, 19.5 mm half length, R2 end round, 0.2 / 7 mm tip relief, catalog
@@ -322,6 +326,18 @@ def study_from_env(p: SimParams, camera: str = "stereo") -> SimParams:
     if not raw or p.payload != "arm":
         return p
     st = json.loads(raw)
+    # Dec 4: the D435 where the robot has it (design.md 4.11, the temporary mount: D435_ASBUILT), e.g.
+    # OMNI_SIM_STUDY='{"d435": "asbuilt"}' or '{"d435_pos": [x, y, z], "d435_tilt_deg": -15}'; alone it changes nothing else
+    cam = dict(D435_ASBUILT) if st.get("d435") == "asbuilt" else {}
+    cam.update({k: (tuple(st[k]) if k == "d435_pos" else float(st[k])) for k in ("d435_pos", "d435_tilt_deg") if k in st})
+    if cam:
+        p = p.with_(**cam)
+    # Dec 4: a robot layer's SimParams overrides (simulation/v13 final: final.py --env), e.g.
+    # OMNI_SIM_STUDY='{"robot": "v13_final", "params": {"lidar_x": 0.12, ...}}'; the bridge's TF follows them (frames(p))
+    if st.get("params"):
+        p = p.with_(**{k: (tuple(v) if isinstance(v, list) else v) for k, v in st["params"].items()})
+    if not any(k in st for k in ("motor", "mass", "speed", "accel_scale", "cg_dz")):
+        return p
     motor = st.get("motor", p.drive_motor)
     kg = float(st.get("mass", CAD_ARM_MASS_KG))
     k = sprung_mass(p, kg) / sprung_mass(p, 10.0)
@@ -596,18 +612,20 @@ def arm_json(p: SimParams, robot: dict = ARM) -> dict:
     tool = m.site("arm_tool").id
     cam_body = m.body("arm_wrist_cam").id
     cid = m.camera("arm_wrist").id
-    caps = []
+    caps, base_caps = [], []
     for gi in range(m.ngeom):
         nm = m.geom(gi).name
-        # (the base's own capsule sits on the adapter: fixed to the robot, not checked)
-        if nm.startswith("arm_") and ("_link" in nm or nm.startswith("arm_tip")) and not nm.startswith("arm_base_"):
+        if nm.startswith("arm_") and ("_link" in nm or nm.startswith("arm_tip")):
             body = m.body(m.geom_bodyid[gi]).name
             R = np.zeros(9)
             mujoco.mju_quat2Mat(R, m.geom_quat[gi])
             ax = R.reshape(3, 3)[:, 2]
             c, h = m.geom_pos[gi], float(m.geom_size[gi][1]) if m.geom_type[gi] == mujoco.mjtGeom.mjGEOM_CAPSULE else 0.0
-            caps.append(dict(name=nm, body=body, a=[float(v) for v in c - h * ax], b=[float(v) for v in c + h * ax],
-                             r=float(m.geom_size[gi][0])))
+            # the base's own capsule (the pan servo's housing) sits on the adapter: fixed to the robot, so it is checked
+            # only against the arm's other links (self-collision), never against the robot's keep-outs
+            (base_caps if nm.startswith("arm_base_") else caps).append(
+                dict(name=nm, body=body, a=[float(v) for v in c - h * ax], b=[float(v) for v in c + h * ax],
+                     r=float(m.geom_size[gi][0])))
     # each moving body's mass and centre in its frame (design.md 4.5: the robot's gravity model starts from the
     # official model's; its arm load calibration corrects it); the gripper carries the jaw (at its zero), the wrist
     # camera and the payload's placeholder
@@ -705,6 +723,7 @@ def arm_json(p: SimParams, robot: dict = ARM) -> dict:
                            self_gripper=[[[b[2], b[4], b[0]], [b[3], b[5], b[1]]] for b in A.SELF_BOXES],
                            self_jaw=[[[b[2], b[0], b[4]], [b[3], b[1], b[5]]] for b in A.JAW_BOXES]),
             capsules=caps,
+            base_capsules=base_caps,
             inertials=inertials,
             # current_feedback: the servos report Present Current (69); the STS3235 / STS3250 don't list it
             servos=dict(model="STS3215", ids=list(ARM_SERVO_IDS), stall_torque=A.SERVO_STALL, speed=A.SERVO_SPEED,

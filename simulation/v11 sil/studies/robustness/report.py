@@ -20,7 +20,7 @@ RUNS = Path("C:/Users/ferna/robust_runs")
 
 
 def row(run: str) -> dict:
-    d = RUNS / run
+    d = Path(run) if Path(run).is_dir() else RUNS / run          # a run folder anywhere (v13 final: v13_runs)
     s = json.loads((d / "summary.json").read_text())
     ev = json.loads((d / "events.json").read_text())
     a = ev["args"]

@@ -17,5 +17,7 @@ setup(
     license="Proprietary",
     entry_points={"console_scripts": ["tag_slam = omni_slam.tag_slam_node:main",
                                       "tag_detector = omni_slam.tag_detector:main",
-                                      "loc_monitor = omni_slam.loc_monitor_node:main"]},
+                                      "loc_monitor = omni_slam.loc_monitor_node:main",
+                                      "slam_arbiter = omni_slam.slam_arbiter_node:main",
+                                      "pc_relay = omni_slam.pc_relay_node:main"]},
 )

@@ -51,7 +51,17 @@ bool SdLogCard::create(uint16_t index, uint32_t prealloc) {
 
 // the open file's [offset, offset + n) to the card's erased state (SD ERASE on its contiguous sectors): written later
 // they go faster (SdFat's LowLatencyLogger), and after a reset the data's end is the first erased sector
+//
+// Dec 3, on the robot's Teensy with its 32 GB SDHC (CID mfr 0x1B, OEM SM, GB1QT): SdFat's SdioCard::erase() returns false at once
+// (3 us: the Teensy 4 SDIO mod's syncDevice() step) and leaves isBusy() true for good, so the logger never wrote a sector
+// (ring full in 1 s, stall_ms rising, the next file open failing). The logger takes a failed erase as "nothing erased"
+// (erase_ok_ false: a file a reset cut is kept whole, not trimmed), so the erase is OFF here; -DSD_LOG_ERASE brings it back
 bool SdLogCard::erase(uint32_t offset, uint32_t n) {
+#ifndef SD_LOG_ERASE
+    (void)offset;
+    (void)n;
+    return false;
+#else
     uint32_t first = 0, last = 0;
     if (!g_wr.isOpen() || !g_wr.contiguousRange(&first, &last)) return false;
     uint32_t a = first + offset / 512, b = first + (offset + n) / 512 - 1;
@@ -61,6 +71,7 @@ bool SdLogCard::erase(uint32_t offset, uint32_t n) {
     bool ok = g_sd.card()->erase(a, b);
     feed();
     return ok;
+#endif
 }
 
 bool SdLogCard::busy() { return g_wr.isOpen() && g_wr.isBusy(); }

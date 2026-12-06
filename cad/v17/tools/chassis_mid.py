@@ -35,10 +35,10 @@ import pod_mid as PM                                                   # noqa: E
 import pod_rx as R                                                     # noqa: E402
 import hardware as H                                                   # noqa: E402
 import wheel_motor as W                                                # noqa: E402
-from dims import M3_CLR, M3_PILOT, M3_SHORT_PILOT, M3_LONG_PILOT, R_WHEEL   # noqa: E402
+from dims import M3_CLR, M3_PILOT, M3_SHORT_PILOT, M3_LONG_PILOT, M3_RELIEF_D, M3_THREAD_MAX, R_WHEEL   # noqa: E402
 import palette as PAL                                                  # noqa: E402
 import print_beds as PB                                                # noqa: E402
-from step_colour import write_part, write_step                         # noqa: E402
+from step_colour import write_part, write_step, unlink_retry   # noqa: E402
 
 VAL = W.ROOT / 'validation' / 'chassis_mid'
 OUT = W.ROOT / 'step_export' / 'chassis_mid'
@@ -218,6 +218,8 @@ def pedestal_keepout(fp):
             if s is not None and s.volume > 1e-3:
                 cuts.append(s)
     F.PED_KEEPOUT['solid'] = b.Compound(cuts).fuse() if len(cuts) > 1 else (cuts[0] if cuts else None)
+    F.PED_KEEPOUT['cuts'] = cuts                                       # Dec 3: build_pedestal subtracts these one by one (the fused union's
+                                                                       # cut sometimes ran away to 30 GB; the same shape, smaller booleans)
     F.PED_KEEPOUT['plan'] = union_all([B.place2d(fp['wheel_above'], i).buffer(PM.CLR_WHEEL_DECK, 32) for i, n in enumerate(B.NAMES) if n.startswith('F')])
 
 
@@ -464,6 +466,9 @@ def layout(fp):
         g = g.difference(sbox(SEAM_O[0] - k, -500, SEAM_O[0] + k, 500)).difference(sbox(-500, SEAM_O[1] - k, 500, SEAM_O[1] + k))
         return g.difference(key_plan(KEY['clr'] + KEY['keep']))       # and off the centre key's recess
     fins, feet, sections, fin_rep, foot_keys = F.build_fins(height_map(), deck_free, screw_ok, seam_ok)
+    VAL.mkdir(parents=True, exist_ok=True)                             # Dec 3: the fins' top (harness channels, the floor's keys) for upper.py
+    (VAL / 'fin_top.json').write_text(json.dumps(dict(channels=[p for r in fin_rep.values() for p in r['channels_xy']],
+                                                      keys=[k for r in fin_rep.values() for k in r['flange_keys']]), indent=1), encoding='utf-8')
     access = beam_access(feet, fp)                                     # v17: the beams' access holes under the fins' screws
     foot_plans = union_all([g for g in (B.proj(s, True, Z1 - 0.01, Z1 + 1.0) for s in fins.values()) if g is not None])
     seats = union_all([B.place2d(union_all([fp['seats'], fp['towers']]), i) for i in range(4)])
@@ -708,10 +713,21 @@ def harness_exits():
     return {n: tuple(B.place2d(Point(float(e[0]), float(e[1])), i).coords[0]) for i, n in enumerate(B.NAMES)}
 
 
+def grid_pilot(x, y):
+    """Dec 4 (Fernando: "more than 10 mm of thread should be a pass-through hole of 3.2 ... the first deck 20 mm thick: every hole 10 x 3.2
+    pass-through and 10 x 2.9 for thread"): a grid pilot has no screw of its own, and what screws into it comes from above (cradles, stands),
+    so its thread is the top M3_THREAD_MAX (Ø M3_PILOT) and the rest of the deck under it a Ø M3_RELIEF_D bore, a 45 deg step between (as
+    hardware.relieve's). A screw from above threads at most 10 mm, whatever its length"""
+    zt = Z1 - M3_THREAD_MAX
+    return (W.cyl(M3_PILOT / 2, M3_THREAD_MAX + 1.0, (x, y, zt + (M3_THREAD_MAX + 1.0) / 2))
+            + W.cyl(M3_RELIEF_D / 2, zt - Z0 + 1.0, (x, y, (Z0 - 1.0 + zt) / 2))
+            + b.Solid.make_cone(M3_RELIEF_D / 2, M3_PILOT / 2, (M3_RELIEF_D - M3_PILOT) / 2, b.Plane(origin=(x, y, zt - 1e-3), z_dir=(0, 0, 1))))
+
+
 def accessory_holes(g, fp):
     """plan positions and cutters per piece: zip-tie pairs (two ACC_TIE_SLOT slots ACC_TIE_PITCH apart across the cable: the tie goes down one,
-    under the bridge, up the other) on a 30 mm lattice, then Ø M3_PILOT pilots on the 10 mm grid, all straight through the 20 mm deck (along
-    the print axis)"""
+    under the bridge, up the other) on a 30 mm lattice, then M3 pilots on the 10 mm grid, all straight through the 20 mm deck (along the print
+    axis; Dec 4: each the top 10 mm Ø2.9, the bottom 10 Ø3.2, grid_pilot)"""
     seats = union_all([B.place2d(union_all([fp['seats'], fp['towers']]), i) for i in range(4)])
     pts = g['up'] + g['tw'] + g['fix'] + g['feet'] + F.pedestal_screws() + [p for lap in g['laps'] for p in lap['screws']] + battery_clip_screws()
     avoid = union_all([seats.buffer(ACC_KEEP), ped_pad(ACC_KEEP), g['foot_plans'].buffer(ACC_KEEP), g['foot_keys'].buffer(ACC_KEEP + F.FOOT_KEY['clr']),
@@ -776,7 +792,7 @@ def accessory_holes(g, fp):
                 q = Point(x, y)
                 if ok.contains(q.buffer(M3_PILOT / 2, 16)) and not any(t.distance(q) < M3_PILOT / 2 + ACC_TIE_WALL for t in slots):
                     pil_pts.append((float(x), float(y)))
-        cut += [W.cyl(M3_PILOT / 2, Z1 - Z0 + 2.0, (x, y, (Z0 + Z1) / 2)) for x, y in pil_pts]
+        cut += [grid_pilot(x, y) for x, y in pil_pts]
         cutters[n], count[n] = cut, dict(tie_pairs=len(ties), m3_pilots=len(pil_pts), harness_ties=harness)
         points[n] = dict(ties=ties, pilots=pil_pts)                                            # Nov 18: for the electrics' cradles
     return dict(cutters=cutters, count=count, points=points)
@@ -944,6 +960,15 @@ def drill(parts, decks, cutter, every=False):
                 return
 
 
+def decks_valid(parts, stage):
+    """Dec 4: stop at the first stage that leaves a deck piece broken (one Dec 4 boolean left deck_RR as 263 invalid solids and the check
+    then ran for 9 h on it)"""
+    bad = {k: (len(v.solids()), bool(v.is_valid)) for k, v in parts.items() if k.startswith('deck_') and (len(v.solids()) != 1 or not v.is_valid)}
+    print('decks after', stage, 'OK' if not bad else f'BROKEN {bad}', flush=True)
+    if bad:
+        raise SystemExit(f'deck piece broken after {stage}: {bad}')
+
+
 def build(fp):
     """the base's printed parts, its hardware, the bought items it carries (the battery, straps) and the layout"""
     g = layout(fp)
@@ -1018,11 +1043,21 @@ def build(fp):
         if kp.buffer(M3_CLR / 2).intersects(Point(x, y)):
             key = key - W.cyl(M3_CLR / 2, KEY['depth'] + 1.0, (x, y, (kz0 + Z1) / 2))
     parts['deck_key'] = key
+    decks_valid(parts, 'screws, keys, pockets')
     # Nov 15: each piece's number in its top (before the accessory holes, which keep off it)
     g['marks'] = deck_marks(g, fp)
     for n, m in g['marks'].items():
         if m['placed']:
             parts[f'deck_{n}'] = parts[f'deck_{n}'] - m['cut']
+    # Dec 3 (Fernando: a small relief for every holder, "so we don't get lost in a sea of holes"): each electrical holder's outline and name
+    # engraved in the deck's top, the battery's outline in its underside (where its clips go)
+    import electrical as EL
+    (bl, bw_, _), (bcx, bcy) = BATTERY['size'], BATTERY['xy']
+    seams = union_all([sbox(SEAM_O[0] - 1.5, -500, SEAM_O[0] + 1.5, 500), sbox(-500, SEAM_O[1] - 1.5, 500, SEAM_O[1] + 1.5)])   # Dec 4
+    for c in (EL.mark_cutter(EL.holder_marks(1), Z1, keep_off=seams)
+              + EL.mark_cutter([(sbox(bcx - bl / 2, bcy - bw_ / 2, bcx + bl / 2, bcy + bw_ / 2), '')], Z0, top=False, keep_off=seams)):
+        drill(parts, decks, c, every=True)
+    decks_valid(parts, 'numbers and holder marks')
     # the battery: clip screws' pilots, strap slots, the lead's hole (its edges chamfered), all through the deck
     for x, y in battery_clip_screws():                                 # Dec 1: 7 mm of thread (M3 x 10 through the 3 mm tab): Ø2.85
         drill(parts, decks, through(M3_SHORT_PILOT, x, y))
@@ -1039,6 +1074,7 @@ def build(fp):
     for n, cutters in acc['cutters'].items():
         if cutters:
             parts[f'deck_{n}'] = parts[f'deck_{n}'] - b.Compound(cutters)
+    decks_valid(parts, 'battery holes and the accessory grid')
     g['accessory'] = acc['count']
     g['accessory_pts'] = acc['points']                                 # Nov 18: where electrical.py's cradles screw / tie down
     for k, (x, y) in enumerate(F.pedestal_screws()):                   # v17: the pedestal's screws, on the 10 mm grid (drilled above)
@@ -1055,6 +1091,12 @@ def build(fp):
     bp, bb, bh = battery_parts()
     parts.update(bp)
     hw.update(bh)
+    # Dec 4 (Fernando: no more than 10 mm of thread, the rest Ø3.2): the relief in every printed base part from the screw records (the base's
+    # own and the pods' screws up into the deck), measured on the solids (the pods' own parts get theirs in pod_mid.build)
+    recs = [dict(r, name=k) for k, r in ((k, H.from_solid(s, k)) for k, s in hw.items()) if r is not None] + pod_screw_recs()
+    up = H.bed_up_of()
+    parts, g['thread_relief'] = H.relieve(parts, recs, printed=lambda n: up(n) is not None)
+    decks_valid(parts, 'thread relief')
     g.update(rb=rb, info=info, bought=bb)
     return parts, hw, g
 
@@ -1200,6 +1242,8 @@ def check(parts, hw, g, fp):
     rep['printed'] = printed_report(parts)
     rep['bed_fit_failures'] = PB.bed_failures(rep['printed'])          # must be empty (cad/solidworks.md 18)
     rep['hole_audit'] = hole_audit(parts, hw, fp)
+    rep['thread_relief'] = dict(g.get('thread_relief', {}), note='Dec 4: per screw / part [thread before, Ø3.2 relief cut, thread kept] '
+                                '(no M3 threads more than 10 mm); the grid pilots: top 10 Ø2.9, bottom 10 Ø3.2 (grid_pilot)')
     rep['lidar'] = lidar_shadows(g)
     (VAL / 'lidar_shadows.json').write_text(json.dumps(dict(source='chassis_mid.py check: the generated fins at the scan plane', supports=rep['lidar']['supports']), indent=1))
     rep['computer_on_the_deck'] = computer_fit(fp)
@@ -1274,10 +1318,12 @@ def hole_audit(parts, hw, fp):
     return dict(screws=len(recs), thread_min_mm=min(th.values()) if th else None, short_of_6mm=short, partial=au['partial'],
                 across_layers=au['across_layers'], soft_across_layers=au['soft_across_layers'], heads_in_parts=au['head'], no_hole=au['no_hole'],
                 blind_holes_mm_of_plastic=blind, pilot_rule=au['pilot_rule'], pilot_except=au['pilot_except'], pilots=au['pilots'],
+                thread_over_max=au['thread_over_max'],
                 note='partial: a hole that is not a full circle in a part (a seam, an edge); across layers: a thread-forming pilot > 45 deg off '
                      'the part\'s print axis; blind: the hole stops inside its printed part, mm of plastic left on its axis; pilots: '
-                     '[thread mm, printed sideways, measured Ø, the rule\'s Ø] per screw / part (Fernando Dec 1: < 10 mm Ø2.85, 10-30 Ø2.9, '
-                     '> 30 Ø3.0, sideways Ø2.8; within 0.5 of 10 / 30 either); pilot_rule: the ones off the rule')
+                     '[thread mm, printed sideways, measured Ø, the rule\'s Ø] per screw / part (Fernando Dec 3: Ø2.9 for every M3 thread, '
+                     'the roller axles excepted); pilot_rule: the ones off the rule; thread_over_max: threads over 10 mm (Dec 4, was 20: '
+                     'a Ø3.2 relief must take the rest, hardware.relieve)')
 
 
 def lidar_shadows(g):
@@ -1387,7 +1433,7 @@ def render(parts, hw, g, fp):
 def export(parts, hw, g):
     OUT.mkdir(parents=True, exist_ok=True)
     for f in OUT.glob('*.step'):
-        f.unlink()
+        unlink_retry(f)
     for k, s in parts.items():
         write_part(s, colour(k), OUT / f'{k}.step', k)
     items = {k: (v, colour(k)) for k, v in dict(parts, **g['bought']).items()}

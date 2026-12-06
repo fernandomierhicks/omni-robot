@@ -54,7 +54,7 @@ def build_stream(seconds=2.0, seed=3):
             out += P.frame(P.MSG_IMU, seq, P.IMU_FMT.pack(t_us, 1, 0, 0, 0, 0.01, 0.02, 0.03, 0.1, 0.2, 9.8))
         if ms % 100 == 7:
             seq += 1
-            out += P.frame(P.MSG_INFO, seq, P.INFO_FMT.pack(t_us, 11, b"abc123", 1, 0, *([0] * 8), *([30] * 8)))
+            out += P.frame(P.MSG_INFO, seq, P.INFO_FMT.pack(t_us, 11, b"abc123", 1, 0, *([0] * 8), *([30] * 8), 0.0))
         if ms % 100 == 9:
             seq += 1
             out += P.frame(P.MSG_DIAG, seq, P.DIAG_FMT.pack(t_us, *([5] * 16), *([0] * 6), 0, 0, 0, 4, 0, 0, 0, 0,

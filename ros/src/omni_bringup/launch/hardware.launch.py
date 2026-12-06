@@ -30,7 +30,8 @@ config/robot_steps.json, started from the console's Robot > System page). No sim
                    realsense node (pyrealsense2 from ~/.venvs/rs) publishes /d435/depth/image_rect_raw and its
                    camera_info; with navigation on, omni_arm's height_map turns it into Nav2's floor layer (obstacles
                    and drops the lidar's plane misses, ramps told from steps) and a speed limit. The height map's
-                   rate is 5 Hz; every part of it is CPU on a Pi 4.
+                   rate is 5 Hz; every part of it is CPU on a Pi 4, so nav_profile pi runs it at 2 Hz on every 2nd
+                   pixel (stack.PI_HEIGHT_MAP, ~0.4 of a core, measured Dec 4).
 
     nav:=true      navigation (Dec 1, on by default; needs lidar:=true; the console's Robot > System > Navigation switch):
                    the EKF (robot_localization: /odom + /imu, odom -> base_link, so mcu_link stops publishing it), Nav2
@@ -129,6 +130,15 @@ def mount_calibration() -> dict:
     merged = load(os.path.join(get_package_share_directory("omni_bringup"), "config", "sensor_mounts.json"))
     for child, c in load(os.path.join(state, "frames.json")).items():
         d = c.get("drawing")
+        now = merged.get(child, {}).get("drawing")
+        if d and now and (float(np.linalg.norm(np.subtract(d["xyz"], now["xyz"]))) > 0.001
+                          or float(np.max(np.abs(np.subtract(d["rpy_deg"], now["rpy_deg"])))) > 0.5):
+            # Dec 3: measured against another drawn pose (the sensor was moved since, e.g. onto the temporary mount):
+            # stale, so the current as-built pose until Calibrate is run again
+            print(f"hardware: the measured {child} was run against another drawn pose ({d['xyz']}, {d['rpy_deg']}) "
+                  f"than today's ({now['xyz']}, {now['rpy_deg']}): the sensor moved, its calibration ignored; run "
+                  f"Calibrate again")
+            continue
         if d:   # robot_frames would refuse it (outside the bounds of the drawing it was run against) and fall back
             # to the sim's drawing: keep the as-built estimate instead, until the drawn pose is updated and rerun
             ref = quat_to_R(_rpy_quat(*(math.radians(v) for v in d["rpy_deg"])))
@@ -229,7 +239,13 @@ def nav_nodes(a: dict, depth: bool = False) -> tuple[list, dict]:
     stack.BOND_TIMEOUT[0] = extras.get("bond_timeout", 4.0)
     nav_text = stack.nav2_text(NAV_SCAN, profile, "height" if depth else None)
     nav_yaml = stack.tmp_yaml(nav_text, "nav2.yaml")
-    ekf = {"use_sim_time": False, **({"frequency": extras["ekf_hz"]} if extras.get("ekf_hz") else {})}
+    # Dec 4 (Fernando): on the robot the EKF doesn't fuse the BNO085's x / y accelerations: their leftover gravity (the
+    # accelerometer's bias, design.md 7) made the parked EKF creep 4-19 cm/s and SLAM yank it back, so the parked
+    # robot's map pose wandered ~18 cm in 20 s and the height map rejected 98% of the D435's frames. Wheel velocities
+    # and the gyro's yaw / yaw rate stay; the sim's EKF (ekf.yaml) keeps the accelerations.
+    imu0 = [False, False, False, False, False, True, False, False, False, False, False, True, False, False, False]
+    ekf = {"use_sim_time": False, "imu0_config": imu0,
+           **({"frequency": extras["ekf_hz"]} if extras.get("ekf_hz") else {})}
     nodes = [
         LogInfo(msg=f"hardware: navigation on (nav_profile {profile}): EKF, Nav2, loc_monitor; the console runs SLAM"),
         Node(package="robot_localization", executable="ekf_node", name="ekf_filter_node", output="log",
@@ -241,13 +257,12 @@ def nav_nodes(a: dict, depth: bool = False) -> tuple[list, dict]:
     if depth:                                                     # design.md 4.5: the fused height map for Nav2
         nodes.append(Node(package="omni_arm", executable="height_map", name="height_map", output="screen",
                           parameters=[robot_params(), {"config": "d435", "vx_max": stack.vx_max(nav_text),
+                                                       "scan_topic": NAV_SCAN, **extras.get("height_map", {}),
                                                        "use_sim_time": False}]))
     mission = {"scan_topic": NAV_SCAN, "slam_sim_time": False, "slam_start": "localization",
                "slam_mapping_params": stack.slam_params("slam_mapping.yaml", NAV_SCAN, SLAM_RANGE, profile),
                "slam_localization_params": stack.slam_params("slam_localization.yaml", NAV_SCAN, SLAM_RANGE, profile)}
-    if extras.get("speed_cap"):
-        mission["speed_cap"] = extras["speed_cap"]                # pi: Go To / Patrol never ask Nav2 for more
-    return nodes, mission
+    return nodes, mission                                         # (no speed_cap since Dec 5: the speed mode rules)
 
 
 def ends_step(name: str) -> Shutdown:
@@ -293,7 +308,10 @@ def build(ctx):
         Node(package="rosapi", executable="rosapi_node", name="rosapi", output="log", on_exit=ends_step("rosapi")),
         Node(package="omni_console", executable="mission_node", name="omni_console", output="screen",
              on_exit=ends_step("mission_node"),
-             parameters=[mission]),
+             parameters=[robot_params(), mission]),
+        # Dec 5: the robot computer's load and modules (/omni/hosts) for the console's status bar
+        Node(package="omni_console", executable="host_agent", name="host_agent", output="log",
+             parameters=[robot_params()]),
     ]
     if on("arm"):
         acts += arm_nodes(a, dev)

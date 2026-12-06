@@ -421,6 +421,82 @@ def test_the_base_drives_round_the_tower_never_through_it(kin):
     assert t._tower_detour((0.0, 0.05, 0.0), (0.69, 0.0, 0.0)) == (0.69, 0.0, 0.0)
 
 
+def test_an_approach_held_without_headway_gives_the_object_up(kin):
+    """Dec 5 (v13 final t1): the straight drive to an object by a doorway held at the jamb by the lidar guard waited
+    300 s for the console's timeout; approach_stall s without headway gives that object up and the tidy goes on."""
+    from omni_arm.floor_vision import Detection
+    from omni_arm.pick import Inputs, Outputs
+    t = TidyTask(kin)
+    o = fv.Tracked(1, Detection(2.0, 0.0, 0.03, 0.032, 0.011, 0, 200))
+    t.target, t.state, t.failed = o, "APPROACH", 0
+    t._approach_goal((0.0, 0.0, 0.0))
+    held = (1.0, 0.0, 0.0)                                                  # stopped at the jamb, 1 m short
+    for k in range(int(t.p.approach_stall / 0.5)):
+        out = Outputs()
+        t._s_approach(0.5 * k, Inputs(pose=held, arm=None), out, None)
+        assert t.state == "APPROACH" and out.twist is not None and out.twist[0] > 0     # still pushing toward it
+    out = Outputs()
+    t._s_approach(t.p.approach_stall + 1.0, Inputs(pose=held, arm=None), out, None)
+    assert t.state == "STOW" and t.target is None and o.status == "failed" and t.failed == 1
+    assert out.twist == (0.0, 0.0, 0.0) and "blocked" in t.events[-1][2]
+    t2 = TidyTask(kin)                                                      # slow headway is still headway
+    t2.target, t2.state = fv.Tracked(1, Detection(2.0, 0.0, 0.03, 0.032, 0.011, 0, 200)), "APPROACH"
+    t2._approach_goal((0.0, 0.0, 0.0))
+    for k in range(60):
+        t2._s_approach(0.5 * k, Inputs(pose=(0.02 * k, 0.0, 0.0), arm=None), Outputs(), None)
+    assert t2.state == "APPROACH"
+
+
+def test_a_look_drive_held_short_marks_the_way_and_looks_from_there(kin):
+    """Dec 5 (v13 t2): the drive to the next look's spot held at a gap the lidar guard wouldn't pass waited for the
+    console's timeout; now it marks the spot ahead stuck (no plan through it again) and looks round from where it is."""
+    from omni_arm.pick import Inputs, Outputs
+    t = TidyTask(kin)
+    from omni_arm.coverage import Coverage
+    t.cover = Coverage((0.0, 0.0), 2.0)
+    t.state, t.path = "GO", [(1.0, 0.0), (2.0, 0.0)]
+    held = (0.5, 0.0, 0.0)
+    for k in range(int(t.p.approach_stall / 0.5) + 3):
+        out = Outputs()
+        t._s_go(0.5 * k, Inputs(pose=held, arm=None), out, None)
+        if not t.path:
+            break
+        assert out.twist is not None and out.twist[0] > 0                      # still pushing toward the leg's end
+    assert t.path == [] and out.twist == (0.0, 0.0, 0.0) and 0.5 * k > t.p.approach_stall
+    ij = t.cover.cell(0.8, 0.0)
+    assert ij is not None and t.cover.stuck[ij] and not t.cover.traversable()[ij]
+
+
+def test_a_search_whose_looks_add_nothing_ends(kin):
+    """Dec 5 (v13 s1): a tower search circled 20+ look spots at 37-40% checked until the mission's 900 s timeout;
+    cover_stall looks that together add under 1% of the floor end it as covered."""
+    from types import SimpleNamespace
+    t = TidyTask(kin)
+    t.start(0.0)
+
+    class Stuck:                                       # always a spot worth a look, never more floor checked
+        def plan(self, pose, near, far):
+            return SimpleNamespace(goal=(1.0, 0.0), path=[(1.0, 0.0)], gain=0.1, dist=1.0)
+
+        def coverage(self):
+            return {"share": 0.40, "unchecked": 1.0}
+
+        def todo_near(self, *a):
+            return False
+
+        def end_look(self, *a):
+            pass
+    t.cover, t.turned = Stuck(), 0
+    plans = 0
+    for k in range(3 * t.p.cover_stall):
+        t.state = "LOOK"
+        t._next_look(0.5 * k, SimpleNamespace(pose=(0.0, 0.0, 0.0)))
+        if t.state != "GO":
+            break
+        plans += 1
+    assert t.state == "DONE" and plans == t.p.cover_stall
+
+
 def test_start_and_place_check_what_the_arm_holds(kin):
     t = TidyTask(kin)
     with pytest.raises(ValueError):

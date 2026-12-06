@@ -5,7 +5,7 @@ import { useStore } from "../ros.js";
 import { HelpBox } from "../ui.js";
 import { defaultUrl, serverSignal, ServerDown, usePref } from "./cameras.js";
 
-/* Test > Lidar: the RPLIDAR straight from its serial port, through camera_snap on the robot computer
+/* Sensors › Lidar: the RPLIDAR straight from its serial port, through camera_snap on the robot computer
    (omni_console/rplidar.py), not ROS: what the device says it is (model, firmware, hardware, serial, health), its scan
    modes, the motor's PWM, and every turn drawn as it comes, with the turn rate, samples, returns and framing errors.
    The ROS driver's /scan, when the robot's stack runs, is summarized from the status for comparison. */
@@ -143,7 +143,7 @@ function drawStrip(ctx, w, h, t, zoom) {
 }
 
 /** camera_snap's lidar self-test (run at boot; the preflight's lidar row uses it when no ROS scan comes) and Test again
- *  (GET /lidar/test: it spins the lidar a few seconds, then stops it). On Test › Bring-up until Dec 2.
+ *  (GET /lidar/test: it spins the lidar a few seconds, then stops it). On Check › Bring-up until Dec 2.
  *  @param {{url: string, st: any, running: boolean, free: boolean, onDone: () => void}} p */
 function SelfTest({ url, st, running, free, onDone }) {
   const [res, setRes] = useState(/** @type {any} */ (null));

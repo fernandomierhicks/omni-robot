@@ -33,7 +33,8 @@ enum MsgType : uint8_t { MSG_CMD = 0x01, MSG_LOG_CMD = 0x02, MSG_STATE = 0x81, M
 enum TimeKind : uint8_t { TE_SYNC = 1, TE_CAM_TRIGGER = 2, TE_CAM_STROBE = 3 };
 
 constexpr uint16_t PROTOCOL_VERSION = 12;     // bump with any change to the bodies below (and in protocol.py)
-                                              // 12: LOG_CMD / LOG_INFO / LOG_DATA (Dec 2): the SD flight logger
+                                              // 12: LOG_CMD / LOG_INFO / LOG_DATA (Dec 2): the SD flight logger;
+                                              //     InfoBody.i_bus (Dec 3: the battery current, the INA3221)
                                               // 6: CmdBody.protocol (the MCU drops a CMD of another version);
                                               //    StateBody.cmd_rejected, tick_late, tick_max_us
                                               // 7: DRIVE_WHEELS (each wheel's speed: the console's motor test);
@@ -143,6 +144,8 @@ struct InfoBody {
     int16_t rc[8];               // channels x 1000 (-1000..1000)
     uint8_t dm_t_rotor[4];       // protocol 3: each drive motor's rotor (winding) and driver (MOSFET) temperature, deg C,
     uint8_t dm_t_mos[4];         // from its CAN feedback (the console's Health tab)
+    float i_bus;                 // protocol 12 (Dec 3, before its first flash): the main battery's current, A, + = out of
+                                 //   the pack (the INA3221's CH1 shunt on the Teensy build; 0 where not measured)
 };
 
 // protocol 11: the drive motors' and CAN1's health, every DIAG_PERIOD_US. "This period" counts since the last DIAG;
@@ -232,7 +235,7 @@ enum LogState : uint8_t { LS_IDLE = 0, LS_RECORDING = 1, LS_STOPPING = 2 };
 static_assert(sizeof(CmdBody) == 76, "CmdBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(StateBody) == 188,"StateBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(ImuBody) == 48, "ImuBody layout changed: update omni_mcu/protocol.py");
-static_assert(sizeof(InfoBody) == 48, "InfoBody layout changed: update omni_mcu/protocol.py");
+static_assert(sizeof(InfoBody) == 52, "InfoBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(TimeBody) == 20, "TimeBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(DiagBody) == 76, "DiagBody layout changed: update omni_mcu/protocol.py");
 static_assert(sizeof(LogCmdBody) == 8, "LogCmdBody layout changed: update omni_mcu/protocol.py");

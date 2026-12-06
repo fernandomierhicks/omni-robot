@@ -195,4 +195,27 @@ GuardResult DriveGuard::limit(double vx, double vy, double wz) const {
     return out;
 }
 
+GuardResult DriveGuard::limit_moving(double vx, double vy, double wz, double mvx, double mvy) const {
+    GuardResult out = limit(vx, vy, wz);
+    double mv = std::hypot(mvx, mvy);
+    if (cfg.moving_margin < 0.0 || mv < 0.05) return out;   // off, or at rest: nothing carried toward anything
+    const Way m = way(mvx, mvy, wz);
+    // a planned stop lags the law by the latency; only motion moving_margin over it counts (no stop-go stutter)
+    if (m.free >= 1e8 || mv <= allowed_speed(m.free, cfg.decel_at(mvx, mvy)) + cfg.moving_margin) return out;
+    double vn = out.vx * m.nx + out.vy * m.ny;              // > 0: the command still asks into it
+    if (vn <= 0.0) return out;
+    double cx = out.vx - vn * m.nx, cy = out.vy - vn * m.ny;
+    double s = std::hypot(cx, cy);
+    if (s > 1e-9) {
+        Way f = way(cx, cy, wz);
+        if (f.free < 1e8) {
+            double lim = allowed_speed(f.free, cfg.decel_at(cx, cy));
+            if (s > lim) cx *= lim / s, cy *= lim / s;
+        }
+    }
+    out.vx = cx, out.vy = cy, out.limited = true;
+    out.free = std::min(out.free, m.free);
+    return out;
+}
+
 }  // namespace omni

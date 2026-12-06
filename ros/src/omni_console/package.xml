@@ -17,6 +17,7 @@
   <exec_depend>omni_mcu</exec_depend>
   <exec_depend>omni_catch</exec_depend>
   <exec_depend>omni_calib</exec_depend>
+  <exec_depend>omni_slam</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>

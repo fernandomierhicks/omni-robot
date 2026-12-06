@@ -5,7 +5,10 @@
 // sends, one at a time. Nothing else writes /arm/motion.
 //
 // Subscribes /arm/motion (omni_interfaces/ArmMotion: MOVE waypoints with quintic or linear segments, HOLD, RELAX; guarded
-// or not), imu_topic (sensor_msgs/Imu: gravity's direction in base_link for the load model; none: straight down).
+// or not), imu_topic (sensor_msgs/Imu: gravity's direction in base_link for the load model; none: straight down),
+// mcu_state_topic (omni_interfaces/McuState: the e-stop. Since Dec 4 the mushroom is only a signal to the Teensy, which
+// stops the drives; the arm's 12 V stays on, so here a pressed e-stop (mode ESTOP) stops any motion and holds the arm
+// where it is (torque on: limp, it would drop) and refuses MOVEs until the e-stop clears; RELAX still works).
 // Publishes /arm/joint_states (every cycle; effort = the duty), /arm/servo (omni_interfaces/ArmServoState every cycle: the
 // telemetry and the load estimate, design.md 4.5), /tf base_link -> arm_shoulder .. arm_gripper, arm_jaw, arm_tool,
 // arm_wrist_cam_optical (tf_hz, default every cycle), /arm/out (Bool, 10 Hz), /arm/hw (omni_interfaces/ArmHardware: 5 Hz
@@ -44,6 +47,7 @@
 #include "omni_interfaces/msg/arm_hardware.hpp"
 #include "omni_interfaces/msg/arm_motion.hpp"
 #include "omni_interfaces/msg/arm_servo_state.hpp"
+#include "omni_interfaces/msg/mcu_state.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "sensor_msgs/msg/imu.hpp"
@@ -258,6 +262,10 @@ public:
                                                             [this](sensor_msgs::msg::Imu::ConstSharedPtr m) { on_imu(*m); });
         p_tf_ = create_publisher<tf2_msgs::msg::TFMessage>("/tf", rclcpp::QoS(100));
         s_motion_ = create_subscription<ArmMotion>("/arm/motion", 10, [this](ArmMotion::ConstSharedPtr m) { on_motion(*m); });
+        std::string mcu_topic = P::text(*this, "mcu_state_topic", "/mcu/state",
+                                        "omni_interfaces/McuState: a pressed e-stop (mode ESTOP) holds the arm");
+        s_mcu_ = create_subscription<omni_interfaces::msg::McuState>(
+            mcu_topic, rclcpp::SensorDataQoS(), [this](omni_interfaces::msg::McuState::ConstSharedPtr m) { on_mcu(*m); });
         timer_ = rclcpp::create_timer(this, get_clock(), rclcpp::Duration::from_seconds(1.0 / rate_), [this] { tick(); });
         RCLCPP_INFO(get_logger(), "arm driver on %s at %.0f Hz (%s)", port_spec_.c_str(), rate_, config_file(config).c_str());
     }
@@ -338,9 +346,31 @@ private:
     }
 
     // -- commands -------------------------------------------------------------------------------------------------
+    void on_mcu(const omni_interfaces::msg::McuState& m) {
+        bool e = m.mode == "ESTOP";
+        if (e == estop_) return;
+        estop_ = e;
+        if (e) {
+            RCLCPP_WARN(get_logger(), "e-stop pressed: the arm stops and holds where it is");
+            std::string why;
+            try {
+                if (core_->connected()) core_->command(ArmMotion::HOLD, false, {}, {}, why, true);
+            } catch (const std::exception& ex) {
+                lost(ex);
+            }
+        } else {
+            RCLCPP_INFO(get_logger(), "e-stop released: the arm takes motions again");
+        }
+        publish_hw();
+    }
+
     void on_motion(const ArmMotion& m) {
         motion_id_ = m.id;
         std::string why;
+        if (estop_ && m.command == ArmMotion::MOVE) {
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "arm motion %u refused: the e-stop is pressed", m.id);
+            return;
+        }
         try {
             if (!core_->command(m.command, m.interpolation == ArmMotion::LINEAR, m.times, m.waypoints, why,
                                 m.guard != ArmMotion::GUARD_OFF)) {
@@ -468,6 +498,7 @@ private:
         m.reflex = c.reflex_why;
         m.reflex_active = c.reflex_active;
         m.servo_notes = c.config_notes;
+        m.estop = estop_;
         p_hw_->publish(m);
     }
 
@@ -490,6 +521,8 @@ private:
     double t_imu_ = -1e9;
     rclcpp::Publisher<tf2_msgs::msg::TFMessage>::SharedPtr p_tf_;
     rclcpp::Subscription<ArmMotion>::SharedPtr s_motion_;
+    rclcpp::Subscription<omni_interfaces::msg::McuState>::SharedPtr s_mcu_;
+    bool estop_ = false;
     rclcpp::TimerBase::SharedPtr timer_;
 };
 

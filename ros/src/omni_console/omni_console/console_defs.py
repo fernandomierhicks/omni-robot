@@ -100,7 +100,7 @@ VERBS = ("ping", "schema", "stop", "mission", "goto", "cancel", "set", "place_sa
          "calib_record", "calib_clear", "player_set", "stats", "health", "maint_done", "tidy", "arm", "say", "hear",
          "ai_lease", "move", "find", "pick", "task", "look", "room_save", "room_delete", "tf", "frames",
          "preflight", "tests", "test_record", "activity", "fetch", "message", "tower", "dance", "goalie", "clip",
-         "ai_mission", "motors", "motors_run", "express", "speed", "relocalize")
+         "ai_mission", "motors", "motors_run", "express", "speed", "relocalize", "slam_host")
 CLIP_NAME = re.compile(r"^clip-[0-9]{10,16}\.wav$")   # the supervisor's /api/clip names
 AI_VERBS = ("ai_lease", "move", "find", "pick", "task", "look", "tf", "frames", "ai_mission")   # the AI client's own
 AI_MISSIONS = ("fetch", "message", "tower", "dance", "goalie")    # what ai_mission starts (console_fun.py), as a task
@@ -114,9 +114,12 @@ FW_LIMITS = {"adult": (3.68, 4.0, 15.0), "kid": (0.8, 2.0, 7.5)}
 # the speed mode (Dec 1, Fernando): slow | medium | fast for all driving, held by mode_manager (/speed_mode): the RC's
 # switch C while the radio is linked, else the console's choice (the verb "speed"). Each mode's top speed as robot.yaml
 # sets it (speed_slow / medium / fast; test_speed_mode checks), shown until mode_manager reports its own. slow is the
-# firmware's kid profile
+# firmware's kid profile. Dec 5 (Fernando): the one global limit for every driver (the AI, nav goals, sticks, RC; no
+# separate AI cap), nothing above 2 m/s for now; each mode also a turn rate (turn_slow / medium / fast, rad/s). The AI
+# asks for slow / medium / fast per request, never above the mode in force
 SPEED_MODES = ("slow", "medium", "fast")
-SPEED_CAPS = {"slow": 0.8, "medium": 2.0, "fast": 3.68}
+SPEED_CAPS = {"slow": 0.8, "medium": 1.4, "fast": 2.0}
+SPEED_TURNS = {"slow": 2.0, "medium": 2.5, "fast": 3.0}
 SPEED_START = "slow"               # mode_manager's start on the robot (robot.yaml speed_mode)
 # Fast mode's nav (design.md 5, world:=course Go To tours and Explore, Nov 27; at every speed since Dec 1, Fernando:
 # "keep navfast and just cap it with 3 different speed limits"): its speeds, under the speed mode's cap, and the robot
@@ -213,7 +216,9 @@ TRICKS = ("sing", "hum", "whistle", "dance", "giggle", "smile", "wink", "love", 
 # server: it works without the robot's software (the page server's own tools: the supervisor, camera_snap); every
 # other page offers to start the software until it answers. The supervisor serves this list too (GET /api/features),
 # so the page shows every page before the robot's software runs.
-WORKSPACES = (("home", "Home"), ("map", "Map"), ("payload", "Payload"), ("see", "See"), ("test", "Test"),
+# Dec 5: See is Sensors (the lidar, the IMU, the base's samples and the motors moved in from Test), Test is Check; the
+# ids stay (they are the groups' keys)
+WORKSPACES = (("home", "Home"), ("map", "Map"), ("payload", "Payload"), ("see", "Sensors"), ("test", "Check"),
               ("robot", "Robot"))
 
 
@@ -266,14 +271,14 @@ FEATURES = (
     _feature("preflight", "Preflight", "test", hint="Automatic checks, nothing moves"),
     _feature("bringup", "Bring-up", "test", hint="Guided checks on the real robot (design.md 8)"),
     _feature("calibrate", "Calibrate", "test", mission="CALIBRATE", moves=True, base=True),
-    _feature("base", "Base", "test", hint="The MCU's 200 Hz samples"),
+    _feature("base", "Base", "see", hint="The MCU's 200 Hz samples"),
     # a bench test a person runs and judges (wheels up): not "moves", so only what makes it impossible refuses it
     # (checks.BENCH: no MCU, other firmware, the e-stop), not a fault stop, a low pack, the IMU or a missing motor
-    _feature("motors", "Motors", "test", mission="MOTORS",
+    _feature("motors", "Motors", "see", mission="MOTORS",
              hint="Drive each wheel motor by itself, with the wheels off the ground"),
-    _feature("lidar", "Lidar", "test", hint="The lidar from its serial port: model, health, scan modes, live turns",
+    _feature("lidar", "Lidar", "see", hint="The lidar from its serial port: model, health, scan modes, live turns",
              server=True),
-    _feature("imu", "IMU", "test", hint="The BNO085 as the robot sees it (/imu): a box that turns with it, live charts"),
+    _feature("imu", "IMU", "see", hint="The BNO085 as the robot sees it (/imu): a box that turns with it, live charts"),
     _feature("faults", "Faults", "test", ("sim",), optional=True, hint="Break the sim robot on purpose"),
     _feature("face", "Face", "robot", needs=("face",)),
     _feature("health", "Health", "robot"),
@@ -284,6 +289,13 @@ FEATURES = (
     _feature("version", "Version", "robot", server=True),
     _feature("ros", "ROS", "robot", server=True),
 )
+# Home's task list (Dec 5 overhaul, Fernando agreed the order): one row per task, by complexity, in fixed sections, so a
+# task never moves when it becomes available. Each row's icon is the page's (web/js/icons.js, by feature id).
+HOME_ORDER = (("Move", ("manual", "goto", "follow", "patrol", "explore")),
+              ("Errands", ("message", "fetch", "tower", "tidy")),
+              ("Play and talk", ("dance", "goalie", "program", "call", "catch")))
+for _rank, (_sec, _id) in enumerate((sec, i) for sec, ids in HOME_ORDER for i in ids):
+    next(f for f in FEATURES if f["id"] == _id).update(home=_sec, rank=_rank)
 FEATURE = {f["id"]: f for f in FEATURES}
 # the verbs that start a feature (the preflight's gate): verb -> feature; "mission" by its name
 VERB_FEATURE = {"tidy": "tidy", "pick": "tidy", "goto": "goto", "explore": "explore", "patrol": "patrol",
@@ -378,6 +390,9 @@ SETTINGS = (
             "rate). Letting go, STOP or leaving the test always ramps to rest at 20."),
     # (goto.speed, explore.speed, patrol.speed and nav.fast went Dec 1: navigation always drives as Fast mode did, at
     # its own speed for the task under the speed mode's cap)
+    Setting("goto.max_speed", ("goto",), "Top speed", 0.0, "m/s", 0.0, 2.0, 0.1,
+            "Go To's top speed. 0: automatic (as fast as it can stop, up to the speed mode). Above 0: at most this "
+            "speed; the speed mode (the one limit for every driver) still caps it."),
     Setting("goto.turn", ("goto",), "Turn rate", 90.0, "deg/s", 20.0, 180.0, 5.0,
             "Nav2's top turn rate, and how fast it turns to face the way it's going."),
     Setting("goto.facing", ("goto", "patrol", "explore"), "Driving", "forward",
@@ -526,12 +541,7 @@ SETTINGS = (
             "The goal it keeps, centred where it stood when the game started (mark the posts)."),
     Setting("goalie.speed", ("goalie",), "Dive speed", 1.2, "m/s", 0.3, 2.0, 0.1,
             "How fast it slides to block (the firmware's profile caps it: kid 0.8 m/s)."),
-    Setting("ai.max_speed", ("ai",), "AI top speed", 0.5, "m/s", 0.1, 1.0, 0.05,
-            "The fastest an AI client (Claude or Codex through omni_mcp) may drive the robot in its moves. The "
-            "firmware's profile still caps it (kid 0.8 m/s)."),
-    Setting("ai.max_turn", ("ai",), "AI turn rate", 180.0, "deg/s", 20.0, 229.0, 1.0,
-            "The fastest an AI client may turn the robot ('as fast as you can'). The firmware caps turning at "
-            "229 deg/s (adult) or 115 deg/s (kid)."),
+    # (ai.max_speed and ai.max_turn went Dec 5: the speed mode is the one limit; the AI asks slow / medium / fast)
 )
 SETTING = {s.key: s for s in SETTINGS}
 

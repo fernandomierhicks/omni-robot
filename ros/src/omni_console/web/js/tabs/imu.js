@@ -1,5 +1,5 @@
 // @ts-check
-/* Test > IMU: the BNO085 as the robot sees it. mcu_link's /imu (the MCU forwards every sample, 100 Hz, each with its own
+/* Sensors › IMU: the BNO085 as the robot sees it. mcu_link's /imu (the MCU forwards every sample, 100 Hz, each with its own
    time), read here as the publisher's bytes (cbor-raw, cdr.js decodeImu) at most every THROTTLE_MS while the page is
    open. A box drawn from the game rotation vector turns with the IMU (drag to look from another side; "Zero yaw" turns
    the view, not the robot's heading); charts of attitude, angular rate and acceleration (with gravity), the last 10 s.

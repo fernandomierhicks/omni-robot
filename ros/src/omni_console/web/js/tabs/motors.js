@@ -1,5 +1,5 @@
 // @ts-check
-/* The motor test (Test > Motors): drive each wheel motor by itself, wheels off the ground. Mission MOTORS (mode_manager
+/* The motor test (Sensors › Motors): drive each wheel motor by itself, wheels off the ground. Mission MOTORS (mode_manager
    WHEELS, the firmware's DRIVE_WHEELS): the stick's forward axis turns the chosen wheels, each at the same speed, up to
    the motor's own limit (the firmware caps the test there and ramps every wheel). The stick is the page's usual one
    (drive.js): a gamepad or flight stick with its dead man held (on any tab while the test runs), W / S on this tab, or

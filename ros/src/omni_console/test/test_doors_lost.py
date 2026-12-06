@@ -48,6 +48,16 @@ def test_blocking_doors_on_the_grid():
     assert len(strip(DOOR)) == 4
 
 
+def test_a_shut_leaf_the_live_map_draws_is_still_the_doors_doing():
+    """Dec 5 (v13 final d1): slam_toolbox's live /map draws the shut leaf the lidar sees; standing at the door, the
+    robot's Go To failed with a planner error instead of the door's name, as opening the door in the check didn't
+    open the drawn leaf."""
+    g = flat()
+    g.data[40:58, 79:83] = 100                                                  # the leaf scanned across the doorway
+    assert blocking_doors(g, (3.4, 2.4), (6, 3), {"d": DOOR}, {"d"}) == ["d"]
+    assert blocking_doors(g, (3.4, 2.4), (6, 3), {"d": DOOR}, set()) == []
+
+
 def test_shut_door_is_a_no_go_strip_and_refuses_the_goal():
     c = ready()
     c.on_doors(doors_msg("shut"), 0.0)

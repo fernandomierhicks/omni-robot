@@ -5,7 +5,7 @@
 
    Gamepads with the browser's "standard" mapping (Xbox, PlayStation, most pads): left stick moves, right stick turns,
    hold LB or RB to drive, RT = boost. On every tab, not just Manual: a fresh press of the dead man takes control from
-   any mission (see useDriveLoop), except the motor test (Test > Motors), where the stick turns the chosen wheels. Anything else (the Logitech Extreme 3D, other flight sticks) uses the axes and
+   any mission (see useDriveLoop), except the motor test (Sensors › Motors), where the stick turns the chosen wheels. Anything else (the Logitech Extreme 3D, other flight sticks) uses the axes and
    buttons picked in the Manual tab; the defaults follow ros/tools/joystick_sender.py: thumb button drives, trigger
    boosts.
 

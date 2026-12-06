@@ -84,6 +84,27 @@ def test_a_mark_outlives_its_view_then_goes_stale_and_a_moved_thing_clears():
     assert cls(m, m.classes(t), 1.74, -0.40) == "floor"
 
 
+def test_a_robot_off_the_map_breaks_nothing():
+    m = fresh()                                             # 5 x 4 m from (-1, -2)
+    t = drive(m, SCENE, [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    for xy in ((-9.0, -9.0), (20.0, 0.5), (0.0, 30.0)):     # Dec 3: carried, SLAM put it outside the grid
+        c = m.classes(t, xy)
+        assert c.shape == m.n.shape
+        assert m.speed_limit(c, t, xy[0], xy[1], 0.0, 2.0)[0] > 0
+    m.forget(-9.0, -9.0, 0.5)
+
+
+def test_with_no_ttl_an_obstacle_stays_until_the_camera_sees_it_gone():
+    m = fresh()
+    m.obs_ttl = 0.0                                         # the robot's (robot.yaml obstacle_ttl, Dec 3)
+    m.fade_time = 0.0                                       # and no fading (Dec 4: fade_time 0)
+    t = drive(m, SCENE, [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    t = drive(m, SCENE, [(1.0, 0.0, math.pi)] * 4, t0=t)    # turned away for a day: still there
+    assert cls(m, m.classes(t + 86400.0), 1.74, -0.40) == "obstacle"
+    t = drive(m, [RUG, BRICK], [(0.3, 0.0, 0.0)] * 6, t0=t + 86400.0)   # seen again, gone: floor
+    assert cls(m, m.classes(t), 1.74, -0.40) == "floor"
+
+
 def test_a_drop_ahead():
     """Stairs down: the floor beyond x 1.0 m is 0.18 m lower (a box of negative height can't be drawn; the floor of
     the near part is a box 0.18 m tall and the robot stands on it)."""
@@ -390,3 +411,210 @@ def test_things_go_into_a_catalog_once_and_take_labels():
     assert len(cat.unlabelled()) == len(things) - 1
     again = hm.Catalog(cat.items)                               # restored from the saved file
     assert again.next_id == cat.next_id
+
+
+# --- memory (Dec 4, Fernando: remember a thing until it is seen gone; one lidar + D435 map) -------------------------
+
+LEG = (1.30, 1.38, 0.30, 0.38, 0.70)        # 8 x 8 cm, 70 cm tall: a person's leg, a chair's (crosses the scan plane)
+
+
+def t_asbuilt(down_deg=15.0):
+    """The D435 on the robot's temporary mount (design.md 4.11): (204, 0, 133) mm, 15 deg down, as an optical frame."""
+    s, c = math.sin(math.radians(down_deg)), math.cos(math.radians(down_deg))
+    T = np.eye(4)
+    T[:3, 0], T[:3, 1], T[:3, 2] = (0.0, -1.0, 0.0), (-s, 0.0, -c), (c, 0.0, -s)    # optical x right, y down, z view
+    T[:3, 3] = (0.204, 0.0, 0.133)
+    return T
+
+
+def drive_with(m, Tc, boxes, poses, t0=0.0, noise=0.003):
+    t = t0
+    for k, (x, y, yaw) in enumerate(poses):
+        z = depth(base_pose(x, y, yaw) @ Tc, boxes, noise, seed=k + 1)
+        pts = hm.frame_points(fv.DepthFrame(t, z, K, Tc), rng=np.random.default_rng(k))
+        if pts is not None:
+            pts = np.c_[to_frame(pts[:, :2], (x, y, yaw)), pts[:, 2]]
+        m.update(t, pts, to_frame(Tc[None, :2, 3], (x, y, yaw))[0])
+        t += 0.2
+    return t
+
+
+def scan_through(m, t, origin, boxes=(), n_beams=320, h=hm.SCAN_H):
+    """One lidar turn at origin (map frame) in a world of boxes (x0, x1, y0, y1, top): a beam returns from a box that
+    reaches the scan plane, else from 4 m away (a wall)."""
+    a = np.linspace(-math.pi, math.pi, n_beams, endpoint=False)
+    r = np.full(n_beams, 4.0)
+    for x0, x1, y0, y1, top in boxes:
+        if top < h:
+            continue
+        for k, ang in enumerate(a):
+            for s in np.arange(0.05, 4.0, 0.01):
+                px, py = origin[0] + s * math.cos(ang), origin[1] + s * math.sin(ang)
+                if x0 <= px <= x1 and y0 <= py <= y1:
+                    r[k] = min(r[k], s)
+                    break
+    return m.lidar_clear(t, origin, a, r)
+
+
+def test_every_start_begins_empty():
+    m = fresh()
+    c = m.classes(0.0)
+    assert np.all(c == hm.UNKNOWN) and np.all(m.occupancy(c) == -1)
+
+
+def test_a_mark_in_the_open_fades_and_one_by_a_wall_stays():
+    m = fresh()
+    m.obs_ttl, m.fade_time = 0.0, 300.0
+    t = drive(m, SCENE, [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    assert cls(m, m.classes(t + 299.0), 1.74, -0.40) == "obstacle"          # remembered
+    c = m.classes(t + 301.0)
+    assert cls(m, c, 1.74, -0.40) == "faded"
+    i, j, _ = m.ij(np.array([[1.74, -0.40]]))
+    v_new = int(m.occupancy(c).reshape(c.shape)[i[0], j[0]])
+    c = m.classes(t + 900.0)
+    v_old = int(m.occupancy(c).reshape(c.shape)[i[0], j[0]])
+    assert 99 >= v_new > v_old == hm.FADE_COST                         # crossable, cheaper with age
+    walls = np.zeros(m.n.shape, bool)                                 # a wall just behind the shoe (y -0.6)
+    wi, wj, _ = m.ij(np.array([[x, -0.6] for x in np.arange(1.0, 2.5, 0.05)]))
+    walls[wi, wj] = True
+    m.set_walls(walls)
+    assert cls(m, m.classes(t + 900.0), 1.74, -0.40) == "obstacle"     # by a wall: stays put
+    m.set_walls(None)
+    t2 = drive(m, SCENE, [(0.3, 0.0, 0.0)] * 3, t0=t + 900.0)         # looked again, still there: an obstacle again
+    assert cls(m, m.classes(t2), 1.74, -0.40) == "obstacle"
+
+
+def test_marks_at_a_walls_face_stay_out_of_navs_grid():
+    # the camera marks a wall's face or a door's jamb a cell or two in front of where the lidar put it; inflated they
+    # narrowed doorways (Dec 4, sim): Nav2 has the wall already, so those cells stay out of the grid (the classes keep them)
+    m = fresh()
+    m.obs_ttl = 0.0
+    t = drive(m, [SHOE], [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    c = m.classes(t)
+    i, j, _ = m.ij(np.array([[1.74, -0.40]]))
+    assert m.occupancy(c).reshape(c.shape)[i[0], j[0]] == 100
+    walls = np.zeros(m.n.shape, bool)
+    walls[i[0] - 3, :] = True                                        # the lidar's wall 15 cm off the mark
+    m.wall_trust = 0.0                                               # (wall_skip alone here; wall_trust below)
+    m.set_walls(walls)
+    occ = m.occupancy(c).reshape(c.shape)
+    assert occ[i[0], j[0]] == -1 and cls(m, c, 1.74, -0.40) == "obstacle"
+    assert (occ == 100).any()                                        # the shoe's far side is still in it
+    m.wall_skip, m.wall_trust = 0.0, 0.0
+    m.set_walls(walls)
+    assert m.occupancy(c).reshape(c.shape)[i[0], j[0]] == 100
+    # within wall_keep, a mark seen only from farther than wall_trust (a wall's foot smeared by depth error) stays out;
+    # the same mark seen from near counts
+    m.wall_trust = 1.2
+    seen_from = m.near.copy()
+    m.near[:] = 2.0
+    assert (m.occupancy(c) == -1).all()                              # the whole shoe is within wall_keep
+    m.near[:] = 0.8
+    assert m.occupancy(c).reshape(c.shape)[i[0], j[0]] == 100
+    m.near[:] = seen_from
+    m.wall_trust = 0.0
+    # nor does it brake the robot heading at it (a wall's face before a turn)
+    heading = math.atan2(-0.40, 1.74 - 0.4)
+    m.t_frame, m.floor_limit = t, False
+    m.set_walls(walls)
+    m.wall_skip = 1.0
+    m.set_walls(walls)                                               # the whole shoe within wall_skip
+    assert "obstacle" not in m.speed_limit(c, t, 0.4, 0.0, heading, 2.0)[1]
+    m.wall_skip, m.wall_trust = 0.0, 0.0
+    m.set_walls(walls)
+    assert "obstacle" in m.speed_limit(c, t, 0.4, 0.0, heading, 2.0)[1]
+    # obs_grow: the grid's obstacles are the classes' grown by a cell (a margin round edge marks)
+    m.set_walls(None)
+    occ = m.occupancy(c).reshape(c.shape)
+    grown = fv._dilate(c == hm.OBSTACLE, 1)
+    assert ((occ == 100) == (grown | (c == hm.DROP))).all() and (occ == 100).sum() > (c == hm.OBSTACLE).sum()
+    m.obs_grow = 0.0
+    assert ((m.occupancy(c).reshape(c.shape) == 100) == ((c == hm.OBSTACLE) | (c == hm.DROP))).all()
+
+
+def test_a_faded_mark_slows_the_robot_to_look_and_an_obstacle_ahead_brakes_it():
+    m = fresh()
+    m.obs_ttl, m.fade_time = 0.0, 300.0
+    t = drive(m, [SHOE], [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    heading = math.atan2(-0.40, 1.74 - 0.4)                          # straight at the shoe from (0.4, 0)
+    v, why = m.speed_limit(m.classes(t), t, 0.4, 0.0, heading, 2.0)
+    assert "obstacle" in why and v < 1.5
+    m.t_frame = t + 400.0                                            # the camera still sends frames
+    m.floor_limit = False                                            # (the unseen floor behind it would say less)
+    v, why = m.speed_limit(m.classes(t + 400.0), t + 400.0, 0.4, 0.0, heading, 2.0)
+    assert "old mark" in why
+    v0, _ = m.speed_limit(m.classes(t), t, 0.4, 0.0, heading + math.pi / 2, 2.0)
+    assert "obstacle" not in _                                       # not on the way
+
+
+def test_the_lidar_clears_a_tall_mark_it_sees_through_but_never_a_shoe_under_its_plane():
+    m = fresh()
+    Tc = t_asbuilt()
+    poses = [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)]
+    t = drive_with(m, Tc, [SHOE, LEG], poses)
+    c = m.classes(t)
+    assert cls(m, c, 1.34, 0.34) == "obstacle" and cls(m, c, 1.74, -0.40) == "obstacle"
+    i, j, _ = m.ij(np.array([[1.34, 0.34]]))
+    assert m.band[i[0], j[0]] >= 0.5                                  # the camera saw it reach the scan plane
+    o = (0.4 + 0.12, 0.0)                                             # the lidar at x 0.12 on the robot
+    # the leg still there: the lidar returns from it, nothing is cleared
+    for k in range(hm.LIDAR_N + 2):
+        scan_through(m, t + 2.0 + 0.08 * k, o, [LEG])
+    assert cls(m, m.classes(t + 3.0), 1.34, 0.34) == "obstacle"
+    # the person walked off while the camera looked away: the lidar sees through, the leg's mark goes; the shoe stays
+    for k in range(hm.LIDAR_N):
+        scan_through(m, t + 4.0 + 0.08 * k, o, [])
+    c = m.classes(t + 5.0)
+    assert cls(m, c, 1.34, 0.34) != "obstacle" and cls(m, c, 1.74, -0.40) == "obstacle"
+    assert m.n_lidar_cleared > 0
+
+
+def test_the_lidar_doesnt_clear_what_the_camera_sees_now():
+    m = fresh()
+    Tc = t_asbuilt()
+    t = drive_with(m, Tc, [LEG], [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    for k in range(hm.LIDAR_N + 2):                                    # beams slip past (a thin leg), camera just looked
+        scan_through(m, t - 0.1 + 0.02 * k, (0.52, 0.0), [])
+    assert cls(m, m.classes(t), 1.34, 0.34) == "obstacle"
+
+
+def test_driving_over_a_mark_clears_it_and_seeing_it_again_marks_it_again():
+    m = fresh()
+    m.fade_time = 0.0
+    t = drive(m, SCENE, [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    assert cls(m, m.classes(t), 1.74, -0.40) == "obstacle"
+    for y in np.arange(-0.70, -0.15, 0.1):                           # the robot drove across the spot (it was moved)
+        m.walk(1.74, y, 1.74, y + 0.1, t=t + 5.0)
+    assert cls(m, m.classes(t + 5.0), 1.74, -0.40) == "floor" and m.n_driven > 0
+    t2 = drive(m, SCENE, [(0.3, 0.0, 0.0)] * 3, t0=t + 10.0)          # put back: seen again, marked again
+    assert cls(m, m.classes(t2), 1.74, -0.40) == "obstacle"
+    m2 = fresh()
+    t = drive(m2, SCENE, [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    m2.walk(1.74, -1.2, 1.74, -0.0, t=t + 5.0)                        # a 1.2 m step: a SLAM jump, not a drive
+    assert cls(m2, m2.classes(t + 5.0), 1.74, -0.40) == "obstacle"
+
+
+def test_a_tall_thing_near_is_an_obstacle_from_one_frame_and_lapses_if_not_seen_again():
+    box = (1.0, 1.15, -0.10, 0.05, 0.10)
+    m = fresh()
+    t = drive(m, [box], [(0.0, 0.0, 0.0)])                            # one frame, 1 m ahead
+    assert cls(m, m.classes(t), 1.07, -0.02) == "obstacle"
+    assert cls(m, m.classes(t + hm.ONE_TTL + 0.5), 1.07, -0.02) != "obstacle"
+    m.one_frame = False
+    m2 = fresh()
+    m2.one_frame = False
+    t = drive(m2, [box], [(0.0, 0.0, 0.0)])
+    assert cls(m2, m2.classes(t), 1.07, -0.02) != "obstacle"
+
+
+def test_the_window_pass_agrees_with_the_full_pass_round_the_robot():
+    m = fresh()
+    t = drive(m, SCENE, [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    full = m.classes(t, (0.4, 0.0))
+    m2 = fresh()
+    drive(m2, SCENE, [(x, 0.0, 0.0) for x in np.linspace(-0.6, 0.4, 6)])
+    m2.classes(t, (0.4, 0.0))                                         # a full pass first (its level hint)
+    win = m2.classes_window(t, np.zeros_like(full), (0.4, 0.0), r=2.5, margin=0.8)
+    sub, sl = m2.window(0.4, 0.0, 2.5 - 0.8)
+    assert np.array_equal(win[sl], full[sl])
+    assert np.all(win[:, :2] == 0)                                    # outside: prev kept

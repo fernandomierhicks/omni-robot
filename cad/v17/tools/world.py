@@ -27,7 +27,7 @@ def base_items(bought=True):
     """the base's parts (+ the battery and its straps) and the lidar's envelope"""
     parts, _, g = base()
     out = dict(parts, **(g['bought'] if bought else {}))
-    out['env_lidar'] = F.lidar_env()
+    out['env_lidar'] = F.lidar_model()                                 # Dec 3: the vendor A2 STEP (was its cylinder)
     return out
 
 

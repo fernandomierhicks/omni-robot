@@ -45,6 +45,7 @@ Every printed part carries a PRINT_BED reference plane at its bed face.
 SolidWorks leaks memory over many opens: run a few stages per call.
 """
 import json
+import os
 import shutil
 import sys
 import time
@@ -147,11 +148,17 @@ def stage_import(sw):
             sw.CloseDoc(m.GetTitle())
             raise RuntimeError(f'{step.name} imported as an assembly')
         n = len(S.bodies(m))
-        if step.stem in FOV_COLOUR:                       # round 15: the D435's FOV envelopes see-through (as v10's REF_D435_FOV_*)
+        if n == 0:                                         # Dec 4: pod_fork_outer_FR, a valid solid, imported as 0 bodies; the same
+            sw.CloseDoc(m.GetTitle())                      # shape read and written again by OCC imports fine: retry with that copy
+            m, n = reimport_roundtrip(sw, step)
+        if step.stem in FOV_COLOUR:                      # round 15: the D435's FOV envelopes see-through (as v10's REF_D435_FOV_*)
             import pythoncom
             from win32com.client import VARIANT
             m.MaterialPropertyValues = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, list(FOV_COLOUR[step.stem]) + [.5, 1, .1, .1, .85, 0])
         bed = MAN.get('print_bed', {}).get(step.stem)
+        if n != 1 and bed:                                 # printed parts are one solid each; bought / vendor models may be several
+            sw.CloseDoc(m.GetTitle())                      # (checked before the save, Dec 4: a saved bad part would be skipped on rerun)
+            raise RuntimeError(f'{step.stem}: {n} solid bodies')
         if bed and bed[0] is not None:
             add_bed_plane(m, *bed[:3])
         for i in range(8):                                 # Dropbox may still hold the previous version (_save_retry)
@@ -162,9 +169,31 @@ def stage_import(sw):
         sw.CloseDoc(m.GetTitle())
         if not ok or e:
             raise RuntimeError(f'save {out} {(e, w)}')
-        if n != 1 and bed:                                 # printed parts are one solid each; bought / vendor models may be several
-            raise RuntimeError(f'{step.stem}: {n} solid bodies')
         print(f'  {step.stem}' + (f'  (print bed: {"+-"[bed[1] < 0]}{"xyz"[bed[0]]} up)' if bed and bed[0] is not None else ''), flush=True)
+
+
+ROUNDTRIP_PY = os.environ.get('OMNI_SIM_PY', str(Path.home() / '.venvs' / 'omni-robot-sim' / 'Scripts' / 'python.exe'))
+ROUNDTRIP = r'''
+import sys, build123d as b, step_colour as SC
+src, dst = sys.argv[1:3]
+shape, cols = SC.read_coloured(src)
+SC.write_part(shape, SC.faces_in_order(cols), dst, sys.argv[3])
+'''
+
+
+def reimport_roundtrip(sw, step):
+    """(model, solid count) of `step` re-read and re-written by build123d (the sim venv: cadenv has no build123d), colours kept"""
+    import subprocess
+    import tempfile
+    tmp = Path(tempfile.gettempdir()) / f'sw_roundtrip_{step.stem}.step'      # outside Dropbox
+    subprocess.run([ROUNDTRIP_PY, '-B', '-c', ROUNDTRIP, str(step), str(tmp), step.stem], cwd=Path(__file__).parent, check=True)
+    d, err = sw.LoadFile4(str(tmp), '', sw.GetImportFileData(str(tmp)), 0)
+    if d is None:
+        raise RuntimeError(f'cannot import {tmp} ({err})')
+    m = wrap(d, sld.IModelDoc2)
+    n = len(S.bodies(m))
+    print(f'  {step.stem}: 0 solid bodies, re-imported through build123d: {n}', flush=True)
+    return m, n
 
 
 def add_bed_plane(m, ax, sign, off):

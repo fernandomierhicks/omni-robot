@@ -39,6 +39,14 @@ class Motion:
             dur = max(min_segment, float(np.max(np.abs(b - a) / speed)) * 1.875)
             self.t.append(self.t[-1] + dur)
 
+    @classmethod
+    def timed(cls, times, waypoints) -> "Motion":
+        """A motion whose times are already set (a planned preview, played as it was shown)."""
+        m = cls.__new__(cls)
+        m.q = [np.asarray(w, float) for w in waypoints]
+        m.t = [float(x) for x in times]
+        return m
+
     @property
     def t_end(self) -> float:
         return self.t[-1]
@@ -132,6 +140,172 @@ def plan_checked(kin: ArmKinematics, q0, q1, via=None, **clear_kw):
             if rest is not None:
                 return [q0] + rest, f"recovering: it touches the {why}"
     return None, f"it touches the {why} and no clear way out"
+
+
+def plan_free(kin: ArmKinematics, q0, q1, seed: int = 0, time_limit: float = 3.0, step: float = 0.2,
+              shortcuts: int = 120, **clear_kw):
+    """A clear joint-space path q0 -> q1 anywhere in the joints' ranges (RRT-Connect on the five arm joints, the
+    gripper held at q0's until the last segment), shortened by straight shortcuts; None if none in time_limit s.
+    Seeded: the same request from the same pose gives the same path (a preview is what plays)."""
+    import time
+    rng = np.random.default_rng(seed)
+    q0, q1 = np.asarray(q0, float), np.asarray(q1, float)
+    goal = q1.copy()
+    goal[5] = q0[5]
+    if not kin.clear(q0, **clear_kw)[0] or not kin.clear(goal, **clear_kw)[0]:
+        return None
+    lo, hi = kin.lo.copy(), kin.hi.copy()
+
+    def edge(a, b):
+        return kin.path_clear(a, b, **clear_kw)[0]
+
+    trees = [([q0], [-1]), ([goal], [-1])]
+    t_end = time.monotonic() + time_limit
+
+    def nearest(tree, q):
+        Q = np.array(tree[0])
+        return int(np.argmin(np.sum(np.abs(Q[:, :5] - q[:5]), axis=1)))
+
+    def extend(tree, q, greedy: bool):
+        """Step tree toward q (one step, or until blocked); the index of the last node added, or None."""
+        k = nearest(tree, q)
+        last = None
+        while True:
+            a = tree[0][k]
+            d = q - a
+            d[5] = 0.0
+            n = float(np.max(np.abs(d[:5])))
+            if n < 1e-6:
+                return k                                 # reached q
+            b = a + d * min(1.0, step / n)
+            if not edge(a, b):
+                return last
+            tree[0].append(b)
+            tree[1].append(k)
+            k = last = len(tree[0]) - 1
+            if not greedy:
+                return last
+
+    def trace(tree, k):
+        out = []
+        while k != -1:
+            out.append(tree[0][k])
+            k = tree[1][k]
+        return out
+
+    a, b = trees
+    path = None
+    while time.monotonic() < t_end:
+        q = rng.uniform(lo, hi)
+        q[5] = q0[5]
+        ka = extend(a, q, greedy=False)
+        if ka is None:
+            a, b = b, a
+            continue
+        kb = extend(b, a[0][ka], greedy=True)
+        if kb is not None and np.max(np.abs(b[0][kb][:5] - a[0][ka][:5])) < 1e-6:
+            pa, pb = trace(a, ka), trace(b, kb)
+            path = (pa[::-1] + pb[1:]) if a is trees[0] else (pb[::-1] + pa[1:])
+            break
+        a, b = b, a
+    if path is None:
+        return None
+    path = shortcut(kin, path, rng, shortcuts, **clear_kw)
+    if not np.allclose(path[-1], q1):
+        if not kin.path_clear(path[-1], q1, **clear_kw)[0]:
+            return None
+        path.append(q1.copy())
+    return path
+
+
+def shortcut(kin: ArmKinematics, path, rng=None, iters: int = 120, **clear_kw):
+    """path with stretches replaced by straight segments where those are clear, then waypoints dropped that a straight
+    segment past them makes unneeded."""
+    rng = rng or np.random.default_rng(0)
+    path = [np.asarray(q, float) for q in path]
+    for _ in range(iters):
+        if len(path) < 3:
+            break
+        i, j = sorted(rng.choice(len(path), 2, replace=False))
+        if j - i < 2:
+            continue
+        if kin.path_clear(path[i], path[j], **clear_kw)[0]:
+            path = path[:i + 1] + path[j:]
+    k = 1
+    while k < len(path) - 1:
+        if kin.path_clear(path[k - 1], path[k + 1], **clear_kw)[0]:
+            del path[k]
+        else:
+            k += 1
+    return path
+
+
+def plan_any(kin: ArmKinematics, q0, q1, via=None, seed: int = 0, time_limit: float = 3.0, **clear_kw):
+    """(path, how, why): the straight segment or through the named vias (plan_checked, the planner every task uses),
+    else a free search (plan_free); the start-touching recovery as plan_checked. how: "direct" | "via" | "search" |
+    "recovering"; path None and why when there is no clear way."""
+    q0, q1 = np.asarray(q0, float), np.asarray(q1, float)
+    ok, why = kin.clear(q1, **clear_kw)
+    if not ok:
+        return None, "", f"the goal hits the {why}"
+    path, why = plan_checked(kin, q0, q1, via, **clear_kw)
+    if path is not None:
+        return path, ("recovering" if why else "direct" if len(path) == 2 else "via"), why
+    if kin.clear(q0, **clear_kw)[0]:
+        path = plan_free(kin, q0, q1, seed=seed, time_limit=time_limit, **clear_kw)
+        if path is not None:
+            return path, "search", ""
+        return None, "", "no clear path found (the search gave up)"
+    return None, "", why
+
+
+def pose_line(kin: ArmKinematics, q0, p1, pitch1: float, roll1: float, step: float = 0.004,
+              ang_step: float = math.radians(2.0), max_jump: float = 0.25, **clear_kw):
+    """Waypoints moving the tool in a straight line from where q0 has it to p1, its pitch and roll turning evenly on
+    the way (pose / ik_pose terms), every step checked clear; (waypoints, "") or (None, why). The gripper keeps
+    q0's. Refused rather than bent: a point out of reach, a joint that would jump (a posture flip near a
+    singularity), or a step into the robot, the floor or the arm itself."""
+    q0 = np.asarray(q0, float)
+    p0, pi0, ro0 = kin.pose(q0)
+    p1 = np.asarray(p1, float)
+    dro = math.remainder(roll1 - ro0, 2 * math.pi)
+    n = max(1, int(math.ceil(max(np.linalg.norm(p1 - p0) / step, abs(pitch1 - pi0) / ang_step, abs(dro) / ang_step))))
+    out, q = [], q0.copy()
+    for s in np.linspace(0.0, 1.0, n + 1)[1:]:
+        qq = kin.ik_pose(p0 + s * (p1 - p0), pi0 + s * (pitch1 - pi0), ro0 + s * dro, seed=q)
+        if qq is None:
+            return None, f"out of reach {round(100 * s)}% of the way"
+        if np.max(np.abs(qq[:5] - q[:5])) > max_jump:
+            return None, f"a joint would jump {round(100 * s)}% of the way (a posture flip)"
+        qq[5] = q0[5]
+        ok, why = kin.path_clear(q, qq, **clear_kw)
+        if not ok:
+            return None, f"it would hit the {why} {round(100 * s)}% of the way"
+        out.append(qq)
+        q = qq
+    return out, ""
+
+
+def timed_line(kin: ArmKinematics, q0, waypoints, t0: float, lin_speed: float, frac: float = SPEED_FRAC):
+    """Times for a straight-line motion [q0] + waypoints (evenly spaced along the tool's line) played as straight
+    joint segments (the driver's LINEAR): the whole line on one quintic, so it starts and stops smoothly and doesn't
+    pause at each waypoint; lasts the longer of the tool's length at lin_speed (m/s) and the slowest joint at frac of
+    the servos' speed. (times, waypoints)."""
+    pts = [np.asarray(q0, float)] + [np.asarray(w, float) for w in waypoints]
+    P = np.array([kin.tool(q)[:3, 3] for q in pts])
+    length = float(np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)))
+    travel = np.sum(np.abs(np.diff(np.array(pts), axis=0)), axis=0)
+    dur = max(MIN_SEGMENT, 1.875 * length / max(1e-3, lin_speed),
+              1.875 * float(np.max(travel / (kin.cfg.servos["speed"] * frac))))
+    n = len(pts) - 1
+    times = [t0]
+    for k in range(1, n + 1):
+        lo, hi = 0.0, 1.0                                # the time at which the quintic reaches k / n
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if smooth(mid) < k / n else (lo, mid)
+        times.append(t0 + dur * 0.5 * (lo + hi))
+    return times, pts
 
 
 def check_trajectory(kin: ArmKinematics, q0, joint_names, points, max_speed: float | None = None):

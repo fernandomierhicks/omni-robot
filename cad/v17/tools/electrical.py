@@ -29,17 +29,22 @@ from dims import M3_PILOT, M3_CLR                                      # noqa: E
 
 ROOT = Path(__file__).resolve().parents[1]
 REF_E = ROOT / 'reference' / 'electronics'
-Z_DECK, Z_FLOOR2 = 100.0, 181.5
+import fins as _F                                                      # noqa: E402
+Z_DECK, Z_FLOOR2 = 100.0, _F.FLOOR2_TOP                                # Dec 3: the floor's top from fins.py (186.5: the 10 mm plate)
 PLATE, WALL, LIP = 2.5, 2.0, 7.0                                       # cradle floor, wall, wall height over the plate
 PLATE_EARS = 7.5                                                       # Nov 18 (check): a converter's cradle floor: its ear screws (M3 x 10
                                                                        # through the 3 mm ear) get 7 mm of thread, the tip 0.5 over the deck
 PLATE_DECK = 5.0                                                       # any other floor-1 cradle: room for its hold-down heads' counterbores
 CB_HEAD = (7.0, 3.0)                                                   # floor-1 hold-down counterbore (Ø, depth): the head under the device
 TAB, TAB_R = 3.0, 5.0                                                  # floor-2 hold-down tabs outside the walls: thickness, end radius
+TAB_OUT = (4.0, 14.0)                                                  # Dec 3: a floor-2 tab's screw (a floor grid pilot) this far outside the
+                                                                       # tray's outline: its head clear of the wall, the tab short
 GAP = 0.5                                                              # device to cradle wall
 
 
 def plate_of(blk):
+    if blk is BLOCKS.get('usb_hub'):                                   # Dec 3: tied straight onto the floor (TIED)
+        return 0.0
     return PLATE_EARS if blk[5] else (PLATE_DECK if blk[0] == 1 else PLATE)
 
 
@@ -48,27 +53,65 @@ def plate(name):
     return plate_of(BLOCKS[name])
 
 # ---- the blocks: (floor, centre x, y, angle of its long axis (deg), body L x W x H, ears (length, width) at both L ends or None, what) ------
+# Dec 3 (Fernando): no 5 V converter ("it will live inline with the harness of whatever it powers"); the 12 V and 19 V are the units he
+# bought, both 74 x 74 x 32 die-cast with the mounting holes in their base flange (no ears outside it). The deck's height map (+2 / 3 mm
+# to everything) leaves a 74-76 mm square in each side lens, not a walled cradle (79): each sits on a FLAT plate (FLANGE_PLATE), screwed
+# through its own flange holes into the plate, the plate screwed to the deck's grid pilots under it. The 19 V comes down from floor 2 into
+# the right lens, where the 5 V was. Hole positions in the flanges are read off the listings' drawings: ASSUMED, VERIFY on the parts.
+FLANGE_PLATE = dict(edge=1.0, flange_t=3.0, screw_l=10.0)              # plate this much past the body each side; the flange's thickness
+                                                                       # (ASSUMED); M3 x 10 through it: 7 mm of thread in the 7.5 plate
 BLOCKS = {
     # floor 1
-    'conv_12v': (1, 22.0, 184.0, 90.0, (64.0, 57.0, 22.0), (9.0, 30.0),
-                 '12 V 8 A potted buck, 15-90 V in (B0F3HQ6ND8 class; 64 x 57 x 22 per comparable 96 W units, VERIFY)'),
-    'conv_5v': (1, 22.0, -184.0, 75.0, (66.0, 60.0, 22.0), (9.0, 30.0),
-                '5 V 5 A potted buck, 8-40 V in (B0CM37DX4Q class; 66 x 60 x 22 per comparable 25 W units, VERIFY)'),
-    'anti_spark': (1, -68.0, -40.0, 135.0, (50.0, 25.0, 15.0), None,
-                   'anti-spark MOSFET switch, latching button input (60 A class, ASSUMED 50 x 25 x 15)'),
+    'conv_12v': (1, 17.0, 181.0, -5.0, (74.0, 74.0, 32.0),   # Dec 3, later: -5 (was 85): its lead face (-W) toward the robot's centre
+                 dict(holes=((32.0, 32.0), (-32.0, 32.0), (32.0, -32.0), (-32.0, -32.0)), hole_d=4.5),
+                 '12 V 10 A buck, 16-58 V in (YIPIN HEXHA "10A 120W ... DC 16-58V to 12V", 2.91 x 2.91 x 1.26 in = 74 x 74 x 32; four corner '
+                 'holes in its base flange, 5 in from the edges ASSUMED; leads (4: in +/-, out +/-) from one side through a grommet block)'),
+    'conv_19v': (1, 15.0, -182.0, 185.0, (74.0, 74.0, 32.0),   # Dec 3, later: 185 (was 5): its lead face toward the robot's centre
+                 dict(holes=((34.5, 0.0), (-34.5, 0.0)), hole_d=5.0),
+                 '19 V 10 A buck-boost, 9-36 V in (YCWHRCXKUZ "9-36V to 19V 10A"; 74 x 74 over its flange, 65 over the fins, 32 tall; two 5 mm '
+                 'slots at the middle of the flange\'s two 74 sides ASSUMED 2.5 in from the edge; 4 leads from one end)'),
+    # Dec 4 (Fernando: no anti-spark switch, "that switch does power", the rocker on the bottom floor close to the INA, still easily
+    # reached; "pay attention on how the actual power wiring ... will be"): the pack's pair comes up the deck's lead hole (-128, -17), its +
+    # through the rocker (ROCKER: a stand in the rear-right pocket between the spine and the RR pod, the rocker facing the robot's back), the
+    # 30 A inline fuse (on the lead), the INA226 board (this current sensor, on the anti-spark's old place) and on to the XT30 block; the -
+    # runs with it. The board was on the spine's other side (y +40), away from the chain
+    'current_sensor': (1, -84.0, -30.0, 0.0,   # Dec 4: was (-84, -38) at 135: over RR's motor plug
+                       (38.0, 31.5, 13.0), None,
+                       'INA226 current sensor board (Fernando\'s components/current sensor/CurrentSensor.STEP, copied to reference/electronics/'
+                       'current_sensor.step): 38 x 31.5 x 2.5 board, a 6-pin header (pins up, ASSUMED), Ø4 current pads (the 12 AWG soldered or '
+                       'ring-lugged from above); in the pack\'s + line after the rocker and the fuse (pcb/v1: J21, 0x41, robot total current and '
+                       'the pack voltage); terminals VERIFY'),
     'xt30_block': (1, 0.0, -62.0, 45.0, (70.0, 30.0, 16.0), None,
-                   'printed distribution block: 7 x XT30 out on top (4 drives, 12 V, 5 V, 19 V feed), CAN junction and the signal lead on its +W '
-                   'side; the INA226 module (shunt swapped to 2 mOhm 2512: 36 V, 41 A full scale) stands on its -W side, in series before it'),
-    # floor 2
-    'conv_19v': (2, 0.0, -165.0, 0.0, (74.0, 74.0, 32.0), (9.0, 40.0),
-                 '19 V 10 A potted buck, 22-40 V in (B09KY6H4FZ; 74 x 74 x 32 ASSUMED from same-power units)'),
-    'ina3221': (2, -105.0, -100.0, 0.0, (32.0, 25.0, 8.0), None, 'INA3221 module, 3 channels (components/ina3221), shunts swapped per pcb/v1 README'),
+                   'printed distribution block: 7 x XT30 out on top (4 drives, 12 V, a spare, 19 V), the bus in (XT60) at its +L end from the '
+                   'INA226, the CAN junction on its +W side'),
+    # floor 2 (Dec 3: the 19 V went down to the deck's right lens)
+    'ina3221': (2, -105.0, -88.0, 0.0, (32.0, 25.0, 8.0), None,   # Dec 3, later: y -100 -> -88 (the switch's stand behind it)
+                 'INA3221 module, 3 channels (components/ina3221), shunts swapped per pcb/v1 README'),
     'usb_hub': (2, -40.0, 120.0, 0.0, (90.0, 28.0, 14.0), None, 'powered USB 2 hub, 4 ports (ASSUMED 90 x 28 x 14)'),
+    # Dec 3, later (Fernando: "put the servo adapter somewhere else so we don't need 90 deg USBs"): off the riser's back (it stood 40 mm in
+    # front of the computer's front panel), flat on floor 2 beside the riser's +y side, toward the hub; its USB-C at -L toward the hub
+    'servo_adapter': (2, 85.0, 85.0, 0.0, (42.0, 33.0, 13.0), None,
+                      'Waveshare Bus Servo Adapter (A): 42 x 33 board (Waveshare wiki; holes Ø2.5 at 37 x 28), 13 tall over its jack (est); USB-C at '
+                      'its -L end, the DC5521 jack (9-12.6 V) at +L (which edges: VERIFY), the servo bus to the arm'),
+    # Dec 4 (Fernando: "look online for ... the lidar usb adapter"): Slamtec's A2 kit adapter (A2 kit manual, LM310 v1.0: CP2102, the A2's
+    # own XH2.54-5P plug straight into its socket) is now a small black enclosure: micro-USB and the aux DC jack at one end, the lidar's XH
+    # lead into the other (kit photo); 52 x 28 x 13 read off the photo against the micro-USB plug: ESTIMATED, VERIFY on Fernando's unit.
+    # On floor 2 at the top of the right slot, where the lidar's own ~300 mm lead (measured by a user, VERIFY) reaches
+    'lidar_adapter': (2, -5.0, -150.0, 45.0, (52.0, 28.0, 13.0), None,
+                      'Slamtec RPLIDAR A2 USB adapter (CP2102) in its enclosure, 52 x 28 x 13 ESTIMATED from the kit photo (VERIFY); the A2\'s XH 5P '
+                      'lead in at +L, micro-USB (to the computer) and the unused aux DC jack at -L. Dec 4: x -36 -> -5 (its cradle sat over the right slot top, in C19_OUT and SIG_DOWN)'),
 }
-CARRIER_AT = (26.0, -60.0)                                             # robot (x, y) of the board's top-left corner (board x = robot x,
-CARRIER_STANDOFF = 6.0                                                 # board y down = robot -y); pcb/v1 placement study. Nov 18: x 30 -> 26
+TIED = {'usb_hub'}                                                     # Dec 3 (Fernando): zip-tied to floor 2's tie pairs, no holder; its mark
+                                                                       # (holder_marks) is its own outline
+CARRIER_AT = (30.0, -66.0)                                             # robot (x, y) of the board's top-left corner (board x = robot x,
+                                                                       # board y down = robot -y); pcb/v1 placement study. Nov 18: x 30 -> 26
                                                                        # (the wider board: its top-left corner screw 7.9 off the side fin's
-                                                                       # flange, was 5.1 at x 30; the 7 mm split 4 back / 3 forward)
+                                                                       # flange, was 5.1 at x 30; the 7 mm split 4 back / 3 forward). Dec 4:
+                                                                       # (30, -66): J11 and its plug clear the D435's lead (y -58.5..-63), the
+                                                                       # Teensy's up-angle plug clears the bin deck's post (x 3..17)
+CARRIER_STANDOFF = 3.4                                                 # Dec 3: 6 -> 3.4: on the 10 mm floor (5 higher) the board rose into the
+                                                                       # D435's lead (y -63..-58.5, z 195.4..199.9); now 192.9..194.5, 0.9 under
+                                                                       # it; the M3 x 8 board screws still thread 6.4 (standoff + tray)
 CARRIER_SIZE = (102.0, 62.0)                                           # Nov 18 (Fernando): 102 x 62 (was 95) for the corner holes
 CARRIER_HOLES = ((3.5, 3.5), (98.5, 3.5), (3.5, 58.5), (98.5, 58.5))   # board (x, y) of its M3 holes: the corners, 3.5 in (pcb/v1/tools/
                                                                        # gen_pcb.py HOLES, Nov 18; were inside the board)
@@ -93,11 +136,20 @@ def placed(shape, x, y, ang, z):
     return shape.rotate(b.Axis.Z, ang).moved(b.Location((x, y, z)))
 
 
+def flanged(blk):
+    """Dec 3: a block mounted by holes in its own base flange (dict in the ears field), on a flat plate"""
+    return isinstance(blk[5], dict)
+
+
 def body(name):
-    """the device envelope: a box (L along local x) + its ears (with Ø4.5 holes) at both L ends, placed"""
+    """the device envelope: a box (L along local x) + its ears (with Ø4.5 holes) at both L ends, placed; a flanged block (Dec 3) its box
+    with the flange's holes through its lowest FLANGE_PLATE['flange_t']"""
     fl, x, y, ang, (L, Wd, Hh), ears, _ = BLOCKS[name]
     s = P.box(-L / 2, L / 2, -Wd / 2, Wd / 2, 0, Hh)
-    if ears:
+    if flanged(BLOCKS[name]):
+        for u, v in ears['holes']:
+            s = s - W.cyl(ears['hole_d'] / 2, FLANGE_PLATE['flange_t'] + 0.2, (u, v, FLANGE_PLATE['flange_t'] / 2))
+    elif ears:
         el, ew = ears
         for sx in (-1, 1):
             e = P.box(sx * L / 2 if sx > 0 else -L / 2 - el, L / 2 + el if sx > 0 else -L / 2, -ew / 2, ew / 2, 0, 3.0)
@@ -106,10 +158,98 @@ def body(name):
     return placed(s, *frame(BLOCKS[name]))
 
 
+# ---- Dec 3, later (Fernando: "add more mechanical details, ribs etc, including the wires coming out", from the listings' pictures,
+# components/12V and 19v): both are the same die-cast family: a base flange (the mounting holes), a core block, fins along the local x (L)
+# with screw bosses among them, and a black grommet block at the bottom of the -W side face (parallel to the fins) with four 16 AWG leads
+# (red, black, black, yellow). Fin count, boss places, grommet size and which pair is in / out are read off the pictures: ASSUMED, VERIFY.
+CONV_DETAIL = {
+    'conv_12v': dict(core=(66.0, 66.0), corner_clear=5.5, fins=11, bosses=((-20.0, -15.0), (0.0, -15.0), (20.0, -15.0), (-20.0, 15.0), (0.0, 15.0), (20.0, 15.0))),
+    'conv_19v': dict(core=(65.0, 72.0), corner_clear=0.0, fins=12, bosses=((-21.0, -24.0), (21.0, -24.0), (0.0, -9.0), (0.0, 9.0), (-21.0, 24.0), (21.0, 24.0))),
+}
+CONV = dict(base_t=3.0, core_h=11.0, fin_t=1.8, fin_chamfer=0.6, boss_d=6.0, corner_r=4.0,
+            grommet=(24.0, 6.0, 9.0), wire_d=3.2, wire_pitch=5.0, lead_l=18.0,   # leads drawn 18 mm (Dec 3, later: 25 reached the side fins)
+              # grommet: along L, out of the face, tall (from the flange's top)
+            wires=('red', 'black', 'black', 'yellow'), pairs=dict(**{'in': (0, 1), 'out': (2, 3)}))
+
+
+def conv_body_local(name):
+    """the converter's aluminium (flange, core, fins, bosses) in its block frame (z 0 its underside)"""
+    from shapely.geometry import Polygon as SPoly, box as sb
+    import base as B
+    fl, x, y, ang, (L, Wd, Hh), ears, _ = BLOCKS[name]
+    D, C = CONV_DETAIL[name], CONV
+    cl, cw = D['core']
+    fp = sb(-L / 2, -Wd / 2, L / 2, Wd / 2).buffer(-C['corner_r'], join_style=2).buffer(C['corner_r'], 16)
+    s = B.prism(fp, 0.0, C['base_t'])
+    core = P.box(-cl / 2, cl / 2, -cw / 2, cw / 2, C['base_t'] - 0.01, C['core_h'])
+    n, t = D['fins'], C['fin_t']
+    pitch = (cw - t) / (n - 1)
+    ch = C['fin_chamfer']
+    prof = []
+    for i in range(n):
+        yc = -cw / 2 + t / 2 + i * pitch
+        prof.append(SPoly([(yc - t / 2, C['core_h'] - 0.1), (yc + t / 2, C['core_h'] - 0.1), (yc + t / 2, Hh - ch), (yc + t / 2 - ch, Hh),
+                           (yc - t / 2 + ch, Hh), (yc - t / 2, Hh - ch)]))
+    fins = None
+    for g in prof:                                                     # each fin: its yz profile along x
+        f = b.extrude(b.Plane.YZ * b.Polygon(*list(g.exterior.coords)[:-1], align=None), amount=cl / 2, both=True)
+        fins = f if fins is None else fins + f
+    s = s + core + fins
+    for bx, by in D['bosses']:
+        s = s + W.cyl(C['boss_d'] / 2, Hh - 0.5 - C['core_h'] + 0.1, (bx, by, (Hh - 0.5 + C['core_h'] - 0.1) / 2))
+    for u, v in ears['holes']:                                         # the mounting holes; corner holes inside the core: a clear column
+        s = s - W.cyl(ears['hole_d'] / 2, C['base_t'] + 0.2, (u, v, C['base_t'] / 2))
+        if abs(v) > 1.0 and D['corner_clear'] > 0:
+            s = s - W.cyl(D['corner_clear'], Hh, (u, v, C['base_t'] + Hh / 2))
+        elif abs(v) <= 1.0:                                            # a slot open to the flange's end (the 19 V's two)
+            xa, xb = sorted((u, math.copysign(L / 2 + 1, u)))
+            s = s - P.box(xa, xb, -ears['hole_d'] / 2, ears['hole_d'] / 2, -0.1, C['base_t'] + 0.1)
+    return s
+
+
+def conv_wire_xs():
+    C = CONV
+    return [(-1.5 + i) * C['wire_pitch'] for i in range(len(C['wires']))]
+
+
+def conv_parts(name):
+    """{'name': aluminium body, 'grommet_name': black block, 'wire_<colour>_name_<i>': leads}, placed (Dec 3)"""
+    fl, x, y, ang, (L, Wd, Hh), ears, _ = BLOCKS[name]
+    C = CONV
+    gl, gd, gh = C['grommet']
+    out = {name: conv_body_local(name)}
+    out[f'grommet_{name}'] = P.box(-gl / 2, gl / 2, -Wd / 2 - gd, -Wd / 2 + 0.5, C['base_t'], C['base_t'] + gh)
+    zc = C['base_t'] + gh / 2
+    for i, (u, col) in enumerate(zip(conv_wire_xs(), C['wires'])):
+        out[f'wire_{col}_{name}_{i}'] = b.Solid.make_cylinder(C['wire_d'] / 2, C['lead_l'],      # from the grommet's face (Dec 3, later:
+                                                               b.Plane(origin=(u, -Wd / 2 - gd, zc), z_dir=(0, -1, 0)))   # not inside it)
+    return {k: placed(v, *frame(BLOCKS[name])) for k, v in out.items()}
+
+
+def conv_lead_end(name, pair):
+    """(p, d) robot frame: the middle of a lead pair's end (its XT30 goes there), pointing on along the leads"""
+    fl, x, y, ang, (L, Wd, Hh), ears, _ = BLOCKS[name]
+    C = CONV
+    xs = conv_wire_xs()
+    u = sum(xs[i] for i in C['pairs'][pair]) / 2
+    _, _, _, z0 = frame(BLOCKS[name])
+    c, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    lx, ly = u, -Wd / 2 - C['grommet'][1] - C['lead_l']
+    p = np.array([x + c * lx - s_ * ly, y + s_ * lx + c * ly, z0 + C['base_t'] + C['grommet'][2] / 2])
+    return p, np.array([s_, -c, 0.0])
+
+
 def footprint(name, grow=0.0):
     fl, x, y, ang, (L, Wd, Hh), ears, _ = BLOCKS[name]
-    Lx = L + (2 * ears[0] if ears else 0.0)
+    Lx = L + (2 * ears[0] if ears and not flanged(BLOCKS[name]) else 0.0)
     return Lx + 2 * grow, Wd + 2 * grow
+
+
+def holder_size(name):
+    """(L, W) of the block's printed holder in plan: a flanged block's flat plate, else the walled cradle"""
+    if name in TIED:                                                   # no holder: the device's own outline
+        return footprint(name, 0.0)
+    return footprint(name, FLANGE_PLATE['edge'] if flanged(BLOCKS[name]) else GAP + WALL)
 
 
 def _spread(cand, n, min_gap=25.0):
@@ -180,43 +320,84 @@ def _tie_pad(name, acc_ties, hx, hy, pt, to_local, floor_ok, reach=20.0, rim=3.0
     return pad
 
 
-def cradle(name, acc_pilots, keep_heads=(), floor_ok=None, acc_ties=()):
+def grid_tabs(grid2, hx, hy, to_local, floor_ok=None):
+    """Dec 3: candidate tab screws for a floor-2 tray of half sizes (hx, hy): the floor grid pilots TAB_OUT outside its outline, beside one
+    side (a tab's bar runs straight out from that side), [(u, v, px, py)]"""
+    out = []
+    for px, py in grid2:
+        u, v = to_local(px, py)
+        if abs(u) > hx:
+            d, beside = abs(u) - hx, abs(v) <= hy - TAB_R
+        else:
+            d, beside = abs(v) - hy, abs(u) <= hx - TAB_R
+        if beside and TAB_OUT[0] <= d <= TAB_OUT[1] and (floor_ok is None or floor_ok(px, py)):
+            out.append((u, v, px, py))
+    return out
+
+
+def cradle(name, acc_pilots, keep_heads=(), floor_ok=None, acc_ties=(), grid2=()):
     """a printed tray under a block: a floor plate (PLATE; PLATE_EARS under a converter), WALL walls LIP high round the body (notched for
     the ears), the ears screwed into the plate (M3 x 10 through the ear, 7 mm of thread in a through pilot, the tip 0.5 over the surface).
     Nov 18 (check: the device stood on its hold-down heads; the ear screws had 3 mm of thread): floor 1 into the deck's own accessory
     pilots under the cradle (M3 x 12, the heads in CB_HEAD counterbores under the device; 7.5+ into the deck); floor 2 on TAB-thick tabs
-    outside the walls into new floor pilots (M3 x 10: 7 into the floor and its boss) where floor_ok(x, y) allows. keep_heads: screw
+    outside the walls into new floor pilots (M3 x 10: 7 into the floor and its boss) where floor_ok(x, y) allows. Dec 3: floor 2's tabs
+    reach floor grid pilots (grid2, upper.floor_layout) TAB_OUT outside the outline, beside one side; up to 4, spread. keep_heads: screw
     heads already on the surface (relieved Ø8).
     Returns (solid, hw records, floor-2 pilots)."""
     fl, x, y, ang, (L, Wd, Hh), ears, _ = BLOCKS[name]
+    flat = flanged(BLOCKS[name])                                           # Dec 3: a flat plate under a flanged block, no walls
     zs = deck_z(fl)
     pt = plate(name)
-    Lx, Wy = footprint(name, GAP + WALL)
+    Lx, Wy = holder_size(name)
     hx, hy = Lx / 2, Wy / 2
     t = P.box(-hx, hx, -hy, hy, 0, pt)
     li, wi = L / 2 + GAP, Wd / 2 + GAP
     wall = P.box(-li - WALL, li + WALL, -wi - WALL, wi + WALL, pt, pt + LIP) - P.box(-li, li, -wi, wi, pt - 0.1, pt + LIP + 0.1)
-    if ears:                                                               # the ears pass over the end walls: notch the walls there; the
+    if ears and not flat:                                                  # the ears pass over the end walls: notch the walls there; the
         el, ew = ears                                                      # body rests on an 8 mm rim round a window (plastic, print time)
         wall = wall - P.box(-li - WALL - 0.1, li + WALL + 0.1, -ew / 2 - GAP, ew / 2 + GAP, pt - 0.01, pt + LIP + 0.1)
+    if ears:
         t = t - P.box(-L / 2 + 8.0, L / 2 - 8.0, -Wd / 2 + 8.0, Wd / 2 - 8.0, -0.1, pt + 0.1)
-    s = t + wall
+    if not flat:                                                           # Dec 4 (SolidWorks: the servo adapter's bracket on its two plugs):
+        import harness as HN                                               # a notch in the wall where a plug leaves the block's end or side,
+        for k, (blk, where, conn, _) in BLOCK_PORTS.items():               # the plug's width + 1 each side, from under it to the wall's top
+            if blk != name or where[0] not in ('end', 'side') or conn not in HN.CONN:
+                continue
+            w_, h_, _ = HN.CONN[conn][0]
+            zc = pt + Hh / 2 + where[3]
+            z0 = max(pt + 0.5, zc - h_ / 2 - 1.0)
+            if where[0] == 'end':
+                sg, v = where[1], where[2]
+                wall = wall - P.box(min(sg * (li - 0.1), sg * (li + WALL + 0.1)), max(sg * (li - 0.1), sg * (li + WALL + 0.1)),
+                                    v - w_ / 2 - 1.0, v + w_ / 2 + 1.0, z0, pt + LIP + 0.1)
+            else:
+                sg, u = where[1], where[2]
+                wall = wall - P.box(u - w_ / 2 - 1.0, u + w_ / 2 + 1.0, min(sg * (wi - 0.1), sg * (wi + WALL + 0.1)),
+                                    max(sg * (wi - 0.1), sg * (wi + WALL + 0.1)), z0, pt + LIP + 0.1)
+    s = t if flat else t + wall
     hw, pil = [], []
     c, sn = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     to_robot = lambda u, v: (x + c * u - sn * v, y + sn * u + c * v)    # noqa: E731
     to_local = lambda px, py: ((px - x) * c + (py - y) * sn, -(px - x) * sn + (py - y) * c)   # noqa: E731
-    if ears:
-        for sx in (-1, 1):
-            u = sx * (L / 2 + ears[0] / 2)
+    if flat:                                                               # Dec 3: M3 x 10 down through the flange's holes into the plate
+        holes = list(ears['holes'])
+        for u, v in holes:
+            s = s - W.cyl(M3_PILOT / 2, pt + 0.2, (u, v, pt / 2))
+            px, py = to_robot(u, v)
+            hw.append(H.pan((px, py, zs + pt + FLANGE_PLATE['flange_t']), (0, 0, -1), FLANGE_PLATE['screw_l'], f'bolt_{name}_flange'))
+    elif ears:
+        holes = [(sx * (L / 2 + ears[0] / 2), 0.0) for sx in (-1, 1)]
+        for u, v in holes:
             s = s - W.cyl(M3_PILOT / 2, pt + 0.2, (u, 0, pt / 2))
             px, py = to_robot(u, 0)
             hw.append(H.pan((px, py, zs + pt + 3.0), (0, 0, -1), 10.0, f'bolt_{name}_ear'))
+    else:
+        holes = []
     cand = []
     if fl == 1:                                                            # floor 1: the deck's pilots are sparse and nearly all under the
-        ear_u = L / 2 + ears[0] / 2 if ears else None                     # cradles: inside, the heads counterbored under the device
-        for px, py in acc_pilots:
+        for px, py in acc_pilots:                                          # cradles: inside, the heads counterbored under the device
             u, v = to_local(px, py)
-            if abs(u) < hx - 5.0 and abs(v) < hy - 5.0 and (ear_u is None or abs(abs(u) - ear_u) > 7.0):
+            if abs(u) < hx - 5.0 and abs(v) < hy - 5.0 and all(math.hypot(u - hu, v - hv) > 7.0 for hu, hv in holes):
                 cand.append((u, v, px, py))
         chosen = _spread(cand, 3)
         if not chosen:
@@ -237,12 +418,7 @@ def cradle(name, acc_pilots, keep_heads=(), floor_ok=None, acc_ties=()):
         if pad is not None:                                                # Nov 18: one pilot can't stop it turning: a pad out to the
             s = s + pad                                                    # nearest deck tie pair outside, a zip tie through both
         return placed(s, x, y, ang, zs), hw, pil
-    d = 6.5                                                                # floor 2: tab screws 6.5 outside the outline, along each side
-    for f in np.linspace(-0.8, 0.8, 9):
-        for u, v in ((f * (hx - TAB_R), hy + d), (f * (hx - TAB_R), -hy - d), (hx + d, f * (hy - TAB_R)), (-hx - d, f * (hy - TAB_R))):
-            px, py = to_robot(u, v)
-            if floor_ok is None or floor_ok(px, py):
-                cand.append((u, v, px, py))
+    cand = grid_tabs(grid2, hx, hy, to_local, floor_ok)                   # Dec 3: floor 2's tabs reach floor grid pilots
     chosen = _spread(cand, 4)
     if len(chosen) < 2:
         raise RuntimeError(f'{name}: {len(chosen)} hold-down screw places outside its cradle')
@@ -263,30 +439,48 @@ def board_to_robot(bx, by, z=0.0):
     return CARRIER_AT[0] + bx, CARRIER_AT[1] - by, z
 
 
-def carrier(keep_heads=()):
-    """(printed tray, vendor {name: (path, 4x4)}, hw, floor pilots): the board on four Ø7 standoffs on a 3 mm tray. Nov 18 (pcb/v1's
-    holes at its corners): one M3 x 18 per corner through the board, its standoff and the tray into a floor pilot, so the same four screws
-    hold the board and the tray. keep_heads: screw heads already on the floor under the tray (two of the side fin's floor screws; relieved Ø8)"""
+CARRIER_TRAY = 3.0                                                     # Dec 3: the carrier's tray plate
+CARRIER_BOARD_SCREW_L = 8.0                                            # Dec 3: M3 x 8 through the board (1.6) into its standoff: 6.4 of thread
+
+
+def carrier(keep_heads=(), grid2=(), floor_ok=None):
+    """(printed tray, vendor {name: (path, 4x4)}, hw, floor pilots): the board on four Ø7 standoffs on a 3 mm tray. Dec 3 (the floor's 10 mm
+    grid: the board's corner holes, 95 x 55 apart, cannot all land on it): the board screws into its tray (M3 x 8 through each corner hole
+    into a pilot through its standoff and the tray) and the tray screws into floor grid pilots on tabs outside it, like the other trays; a
+    new board revision takes a new tray, the floor stays. keep_heads: screw heads already on the floor under the tray (two of the side
+    fin's floor screws; relieved Ø8)"""
+    import math as _m
+    from dims import m3_pilot
     x0, y0 = CARRIER_AT
     bw, bh = CARRIER_SIZE
-    zt = Z_FLOOR2 + 3.0                                                    # tray top
+    zt = Z_FLOOR2 + CARRIER_TRAY                                           # tray top
     zb = zt + CARRIER_STANDOFF                                             # the board's underside
-    tray = P.box(x0 - 2.0, x0 + bw + 2.0, y0 - bh - 2.0, y0 + 2.0, Z_FLOOR2, zt)
+    cx, cy = x0 + bw / 2, y0 - bh / 2
+    hx, hy = bw / 2 + 2.0, bh / 2 + 2.0
+    tray = P.box(cx - hx, cx + hx, cy - hy, cy + hy, Z_FLOOR2, zt)
     hw, pil = [], []
-    for hx, hy in CARRIER_HOLES:
-        px, py, _ = board_to_robot(hx, hy)
+    thread = CARRIER_BOARD_SCREW_L - 1.6
+    for bx, by in CARRIER_HOLES:
+        px, py, _ = board_to_robot(bx, by)
         tray = tray + W.cyl(3.5, CARRIER_STANDOFF, (px, py, zt + CARRIER_STANDOFF / 2))
-        tray = tray - W.cyl(M3_CLR / 2, CARRIER_STANDOFF + 3.4, (px, py, Z_FLOOR2 + (CARRIER_STANDOFF + 3.0) / 2))
-        hw.append(H.pan((px, py, zb + 1.6), (0, 0, -1), CARRIER_SCREW_L, 'bolt_carrier'))
+        tray = tray - W.cyl(m3_pilot(thread) / 2, CARRIER_STANDOFF + CARRIER_TRAY + 0.4, (px, py, Z_FLOOR2 + (CARRIER_STANDOFF + CARRIER_TRAY) / 2))
+        hw.append(H.pan((px, py, zb + 1.6), (0, 0, -1), CARRIER_BOARD_SCREW_L, 'bolt_carrier'))
+    to_local = lambda px, py: (px - cx, py - cy)                           # noqa: E731
+    chosen = _spread(grid_tabs(grid2, hx, hy, to_local, floor_ok), 4)
+    if len(chosen) < 2:
+        raise RuntimeError(f'carrier tray: {len(chosen)} floor grid pilots for its tabs')
+    for u, v, px, py in chosen:
+        t_ = _tab(u, v, hx, hy) - W.cyl(M3_CLR / 2, TAB + 0.2, (u, v, TAB / 2))
+        tray = tray + t_.moved(b.Location((cx, cy, Z_FLOOR2)))
+        hw.append(H.pan((px, py, Z_FLOOR2 + TAB), (0, 0, -1), 10.0, 'bolt_carrier_floor'))
         pil.append((px, py))
     for kx, ky in keep_heads:
-        if x0 - 6.0 < kx < x0 + bw + 6.0 and y0 - bh - 6.0 < ky < y0 + 6.0:
-            tray = tray - W.cyl(4.0, 3.2, (kx, ky, Z_FLOOR2 + 1.5))
+        if cx - hx - 4.0 - TAB_OUT[1] < kx < cx + hx + 4.0 + TAB_OUT[1] and cy - hy - 4.0 - TAB_OUT[1] < ky < cy + hy + 4.0 + TAB_OUT[1]:
+            tray = tray - W.cyl(4.0, CARRIER_TRAY + 0.2, (kx, ky, Z_FLOOR2 + CARRIER_TRAY / 2))
     T = np.eye(4)
     T[:3, 3] = (x0, y0, zb)                                                # the board STEP: x 0..102, y -62..0, board underside at z 0
     # Nov 19: pcb/v1/out/omni_carrier_colour.step (tools/colour_step.py), every face coloured; it carries the Teensy on its sockets
     # (seated right: its headers' plastic on the sockets), the CAN modules standing pin edge down, the buzzer and the ELRS receiver.
-    # The separate Teensy and CAN models (the Teensy 3.61 low, the CAN upside down) are gone
     vendor = {'carrier_pcb': (REF_E / 'omni_carrier_v1.step', T)}
     return dict(tray_carrier=tray), vendor, hw, pil
 
@@ -294,7 +488,7 @@ def carrier(keep_heads=()):
 def near_block(name, px, py, grow):
     """(px, py) within grow of the block's cradle outline"""
     fl, x, y, ang = BLOCKS[name][:4]
-    hx, hy = (v / 2 for v in footprint(name, GAP + WALL))
+    hx, hy = (v / 2 for v in holder_size(name))
     c, sn = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     u, v = (px - x) * c + (py - y) * sn, -(px - x) * sn + (py - y) * c
     return abs(u) < hx + grow and abs(v) < hy + grow
@@ -305,9 +499,196 @@ def carrier_near(px, py, grow):
     return x0 - 2.0 - grow < px < x0 + CARRIER_SIZE[0] + 2.0 + grow and y0 - CARRIER_SIZE[1] - 2.0 - grow < py < y0 + 2.0 + grow
 
 
-def build(acc_points, floor2_heads=(), floor2_ok=None):
+# ---- Dec 3 (Fernando: "for every carrier part that houses each component add a very small relief on the deck to know where it goes, so we
+# don't get lost in a sea of holes"): each holder's outline engraved in the deck's / floor's top (a groove), its short name inside ----------
+MARK = dict(w=0.6, d=0.4, text=4.0)                                    # groove width, depth (also the text's), text height
+MARK_LABEL = dict(conv_12v='12V', conv_19v='19V', current_sensor='INA226', xt30_block='XT30', ina3221='INA', usb_hub='HUB',
+                  servo_adapter='SERVO', lidar_adapter='LIDAR', rocker='SW')
+
+
+def holder_plan(name):
+    """the block's holder outline in plan (robot frame, shapely)"""
+    from shapely import affinity
+    from shapely.geometry import box as sbox
+    fl, x, y, ang = BLOCKS[name][:4]
+    L, Wd = holder_size(name)
+    return affinity.translate(affinity.rotate(sbox(-L / 2, -Wd / 2, L / 2, Wd / 2), ang, origin=(0, 0)), x, y)
+
+
+def holder_marks(floor):
+    """[(outline, label)] of the floor's block holders (floor 2's other holders: upper.holder_marks)"""
+    out = [(holder_plan(n), MARK_LABEL.get(n, '')) for n, blk in BLOCKS.items() if blk[0] == floor]
+    if floor == 1:
+        out.append((rocker_plan(), MARK_LABEL['rocker']))
+    return out
+
+
+def mark_cutter(marks, z_face, top=True, keep_off=None):
+    """the cutters for marks [(outline, label)] on a face at z_face (top: the face looks up, the groove goes down; else up into an
+    underside, and the label is left out: it would read mirrored from below). keep_off (plan): no groove there (Dec 4: the deck's seams,
+    whose R1 top edges a groove grazing them left as sliver faces SolidWorks could not knit)"""
+    import base as B
+    out = []
+    w, d = MARK['w'] / 2, MARK['d']
+    z0, z1 = (z_face - d, z_face + 0.2) if top else (z_face - 0.2, z_face + d)
+    for g, lab in marks:
+        ring = g.buffer(w, 8).difference(g.buffer(-w, 8))
+        if keep_off is not None:
+            ring = ring.difference(keep_off)
+        if not ring.is_empty:
+            out.append(B.solid_of(ring, z0, z1))
+        if lab and top:
+            c = g.centroid
+            t = b.extrude(b.Text(lab, font_size=MARK['text'], align=(b.Align.CENTER, b.Align.CENTER)), amount=d + 0.2)
+            out.append(t.moved(b.Location((c.x, c.y, z_face - d))))
+    return out
+
+
+# Dec 3: blocks drawn from their vendor STEP (reference/electronics), with the frame that puts it in the block's box: the STEP's axes that
+# become the block's local x (L), y (W) and z (up), and the STEP point that goes to the box's centre at its underside
+VENDOR_BLOCKS = {'current_sensor': dict(path=REF_E / 'current_sensor.step',
+                                        R=((0, 0, 1), (-1, 0, 0), (0, -1, 0)),   # local x = STEP z (38), y = -STEP x (31.5), z = -STEP y: the
+                                        at=(-5.46, 5.96, 2.65))}                 # header's pins up (ASSUMED); `at`: STEP centre in x / z, max y
+
+
+def vendor_block(name):
+    """(path, 4 x 4) placing a VENDOR_BLOCKS model on its cradle (block frame, then the block's pose)"""
+    v = VENDOR_BLOCKS[name]
+    x, y, ang, z0 = frame(BLOCKS[name])
+    Rl = np.array(v['R'], float)
+    c, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    Rz = np.array([[c, -s_, 0.0], [s_, c, 0.0], [0.0, 0.0, 1.0]])
+    T = np.eye(4)
+    T[:3, :3] = Rz @ Rl
+    T[:3, 3] = np.array([x, y, z0]) - T[:3, :3] @ np.array(v['at'], float)
+    return v['path'], T
+
+
+# ---- Dec 4: the main switch on floor 1 ------------------------------------------------------------------------------------------------
+# Fernando: no anti-spark, "that switch does power", the rocker on the bottom floor close to the INA226 but easily reached. His rocker
+# (reference/electronics/switch.step, the wheeled robot's Switch.SLDPRT: a Ø20 snap-in, Ø23 bezel, 4.8 mm tabs; its model frame: +y out of
+# the panel, the bezel's back at y 23.1, the tab tips at y 0, the rocker tilting about x, the key rib at -x) in a vertical panel facing the
+# robot's back, in the rear-right pocket between the spine and the RR pod (clear over the deck to z 148): a finger reaches it from behind,
+# under the second floor (open 100..176.5). The stand: a 4 mm panel (2.5 at the hole, the snap fingers' Ø27 recess behind), two gussets and
+# a 5 mm base on the deck, screwed down into the deck's own pilots (M3 x 12, heads in counterbores, as the cradles). The pack's + comes up
+# the lead hole beside it into one tab; the other tab goes on to the INA226. Two 4.8 mm insulated receptacles (ASSUMED 7.6 x 5.5 x 19.5) on
+# the tabs. A 4.8 mm receptacle takes 14 AWG at most and a Ø20 rocker is rated ~10-16 A: under the drives' 30 A peak (VERIFY the part)
+ROCKER = dict(px=-214.0, py=-30.0, pz=127.0, panel=(34.0, 4.0, 2.5), hole_r=10.1, recess_r=13.5, base=(42.0, 38.0), gusset_t=3.0,
+              bezel_y=23.1, tabs=(0.0, -7.1), corner_r=3.0, wheel_clr=7.0, moving_clr=6.0)
+# px: the panel's outer (rear) face x; (py, pz): the rocker's centre; panel: (side, thickness, web at the hole); base: (depth along +x, width) Dec 4: (-200, -30), base 38 wide: three deck pilots 15+ apart under it
+# Dec 4, later (Fernando: "move the on/off switch farther out so it doesn't collide with rollers, the carrier board for it can conform to
+# the wheel cut-outs"): at x -200 its base reached 92 mm2 into RR's wheel (the envelope above the deck) and into the swept fork; the
+# receptacles came 3.5 mm from the wheel. Now px -214 (the panel's outer corners r 219, the deck's edge r 229) and the whole stand (base,
+# gussets) is cut back to wheel_clr off every wheel's revolved envelope above the deck and moving_clr off the pods' swept moving parts (the
+# deck's openings are 4 / 3: the stand keeps 3 mm of deck beyond them; at 1 mm its engraved outline met the opening's edge fillet and broke
+# deck_RR's boolean): rocker_keepout()
+ROCKER_R = np.column_stack(([0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]))   # columns: the model's x -> robot -y, y -> -x, z -> -z
+
+
+def rocker_T():
+    """the switch model's 4 x 4 (its tab tips' plane at x px + bezel_y)"""
+    K = ROCKER
+    T = np.eye(4)
+    T[:3, :3] = ROCKER_R
+    T[:3, 3] = (K['px'] + K['bezel_y'], K['py'], K['pz'])
+    return T
+
+
+_ROCKER_KEEP = []
+
+
+def rocker_keepout():
+    """Dec 4: the plan the stand keeps out of: every wheel's revolved envelope above the deck + wheel_clr, the pods' swept moving parts +
+    moving_clr (pod footprints, chassis_mid.pod_build: cached per process)"""
+    if not _ROCKER_KEEP:
+        import base as B
+        from shapely import union_all
+        CM = sys.modules.get('__main__')                                   # chassis_mid run as a script: its own pods (no second build)
+        if not str(getattr(CM, '__file__', '')).endswith('chassis_mid.py'):
+            import chassis_mid as CM
+        fp = CM.pod_build()[4]
+        _ROCKER_KEEP.append(union_all([B.place2d(fp['wheel_above'], i).buffer(ROCKER['wheel_clr'], 32) for i in range(4)]
+                                      + [B.place2d(fp['moving'], i).buffer(ROCKER['moving_clr'], 32) for i in range(4)]))
+    return _ROCKER_KEEP[0]
+
+
+def rocker_plan():
+    """the stand's base in plan: its box less rocker_keepout() (it follows the RR wheel's opening)"""
+    K = ROCKER
+    from shapely.geometry import box as sbox
+    g = sbox(K['px'], K['py'] - K['base'][1] / 2, K['px'] + K['base'][0], K['py'] + K['base'][1] / 2).difference(rocker_keepout())
+    if g.geom_type == 'MultiPolygon':
+        g = max(g.geoms, key=lambda q: q.area)
+    return g.buffer(-0.5).buffer(0.5)
+
+
+def rocker_receptacles():
+    """{name: solid}: the two receptacles on the tabs (model x 0 and -7.1 -> robot y py and py + 7.1), from 6.5 short of the tab tips to
+    13 past them (into the robot), as on floor 2"""
+    K = ROCKER
+    x0 = K['px'] + K['bezel_y']
+    out = {}
+    for i, tx in enumerate(K['tabs']):
+        y = K['py'] - tx
+        r = P.box(x0 - 6.5, x0 + 13.0, y - 2.75, y + 2.75, K['pz'] - 3.8, K['pz'] + 3.8)
+        out[f'plug_switch_main_{i}'] = r - P.box(x0 - 6.6, x0 + 0.1, y - 0.5, y + 0.5, K['pz'] - 2.6, K['pz'] + 2.6)
+    return out
+
+
+def rocker_ports():
+    """{name: (p, d)}: where each receptacle's wire leaves (its far end), pointing on into the robot"""
+    K = ROCKER
+    x0 = K['px'] + K['bezel_y']
+    return {f'sw_{n}': (np.array([x0 + 13.0, K['py'] - tx, K['pz']]), np.array([1.0, 0.0, 0.0])) for n, tx in zip(('in', 'out'), K['tabs'])}
+
+
+def rocker(acc_pilots):
+    """(printed {'housing_switch'}, bought receptacles, vendor {'switch_main'}, hw)"""
+    K = ROCKER
+    side, t, web = K['panel']
+    px, py, pz = K['px'], K['py'], K['pz']
+    bd, bw = K['base']
+    zb = Z_DECK + PLATE_DECK
+    import base as B
+    plan = rocker_plan()
+    base = B.solid_of(plan, Z_DECK, zb)                                    # Dec 4: follows the wheel's opening (rocker_keepout)
+    panel = P.box(px, px + t, py - side / 2, py + side / 2, Z_DECK, pz + side / 2)
+    gus = []
+    for s in (-1, 1):                                                     # triangular gussets along the base's two long edges
+        yc = py + s * (bw / 2 - K['gusset_t'] / 2)
+        g = b.extrude(b.Plane.XZ.offset(-yc) * b.Polygon((px + t - 0.01, zb - 0.01), (px + bd - 4.0, zb - 0.01), (px + t - 0.01, pz + side / 2 - 4.0),
+                                                          align=None), amount=K['gusset_t'] / 2, both=True)
+        gus.append(g)
+    h = base + panel + gus[0] + gus[1]
+    keep = rocker_keepout().intersection(plan.envelope.buffer(10.0))
+    if not keep.is_empty:                                                  # the gussets cut back with the base
+        h = h - B.solid_of(keep, Z_DECK - 1.0, pz + side / 2 + 1.0)
+        if len(h.solids()) > 1:
+            h = max(h.solids(), key=lambda s_: s_.volume)
+    hole =b.Solid.make_cylinder(K['hole_r'], t + 0.4, b.Plane(origin=(px - 0.2, py, pz), z_dir=(1, 0, 0)))
+    recess = b.Solid.make_cylinder(K['recess_r'], t - web + 0.1, b.Plane(origin=(px + web, py, pz), z_dir=(1, 0, 0)))
+    key = P.box(px - 0.1, px + web + 0.1, py + 9.5, py + 11.0, pz - 1.3, pz + 1.3)   # the key rib's notch (model -x -> robot +y)
+    h = h - hole - recess - key
+    hw, chosen = [], []
+    from shapely.geometry import Point
+    for qx, qy in acc_pilots:                                             # the deck's own pilots under the base, clear of the panel and gussets
+        if (px + t + 6.0 < qx < px + bd - 6.0 and py - bw / 2 + K['gusset_t'] + 4.5 < qy < py + bw / 2 - K['gusset_t'] - 4.5
+                and plan.buffer(-CB_HEAD[0] / 2 - 1.0).contains(Point(qx, qy))):   # Dec 4: inside the cut-back base, its counterbore whole
+            chosen.append((qx, qy))
+    chosen = [(u, v) for _, _, u, v in _spread([(qx - px, qy - py, qx, qy) for qx, qy in chosen], 3, min_gap=15.0)]
+    if len(chosen) < 2:
+        raise RuntimeError(f'rocker stand: {len(chosen)} deck pilots under its base')
+    for qx, qy in chosen:
+        h = h - W.cyl(M3_CLR / 2, PLATE_DECK + 0.2, (qx, qy, Z_DECK + PLATE_DECK / 2)) - W.cyl(CB_HEAD[0] / 2, CB_HEAD[1] + 0.1, (qx, qy, zb - CB_HEAD[1] / 2 + 0.05))
+        hw.append(H.pan((qx, qy, zb - CB_HEAD[1]), (0, 0, -1), 12.0, 'bolt_rocker_deck'))
+    vendor = {'switch_main': (REF_E / 'switch.step', rocker_T())}
+    return {'housing_switch': h}, rocker_receptacles(), vendor, hw
+
+
+def build(acc_points, floor2_heads=(), floor2_ok=None, grid2=()):
     """(bought, printed, vendor, hw, floor-2 pilots). acc_points: chassis_mid g['accessory_pts'] (per deck piece: pilots, ties);
-    floor2_ok(x, y): where floor 2 may take a hold-down screw (upper.py: off the seams, fins, slots, the lidar, the computer)"""
+    floor2_ok(x, y): where floor 2 may take a hold-down screw (upper.py: off the computer, the riser); grid2: the floor's grid pilots (Dec 3:
+    floor 2's trays screw into them only)"""
     pilots1 = [p for v in acc_points.values() for p in v['pilots']]
     ties1 = [t for v in acc_points.values() for t in v['ties']]
     bought, printed, vendor, hw, pil2 = {}, {}, {}, [], []
@@ -323,15 +704,30 @@ def build(acc_points, floor2_heads=(), floor2_ok=None):
                     return False
                 return floor2_ok is None or floor2_ok(px, py)
             return True
-        bought[name] = body(name)
-        cr, h, p = cradle(name, pilots1, floor2_heads if blk[0] == 2 else (), ok, ties1)
+        if name in VENDOR_BLOCKS:                                          # Dec 3: the real model instead of its box
+            vendor[name] = vendor_block(name)
+        elif name in CONV_DETAIL:                                          # Dec 3, later: the converters' detail and leads
+            bought.update(conv_parts(name))
+        else:
+            bought[name] = body(name)
+        if name in TIED:
+            continue
+        cr, h, p = cradle(name, pilots1, floor2_heads if blk[0] == 2 else (), ok, ties1, grid2)
         printed[f'bracket_{name}'] = cr
         hw += h
         pil2 += p
-    tr, v, h, p = carrier(floor2_heads)
-    bad = [q for q in p if floor2_ok is not None and not floor2_ok(*q)]
-    if bad:
-        raise RuntimeError(f'carrier: its corner screws {bad} land on a seam, a fin flange, a slot, the lidar or a grid pilot')
+    p_, b_, v_, h_ = rocker(pilots1)                                       # Dec 4: the main switch's stand on the deck
+    printed.update(p_)
+    bought.update(b_)
+    vendor.update(v_)
+    hw += h_
+    others2 = [k for k in BLOCKS if BLOCKS[k][0] == 2]
+
+    def ok_carrier(px, py):
+        if any(near_block(k, px, py, TAB_R + 1.0) for k in others2) or any(math.hypot(px - hx, py - hy) < 8.0 for hx, hy in floor2_heads):
+            return False
+        return floor2_ok is None or floor2_ok(px, py)
+    tr, v, h, p = carrier(floor2_heads, grid2, ok_carrier)
     printed.update(tr)
     vendor.update(v)
     hw += h
@@ -343,32 +739,38 @@ def build(acc_points, floor2_heads=(), floor2_ok=None):
 # mid-height, the plug out along the axis; ('top', u, v) on the top face, plug up; ('side', s, u, dz) on the W side s, plug out across.
 # All ASSUMED (terminal layout per block class, VERIFY on the parts bought).
 BLOCK_PORTS = {
-    'as_in': ('anti_spark', ('end', 1, 0.0, 0.0), 'XT60', '6S in from the deck\'s lead hole'),
-    'as_out': ('anti_spark', ('side', -1, -15.0, 0.0), 'XT60', '6S out (switched), on its side toward the spine (its -L end faces the '
-               'block 6 mm off; its other side faces the rear-right pod\'s opening)'),
-    'as_btn': ('anti_spark', ('top', 10.0, 0.0), 'XH2', 'the main button (latching): on = closed'),
-    'ina226_in': ('xt30_block', ('end', 1, 0.0, 0.0), 'XT60', "the INA226's IN+ at the block's +L end (the INA226 stands on the block "
-                  "beside it; the 30 A fuse is inline on this lead; its IN- joins the block's bus inside). Nov 18: the wedge between the "
-                  "spine, the right side fin and the rear-right pod's opening leaves room for this lead only along the spine"),
-    'ina226_i2c': ('xt30_block', ('top', -20.0, 11.0), 'XH4', 'the INA226: VS 3V3, GND, SDA, SCL (address 0x41)'),
+    'blk_in': ('xt30_block', ('side', 1, -22.0, 0.0), 'XT60', "the bus in (6S, after the rocker, the fuse and the INA226) on the block's "
+               "side facing the INA226, toward its -L end (Dec 4: was its +L end, which faced away: the lead went round the block)"),
     'blk_can': ('xt30_block', ('side', 1, 2.0, 0.0), 'XH2', "CAN1 junction: the carrier's lead meets the drives' chain here"),
-    'blk_sig': ('xt30_block', ('side', 1, 20.0, 0.0), 'XH2', "the signal lead's block end (Nov 19: no pack sense, the INA226 reads it): its CAN and I2C "
-                  'breakouts to the CAN junction and the INA226 beside it'),
 }
 for _k, _u in enumerate((-30.0, -21.5, -13.0, -4.5, 4.0, 12.5, 21.0)):
     _n = ('m1', 'm2', 'm3', 'm4', '12', '5', '19')[_k]
     BLOCK_PORTS[f'blk_{_n}'] = ('xt30_block', ('top', _u, 4.0), 'XT30', f'XT30 out: {_n}')
-for _c, _v in (('12v', 8.0), ('5v', 8.0), ('19v', 8.0)):
-    BLOCK_PORTS[f'c{_c}_in'] = (f'conv_{_c}', ('end', -1 if _c != '5v' else 1, _v, 0.0), 'XT30', 'input lead (6S)')
-    BLOCK_PORTS[f'c{_c}_out'] = (f'conv_{_c}', ('end', -1 if _c != '5v' else 1, -_v, 0.0), 'XT30', 'output lead')
+for _c in ('12v', '19v'):                                              # Dec 3: no 5 V converter. Dec 4 (Fernando: trim the pigtails, crimp
+    BLOCK_PORTS[f'c{_c}_in'] = (f'conv_{_c}', ('lead', 'in'), 'pigtail', 'input pair (red +, black -: ASSUMED): the converter\'s own '   # XT30s):
+                                'pigtail, trimmed, its XT30 plugged into the block')   # the ports are the drawn pigtail stubs' ends;
+    BLOCK_PORTS[f'c{_c}_out'] = (f'conv_{_c}', ('lead', 'out'), 'pigtail', 'output pair (yellow +, black -: ASSUMED): the pigtail, '   # the leads
+                                 'trimmed, an inline XT30 pair (floor 2 lifts off), on up to the INA3221')   # go on from there
+BLOCK_PORTS['sa_usb'] = ('servo_adapter', ('end', -1, 0.0, 0.0), 'USB-C', 'servo bus adapter USB-C (to the hub)')
+BLOCK_PORTS['sa_dc'] = ('servo_adapter', ('end', 1, 0.0, 0.0), 'DC5521', 'servo bus adapter DC in (DC5521, 12 V), at its +L end (VERIFY)')
+# Dec 4: the INA226 board's two Ø4 pads near its ends (wires from above), its 6-pin header in the middle (a Dupont 1 x 6 housing)
+BLOCK_PORTS['cs_in'] = ('current_sensor', ('top', -14.0, 0.0), 'pad', 'IN+ pad (from the rocker through the fuse; VERIFY its place)')
+BLOCK_PORTS['cs_out'] = ('current_sensor', ('top', 14.0, 0.0), 'pad', 'IN- pad (to the block\'s bus in)')
+BLOCK_PORTS['cs_sig'] = ('current_sensor', ('top', 0.0, 11.0), 'Dupont1x6', 'its 6-pin header: VS, GND, SCL, SDA (+ ALERT, VBS) to J21 (VERIFY)')
+# Dec 4 (Fernando: the INA3221's wires soldered to its pads): the CJMCU-3221's CH1-3 pad pairs along one long edge (photo: IN+ / IN- per
+# channel, 2.54 apart within a pair) and its I2C row (VS, SCL, SDA, GND) along the short edge; the wires leave the pads upward
 for _ch, _u in ((1, -10.0), (2, 0.0), (3, 10.0)):
-    BLOCK_PORTS[f'ina3221_{_ch}_in'] = ('ina3221', ('side', -1, _u, 0.0), 'XH2', f'CH{_ch} IN+ (from the converter)')
-    BLOCK_PORTS[f'ina3221_{_ch}_out'] = ('ina3221', ('side', 1, _u, 0.0), 'XH2', f'CH{_ch} IN- (to the load)')
-BLOCK_PORTS['ina3221_i2c'] = ('ina3221', ('end', -1, 0.0, 0.0), 'XH4', 'VS 3V3, GND, SDA, SCL (address 0x40)')
+    BLOCK_PORTS[f'ina3221_{_ch}_in'] = ('ina3221', ('top', _u - 1.27, -9.0), 'solder', f'CH{_ch} IN+ pad (from the converter)')
+    BLOCK_PORTS[f'ina3221_{_ch}_out'] = ('ina3221', ('top', _u + 1.27, -9.0), 'solder', f'CH{_ch} IN- pad (to the load)')
+BLOCK_PORTS['ina3221_i2c'] = ('ina3221', ('top', -13.0, 3.0), 'solder', 'VS 3V3, GND, SDA, SCL row (address 0x40), soldered')
+# the hub (TBD, Fernando: the box is fine for now): two USB-A side by side need 2 x 16 + a gap, more than its 28 wide end: the downstream
+# ports along its +W side, 22 apart
 BLOCK_PORTS['hub_up'] = ('usb_hub', ('side', -1, -20.0, 0.0), 'USB-C', "upstream, to the computer's USB-C")
-BLOCK_PORTS['hub_d1'] = ('usb_hub', ('end', 1, 6.0, 0.0), 'USB-A', 'downstream 1 (the servo bus adapter)')
-BLOCK_PORTS['hub_d2'] = ('usb_hub', ('end', 1, -6.0, 0.0), 'USB-A', 'downstream 2 (spare)')
+BLOCK_PORTS['hub_d1'] = ('usb_hub', ('side', 1, 11.0, 0.0), 'USB-A', 'downstream 1 (the servo bus adapter)')
+BLOCK_PORTS['hub_d2'] = ('usb_hub', ('side', 1, 33.0, 0.0), 'USB-A', 'downstream 2 (spare)')
 BLOCK_PORTS['hub_pwr'] = ('usb_hub', ('end', -1, 0.0, 0.0), 'XH2', '5 V in (powered hub)')
+BLOCK_PORTS['lidar_ad_in'] = ('lidar_adapter', ('end', 1, 0.0, 0.0), 'XH5', "the A2's own lead in (its XH2.54-5P plug)")
+BLOCK_PORTS['lidar_ad_usb'] = ('lidar_adapter', ('end', -1, -6.0, 0.0), 'micro-B', 'micro-USB out (to the computer)')
 
 # the carrier's connectors (pcb/v1 placement study, board coordinates of each housing's centre; vertical JST XH: plugs from the top).
 # Nov 18: no J5 (the ELRS receiver plugs into it, on the board) and no J14 (the buzzer is soldered on); J20, J15 moved left. Then (the
@@ -394,6 +796,9 @@ def block_point(name, where):
     z0 = deck_z(fl) + plate(name)
     o = np.array([x, y, z0 + Hh / 2])
     kind = where[0]
+    if kind == 'lead':                                                 # Dec 3: the end of a converter's drawn lead pair
+        e, n = conv_lead_end(name, where[1])
+        return e, n
     if kind == 'end':
         _, sg, v, dz = where
         return o + ax * sg * L / 2 + pp * v + np.array([0, 0, dz]), ax * sg

@@ -75,7 +75,7 @@ def test_pi_is_cheaper_than_lean_which_is_cheaper_than_full():
 
 def test_pi_caps_the_speed_everywhere_it_is_set():
     y = nav2("pi")
-    cap = stack.PROFILE_EXTRAS["pi"]["speed_cap"]
+    cap = stack.PI_SPEED
     assert y["controller_server"]["ros__parameters"]["FollowPath"]["vx_max"] == cap
     assert y["velocity_smoother"]["ros__parameters"]["max_velocity"][0] == cap
 
@@ -125,6 +125,17 @@ def test_pi_slam_corrects_less_often_but_keeps_loop_closing():
     assert pi["correlation_search_space_resolution"] == full["correlation_search_space_resolution"]
 
 
+def test_pi_maps_a_scratch_map_more_cheaply():
+    # the robot boots into a new map until one is loaded (Dec 5): mapping must not cost the Pi more than localizing
+    def mapping(profile):
+        text = stack.profiled(open(os.path.join(CONFIG, "slam_mapping.yaml")).read(), "slam_mapping.yaml", profile)
+        return yaml.safe_load(text)["slam_toolbox"]["ros__parameters"]
+    full, pi = mapping("full"), mapping("pi")
+    assert pi["minimum_time_interval"] > full["minimum_time_interval"]
+    assert pi["map_update_interval"] > full["map_update_interval"]
+    assert pi["do_loop_closing"] is True
+
+
 def test_a_loop_closure_cannot_move_the_robot_far():
     # a closure's coarse match searches +-loop_search_space_dimension / 2 around the robot's estimate, the fine one
     # +-correlation_search_space_dimension / 2: at 8 m a hallway matched 3.9 m off (Nov 25, world:=home)
@@ -141,3 +152,15 @@ def test_the_depth_layer_still_goes_in_under_every_profile():
                                           "nav2.yaml", profile))
         for c in ("local_costmap", "global_costmap"):
             assert "depth_layer" in y[c][c]["ros__parameters"]["plugins"]
+
+
+def test_the_pi_runs_the_height_map_lighter_with_parameters_the_robot_has():
+    """Dec 4: the D435's height map on a Pi 4 (stack.PI_HEIGHT_MAP, measured): fewer, smaller frames; each one a
+    height_map parameter robot.yaml sets, so a typo can't silently do nothing."""
+    import yaml as _yaml
+    hm = stack.PROFILE_EXTRAS["pi"]["height_map"]
+    robot = _yaml.safe_load(open(os.path.join(os.path.dirname(__file__), "..", "config", "robot.yaml")))
+    declared = robot["height_map"]["ros__parameters"]
+    assert set(hm) <= set(declared)
+    assert hm["rate"] < declared["rate"] and hm["stride"] > declared["stride"]
+    assert hm["near_rate"] <= declared["near_rate"] and hm["publish_rate"] < declared["publish_rate"]

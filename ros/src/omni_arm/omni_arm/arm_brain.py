@@ -21,9 +21,24 @@ Subscribes /arm/request             std_msgs/String JSON {"verb": ...} from the 
                                       stop                          stop the task or motion; the arm stows (a held
                                                                     object goes in the bin first)
                                       pose {name: stow | ready | high | drop}   move there
-                                      gripper {gap: m}              open / close to a gap
+                                      gripper {gap: m, speed}       open / close to a gap
                                       jog {joint: name, delta: rad} one joint by delta (kept in range, refused if
-                                                                    it would hit the robot, the bumper or the floor)
+                                                                    it would hit the robot, the bumper, the floor or
+                                                                    the arm itself)
+                                      goto {joints | pose | name, gap, speed}   by hand from a computer (manual.py):
+                                                                    joints (deg), a tool pose (x y z m, pitch roll
+                                                                    deg) or a named / saved pose, planned clear of
+                                                                    the robot, the floor and the arm itself (the vias,
+                                                                    else a free search); refused with why, never bent
+                                      preview {same}                plan only: /arm/state manual.preview has the path
+                                                                    (a goto of the same goal from the same pose then
+                                                                    plays exactly that)
+                                      nudge {dx, dy, dz: m, dpitch, droll: deg, frame: base | tool, speed}
+                                                                    the tool in a straight line
+                                      save_pose {name} | delete_pose {name}   where the arm is (measured) as a
+                                                                    saved pose (poses_path), or forget one
+                                      model                         the next /arm/state carries "model" (the page
+                                                                    draws the arm from it)
                                       hold | relax                  torque on, hold here | torque off (the arm drops:
                                                                     hold it; the SO-101 has no brakes)
                                       cal_load {quick}              the arm load calibration (omni_calib arm_load,
@@ -52,7 +67,8 @@ Publishes  /arm/motion              omni_interfaces/ArmMotion: the driver plays 
            /arm/camera_request      std_msgs/String "depth" | "wrist" when the task wants a frame
 Action     /arm/follow_joint_trajectory   control_msgs/FollowJointTrajectory (played by the driver in straight lines)
 Parameters odom_topic, config ("" | d435 | a json path), depth_topic, depth_info_topic, color_topic,
-           load_model_path (where a passed arm load calibration goes; the driver's load_calibration), calib_store.
+           load_model_path (where a passed arm load calibration goes; the driver's load_calibration), calib_store,
+           poses_path (the saved poses), plan_time (s: a goal's free search at most).
 """
 
 from __future__ import annotations
@@ -81,7 +97,9 @@ from omni_params import Params
 
 from omni_arm.brain_core import HEALTH_GRACE, MotionSync, state_from_joints
 from omni_arm.floor_vision import DepthFrame, decode_depth
-from omni_arm.kinematics import ArmConfig, ArmKinematics, config_path, q_for_gap
+from omni_arm.kinematics import ArmConfig, ArmKinematics, config_path
+from omni_arm.manual import ArmManual, describe
+from omni_arm.manual import Plan as ManualPlan
 from omni_arm.pick import MJ_TO_OPTICAL, Inputs, TidyTask, camera_view, wrist_frame
 
 HW_STALE = 2.0            # s without /arm/hw: the driver isn't running
@@ -113,9 +131,22 @@ class ArmBrain(Node):
                                       "where a passed arm load calibration goes (the driver's load_calibration)")
         self.calib_store = p.text("calib_store", os.path.join(state, "calibration"),
                                   "omni_calib's results store (every arm load calibration run is kept)")
-        self.kin = ArmKinematics(ArmConfig(config_path(config)))
+        poses_path = p.text("poses_path", os.path.join(state, "arm_poses.json"), "the saved arm poses (the Arm page's)")
+        cfg = ArmConfig(config_path(config))
+        floor_z = p.number("floor_z", 0.0, "m, base_link: the lowest any link may reach (0: the floor under the robot, "
+                           "the arm clamped on a bench: the table top, 0.22 with its adapter on the table)", (-0.05, 0.6))
+        for k in cfg.keep_out:
+            if k["kind"] == "floor" and floor_z > 0.0:
+                k["z"] = round(floor_z + 0.002, 4)               # the same 2 mm margin as over the floor
+                k["note"] = f"floor_z {floor_z}: a table top (a bench)"
+        self.kin = ArmKinematics(cfg)
         self.cfg = self.kin.cfg
         self.task = TidyTask(self.kin)
+        self.manual = ArmManual(self.kin, self.task.poses, store=poses_path)
+        self.manual.plan_time = p.number("plan_time", 5.0, "s: a goal's free search at most when no via pose gives a "
+                                         "clear way", (0.5, 30.0), live=self.manual)
+        self.preview: ManualPlan | None = None     # the last goal planned for the page (shown before it plays)
+        self.model_due = True                      # the next /arm/state carries the arm's model for the page
         self.tidy_on = False
         self.starting = False                  # the tidy is waiting for its first odometry
         self._place_args = None                # a place waiting for the same: the base has moved since the task last listened
@@ -134,6 +165,7 @@ class ArmBrain(Node):
         self.t_hw = -math.inf
         self.t_healthy = -math.inf
         self.connected = False
+        self.estop = False                     # the driver says the e-stop is pressed: nothing moves
         self.motion_id = 0
         self.sync = MotionSync()               # what the task's motion last sent to the driver (brain_core)
         self._args: dict = {}
@@ -198,6 +230,21 @@ class ArmBrain(Node):
             self.event(f"arm connected on {m.port}: holding where it is")
         elif was and not self.connected:
             self.event("servo bus lost")
+        estop = bool(getattr(m, "estop", False))
+        if estop and not self.estop:                   # the driver holds the arm and refuses moves (arm_driver)
+            self.event("e-stop pressed: the arm holds where it is")
+            if self.tidy_on or self.starting:
+                self.task.stop(self.now())
+                self._end_tidy()
+                self.p_twist.publish(Twist())
+            if self.cal is not None:
+                self._cal_end("the e-stop")
+            self.traj_goal = None
+            self.motion, self.source = None, "hold"
+            self.goal = np.array(m.position)
+        elif self.estop and not estop:
+            self.event("e-stop released")
+        self.estop = estop
         if self.reflexes is not None and m.reflexes > self.reflexes:     # design.md 4.5: the driver's reflex
             self.event(f"arm strained ({m.reflex or 'a joint'}): the driver stopped it and backed off")
             if self.tidy_on:
@@ -229,11 +276,26 @@ class ArmBrain(Node):
         m.waypoints = [float(v) for w in waypoints for v in w]
         self.p_motion.publish(m)
 
-    def play(self, motion: mo.Motion):
-        """A pose / jog / gripper motion: sent whole; the source goes back to hold when it ends."""
+    def play(self, motion, linear: bool = False):
+        """A pose / jog / gripper / manual motion: sent whole; the source goes back to hold when it ends."""
         self.motion, self.source = motion, "pose"
-        self.send(ArmMotion.MOVE, motion.t, motion.q)
+        self.send(ArmMotion.MOVE, motion.t, motion.q, ArmMotion.LINEAR if linear else ArmMotion.QUINTIC)
         self._after(motion.t_end - self.now() + 0.05, lambda m=motion: self._motion_ended(m))
+
+    def play_plan(self, plan: ManualPlan):
+        """A manual plan (manual.py) as planned: quintic segments, or a straight tool line's straight joint segments."""
+        m = mo.Linear(plan.times, plan.waypoints) if plan.linear else mo.Motion.timed(plan.times, plan.waypoints)
+        self.play(m, linear=plan.linear)
+
+    def _manual_goal(self, a: dict, here, t: float, preview: bool) -> ManualPlan:
+        """A goto plans afresh, unless the page previewed this goal from this pose: then exactly that path, timed
+        from now at the goto's speed."""
+        p = self.preview
+        if (not preview and p is not None and p.ok and not p.linear and p.key == self.manual.key_of(a)
+                and np.max(np.abs(np.asarray(p.waypoints[0]) - here)) < 0.01):
+            m = mo.Motion([here] + [np.asarray(q) for q in p.waypoints[1:]], mo.speeds(self.kin, self.manual.speed(a)), t)
+            return ManualPlan(True, p.why, p.label, p.how, p.target, list(m.t), list(m.q), key=p.key)
+        return self.manual.plan(a, here, t)
 
     def _after(self, delay: float, fn):
         if self._end_timer is not None:
@@ -518,16 +580,29 @@ class ArmBrain(Node):
         if verb in ("cal_load", "cal_input", "cal_cancel"):
             self._cal_request(verb, a)
             return
+        if verb == "model":                    # the page's drawing of the arm: no servo bus needed
+            self.model_due = True
+            self.publish_state()
+            return
+        if verb == "delete_pose":
+            why = self.manual.delete(str(a.get("name", "")))
+            self.event(f"pose {a.get('name')!r}: {why}" if why else f"forgot the saved pose {a.get('name')!r}")
+            self.publish_state()
+            return
         t = self.now()
         if not self.connected or t - self.t_hw > self.hw_stale:
             self.event(f"{verb}: the arm isn't connected")
             return
+        if self.estop and verb in ("tidy", "place", "pose", "gripper", "jog", "goto", "nudge", "express"):
+            self.event(f"{verb}: the e-stop is pressed (release it first)")
+            return
         q = self.q_now()
-        if self.cal is not None and verb in ("tidy", "place", "pose", "gripper", "jog", "stop", "hold", "relax"):
+        takes = ("tidy", "place", "pose", "gripper", "jog", "stop", "hold", "relax", "goto", "nudge")
+        if self.cal is not None and verb in takes:
             self._cal_end("cancelled: " + verb)            # anything else takes the arm back
             if verb == "stop":
                 return
-        if verb in ("tidy", "stop", "pose", "gripper", "jog", "hold", "relax") and self.traj_goal is not None:
+        if verb in takes and verb != "place" and self.traj_goal is not None:
             self.traj_goal = None            # any request takes over from a trajectory: the driver stops it here
             self.send(ArmMotion.HOLD)
             self.goal, q = self.q_now(), self.q_now()
@@ -563,11 +638,47 @@ class ArmBrain(Node):
         elif verb == "gripper":
             if self.tidy_on:
                 return
-            g = here.copy()
-            g[5] = q_for_gap(self.cfg, float(a.get("gap", 0.0)))
-            if self.task.held is not None and float(a.get("gap", 0.0)) > self.task.held["width"]:
+            gap = float(a.get("gap", 0.0))
+            plan = self.manual.gripper(gap, here, t, self.manual.speed(a) if "speed" in a else mo.SPEED_FRAC)
+            if not plan.ok:
+                self.event(f"gripper: refused, {plan.why}")
+                return
+            if self.task.held is not None and gap > self.task.held["width"]:
                 self.task.held = None                    # opened by hand: let go
-            self.play(mo.Motion([here, g], mo.speeds(self.kin), t))
+            self.play_plan(plan)
+        elif verb in ("goto", "preview"):
+            if self.tidy_on or self.starting:
+                self.event(f"{verb}: the tidy runs the arm")
+                return
+            plan = self._manual_goal(a, here, t, preview=verb == "preview")
+            self.preview = plan
+            if not plan.ok:
+                self.event(f"{plan.label or verb}: refused, {plan.why}")
+            elif verb == "goto":
+                self.play_plan(plan)
+                self.event(f"moving to {plan.label} ({plan.how}, {plan.t_end - t:.1f} s)"
+                           + (f"; {plan.why}" if plan.why else ""))
+            else:
+                self.event(f"{plan.label}: a clear path ({plan.how}, {len(plan.waypoints) - 1} segments, "
+                           f"{plan.t_end - t:.1f} s): preview")
+            self.publish_state()
+        elif verb == "nudge":
+            if self.tidy_on or self.starting:
+                self.event("nudge: the tidy runs the arm")
+                return
+            # from where the arm is commanded now (a nudge still playing is cut there: the driver takes the new motion
+            # from its own goal, so the checked line starts where the arm is)
+            plan = self.manual.nudge(a, here, t)
+            if not plan.ok:
+                self.event(f"{plan.label or 'nudge'}: refused, {plan.why}")
+                self.publish_state()
+                return
+            self.play_plan(plan)
+        elif verb == "save_pose":
+            name = str(a.get("name", "")).strip()
+            why = self.manual.save(name, q)               # where the arm is: moved by hand with the torque off too
+            self.event(f"save pose {name!r}: {why}" if why else f"saved the pose {name!r}")
+            self.publish_state()
         elif verb == "jog":
             name = str(a.get("joint", ""))
             if self.tidy_on or name not in self.cfg.joints:
@@ -773,8 +884,15 @@ class ArmBrain(Node):
                  tidy=self.task.status() if (self.tidy_on or self.task.state != "IDLE") else None,
                  tidy_on=self.tidy_on, events=list(self.events), found=self.finder.result,
                  cal=self.cal.status() if self.cal is not None else None, cal_last=self.cal_last)
-        if self.hw is not None:
+        man = dict(preview=self.preview.public(self.kin) if self.preview is not None else None,
+                   saved={k: [round(math.degrees(v), 1) for v in q] for k, q in sorted(self.manual.saved.items())})
+        if self.hw is not None and len(self.hw.position) == 6:
             s["wrist_cam"] = camera_view(self.kin, np.array(self.hw.position))
+            man["here"] = describe(self.kin, np.array(self.hw.position))
+        s["manual"] = man
+        if self.model_due:
+            s["model"] = self.manual.model()
+            self.model_due = False
         self.p_state.publish(String(data=json.dumps(s)))
 
 

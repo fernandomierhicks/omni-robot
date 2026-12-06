@@ -89,6 +89,9 @@ class Coverage:
         self.checked = np.zeros((self.n, self.n), bool)
         self.free = np.zeros((self.n, self.n), bool)
         self.blocked = np.zeros((self.n, self.n), bool)
+        # where the base couldn't get through though the camera saw floor (a gap the lidar guard won't pass, a thing
+        # under the camera's view): kept, unlike blocked, which each frame redraws (mark_stuck, Dec 5)
+        self.stuck = np.zeros((self.n, self.n), bool)
         self.thing = np.zeros((self.n, self.n), bool)
         self.tries = np.zeros((self.n, self.n), int)
         self._robot = _disk((self.p.robot_radius + self.p.clear) / CELL)
@@ -156,6 +159,15 @@ class Coverage:
         self.checked |= under
         self.free |= (under if r is None else _dilate(m, _disk(r / CELL))) & ~self.blocked
 
+    def mark_stuck(self, x: float, y: float, r: float = 0.15):
+        """The base made no headway toward (x, y): no path plans through there again (this tidy)."""
+        ij = self.cell(x, y)
+        if ij is None:
+            return
+        m = np.zeros((self.n, self.n), bool)
+        m[ij] = True
+        self.stuck |= _dilate(m, _disk(r / CELL))
+
     def end_look(self, x: float, y: float, near: float, far: float):
         """A look round from (x, y) is over: the cells in its ring and in sight it didn't check count a try."""
         self.tries[self._visible(x, y, self._ring(x, y, near, far) & self.inside & ~self.checked)] += 1
@@ -192,7 +204,7 @@ class Coverage:
 
     def traversable(self) -> np.ndarray:
         """Cells the base's centre may be on: all of its radius + clear seen as free floor."""
-        return ~_dilate(~self.free | self.blocked, self._robot)
+        return ~_dilate(~self.free | self.blocked | self.stuck, self._robot)
 
     def plan(self, pose, near: float, far: float) -> Plan | None:
         """The best next look (see the module notes), or None: nothing reachable left worth a look."""

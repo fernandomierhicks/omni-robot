@@ -128,6 +128,27 @@ def localization_params(template: str, map_base: str, pose) -> str:
             f"    map_start_pose: [{x:.3f}, {y:.3f}, {yaw:.4f}]\n")
 
 
+ROBOT_MAP_TOPIC = "/slam_robot/map"      # the robot's own map while SLAM runs on the PC (omni_slam slam_arbiter's input)
+
+
+def standby_params(text: str) -> str:
+    """The robot's slam_toolbox parameter file in standby, while SLAM runs on the PC (Dec 5): it keeps matching scans
+    (the fallback, its /pose ready) but publishes no map -> odom (slam_arbiter does) and its map on ROBOT_MAP_TOPIC."""
+    import yaml
+    doc = yaml.safe_load(text)
+    for node in doc.values():
+        node.setdefault("ros__parameters", {}).update(transform_publish_period=0.0, map_name=ROBOT_MAP_TOPIC)
+    return yaml.safe_dump(doc, sort_keys=False)
+
+
+def pc_slam_request(on: bool, mode=None, map_name=None, pose=None, sim_time=False) -> dict:
+    """What the robot asks the PC's host_agent (latched /omni/pc/request): the same SLAM job as its own, at its pose."""
+    if not on:
+        return dict(slam=dict(on=False))
+    return dict(slam=dict(on=True, mode=mode, map=map_name if mode == "localization" else None,
+                          pose=[round(float(v), 4) for v in (pose or (0.0, 0.0, 0.0))[:3]], sim_time=bool(sim_time)))
+
+
 def write_map_image(base, width: int, height: int, res: float, origin, data):
     """<base>.pgm + <base>.yaml as nav2 map_server / map_saver write them (trinary: free 254, wall 0, unknown 205),
     from an occupancy grid (row 0 at the origin). The console writes them itself: slam_toolbox's own save_map asks a

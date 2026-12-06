@@ -69,5 +69,10 @@ def test_the_height_layer_takes_the_zones_speed_limit_through_its_node(profile, 
     assert y["controller_server"]["ros__parameters"]["speed_limit_topic"] == "/speed_limit"
     assert g["depth_layer"]["map_topic"] == FLOOR_GRID
     assert stack.vx_max(nav) == top
+    # Dec 4 (height_map's memory): the cells round the robot as updates between full grids, and a faded mark's 1-99
+    # kept as a cost (not free) in both costmaps
+    for c in ("local_costmap", "global_costmap"):
+        q = y[c][c]["ros__parameters"]
+        assert q["depth_layer"]["subscribe_to_updates"] is True and q["trinary_costmap"] is False
     raw = yaml.safe_load(stack.with_depth_layer(open(NAV2).read(), "raw"))
     assert raw["global_costmap"]["global_costmap"]["ros__parameters"]["speed_filter"]["speed_limit_topic"] == "/speed_limit"

@@ -279,6 +279,9 @@ def tidy(n: ToyDriver, timeout: float, budget: float) -> list:
                        reason=t.get("reason"))
         after = n.objects or {}
         rec["bin_after"] = after.get("n_in_bin")
+        # where everything is then (the sim's truth): a bin count that rises or falls without a pick (Dec 5, v13 t1)
+        rec["truth_after"] = dict(robot=[round(float(v), 3) for v in (n.truth or [])[:3]],
+                                  positions=after.get("positions"), in_bin=after.get("in_bin"))
         binned = [j for j, inb in enumerate(after.get("in_bin", [])) if inb and j < len(before)
                   and not (objs.get("in_bin") or [False] * 99)[j]]
         rec["binned"] = binned

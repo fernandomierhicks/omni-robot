@@ -23,6 +23,7 @@ export const store = {
   version: null,             // /console/version: software, firmware (expected, running), packages
   events: [],              // {t, level, text, source}, newest last
   map: null, mapSeq: 0,    // nav_msgs/OccupancyGrid (cdr.js decodeOccupancyGrid)
+  floor: null, floorSeq: 0, tFloor: 0,   // the D435's height map classes, on the map's cells (mapview.js)
   scan: null, plan: null,  // {frame, xy: [x0, y0, x1, y1 ...]} (the scan: placed by this page)
   rtt: null,
   supervisor: null,        // the page server's step state (system.js), when the page comes from the supervisor
@@ -148,6 +149,11 @@ function subscribe(r) {
     // the map: the publisher's bytes, at most once a second (slam_toolbox republishes it every few seconds while mapping)
     map: sub("/map", "nav_msgs/msg/OccupancyGrid", (m) => {
       try { update({ map: decodeOccupancyGrid(rawBytes(m)), mapSeq: store.mapSeq + 1 }); } catch { /* a bad frame */ }
+    }, { compression: "cbor-raw", throttle_rate: 1000 }),
+    // the D435's height map on the map's cells (Dec 3): each cell's class x 20 (height_map_node /floor_obstacles/classes:
+    // 0 unknown, 20 floor, 40 step, 60 low, 80 obstacle, 100 drop), at most once a second; only while it runs
+    floor: sub("/floor_obstacles/classes", "nav_msgs/msg/OccupancyGrid", (m) => {
+      try { update({ floor: decodeOccupancyGrid(rawBytes(m)), floorSeq: store.floorSeq + 1, tFloor: performance.now() }); } catch { /* */ }
     }, { compression: "cbor-raw", throttle_rate: 1000 }),
     scan: null,
     twist: new ROSLIB.Topic({ ros: r, name: "/console/cmd_vel", messageType: "geometry_msgs/msg/Twist", queue_size: 1 }),

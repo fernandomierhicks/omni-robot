@@ -13,8 +13,8 @@ Tables (CSV):
              order FL RL RR FR), id, pos_deg (the motor's, as sent: 0.1 deg steps, wrapping at +/-3276.8 deg), angle
              (rad, the wheel's, unwrapped, signed as the wheel turns), vel (rad/s at the wheel), cur (A, signed like the
              wheel), temp_c (the driver board's), err
-  accel.csv  every BNO085 accelerometer report (500 Hz): t, ax, ay, az (imu_link, m/s^2 with gravity)
-  gyro.csv   every calibrated gyro report (400 Hz): t, gx, gy, gz (rad/s)
+  accel.csv  every BNO085 accelerometer report (~280 Hz delivered since Dec 3): t, ax, ay, az (imu_link, m/s^2 with gravity)
+  gyro.csv   every calibrated gyro report (100 Hz since Dec 3): t, gx, gy, gz (rad/s)
   rv.csv     every game rotation vector (100 Hz): t, qw, qx, qy, qz
   tick.csv   every 1 ms tick: the commanded wheel speeds c0..c3 (rad/s), the controller's v_cmd_x/y, w_cmd, a_cap,
              speed_cap, faults, flags (and each flag as a column), mode, drive_mode, profile, phase, cmd_age_ms, gap_us
@@ -97,7 +97,8 @@ CMD_NAMES = ("t_host_ns", "req_mode", "profile", "drive_mode", "flags", "a", "b"
 ODOM_NAMES = ("x", "y", "yaw", "vx", "vy", "wz", "slip", "roll", "pitch", "v_bus")
 AK_STATUS = 0x29
 AK_WRAP_DEG = 3276.8                       # the status position's half span (ak_motor.h AK_POS_WRAP_DEG)
-NOMINAL_HZ = dict(tick=1000.0, accel=500.0, gyro=400.0, rv=100.0, odom=200.0, rc=100.0, cmd=100.0)
+NOMINAL_HZ = dict(tick=1000.0, accel=281.0, gyro=100.0, rv=100.0,   # (Dec 3: what the BNO085 delivers, firmware Bno085)
+                   odom=200.0, rc=100.0, cmd=100.0)
 
 
 def unwrap32(t32: int, ref: int) -> int:

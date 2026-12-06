@@ -1,0 +1,131 @@
+{
+ "test": "dds_sweep",
+ "time": "2026-12-04T21:54:28",
+ "label": "parked",
+ "domain": 47,
+ "rmw": "rmw_fastrtps_cpp (default)",
+ "peers": "192.168.1.90",
+ "seconds_each": 10.0,
+ "cases": [
+  {
+   "name": "ping",
+   "dir": "to_pc",
+   "size": 100,
+   "rate_hz": 50.0,
+   "reliable": true,
+   "pi": {
+    "id": 5003000,
+    "side": "pi_source",
+    "sent": 499,
+    "acked": 499,
+    "rtt_ms": {
+     "n": 499,
+     "p50": 5.611,
+     "p95": 19.431,
+     "p99": 44.336,
+     "max": 67.728,
+     "mean": 7.912
+    },
+    "proc_pct_core": 7.0,
+    "sys_busy_pct": 56.6
+   },
+   "pc_received": 499,
+   "pc_gaps": {
+    "longest_ms": 81.9,
+    "over_250ms": 0
+   },
+   "rtt_ms": {
+    "n": 499,
+    "p50": 5.611,
+    "p95": 19.431,
+    "p99": 44.336,
+    "max": 67.728,
+    "mean": 7.912
+   },
+   "sent": 499,
+   "acked": 499,
+   "mbps_offered": 0.04,
+   "loss_pct": 0.0
+  },
+  {
+   "name": "scan_be",
+   "dir": "to_pc",
+   "size": 2700,
+   "rate_hz": 12.5,
+   "reliable": false,
+   "pi": {
+    "id": 5003001,
+    "side": "pi_source",
+    "sent": 124,
+    "acked": 124,
+    "rtt_ms": {
+     "n": 124,
+     "p50": 8.882,
+     "p95": 19.204,
+     "p99": 22.022,
+     "max": 24.007,
+     "mean": 10.26
+    },
+    "proc_pct_core": 2.0,
+    "sys_busy_pct": 54.5
+   },
+   "pc_received": 124,
+   "pc_gaps": {
+    "longest_ms": 97.2,
+    "over_250ms": 0
+   },
+   "rtt_ms": {
+    "n": 124,
+    "p50": 8.882,
+    "p95": 19.204,
+    "p99": 22.022,
+    "max": 24.007,
+    "mean": 10.26
+   },
+   "sent": 124,
+   "acked": 124,
+   "mbps_offered": 0.27,
+   "loss_pct": 0.0
+  },
+  {
+   "name": "depth_be",
+   "dir": "to_pc",
+   "size": 203520,
+   "rate_hz": 6.0,
+   "reliable": false,
+   "pi": {
+    "id": 5003002,
+    "side": "pi_source",
+    "sent": 59,
+    "acked": 59,
+    "rtt_ms": {
+     "n": 59,
+     "p50": 51.648,
+     "p95": 68.531,
+     "p99": 83.76,
+     "max": 83.76,
+     "mean": 54.232
+    },
+    "proc_pct_core": 3.7,
+    "sys_busy_pct": 56.3
+   },
+   "pc_received": 59,
+   "pc_gaps": {
+    "longest_ms": 184.5,
+    "over_250ms": 0
+   },
+   "rtt_ms": {
+    "n": 59,
+    "p50": 51.648,
+    "p95": 68.531,
+    "p99": 83.76,
+    "max": 83.76,
+    "mean": 54.232
+   },
+   "sent": 59,
+   "acked": 59,
+   "mbps_offered": 9.77,
+   "loss_pct": 0.0
+  }
+ ]
+}

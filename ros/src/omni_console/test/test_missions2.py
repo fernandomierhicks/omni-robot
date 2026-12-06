@@ -835,7 +835,7 @@ def test_explore_stows_the_arm_and_waits_for_the_floor_camera():
     assert c.tick(1.0, room()) == () and c.explore["phase"] == "wait"    # no word from the height map yet
     c.on_floor_state({"blind": "arm out"}, 2.0)
     assert c.tick(2.0, room()) == () and "arm out" in c.task
-    assert c.summary()["floor"] == {"blind": "arm out"}
+    assert c.summary()["floor"]["blind"] == "arm out"
     c.on_floor_state({"blind": None}, 3.0)
     fx = c.tick(3.0, room())
     assert c.explore["phase"] == "explore" and "nav_goal" in kinds(fx)

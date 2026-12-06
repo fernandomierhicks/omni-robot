@@ -1,7 +1,9 @@
 """One STEP of the whole v15 robot for review (step_export/robot_assembly.step): every printed part in the robot frame at the pods' nominal pose,
 **with every fastener and bearing as a real model in magenta** (cad/solidworks.md 15: assembly STEPs show the bearings and fasteners; the
-per-part print STEPs in step_export/<group>/ stay printed parts only). Other bought parts (motors, electronics, the battery, the SO-101) are
-left out: SolidWorks (solidworks/V17_robot.SLDASM) shows everything.
+per-part print STEPs in step_export/<group>/ stay printed parts only). Dec 3 (Fernando: "add the motors and other COTS parts in that
+assembly"): the bought parts are in it too, under each group's cots/: the AK40-10s, their leads and XT30s, the battery and straps, the lidar's
+envelope, the SO-101 (stow pose), the D435, the IMU, the display, mic and speaker, the bin, the switch, the carrier PCB (KiCad model), and
+the devices still to buy as envelopes (devices.py sizes: computer, converters, hub, ...) with their plugs and labels.
 
     python -B robot_step.py        (omni-robot-sim interpreter)
 
@@ -19,13 +21,16 @@ import pod_rx as R                                                     # noqa: E
 import upper as U                                                      # noqa: E402
 import wheel_motor as W                                                # noqa: E402
 import world as WD                                                     # noqa: E402
-from step_colour import write_step                                     # noqa: E402
+from step_colour import write_step, unlink_retry   # noqa: E402
 
 OUT = W.ROOT / 'step_export' / 'robot_assembly.step'
 VAL = W.ROOT / 'validation' / 'robot'
 POD_PRINTED = ('pod_fork_outer', 'pod_fork_inner', 'rx_hanger', 'rx_beam', 'rx_pin', 'rx_lug', 'rx_tower', 'rx_ring', 'pod_retainer', 'wheel_hub',
                'wheel_cartridge', 'roller_core', 'roller_sleeve', 'roller_tread')
 POD_HARDWARE = ('bolt', 'nut', 'bearing', 'plunger', 'spring')        # the springs and plunger bolts are bought too: magenta as the rest
+POD_COTS = {'ak40_stator': (0.12, 0.12, 0.14), 'ak40_rotor': (0.55, 0.56, 0.60), 'lead_pos': (0.80, 0.10, 0.10), 'lead_neg': (0.08, 0.08, 0.08),
+            'lead_bundle': (0.10, 0.10, 0.10), 'lead_tie': (0.10, 0.10, 0.10), 'xt30_housing': (0.95, 0.75, 0.10), 'xt30_pin': (0.85, 0.65, 0.20)}
+COTS_GREY = (0.35, 0.36, 0.40)                                         # a bought part with no colour of its own
 
 
 def reimport(path):
@@ -58,6 +63,13 @@ def pods_placed():
     return out
 
 
+def cots_colour(k, fn):
+    if k.startswith('env_lidar'):
+        return (0.10, 0.10, 0.12)
+    c = fn(k)
+    return COTS_GREY if c is None or tuple(c) == (0.7, 0.7, 0.7) else c
+
+
 def b_location(x, y):
     import build123d as b
     return b.Location((x, y, 0))
@@ -71,7 +83,7 @@ def save_cache(items):
     from OCP.BRepTools import BRepTools
     CACHE.mkdir(parents=True, exist_ok=True)
     for f in CACHE.glob('*.brep'):
-        f.unlink()
+        unlink_retry(f)
     index = {}
     for n, (k, (s, rgb)) in enumerate(items.items()):
         f = CACHE / f'{n:04d}.brep'
@@ -103,9 +115,11 @@ def main(mode='all'):
         cached = load_cache()
         items.update({k: v for k, v in cached.items() if k.startswith('base/')})
     else:
-        parts, hw, _ = WD.base()
+        parts, hw, g = WD.base()
         for k, s in parts.items():
             items[f'base/{k}'] = (s, CM.colour(k))
+        for k, s in dict(g['bought'], env_lidar=WD.F.lidar_model()).items():   # Dec 3: the battery, its straps, the lidar
+            items[f'base/cots/{k}'] = (s, cots_colour(k, CM.colour))
         for k, s in hw.items():
             items[f'base/{k}'] = (s, H.MAGENTA)
     for n, (st, mv) in pods_placed().items():                          # Nov 15: each pod's parts with its number and IN / OUT
@@ -116,12 +130,16 @@ def main(mode='all'):
                 items[f'{n}/{k}'] = (s, R.colour(k))
             elif k.startswith(POD_HARDWARE):
                 items[f'{n}/{k}'] = (H.step_model(k, s), H.MAGENTA)
+            elif k.startswith(tuple(POD_COTS)):                        # Dec 3: the motor, its leads and plug
+                items[f'{n}/cots/{k}'] = (s, next(c for p_, c in POD_COTS.items() if k.startswith(p_)))
     if mode == 'pods':
         items.update({k: v for k, v in cached.items() if k.startswith('upper/')})
     else:
-        printed, _, _, uhw, _ = WD.upper()
+        printed, bought, vendor, uhw, _ = WD.upper()
         for k, s in printed.items():
             items[f'upper/{k}'] = (s, U.colour(k))
+        for k, s in dict(bought, **U.load_vendor(vendor)).items():   # Dec 3: every bought part on the second floor and the arm
+            items[f'upper/cots/{k}'] = (s, cots_colour(k, U.colour))
         for n, r in enumerate(uhw):
             items[f'upper/{r["name"]}#{n}'] = (H.solid(r), H.MAGENTA)
         save_cache({k: v for k, v in items.items() if k.startswith(('base/', 'upper/'))})

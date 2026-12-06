@@ -1,0 +1,190 @@
+{
+ "time": "2026-12-04T22:30:15",
+ "host": "192.168.1.90",
+ "client": "FernandoDesktop",
+ "label": "parked_pc5",
+ "python": "3.11.7",
+ "test": "all",
+ "rtt_small": {
+  "test": "rtt",
+  "size": 64,
+  "rate_hz": 100.0,
+  "sent": 1000,
+  "answered": 1000,
+  "loss_pct": 0.0,
+  "rtt_ms": {
+   "n": 1000,
+   "p50": 3.368,
+   "p95": 6.068,
+   "p99": 11.905,
+   "max": 59.21,
+   "mean": 3.955
+  },
+  "late_over_20ms": 4,
+  "late_over_50ms": 2,
+  "outages": {
+   "longest_ms": 65.2,
+   "over_100ms": 0,
+   "over_250ms": 0,
+   "over_500ms": 0,
+   "expected_ms": 10.0
+  },
+  "pi_level_dbm": {
+   "n": 1000,
+   "p50": -43,
+   "p95": -41,
+   "p99": -41,
+   "max": -41,
+   "mean": -43.049
+  },
+  "pi_tx_mbps": {
+   "n": 1000,
+   "p50": 433.3,
+   "p95": 433.3,
+   "p99": 433.3,
+   "max": 433.3,
+   "mean": 433.3
+  }
+ },
+ "rtt_1400": {
+  "test": "rtt",
+  "size": 1400,
+  "rate_hz": 50,
+  "sent": 500,
+  "answered": 500,
+  "loss_pct": 0.0,
+  "rtt_ms": {
+   "n": 500,
+   "p50": 3.879,
+   "p95": 7.214,
+   "p99": 12.661,
+   "max": 16.301,
+   "mean": 4.363
+  },
+  "late_over_20ms": 0,
+  "late_over_50ms": 0,
+  "outages": {
+   "longest_ms": 31.8,
+   "over_100ms": 0,
+   "over_250ms": 0,
+   "over_500ms": 0,
+   "expected_ms": 20.0
+  },
+  "pi_level_dbm": {
+   "n": 500,
+   "p50": -43,
+   "p95": -42,
+   "p99": -42,
+   "max": -42,
+   "mean": -43.054
+  },
+  "pi_tx_mbps": {
+   "n": 500,
+   "p50": 433.3,
+   "p95": 433.3,
+   "p99": 433.3,
+   "max": 433.3,
+   "mean": 433.3
+  }
+ },
+ "udp": [
+  {
+   "test": "udp",
+   "dir": "to_pi",
+   "offered_mbps": 5.0,
+   "sent": 2550,
+   "received": 2550,
+   "loss_pct": 0.0,
+   "goodput_mbps": 5.0,
+   "jitter_ms": 0.762
+  },
+  {
+   "test": "udp",
+   "dir": "to_pi",
+   "offered_mbps": 10.0,
+   "sent": 5101,
+   "received": 5101,
+   "loss_pct": 0.0,
+   "goodput_mbps": 10.01,
+   "jitter_ms": 0.787
+  },
+  {
+   "test": "udp",
+   "dir": "to_pi",
+   "offered_mbps": 25.0,
+   "sent": 12754,
+   "received": 12754,
+   "loss_pct": 0.0,
+   "goodput_mbps": 24.99,
+   "jitter_ms": 0.549
+  },
+  {
+   "test": "udp",
+   "dir": "to_pi",
+   "offered_mbps": 50.0,
+   "sent": 25507,
+   "received": 25507,
+   "loss_pct": 0.0,
+   "goodput_mbps": 49.96,
+   "jitter_ms": 0.255
+  },
+  {
+   "test": "udp",
+   "dir": "to_pc",
+   "offered_mbps": 5.0,
+   "sent": 2550,
+   "received": 2537,
+   "loss_pct": 0.51,
+   "goodput_mbps": 4.98,
+   "jitter_ms": 0.754,
+   "stop_seen": true
+  },
+  {
+   "test": "udp",
+   "dir": "to_pc",
+   "offered_mbps": 10.0,
+   "sent": 5101,
+   "received": 5101,
+   "loss_pct": 0.0,
+   "goodput_mbps": 10.02,
+   "jitter_ms": 0.52,
+   "stop_seen": true
+  },
+  {
+   "test": "udp",
+   "dir": "to_pc",
+   "offered_mbps": 25.0,
+   "sent": 12753,
+   "received": 12753,
+   "loss_pct": 0.0,
+   "goodput_mbps": 25.0,
+   "jitter_ms": 0.351,
+   "stop_seen": true
+  },
+  {
+   "test": "udp",
+   "dir": "to_pc",
+   "offered_mbps": 50.0,
+   "sent": 25510,
+   "received": 25510,
+   "loss_pct": 0.0,
+   "goodput_mbps": 49.99,
+   "jitter_ms": 0.291,
+   "stop_seen": true
+  }
+ ],
+ "tcp": [
+  {
+   "test": "tcp",
+   "dir": "to_pi",
+   "mbps": 59.1,
+   "bytes": 37093376
+  },
+  {
+   "test": "tcp",
+   "dir": "to_pc",
+   "mbps": 77.07,
+   "bytes": 48627712
+  }
+ ]
+}

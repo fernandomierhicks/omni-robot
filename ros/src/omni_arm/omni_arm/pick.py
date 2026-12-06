@@ -100,6 +100,13 @@ class PickParams:
     v_max: float = 0.30                 # m/s while approaching (the stowed arm allows more; this is near clutter)
     v_slow: float = 0.10                # within 0.3 m of the goal
     w_max: float = 0.8                  # rad/s
+    # s without headway toward the approach's spot (3 cm, or 10 deg of the turn): the way is blocked (Dec 5, v13 final:
+    # an object by bedroom 3's pocket doorway, the straight drive held at the jamb by the lidar guard, waited 300 s
+    # until the console's timeout); that object is given up and the tidy goes on
+    approach_stall: float = 8.0
+    # looks in a row that together check under 1% more of the region's floor: it is covered as far as it can be (Dec 5,
+    # v13 s1: a tower search circled 20+ spots at 37-40% checked until the mission's timeout)
+    cover_stall: int = 6
     settle: float = 0.4                 # s still before a look
     look_turn: float = math.radians(60)
     hover_dz: float = 0.08              # m: tool over the object's top for the wrist's look
@@ -181,6 +188,7 @@ class TidyTask:
         self.motion: mo.Motion | None = None
         self.goal = None
         self.target: fv.Tracked | None = None
+        self._appr = None                                 # (left, t, goal): the approach's best headway (approach_stall)
         self.grasp = None                                 # (detection base_link, yaw, tool xyz, q)
         self.history = deque(maxlen=400)                  # (t, pose)
         self.t_req = math.inf
@@ -345,6 +353,7 @@ class TidyTask:
         self.stages = dict(attempted=False, grasped=False, released=False)
         self.origin = self.history[-1][1] if self.history else None      # set on the first step otherwise
         self.cover = None                                 # a fresh region round where this tidy starts
+        self._shares = []                                 # the checked share at each look planned (cover_stall)
         self.looks = self.turned = 0
         self.stopping = False
         self.done_reason = ""
@@ -518,30 +527,7 @@ class TidyTask:
                 self._end_only(t, why)
                 return
         if not cands:
-            x, y = inp.pose[0], inp.pose[1]
-            near, far = self._look_ring()
-            # a whole look round at a spot GO came to (it was planned for it), else while the ring has floor to check
-            if self.turned * self.p.look_turn < 2 * math.pi - 1e-6 and (self.at_spot or self.cover.todo_near(x, y, near, far)):
-                self.turned += 1
-                self.pose_goal = (x, y, math.remainder(inp.pose[2] + self.p.look_turn, 2 * math.pi))
-                self._set("TURN", t, f"nothing in view: turn {math.degrees(self.p.look_turn):.0f} deg")
-                return
-            if self.turned:
-                self.cover.end_look(x, y, near, far)
-            self.turned = 0
-            self.at_spot = False
-            plan = self.cover.plan(inp.pose, near, far)
-            c = self.cover.coverage()
-            if plan is not None:
-                self.path = list(plan.path)
-                self._set("GO", t, f"to look from ({plan.goal[0]:.2f}, {plan.goal[1]:.2f}), {plan.dist:.1f} m: "
-                                   f"{plan.gain:.2f} m^2 to check there ({100 * c['share']:.0f}% checked)")
-                return
-            self._set("DONE", t, f"region covered: {100 * c['share']:.0f}% of its floor checked, {c['unchecked']:.2f} m^2 "
-                                 f"hidden or out of reach ({self.picked} picked, {self.failed} failed)")
-            self.done_reason = "region covered"
-            if self.mode == "tower":
-                self.outcome = "tower done" if self.tower is not None else "no blocks"
+            self._next_look(t, inp)
             return
         self.turned = 0
         self.at_spot = False
@@ -552,6 +538,40 @@ class TidyTask:
         self._set("APPROACH", t, f"object {self.target.id} at ({self.target.det.x:.2f}, {self.target.det.y:.2f}), "
                                  f"{1000 * self.target.det.length:.0f} x {1000 * self.target.det.width:.0f} mm")
         self.close_looks = 0
+
+    def _next_look(self, t, inp):
+        """Nothing to pick in view: turn on the spot, GO to the next look spot, or end the search."""
+        x, y = inp.pose[0], inp.pose[1]
+        near, far = self._look_ring()
+        # a whole look round at a spot GO came to (it was planned for it), else while the ring has floor to check
+        if self.turned * self.p.look_turn < 2 * math.pi - 1e-6 and (self.at_spot or self.cover.todo_near(x, y, near, far)):
+            self.turned += 1
+            self.pose_goal = (x, y, math.remainder(inp.pose[2] + self.p.look_turn, 2 * math.pi))
+            self._set("TURN", t, f"nothing in view: turn {math.degrees(self.p.look_turn):.0f} deg")
+            return
+        if self.turned:
+            self.cover.end_look(x, y, near, far)
+        self.turned = 0
+        self.at_spot = False
+        plan = self.cover.plan(inp.pose, near, far)
+        c = self.cover.coverage()
+        self._shares = (getattr(self, "_shares", []) + [c["share"]])[-(self.p.cover_stall + 1):]
+        if (plan is not None and len(self._shares) > self.p.cover_stall
+                and self._shares[-1] - self._shares[0] < 0.01):
+            plan = None                               # looks no longer add floor: what's left can't be seen
+            self.log(f"{self.p.cover_stall} looks added {100 * (self._shares[-1] - self._shares[0]):.1f}% "
+                     "of the floor: the rest can't be checked from here")
+        if plan is not None:
+            self.path = list(plan.path)
+            self._set("GO", t, f"to look from ({plan.goal[0]:.2f}, {plan.goal[1]:.2f}), {plan.dist:.1f} m: "
+                               f"{plan.gain:.2f} m^2 to check there ({100 * c['share']:.0f}% checked)")
+            return
+        self._set("DONE", t, f"region covered: {100 * c['share']:.0f}% of its floor checked, {c['unchecked']:.2f} m^2 "
+                             f"hidden or out of reach ({self.picked} picked, {self.failed} failed)")
+        self.done_reason = "region covered"
+        if self.mode == "tower":
+            self.outcome = "tower done" if self.tower is not None else "no blocks"
+        return
 
     def _look_ring(self) -> tuple:
         """The ring round the base (m from its centre) a look round checks: from the camera's nearest floor out to the
@@ -570,6 +590,16 @@ class TidyTask:
         heading = math.atan2(wy - inp.pose[1], wx - inp.pose[0]) if d > 0.05 else inp.pose[2]
         if self._drive(inp.pose, (wx, wy, heading), out):
             self.path.pop(0)
+            self._appr = None
+        elif self._stalled(t, inp.pose, (wx, wy, inp.pose[2]), key=("go", wx, wy)):
+            # held short of the leg's end (approach_stall): no plan through there again; look round from here
+            step = min(0.3, d)
+            if self.cover is not None:
+                self.cover.mark_stuck(inp.pose[0] + step * math.cos(heading), inp.pose[1] + step * math.sin(heading))
+            self.path, self._appr = [], None
+            out.twist = (0.0, 0.0, 0.0)
+            self.log(f"GO: no headway for {self.p.approach_stall:.0f} s toward ({wx:.2f}, {wy:.2f}): the way is "
+                     "blocked, looking from here")
 
     def _in_view(self, pose, x, y) -> bool:
         bx, by = self._base_from_odom(pose, x, y)
@@ -647,9 +677,31 @@ class TidyTask:
         if self._drive(inp.pose, self.pose_goal, out):
             self._begin_look(t)
 
+    def _stalled(self, t, pose, goal, key=None) -> bool:
+        """No headway toward goal (x, y, yaw) for approach_stall s: 3 cm nearer, or 10 deg of the turn, restarts the
+        clock; a new goal (key, default the goal) starts it."""
+        key = goal if key is None else key
+        left = (math.hypot(goal[0] - pose[0], goal[1] - pose[1])
+                + 0.03 / math.radians(10.0) * abs(math.remainder(goal[2] - pose[2], 2 * math.pi)))
+        best = self._appr if self._appr is not None and self._appr[2] == key else None
+        if best is None or left < best[0] - 0.03:
+            self._appr = (left, t, key)
+            return False
+        return t - best[1] > self.p.approach_stall
+
     def _s_approach(self, t, inp, out, q):
         if not self._drive(inp.pose, self.pose_goal, out):
+            if self._stalled(t, inp.pose, self.pose_goal) and self.target is not None:
+                o = self.target
+                o.status = "failed"
+                self.failed += 1
+                out.twist = (0.0, 0.0, 0.0)
+                self._appr = None
+                self._set("STOW", t, f"object {o.id}: can't get to it (no headway for {self.p.approach_stall:.0f} s: "
+                                     "the way is blocked)")
+                self.target = None
             return
+        self._appr = None
         self.t_req = t + self.p.settle
         self._set("CHECK", t)
 

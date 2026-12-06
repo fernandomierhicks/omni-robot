@@ -39,7 +39,7 @@ CODES = {
     205: "the robot sits on an obstacle in the costmap",
     206: "the goal is on an obstacle or a no-go zone",
     207: "the planner took too long",
-    208: "no path: a wall, a shut door or a no-go zone is in the way",
+    208: "no path: a wall, a shut door, a no-go zone or something on the floor is in the way",
 }
 TF_CODES = (102, 202)
 TF_OLD_S = 0.5            # s: map -> odom older than this is a localizer behind (it publishes at 50 Hz when it keeps up)

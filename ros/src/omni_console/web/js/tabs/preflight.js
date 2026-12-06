@@ -1,5 +1,5 @@
 // @ts-check
-/* Test › Preflight: the robot checks itself every status (omni_console/checks.py preflight), nothing moves. A red row
+/* Check › Preflight: the robot checks itself every status (omni_console/checks.py preflight), nothing moves. A red row
    refuses the tasks it names, with its own words, wherever they are started from (the page, the voice, an AI). The
    page asks for the rows every 2 s while it's open; the status bar carries the counts. */
 import { html, useEffect, useState } from "../../vendor/htm-preact-standalone.mjs";

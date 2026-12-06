@@ -112,10 +112,12 @@ def run_tabs(page, a, st, cmd, wait, check):
     (the IMU level check), Follow (a person: the step's person:=true), the Logbook."""
     page.goto(a.url + "/#home")
     time.sleep(1.0)
-    cards = page.locator(".mode-card .t").all_text_contents()
+    cards = page.locator(".home2 .tr .nm").all_text_contents()
     check(any(c.startswith("Drive") for c in cards) and any(c.startswith("Follow") for c in cards),
-          f"Home: a card per task ({', '.join(cards)})")
-    check(page.locator(".tabbar .tab").count() >= 6, "Home: the workspaces (Home, Map, payload, See, Test, Robot)")
+          f"Home: a row per task ({', '.join(cards)})")
+    check(page.locator(".tabbar .tab").count() >= 6, "Home: the workspaces (Home, Map, payload, Sensors, Check, Robot)")
+    check(page.locator(".statusbar .racks .rack").count() >= 4, "Band: the racks (Teensy, robot computer, main PC, "
+          "protections)")
     pf = cmd("preflight")
     fails = [f"{r['label']}: {r['detail']}" for r in (pf["data"] or {}).get("rows", []) if r["state"] == "fail"]
     check(pf["ok"] and pf["data"]["assessed"] and not fails,

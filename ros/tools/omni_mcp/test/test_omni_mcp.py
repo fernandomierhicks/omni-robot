@@ -266,7 +266,8 @@ class ConsoleFake(FakeRosbridge):
         self.c = Console()
         self.c.now = time.monotonic()
         self.c.on_robot_mode("TELEOP adult")
-        self.c.on_speed_mode(json.dumps(dict(mode="medium", source="console", caps=dict(slow=0.8, medium=2.0, fast=3.68))))
+        self.c.on_speed_mode(json.dumps(dict(mode="fast", source="console", caps=dict(slow=0.8, medium=1.4, fast=2.0),
+                                             turns=dict(slow=2.0, medium=2.5, fast=3.0))))
         self.c.set_caps(nav=True, catch=False, collision=False)
         self.c.odom_pose = (0.0, 0.0, 0.0)
         self.c.pose = ("map", 0.0, 0.0, 0.0)
@@ -340,7 +341,7 @@ def test_spin_five_times_through_the_mcp_tools():
         r = text_of(call(server, "robot_move", dict(steps=[{"do": "spin", "turns": 5}], turn_rate="max")))
         assert r["ok"], r
         tid = r["data"]["task_id"]
-        assert r["data"]["result"]["limits"]["turn_rate_deg_s"] == 180.0
+        assert r["data"]["result"]["limits"]["turn_rate_deg_s"] == pytest.approx(171.9, abs=0.1)   # fast's 3 rad/s
         t = None
         for _ in range(4):
             t = text_of(call(server, "robot_task", dict(task_id=tid, wait_s=10)))["data"]

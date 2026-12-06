@@ -1,0 +1,11 @@
+{
+ "time": "2026-12-04T22:18:12",
+ "host": "192.168.1.90",
+ "client": "FernandoDesktop",
+ "label": "parked_pc5",
+ "python": "3.11.7",
+ "test": "tcp",
+ "dir": "to_pi",
+ "mbps": 62.71,
+ "bytes": 39256064
+}

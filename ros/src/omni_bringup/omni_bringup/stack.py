@@ -195,8 +195,10 @@ def describe(kind: str) -> LaunchDescription:
             DeclareLaunchArgument("depth_layer", default_value="height"),
             # the sim's D435 depth errors (simulation/v11 sil/depth_noise.py): realistic (since Nov 5) | ideal (Nov 4's)
             DeclareLaunchArgument("d435_noise", default_value="realistic"),
-            # the sim's D435 depth frames a second (the real camera streams 15-30; the sim renders 5 to save its CPU)
-            DeclareLaunchArgument("d435_hz", default_value="5.0"),
+            # the sim's D435 depth frames a second (the real camera streams 15-30). Dec 4: 10 (was 5, to save the sim's CPU):
+            # navigation always runs the height map at 10 Hz, and at 5 a shoe set down on a full-map route was marked only
+            # after the robot hit it at 1.8 m/s (simulation/v13 final)
+            DeclareLaunchArgument("d435_hz", default_value="10.0"),
             # design.md 4.12 (proposal): none | imx662, the forward camera on the nose, and the people node with it
             DeclareLaunchArgument("front_cam", default_value="none"),
             DeclareLaunchArgument("robot", default_value="v7" if kind in ("tour", "auto_map", "goals") else "drawn"),
@@ -339,12 +341,10 @@ def console_nodes(a: dict, scan: str, slam: tuple | None = None, fw: bool = True
                "cmd_vel_topic": "/cmd_vel/manual" if fw else "/cmd_vel"}
     if os.environ.get("OMNI_STATE_DIR"):                     # a parallel test run: its own settings, logs, slam log
         mission["state_dir"] = os.environ["OMNI_STATE_DIR"]
-    cap =PROFILE_EXTRAS.get(a["nav_profile"], {}).get("speed_cap", 0.0)
+    # a study's speed (nav_profile studyX); no profile caps navigation since Dec 5: the speed mode is the one limit
     if a["nav_profile"].startswith("study"):          # the console's Go To / Patrol ask for the study's speed
         import re
-        cap = float(re.match(r"study(\d+(?:\.\d+)?)", a["nav_profile"]).group(1))
-    if cap:
-        mission["speed_cap"] = cap                           # nav_profile pi: Go To / Patrol never ask Nav2 for more
+        mission["speed_cap"] = float(re.match(r"study(\d+(?:\.\d+)?)", a["nav_profile"]).group(1))
     if slam:
         mission.update(slam_mapping_params=slam[0], slam_localization_params=slam[1], slam_sim_time=SIM_TIME[0],
                        slam_start="localization")
@@ -354,7 +354,7 @@ def console_nodes(a: dict, scan: str, slam: tuple | None = None, fw: bool = True
              parameters=[{"port": int(os.environ.get("OMNI_ROSBRIDGE_PORT", 9090)), "address": ""}]),
         Node(package="rosapi", executable="rosapi_node", name="rosapi", output="log"),
         Node(package="omni_console", executable="mission_node", name="omni_console", output="screen",
-             parameters=[mission]),
+             parameters=[robot_params(), mission]),
         # the cameras' small previews for the Vision tab (idle while nobody watches; no camera topics in the sim yet)
         Node(package="omni_perception", executable="image_preview", name="image_preview", output="log",
              parameters=[robot_params(), {"inputs": ["/cam/left/image_raw", "/cam/right/image_raw"]}]),
@@ -364,7 +364,10 @@ def console_nodes(a: dict, scan: str, slam: tuple | None = None, fw: bool = True
         nodes.append(Node(package="omni_face", executable="face_node", name="omni_face", output="screen",
                           parameters=[robot_params(), {"bind": "0.0.0.0", "start_display": "auto"}]))
     if a["web"].lower() in ("1", "true", "yes"):     # web:=false when the supervisor serves the page (omni.sh console)
-        nodes.append(Node(package="omni_console", executable="console_web", name="console_web", output="screen"))
+        # OMNI_WEB_PORT: a second stack beside Fernando's (AGENTS.md), with OMNI_ROSBRIDGE_PORT for the page to reach
+        nodes.append(Node(package="omni_console", executable="console_web", name="console_web", output="screen",
+                          parameters=[{"port": int(os.environ.get("OMNI_WEB_PORT", 8080)),
+                                       "rosbridge_port": int(os.environ.get("OMNI_ROSBRIDGE_PORT", 9090))}]))
     try:
         get_package_share_directory("web_video_server")
         nodes.append(Node(package="web_video_server", executable="web_video_server", name="web_video_server",
@@ -577,7 +580,9 @@ def build(ctx, kind: str):
         if d435 and a["depth_layer"] == "height":
             # design.md 4.5: the D435's fused height map for Nav2 and the speed limit (DEPTH_LAYERS)
             acts.append(Node(package="omni_arm", executable="height_map", name="height_map", output="screen",
-                             parameters=[robot_params(), {"config": "d435", "vx_max": vx_max(nav), **sim_t}]))
+                             parameters=[robot_params(), {"config": "d435", "vx_max": vx_max(nav), "scan_topic": scan,
+                                                          **PROFILE_EXTRAS.get(a["nav_profile"], {}).get("height_map", {}),
+                                                          **sim_t}]))
         if a["compose"] in ("true", "all"):
             comps += nav2_components(nav_yaml)
         else:
@@ -607,6 +612,9 @@ def build(ctx, kind: str):
         acts.append(Node(package="foxglove_bridge", executable="foxglove_bridge", name="foxglove_bridge",
                          output="log", parameters=[{"port": 8765, "address": "0.0.0.0", **sim_t}]))
     if on("console") or robot:
+        # Dec 5: this computer's load and modules (/omni/hosts) for the console's status bar (wall clock: no sim time)
+        acts.append(Node(package="omni_console", executable="host_agent", name="host_agent", output="log",
+                         parameters=[robot_params()]))
         acts += console_nodes(a, scan, (slam_yaml("slam_mapping.yaml"), slam_yaml("slam_localization.yaml"))
                               if robot and nav_on and not amcl else None, fw=fw)
     if on("joy"):
@@ -654,8 +662,11 @@ LEAN = {
 
 # nav_profile:=pi (Oct 31, design.md 4.10 / rpi.md; reshaped Nov 2 after runs P1-P4, C3-C7): navigation for a Pi 4
 # class computer (4 slow cores), slow but working. It trades speed and reach for CPU:
-#   speed    0.6 m/s top (MPPI, the velocity smoother, the console's Go To / Patrol via speed_cap): slam's corrections
-#            per second, the horizon, the local costmap and the tolerated latency all shrink with it
+#   speed    0.6 m/s in MPPI's and the velocity smoother's YAML: slam's corrections per second, the horizon, the local
+#            costmap and the tolerated latency all shrink with it. Since Dec 5 (Fernando: the speed mode is the one
+#            global limit) the console no longer caps a goal at 0.6: each goal sets the smoother and the follower to its
+#            own speed under the speed mode (Dec 5, AI Go To at 1-1.9 m/s held on the Pi; the height map's 2 Hz is thin
+#            above 0.6 m/s)
 #   control  MPPI 400 samples x 24 steps of 0.1 s at 10 Hz (the model step equals the controller period), the
 #            smoother at 10 Hz, the tree at 20 Hz, replanning rate 5 Hz
 #   maps     local costmap 5 m at 0.075 m (about 4,400 cells against 32,000 in the default), updated at 2 Hz, the lidar's
@@ -697,14 +708,27 @@ PI = {
     "slam_localization.yaml": [("    minimum_time_interval: 0.1 ", "    minimum_time_interval: 0.5 "),
                                ("    minimum_travel_distance: 0.1 ", "    minimum_travel_distance: 0.25 "),
                                ("    minimum_travel_heading: 0.1 ", "    minimum_travel_heading: 0.25 ")],
+    # the scratch map the robot boots into (Dec 5: until the operator loads a map and gives a position, SLAM maps what
+    # it sees): at the PC's 5 Hz it took ~0.4 of the Pi's cores on top of Nav2 and the EKF, and goals were refused
+    # (error 102, map -> odom stale). Scans at 2 Hz as localization; the map handed to Nav2 and the page every 5 s
+    "slam_mapping.yaml": [("    minimum_time_interval: 0.2 ", "    minimum_time_interval: 0.5 "),
+                          ("    map_update_interval: 2.0 ", "    map_update_interval: 5.0 ")],
 }
 PROFILES = {"default": {}, "full": {}, "lean": LEAN, "pi": PI}      # "full" = "default": a PC or an Orin
-# what a profile sets outside the two YAMLs, unless the launch argument says otherwise: the EKF's rate (ekf_hz) and the
-# console's navigation speed cap (m/s; Go To, Patrol, Explore, Follow ask for less or equal), and Nav2's lifecycle bond
+# what a profile sets outside the two YAMLs, unless the launch argument says otherwise: the EKF's rate (ekf_hz) (the
+# console's navigation speed cap, speed_cap 0.6, went Dec 5: the speed mode is the one limit), and Nav2's lifecycle bond
 # timeout (s): on a loaded Pi 4 bt_navigator took 25 s to activate and behavior_server's 4 s heartbeat lapsed meanwhile,
 # so the lifecycle manager tore Nav2 down and never got it back (Nov 2, run P1); and arm_node's cycle (arm_hz): its
 # rclpy executor at 50 Hz took ~0.67 of a Pi 4 core holding still, ~0.5 at 20 Hz, and the tidy still binned (Nov 2, P7)
-PROFILE_EXTRAS = {"pi": {"ekf_hz": 30.0, "speed_cap": 0.6, "bond_timeout": 30.0, "arm_hz": 20.0}}
+# height_map (Dec 4, measured on the robot's Pi 4 beside its navigation, a 424 x 240 frame on the home's grid): a frame
+# at every pixel 457 ms, every 2nd 137, the full pass 147, the pass round the robot (3 m) 20, a scan's clearing 4. At 5
+# frames a second at every pixel it would want two cores; this set is ~0.4 of one, fine at the profile's 0.6 m/s (a
+# frame each 0.3 m; one-frame obstacles within 1.5 m)
+PI_HEIGHT_MAP = {"rate": 2.0, "stride": 2, "publish_rate": 0.5, "near_rate": 2.0, "near_radius": 3.0,
+                 "lidar_rate": 2.0}
+PI_SPEED = 0.6                     # m/s: the pi profile's YAML speed (MPPI, the smoother), the start a goal replaces
+PROFILE_EXTRAS = {"pi": {"ekf_hz": 30.0, "bond_timeout": 30.0, "arm_hz": 20.0,
+                         "height_map": PI_HEIGHT_MAP}}
 
 
 def on_a_pi(model: str = "/proc/device-tree/model") -> bool:
@@ -784,15 +808,19 @@ def profiled(text: str, name: str, profile: str) -> str:
 # edge, a 16 mm rug's, the kitchen's tile) closed passages: 41/48 route goals against 48/48 with RAW_LAYER
 # RAW_LAYER (depth_layer:=raw, the default until Nov 25; the layer of Nov 4-5): the driver's cloud in an
 FLOOR_LAYER = """      use_maximum: True
+      trinary_costmap: False
       depth_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         enabled: True
         map_topic: /floor_obstacles/grid
         map_subscribe_transient_local: True
-        subscribe_to_updates: False
+        subscribe_to_updates: True
         footprint_clearing_enabled: False
         transform_tolerance: 1.0
 """
+# Dec 4 (height_map's memory): trinary_costmap False (a costmap-wide setting: the SLAM map is 0 / 100 / -1 anyway) so
+# a faded mark's 1-99 reaches the costmap as a cost the planner may cross instead of free, and subscribe_to_updates so
+# the node's /floor_obstacles/grid_updates (the cells round the robot at near_rate) land between its full grids
 # ObstacleLayer. Marking above 4 cm (the floor's noise, plus the base's ~0.9 deg static pitch on its pods: ~1.6 cm at
 # 1 m; odom -> base_link carries no pitch) out to 1.2 m, and clearing along every ray to the floor out to 2.0 m. It sees
 # none of the toys under 4 cm, and its flat rays to the floor beyond erase what it marked once that leaves the view

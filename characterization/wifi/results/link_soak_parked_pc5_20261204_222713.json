@@ -1,0 +1,84 @@
+{
+ "time": "2026-12-04T22:25:10",
+ "host": "192.168.1.90",
+ "client": "FernandoDesktop",
+ "label": "parked_pc5",
+ "python": "3.11.7",
+ "test": "soak",
+ "seconds": 120.0,
+ "ping_hz": 50.0,
+ "ping": {
+  "sent": 6000,
+  "answered": 6000,
+  "loss_pct": 0.0,
+  "rtt_ms": {
+   "n": 6000,
+   "p50": 3.699,
+   "p95": 14.774,
+   "p99": 23.02,
+   "max": 53.352,
+   "mean": 5.263
+  },
+  "outages": {
+   "longest_ms": 69.7,
+   "over_100ms": 0,
+   "over_250ms": 0,
+   "over_500ms": 0,
+   "expected_ms": 20.0
+  }
+ },
+ "to_pc_frames": {
+  "kb": 50.0,
+  "fps": 6.0,
+  "asked": 720,
+  "complete": 720,
+  "loss_pct": 0.0,
+  "delivery_ms": {
+   "n": 720,
+   "p50": 9.555,
+   "p95": 19.919,
+   "p99": 30.428,
+   "max": 48.084,
+   "mean": 10.831
+  },
+  "outages": {
+   "longest_ms": 197.8,
+   "over_100ms": 719,
+   "over_250ms": 0,
+   "over_500ms": 0,
+   "expected_ms": 166.7
+  }
+ },
+ "to_pi_results": {
+  "kb": 2.0,
+  "fps": 10.0,
+  "sent": 1200,
+  "acked": 1199,
+  "loss_pct": 0.08,
+  "delivery_ms": {
+   "n": 1199,
+   "p50": 6.579,
+   "p95": 17.724,
+   "p99": 25.688,
+   "max": 39.787,
+   "mean": 7.707
+  }
+ },
+ "level_dbm": {
+  "n": 6000,
+  "p50": -43,
+  "p95": -41,
+  "p99": -41,
+  "max": -41,
+  "mean": -43.057
+ },
+ "tx_mbps": {
+  "n": 6000,
+  "p50": 433.3,
+  "p95": 433.3,
+  "p99": 433.3,
+  "max": 433.3,
+  "mean": 432.932
+ },
+ "rows_file": "link_soak_parked_pc5_20261204_222510.jsonl"
+}

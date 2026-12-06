@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from omni_console.console_defs import (AI_MOVE_MAX, AI_TIMEOUT, AI_TTL, ARM_POSES, FAULTS_STOP_AI, FEATURES,
-                                       FIND_SHAPES, FIND_STALE, FW_LIMITS, HUMAN_HOLD, Reply)  # noqa: F401
+                                       FIND_SHAPES, FIND_STALE, FW_LIMITS, HUMAN_HOLD, SPEED_MODES, Reply)  # noqa: F401
 
 # the missions that drive the base (FEATURES base, the motor test too): the RC taking the drive (SD or SA) stops them
 RC_STOPS = frozenset(f["mission"] for f in FEATURES if f.get("base") and f.get("mission")) | {"MOTORS"}
@@ -166,17 +166,35 @@ class AiMixin:
         self.ai = dict(session=sess, until=now + ttl, ttl=ttl)
         return Reply(True, "lease", dict(session=sess, ttl_s=ttl, owner=self.owner(now)))
 
-    @staticmethod
-    def _ceiling(value, cap: float, default: float, what: str):
-        """(used, capped): "max" -> the cap; a number -> itself, at most the cap; None -> the default."""
+    def _tier(self, value, kind: str, default):
+        """(used, asked, capped) for an AI's speed (kind "speed", m/s) or turn rate ("turn", deg/s). Dec 5 (Fernando:
+        the speed mode is the one global limit; he tells the AI slow, medium or fast): "slow" | "medium" | "fast" ->
+        that speed mode's value; "max" -> the mode in force; a number -> itself; None -> default (a number or a mode
+        name). Never above the speed mode in force."""
+        def of(m):
+            return self.speed_top(m) if kind == "speed" else math.degrees(self.turn_top(m))
+        top = of(None)
         if value is None:
-            return min(default, cap), False
+            v = of(default) if default in SPEED_MODES else float(default)
+            return min(v, top), f"{default} (default)" if default in SPEED_MODES else "default", False
         if value == "max":
-            return cap, False
-        v = float(value)
+            return top, "max", False
+        if value in SPEED_MODES:
+            v = of(value)
+            return min(v, top), value, v > top
+        what = "speed" if kind == "speed" else "turn_rate"
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            v = float("nan")
         if not math.isfinite(v) or v <= 0:
-            raise ValueError(f"{what}: a positive number or \"max\"")
-        return min(v, cap), v > cap
+            raise ValueError(f"{what}: \"slow\", \"medium\", \"fast\", \"max\" or a positive number")
+        return min(v, top), f"{v:g}", v > top
+
+    def _mode_limits(self) -> dict:
+        """The speed mode in force, the one limit over every driver (Dec 5), for a task's evidence."""
+        return dict(speed_mode=self.speed_mode(), mode_speed_m_s=round(self.speed_top(), 2),
+                    mode_turn_deg_s=round(math.degrees(self.turn_top())), set_by=self.speed_status()["source"])
 
     def _ai_move(self, a: dict) -> Reply:
         from omni_console.program import ProgramRunner, check
@@ -204,12 +222,12 @@ class AiMixin:
             return self._err("arm_out", "The arm is out: stow it first (robot_arm_pose stow); turning with it out "
                                         "hits things")
         prof = "kid" if self.speed_mode() == "slow" else "adult"
-        v_fw, w_fw, a_fw = FW_LIMITS[prof]
-        v_fw = min(v_fw, self.speed_top())               # the speed mode's cap (Dec 1)
-        v_cap = min(self.values["ai.max_speed"], v_fw)
-        w_cap = min(self.values["ai.max_turn"], math.degrees(w_fw))
-        v, v_capped = self._ceiling(a.get("speed"), v_cap, self.values["program.speed"], "speed")
-        w, w_capped = self._ceiling(a.get("turn_rate"), w_cap, self.values["program.turn"], "turn_rate")
+        a_fw = FW_LIMITS[prof][2]
+        try:            # the speed asked (slow / medium / fast, m/s), never above the speed mode (Dec 5)
+            v, v_asked, v_capped = self._tier(a.get("speed"), "speed", self.values["program.speed"])
+            w, w_asked, w_capped = self._tier(a.get("turn_rate"), "turn", self.values["program.turn"])
+        except ValueError as e:
+            return self._err("bad_request", f"move: {e}")
         runner = ProgramRunner("AI move", blocks, v, math.radians(w))
         est = runner.estimate(a_fw, 2.0)
         timeout = float(a.get("timeout_s") or 1.5 * est + 10.0)
@@ -224,9 +242,8 @@ class AiMixin:
         t = self._ai_new("move", a, dict(steps=blocks, speed=a.get("speed"), turn_rate=a.get("turn_rate")), timeout,
                          "PROGRAM")
         t.result.update(estimated_s=round(est, 1), limits=dict(
-            speed_m_s=round(v, 3), turn_rate_deg_s=round(w, 1), speed_capped=v_capped, turn_rate_capped=w_capped,
-            ai_max_speed=self.values["ai.max_speed"], ai_max_turn=self.values["ai.max_turn"], profile=prof,
-            firmware_max_speed=v_fw, firmware_max_turn_deg_s=round(math.degrees(w_fw), 1)))
+            speed_m_s=round(v, 3), turn_rate_deg_s=round(w, 1), asked=v_asked, turn_asked=w_asked,
+            speed_capped=v_capped, turn_rate_capped=w_capped, **self._mode_limits(), profile=prof))
         t.message = f"moving: {len(runner.steps)} steps at {v:g} m/s, {w:.0f} deg/s; about {est:.1f} s"
         return Reply(True, t.message, t.public(self.now), r.effects)
 
@@ -263,11 +280,20 @@ class AiMixin:
         if self._arm_out():
             return self._err("arm_out", "The arm is out: stow it first (robot_arm_pose stow)")
         timeout = self._timeout(a, "goto")
-        r = self._goto(x, y, yaw, place)
+        # Dec 5 (Fernando): the goal's speed is what the AI asks, slow / medium / fast (or m/s), slow when it says
+        # nothing; never above the speed mode in force, the one global limit
+        prof = "kid" if self.speed_mode() == "slow" else "adult"
+        try:
+            v, v_asked, v_capped = self._tier(a.get("speed"), "speed", "slow")
+        except ValueError as e:
+            return self._err("bad_request", f"goto: {e}")
+        r = self._goto(x, y, yaw, place, ai_speed=v)
         if not r.ok:
             return r
         t = self._ai_new("goto", a, dict(place=place) if place else dict(x=x, y=y, yaw_deg=math.degrees(yaw)), timeout,
                          "GOTO")
+        t.result["limits"] = dict(speed_m_s=round(v, 3), asked=v_asked, speed_capped=v_capped, **self._mode_limits(),
+                                  profile=prof)
         t.result["goal"] = dict(frame="map", x=round(x, 3), y=round(y, 3), yaw_deg=round(math.degrees(yaw), 1),
                                 place=place or None)
         t.message = r.message
@@ -445,4 +471,5 @@ class AiMixin:
                     found=None if self.found is None else dict(id=self.found.get("id"),
                                                                 n=len(self.found.get("candidates", [])),
                                                                 age_s=round(now - self.t_found, 1)),
-                    limits=dict(max_speed=self.values["ai.max_speed"], max_turn=self.values["ai.max_turn"]))
+                    limits=dict(max_speed=round(self.speed_top(), 2), max_turn=round(math.degrees(self.turn_top())),
+                                speed_mode=self.speed_mode()))

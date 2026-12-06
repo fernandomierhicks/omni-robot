@@ -28,7 +28,7 @@ leaderboard (throws.py) and the health counters (health.py); the node saves them
 
 An AI client (ai_robot_architecture.md: omni_mcp, for Claude or Codex) uses the same verbs and a few of its own
 (AI_VERBS), always with its session id in args["ai"]. It chooses tasks, never wheel or servo commands: move runs a
-program (PROGRAM) under its own speed ceilings (ai.max_speed, ai.max_turn, then the firmware's profile), goto drives
+program (PROGRAM) at the speed it asks (slow / medium / fast or m/s, never above the speed mode: Dec 5), goto drives
 with Nav2, find asks omni_arm for the floor's candidates by colour and shape, pick has the tidy fetch one of them, arm
 moves the arm to a named pose. Each becomes a task (ai_tasks.py) that ends with its mission. Motion needs a lease the
 client renews every second (ai_lease); when it lapses, the AI's task is cancelled and the robot stops. A person
@@ -75,6 +75,7 @@ from omni_console.console_defs import (  # noqa: F401  (re-exported: tests and t
     FLY_RPM_MAX,
     FW_LIMITS,
     SPEED_CAPS,
+    SPEED_TURNS,
     SPEED_MODES,
     SPEED_START,
     HUMAN_HOLD,
@@ -244,11 +245,15 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.d0 = None
         self.caps = {"nav": False, "catch": False, "collision": False, "arm": False, "sim": False, "face": False}
         self.arm, self.t_arm = None, -math.inf     # omni_arm's last /arm/state, and when it came
+        self.arm_model = None                      # the arm's model for the Arm page's drawing (sent once)
         self.arm_ev = 0                            # the last arm event passed on
         # await_pose: a map was loaded and the operator hasn't said where the robot is (loc_monitor doesn't search);
         # has_start: the loaded map knows where it was started; placed_t: when the position was given (console clock)
+        # host: where SLAM runs (robot | pc, Dec 5); pc: the PC's host_agent's SLAM job (state, detail, up_s) or None;
+        # arbiter: omni_slam slam_arbiter's state (source, pc_age_s, pc_minus_robot ...) while SLAM runs on the PC
         self.slam = dict(mode=None, map=None, managed=False, maps=[], busy=False, start=None, await_pose=False,
-                         has_start=False, placed_t=None)
+                         has_start=False, placed_t=None, host="robot", pc=None, arbiter=None)
+        self.hosts = {}                    # host_agent's reports by host name (hosts.py), fresh ones only (the node)
         self.map_start_source = None       # name -> [x, y, yaw]: where a saved map's robot started (the node: slam.map_start)
         self.map_start_known = None        # name -> bool: the map has its start saved (<name>.start.json)
         self.nav_info = None               # the node's Nav2 bring-up: state, step, done / total, since (check_nav)
@@ -394,7 +399,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if verb == "mission":
             fid = MISSION_FEATURE.get(str(a.get("name", "")).upper())
         elif verb == "arm":
-            fid = "arm" if str(a.get("do", "")) in ("pose", "gripper", "jog", "cal_load") else None
+            fid = "arm" if str(a.get("do", "")) in ("pose", "gripper", "jog", "cal_load", "goto", "nudge") else None
         else:
             fid = VERB_FEATURE.get(verb)
         if fid is None or fid not in FEATURE:
@@ -476,8 +481,10 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         caps = [(self.speed_top(), f"{mode} speed" + (" (radio switch C)" if self.speed_by_radio() else ""))]
         own = {"PROGRAM": ("program.speed", "Program's speed"), "DANCE": ("dance.speed", "the dance's moves"),
                "GOALIE": ("goalie.speed", "Goalie's dive speed")}
-        if self.ai_book.running() is not None:
-            caps.append((v["ai.max_speed"], "AI top speed"))
+        t = self.ai_book.running()
+        lim = (t.result.get("limits") or {}) if t is not None else {}
+        if lim.get("speed_m_s"):
+            caps.append((lim["speed_m_s"], f"the AI asked {lim.get('asked') or 'its speed'}"))
         elif self.mission == "FOLLOW":
             tag = self.follower is not None and self.follower.mode == "tag"
             caps.append((v["tag.speed" if tag else "follow.speed"], "Tag speed" if tag else "Follow's speed"))
@@ -503,6 +510,12 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         caps = (self.speed or {}).get("caps") or {}
         return float(caps.get(mode) or SPEED_CAPS[mode])
 
+    def turn_top(self, mode: str | None = None) -> float:
+        """The turn rate (rad/s) of a speed mode (the one in force by default), as mode_manager reports it."""
+        mode = mode or self.speed_mode()
+        turns = (self.speed or {}).get("turns") or {}
+        return float(turns.get(mode) or SPEED_TURNS[mode])
+
     def speed_by_radio(self) -> bool:
         return (self.speed or {}).get("source") == "radio"
 
@@ -511,7 +524,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         s = self.speed or {}
         return dict(mode=self.speed_mode(), top=self.speed_top(), source=s.get("source"), radio=bool(s.get("radio")),
                     console=s.get("console"), known=self.speed is not None,
-                    caps={m: self.speed_top(m) for m in SPEED_MODES})
+                    caps={m: self.speed_top(m) for m in SPEED_MODES},
+                    turns_deg={m: round(math.degrees(self.turn_top(m))) for m in SPEED_MODES})
 
     def _speed_set(self, mode: str) -> Reply:
         if mode not in SPEED_MODES:
@@ -631,7 +645,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 self.thrower["seq"] = (self.thrower["seq"] + 1) & 0xFFFF
                 self.event("info", "Fire requested (the firmware fires if the flywheels are at speed)")
                 return Reply(True, "Fire requested")
-            if verb in ("slam_new", "slam_save", "slam_load", "initial_pose", "relocalize"):
+            if verb in ("slam_new", "slam_save", "slam_load", "initial_pose", "relocalize", "slam_host"):
                 return self._slam(verb, a)
             if verb == "follow":
                 return self._follow(str(a.get("mode", "follow")))
@@ -817,11 +831,43 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         return Reply(True, r.message, None, r.effects + (("arm", req),))
 
     def _arm(self, a: dict) -> Reply:
+        what = str(a.get("do", ""))
+        if what == "model":                       # the page's drawing of the arm (omni_arm manual.py model())
+            if self.arm_model is not None:
+                return Reply(True, "", self.arm_model)
+            if self.arm is None or self.now - self.t_arm > ARM_STALE:
+                return Reply(False, "No arm node")
+            return Reply(False, "Asked the arm for its model: try again", None, (("arm", dict(verb="model")),))
         if not self._arm_up():
             return Reply(False, "The arm isn't connected")
         if self.mission == "TIDY":
             return Reply(False, "The tidy runs the arm: stop it first")
-        what = str(a.get("do", ""))
+        # by hand from a computer (omni_arm manual.py): arm_node plans every goal clear of the robot, the floor and
+        # the arm itself and refuses (the Logbook says why); here only the shape of the request
+        if what in ("goto", "preview"):
+            goal = {k: a[k] for k in ("joints", "pose", "name") if a.get(k) is not None}
+            if len(goal) != 1:
+                return Reply(False, f"arm {what}: one of joints, pose or name")
+            req = dict(verb=what, **goal)
+            for k in ("gap", "speed"):
+                if a.get(k) is not None:
+                    req[k] = float(a[k])
+            if "gap_mm" in a and a["gap_mm"] is not None:
+                req["gap"] = float(a["gap_mm"]) / 1000.0
+            label = goal.get("name") or ("joints" if "joints" in goal else "a tool pose")
+            return Reply(True, f"{'Planning' if what == 'preview' else 'Arm to'} {label}", None, (("arm", req),))
+        if what == "nudge":
+            req = dict(verb="nudge", frame="tool" if a.get("frame") == "tool" else "base")
+            for k in ("dx", "dy", "dz", "dpitch", "droll", "speed"):
+                if a.get(k) is not None:
+                    req[k] = float(a[k])
+            return Reply(True, "", None, (("arm", req),))
+        if what in ("save_pose", "delete_pose"):
+            name = str(a.get("name", "")).strip()
+            if not name:
+                return Reply(False, "a pose name")
+            return Reply(True, f"{'Saving' if what == 'save_pose' else 'Forgetting'} '{name}'", None,
+                         (("arm", dict(verb=what, name=name)),))
         if what == "pose":
             name = str(a.get("name", ""))
             if name not in ARM_POSES:
@@ -831,7 +877,10 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             gap = float(a.get("gap_mm", 0.0)) / 1000.0
             if not 0.0 <= gap <= 0.085:
                 return Reply(False, "gripper: 0 to 85 mm")
-            return Reply(True, f"Gripper to {1000 * gap:.0f} mm", None, (("arm", dict(verb="gripper", gap=gap)),))
+            req = dict(verb="gripper", gap=gap)
+            if a.get("speed") is not None:
+                req["speed"] = float(a["speed"])
+            return Reply(True, f"Gripper to {1000 * gap:.0f} mm", None, (("arm", req),))
         if what == "jog":
             joint, names = str(a.get("joint", "")), list(self.arm.get("names") or ())
             if joint not in names:
@@ -855,7 +904,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             return Reply(True, "Sent", None, (("arm", dict(verb="cal_input", value=a.get("value", True))),))
         if what == "cal_cancel":
             return Reply(True, "Arm load calibration cancelled", None, (("arm", dict(verb="cal_cancel")),))
-        return Reply(False, "arm: do = pose | gripper | jog | hold | relax | cal_load | cal_input | cal_cancel")
+        return Reply(False, "arm: do = pose | gripper | jog | hold | relax | goto | preview | nudge | save_pose | "
+                            "delete_pose | model | cal_load | cal_input | cal_cancel")
 
     # -- the AI client: console_ai.AiMixin; programs, zones, rooms, tf: console_edit.EditMixin; calibration:
     #    console_calib.CalibMixin -----------------------------------------------------------------------------
@@ -881,6 +931,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         was = self.arm
         self.arm, self.t_arm = s, now
         self.now = now
+        if s.get("model"):                            # arm_node sends its model once (and on "model"): kept here
+            self.arm_model = s["model"]
         new = []
         for ev in s.get("events", []):
             if ev.get("n", 0) > self.arm_ev:
@@ -966,6 +1018,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             fx.append(("controller", ctl))
         return fx
 
+    ai_nav_speed = None                              # an AI goal's top speed, m/s (_goto), None: the operator's goal
+
     def _nav_limits(self, turn_deg) -> tuple:
         """Nav2's top speed and turn rate, and which way the robot faces on the way (omni_bringup heading_node).
         The speed is Fast mode's for the task (as fast as it can stop: console_defs FAST_*) under the speed mode's cap
@@ -977,9 +1031,16 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                  if self.mission == "EXPLORE" else
                  FAST_FULL_SPEED if self._fast_state()[1] else FAST_SPEED)
         speed = min(speed, self.speed_top())
-        turn_deg = max(turn_deg, FAST_TURN)
+        # an AI goal's own speed (slow / medium / fast, console_ai _ai_goto) or the page's Go To top speed: each may
+        # only ask for less than the speed mode (Dec 5, Fernando: one global limit)
+        ai_v = self.ai_nav_speed if self.mission == "GOTO" else None
+        if ai_v is None and self.mission == "GOTO" and self.values["goto.max_speed"] > 0.0:
+            ai_v = self.values["goto.max_speed"]
+        if ai_v is not None:
+            speed = min(speed, ai_v)
+        turn_deg = min(max(turn_deg, FAST_TURN), math.degrees(self.turn_top()))
         speed = speed * self.tempo()                 # its mood's pace (emotion.nav off: exactly as set)
-        return "nav_limits", speed, math.radians(turn_deg), facing, math.radians(self.values["goto.spin"])
+        return ("nav_limits", speed, math.radians(turn_deg), facing, math.radians(self.values["goto.spin"]))
 
     def _fast_state(self) -> tuple:
         """(Fast mode on, Fast mode on a full map, a full map, Fast on a map being made, the same with no drops):
@@ -1021,7 +1082,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                                 "position, or At the map's start)")
         return None
 
-    def _goto(self, x: float, y: float, yaw: float, name: str) -> Reply:
+    def _goto(self, x: float, y: float, yaw: float, name: str, ai_speed: float | None = None) -> Reply:
+        """ai_speed: an AI goal's own top speed (console_ai _ai_goto), None for the operator's."""
         bad = self._need_nav()
         if bad:
             return bad
@@ -1034,6 +1096,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             self.event("warn", msg)
             return Reply(False, msg)
         fx = list(self._enter("GOTO", f"Going to {label}", "info", cancel_nav=False).effects)
+        self.ai_nav_speed = ai_speed
         fx += self._nav_goal(x, y, yaw, name, self.values["goto.turn"])
         return Reply(True, f"Going to {label}", None, tuple(fx))
 
@@ -1479,6 +1542,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if not s["managed"]:
             return Reply(False, "Switching maps needs the console to run SLAM: start 'Arm robot' in the "
                                 "Launcher")
+        if verb == "slam_host":
+            return self._slam_host(str(a.get("host", "")), bool(a.get("restart", False)))
         fx = list(self._enter("MANUAL", "Changing maps", "info").effects) if self.mission in NAV_MISSIONS else []
         if verb == "slam_new":
             s.update(mode=None, busy=True, start=None, await_pose=False, has_start=False, placed_t=None)
@@ -1501,6 +1566,42 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         msg = (f"Localizing on '{name}' where the robot is now" if here else
                f"Loading '{name}': then say where the robot is (Set position, or At the map's start)")
         return Reply(True, msg, None, tuple(fx + [("slam_start", "localization", name, pose)]))
+
+    def pc_agent(self):
+        """The main PC's host_agent report while fresh (hosts.py), else None: what "SLAM on: Main PC" needs."""
+        return next((h for h in self.hosts.values() if h.get("role") == "pc"), None)
+
+    def _slam_host(self, host: str, restart: bool) -> Reply:
+        """Where SLAM runs (Dec 5, Fernando: "when I enable PC SLAM it overrides the robot's; if the robot doesn't hear
+        from the PC's SLAM it falls back to its own"). Both restart SLAM where the robot is: the robot's own in standby
+        beside the PC's (pc) or alone (robot). A map being made would be lost: that needs restart (a new map)."""
+        s = self.slam
+        if host not in ("robot", "pc"):
+            return Reply(False, "SLAM runs on 'robot' or 'pc'", {"error": "bad_request"})
+        if host == s.get("host", "robot"):
+            return Reply(True, f"SLAM already runs on the {'main PC' if host == 'pc' else 'robot'}")
+        if host == "pc" and self.pc_agent() is None:
+            return Reply(False, "The main PC isn't heard from: start its agent (ros/tools/pc_agent.sh on the PC, same "
+                                "ROS domain)")
+        if s["busy"] or s["mode"] is None:
+            return Reply(False, "SLAM is starting: try again when it runs")
+        if s["mode"] == "mapping" and not restart:
+            return Reply(False, "A map is being made: switching starts SLAM again and loses it. Save it first, or "
+                                "switch with a new map (restart)")
+        where = "the main PC" if host == "pc" else "the robot"
+        fx = list(self._enter("MANUAL", "Moving SLAM", "info").effects) if self.mission in NAV_MISSIONS else []
+        s.update(busy=True, mode=None, host=host, pc=None, arbiter=None)
+        self.loc_epoch += 1                           # the AI's last find no longer counts (map -> odom may jump)
+        self.event("info", f"SLAM moves to {where}" + (" (the robot's own as the fallback)" if host == "pc" else ""))
+        if restart or not s.get("map"):
+            s.update(start=None, await_pose=False, has_start=False, placed_t=None)
+            return Reply(True, f"Starting a new map on {where}", None,
+                         tuple(fx + [("slam_start", "mapping", None, None, host)]))
+        here = self.pose is not None and self.pose[0] == "map"
+        pose = list(self.pose[1:]) if here else list(s.get("start") or [0.0, 0.0, 0.0])
+        s.update(start=pose, await_pose=False, placed_t=self.now)
+        return Reply(True, f"SLAM on {where}, localizing on '{s['map']}' where the robot is", None,
+                     tuple(fx + [("slam_start", "localization", s["map"], pose, host)]))
 
     def set_slam(self, **kw):
         """The node's view of SLAM: mode (mapping / localization / None), map, managed, maps, busy."""
@@ -2366,13 +2467,16 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                     traction=self.traction if self.now - self.t_traction < 2.0 else None, caps=dict(self.caps, arm=self._arm_up()), version=VERSION,
                     control=self.control(self.now), cap=self.speed_cap(), activity_n=self.activity_n,
                     slam=dict(self.slam), nav=self.nav_info, stuck=self.stuck, lost=self.lost is not None,
+                    hosts=list(self.hosts.values()),
                     doors={k: dict(state=(self.door_states.get(k) or {}).get("state", "unknown"),
                                    open=(self.door_states.get(k) or {}).get("open"),
                                    confidence=(self.door_states.get(k) or {}).get("confidence"),
                                    age=(self.door_states.get(k) or {}).get("age"), hinge=d["hinge"], shut=d["shut"],
                                    no_go=k in self.shut_doors) for k, d in self.map_doors.items()},
                     floor=None if self.t_floor == -math.inf and not self.caps.get("arm")
-                    else dict(blind=self.floor_blind(self.now)),
+                    else dict(blind=self.floor_blind(self.now), **({} if self.now - self.t_floor > FLOOR_STALE else dict(
+                        cells=(self.floor or {}).get("cells"), limit=(self.floor or {}).get("speed_limit"),
+                        why=(self.floor or {}).get("why")))),
                     explore=None if e is None else dict(phase=e["phase"], start=e["start"], info=e["info"],
                                                          failed=e["blacklist"], blocks=self.blocks),
                     patrol=None if p is None else dict(route=p["route"], i=p["i"], n=len(p["points"]),
@@ -2415,7 +2519,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         return {k: s.get(k) for k in ("torque", "source", "ok", "joints", "names", "loads", "temps", "volts", "out",
                                       "tidy", "tidy_on", "wrist_cam", "external", "strained", "force", "load_model",
                                       "reflexes", "reflex", "reflex_active", "current", "servo_notes", "cal",
-                                      "cal_last")}
+                                      "cal_last", "manual", "estop")}
 
     # -- localization health (design.md 10: omni_slam's /localization/health) ----------------------------------------
     def on_loc_health(self, h: dict, now: float):

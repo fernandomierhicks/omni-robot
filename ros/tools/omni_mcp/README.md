@@ -92,8 +92,8 @@ ports.
 | --- | --- |
 | `robot_status`, `robot_events`, `robot_capabilities`, `robot_places` | Read-only. Status says `source` (sim or robot), the owner (`ai`, `page`, `rc` or none) and whether the lease is held |
 | `robot_look(camera)` | `front` (the depth camera's colour), `wrist`, `d435_color` or `arducam`, ≤ 640 px JPEG |
-| `robot_move(steps, speed, turn_rate)` | Program blocks (`spin`, `turn`, `forward`…) run on odometry. `"max"` = `ai.max_speed` / `ai.max_turn` (0.5 m/s, 180°/s by default), then the firmware's profile. Driving needs Nav2 (its collision monitor); spins in place don't |
-| `robot_goto(place \| x, y, yaw_deg)` | Nav2 to a saved place or a map pose |
+| `robot_move(steps, speed, turn_rate)` | Program blocks (`spin`, `turn`, `forward`…) run on odometry. `speed` / `turn_rate`: `"slow"`, `"medium"`, `"fast"` (that speed mode's values), `"max"` (the mode in force) or a number; default the Program's own. Never above the speed mode in force. Driving needs Nav2 (its collision monitor); spins in place don't |
+| `robot_goto(place \| x, y, yaw_deg, speed)` | Nav2 to a saved place or a map pose. `speed`: `"slow"` (default), `"medium"`, `"fast"`, `"max"` or m/s, never above the speed mode in force. Dec 5 (Fernando): the speed mode is the one limit for every driver; `ai.max_speed` / `ai.max_turn` and the Pi's 0.6 m/s nav cap are gone |
 | `robot_find(color, shape)` | omni_arm's floor candidates labelled by colour and shape (`color_vision.py`), with ids, scores, image-only blobs, a hint, and the annotated image (`/arm/find_image`) |
 | `robot_pick(object_id)` | The tidy for that one object (`TidyTask` `only`): approach, close look, wrist refine, grasp, bin |
 | `robot_task(task_id, wait_s)` | State and evidence. Picks get `sim_truth` in the sim (`/sim/objects`, scoring only) |

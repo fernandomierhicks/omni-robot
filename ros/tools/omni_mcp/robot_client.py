@@ -135,12 +135,14 @@ class Robot:
         sc = r["data"]
         ai = sc.get("ai") or {}
         st = self.status().get("data") or {}
-        settings = {x["key"]: x["value"] for x in sc.get("settings", []) if x["key"].startswith("ai.")}
+        sp = st.get("speed") or {}
         return dict(ok=True, message="", data=dict(
             verbs=ai.get("verbs"), arm_poses=ai.get("poses"), shapes=ai.get("shapes"),
             colors=["red", "orange", "yellow", "green", "blue", "purple", "pink", "white", "grey", "black"],
-            limits=dict(ai_max_speed_m_s=settings.get("ai.max_speed"), ai_max_turn_deg_s=settings.get("ai.max_turn"),
-                        firmware=ai.get("firmware"), human_hold_s=ai.get("human_hold_s")),
+            # Dec 5: the speed mode is the one limit; ask slow / medium / fast, never more than the mode in force
+            limits=dict(speed_mode=sp.get("mode"), set_by=sp.get("source"), speeds_m_s=sp.get("caps"),
+                        turns_deg_s=sp.get("turns_deg"), firmware=ai.get("firmware"),
+                        human_hold_s=ai.get("human_hold_s")),
             places=sorted((sc.get("places") or {}).keys()), map=sc.get("map"), cameras=st.get("cameras"),
             payload="arm" if st.get("arm") else "none or catch", source=st.get("source"),
             not_available=["raw velocity", "joint jog", "arm torque off", "fire / thrower / catch", "calibration",
@@ -288,12 +290,14 @@ class Robot:
         return self.ai("move", a, request_id)
 
     def goto(self, place: str | None = None, x: float | None = None, y: float | None = None, yaw_deg: float = 0.0,
-             timeout_s: float | None = None, request_id: str | None = None) -> dict:
+             timeout_s: float | None = None, request_id: str | None = None, speed=None) -> dict:
         a = dict(place=place) if place else dict(x=x, y=y, yaw_deg=yaw_deg)
         if not place and (x is None or y is None):
             return dict(ok=False, message="goto: a place, or x and y (map frame, m)", data=dict(error="bad_request"))
         if timeout_s:
             a["timeout_s"] = timeout_s
+        if speed is not None:
+            a["speed"] = speed
         return self.ai("goto", a, request_id)
 
     def find(self, color=None, shape: str = "any", max_range_m: float = 1.6) -> tuple:

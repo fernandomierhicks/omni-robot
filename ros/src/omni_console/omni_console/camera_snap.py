@@ -1,5 +1,5 @@
 """camera_snap: the robot's cameras for the console's Cameras tab over plain HTTP, no ROS: single frames, live video,
-and AprilTags found in either; and the lidar for the Test > Lidar page (omni_console/rplidar.py).
+and AprilTags found in either; and the lidar for the Sensors › Lidar page (omni_console/rplidar.py).
 
 Runs on the computer the cameras are plugged into (today the Pi, rpi.md: the Arducam IMX708, the D435, a USB
 webcam and the RPLIDAR; ros/tools/cam_snap.sh starts it there). Pictures never go through rosbridge. A snapshot is

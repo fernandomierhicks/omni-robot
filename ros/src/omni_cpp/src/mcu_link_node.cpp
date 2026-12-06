@@ -836,6 +836,7 @@ private:
         m.rc_ok = i.rc_ok, m.rc_manual = i.rc_manual;
         for (int k = 0; k < 8; ++k) m.rc[k] = (float)(i.rc[k] / 1000.0);
         for (int k = 0; k < 4; ++k) m.motor_temp_c[k] = i.dm_t_rotor[k], m.driver_temp_c[k] = i.dm_t_mos[k];
+        m.i_bus = i.i_bus;
         p_info_->publish(m);
     }
 

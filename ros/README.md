@@ -101,11 +101,21 @@ the robot's software starts by itself (the *Arm robot* step, the default), as it
   saying first that someone is listening). Browsers allow the visitor's microphone only on a secure page: the
   supervisor's `--https 8443` serves one (a self-signed certificate; rosbridge and web_video_server tunnelled through
   it; the Cameras tab's snapshots still need the http page). Access from outside the home is not done (a VPN).
-- **The status bar** is on every page: who has control (its tooltip lists the override order: e-stop, RC switch,
-  stick, task, AI), the mode and task, the speed cap and why, localization, the MCU, battery, preflight, Wi-Fi, faults
-  and STOP (the space bar).
-- **Test › Preflight** checks the robot all the time without moving it (`omni_console/checks.py`); a failing check
-  refuses the tasks it would make fail anyway, with its reason. **Test › Bring-up** walks the attended checks of
+- **The status band** is on top of every page (Dec 5): who has control (its tooltip lists the override order: e-stop,
+  RC switch, stick, task, AI), the task, the limits `mode_manager` enforces (`/drive_limits`; click: the stack), the
+  speed mode, pack and Wi-Fi in %, Rec, the latest message, STOP (the space bar). Below: a rack per computer (Teensy,
+  robot computer, main PC) with an icon per device or module where it runs, coloured by its preflight row (a device
+  icon opens its test page; SLAM opens *Run on: Robot computer | Main PC*), each computer's CPU from `host_agent`
+  (`/omni/hosts`: busy, slack, the busiest core), and the guards and protections with ON/OFF switches (lidar guard,
+  traction). Home lists the tasks by complexity beside the largest square map; the workspaces are a rail on the left.
+- **SLAM on the main PC** (Dec 5, experimental): run `ROS_DOMAIN_ID=<the robot's> OMNI_ROBOT_SSH=<robot ssh host> bash
+  ros/tools/pc_agent.sh` in WSL on the PC, then SLAM › Run on: Main PC. The console restarts the robot's slam_toolbox
+  in standby (no map -> odom, its map on `/slam_robot/map`) beside `omni_slam slam_arbiter`, and the PC's agent runs
+  `pc_relay` and slam_toolbox `/offload/slam` on the same map at the robot's pose (the map copied over ssh if the PC
+  lacks it). The arbiter publishes map -> odom and `/map` from the PC's while it arrives, the robot's own after 1.5 s
+  of silence, the PC's again after 5 s steady (`/slam_arbiter/state`). Stopping the agent is safe.
+- **Check › Preflight** checks the robot all the time without moving it (`omni_console/checks.py`); a failing check
+  refuses the tasks it would make fail anyway, with its reason. **Check › Bring-up** walks the attended checks of
   design.md 8 and stores each result with the robot's configuration (`~/.omni/bringup.json`, the session log).
 - **Robot › System:** every step with its options (Start, Stop, Restart), the running step's log, the robot computer.
   *Stop console* in the Launcher stops the page server and its step.
@@ -228,7 +238,7 @@ Arguments are `name:=value` after the step:
 | `/tags/detections`, `/tag_slam/*`, `/localization/health` | tag_detector (the bridge in the sim) → tag_slam → omni_console | AprilTags, the tag map and pose, the localization's level and speed scale |
 | `/localization/health`, `/doors/state`, `/localization/relocalize`, `/initialpose` | loc_monitor → omni_console (relocalize: anyone → loc_monitor; initialpose → slam_toolbox / AMCL) | without tags (Nov 28): the level from the scan against the saved map; each door's state; a search on request; an accepted relocalization |
 | `/mcu/state_10hz`, `/mcu/samples` | mcu_link → omni_console, the page | the STATE every 20th; the 200 Hz samples batched (`Float32MultiArray`, only while someone listens; Dec 1: `tc_cap`, `tc_short` traction's cap and wheel lead) |
-| `/traction/state`, `/traction/config` | mcu_link ↔ omni_console | traction control (Dec 1, `omni_cpp traction.hpp`): what it sees, 10 Hz JSON; the Test › Base settings (latched JSON) that mcu_link sets as its `traction_*` parameters |
+| `/traction/state`, `/traction/config` | mcu_link ↔ omni_console | traction control (Dec 1, `omni_cpp traction.hpp`): what it sees, 10 Hz JSON; the Sensors › Base settings (latched JSON) that mcu_link sets as its `traction_*` parameters |
 | `/sim/catch_result`, `/sim/ball`, `/ground_truth/odom` | catch_bridge | the truth, for scoring and views |
 
 **Speed:** with `fast`, the whole interactive stack runs at ≈ 0.95–1.0× real time on this PC (~1.0 standing, 0.94–0.98 driving, ~0.9 pushing a wall, 0.97 with RViz too).

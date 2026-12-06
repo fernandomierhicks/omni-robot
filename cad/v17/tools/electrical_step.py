@@ -42,6 +42,8 @@ def colour(k, lead=None):
         return C['fin']
     if k == 'computer':
         return C['comp']
+    if k.startswith(('conv_', 'grommet_', 'wire_')):                   # Dec 3: the converters' cases, grommets and leads in their own colours
+        return U.colour(k)
     if k in EL.BLOCKS or k.startswith(('imu', 'lidar')):
         return C['dev']
     return C['context']
@@ -60,7 +62,7 @@ def main():
         if k.split('/')[1].startswith(('pod_fork', 'rx_', 'wheel_hub', 'motor', 'roller_tread')):
             items[f'pod_{k.replace("/", "_")}'] = s
     for k, s in printed.items():
-        if k.startswith(('floor', 'deck_bin', 'post_deck', 'housing_face', 'bracket_', 'tray_', 'housing_switch', 'riser_arm')):
+        if k.startswith(('floor', 'deck_bin', 'post_deck', 'housing_face', 'bracket_', 'tray_', 'housing_switch', 'housing_estop', 'riser_arm')):
             items[k] = s
     for k, s in bought.items():
         if k == 'computer' or k in EL.BLOCKS or k.startswith(('plug_switch_main', 'plug_d435', 'd435')):
@@ -70,7 +72,7 @@ def main():
     BOARD = read_coloured(path)
     items['carrier_pcb'] = BOARD[0].moved(U.mat_loc(T))
     items.update(U.load_vendor({k: v for k, v in vendor.items() if k in ('imu_bno085', 'display',
-                                                                       'switch_main')}))
+                                                                       'switch_main', 'estop')}))
     hitems, info, _ = HN.build()
     runs = json.loads((HN.VAL / 'routes.json').read_text())['runs']
     lead_of = {f'lead_{k}': r['lead'] for k, r in runs.items() if r.get('reachable')}

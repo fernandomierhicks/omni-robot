@@ -76,7 +76,9 @@ SIM_STEPS = {
          "hint": "The arm robot, the baseline (an SO-101 on its riser, the D435 on the riser's front) in the home "
                  "(the testing world) on its saved map, toys on the floor: every mode of the catch robot's step but Catch and "
                  "Thrower, plus the Tidy tab (find them, pick them up, drop them in the bin; move the arm by hand).",
-         "args": [{"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "home"},
+         "args": [{"key": "robot", "label": "robot (final: as cad/v17 draws it; v11: the older model)", "kind": "text", "default": "final"},
+                  {"key": "busy", "label": "Busy house (people walking, things set down, doors shut; home only)", "kind": "bool", "default": "true"},
+                  {"key": "world", "label": "world (house, home, course)", "kind": "text", "default": "home"},
                   {"key": "map", "label": "map (home_loc: the home's saved map; house: the world's own)", "kind": "text", "default": "home_loc"},
                   {"key": "objects", "label": "things", "kind": "text", "default": "toys"},
                   {"key": "n_objects", "label": "how many", "kind": "number", "default": "6"},

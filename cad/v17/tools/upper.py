@@ -16,12 +16,12 @@ What it adds over the base (first floor, pods, fins):
    lidar's top. 13 M3 x 12 down into the fins' flanges (chassis.py's floor pilots). Bosses under the floor give every device screw 6 mm.
  * ARM: cad/v10's reconciled riser and adapter (REC_arm_riser, REC_arm_adapter: they were drawn for the same 181.5 floor top and the sim's
    arm height), its 12 V buck on the riser's side, and the SO-101's official parts placed by omni_arm's kinematics at the stow pose.
- * ELECTRONICS BLOCK (layout_study.py's F): computer (BMAX B8A Pro envelope) in four corner clips, battery (OVONIC 6S 5200) in a tray with
+ * ELECTRONICS BLOCK (layout_study.py's F): computer (GMKtec M5 Ultra, Dec 3; was the BMAX B8A Pro envelope) in four corner clips, battery (OVONIC 6S 5200) in a tray with
    two strap slots, power board and Teensy carrier stacked on one hole pattern (40 mm posts, one M3 x 60 per corner into the floor), servo
    bus adapter by the arm. Labelled (raised text), with the plugs and leads of layout_study.py.
  * BIN DECK over the block on four posts: the v10 bin (120 x 120 x 70) on it, the arm drops into it from above (arm_sweep.py); the deck
-   holds the computer and the battery down (3 mm over the computer). (Nov 18: the e-stop pod on its rear corner is gone: the main
-   button is Fernando's rocker on floor 2's left rim, main_switch().)
+   holds the computer and the battery down (3 mm over the computer). (Nov 18: the e-stop pod on its rear corner is gone; Dec 4: the
+   IDEC e-stop stands on floor 2's rear, estop_stand(), and the power rocker is on floor 1 by the INA226, electrical.rocker().)
  * FACE: the 5 in 800 x 480 panel upright on a frame behind the bin (screen_study.py: in front of the arm the SO-101's own shoulder takes
    the room); its crown carries the USB mic array (on standoffs) and the speaker (in a cup under a grille cover).
 Round 12 (Nov 4, after the review): the battery slides out to the left (+y) under the deck (tray open at both ends; strap opened and XT90
@@ -30,6 +30,20 @@ lidar moved off it (they had 5 mm of thread); ribs under the rear quadrants from
 Round 15 (Nov 4, Fernando): the arm riser runs on forward under the whole adapter (RISER_EXT; the SO-101's base stood on a 75 mm
 cantilever); the floor follows chassis.py's five fins (the spine on to x 70 under the front seam: its tab there at x 40, the seam screw at
 x 50 gone) and takes the front fins' two long M3 through it.
+Dec 3 2026 (v17, Fernando: "10 mm mounting holes on the 2nd floor + trays for components; few zip ties, more holes than zip ties"): the
+floor gets the deck's rule (floor_layout): M3 pilots on a 10 mm square grid on the robot's origin (the deck's grid: the two floors' holes line
+up), each with a boss under the plate (5 + 4 = 9 mm of thread, FLOOR_GRID_PILOT by the Dec 1 rule), wherever the plate is plain and a boss
+fits under it; the 54 hand-placed tie pairs become a few on a 60 mm lattice plus two beside each harness slot, their slots in grid cells. Every
+holder on the floor (the 19 V, INA3221 and hub trays, the carrier's tray, the computer's clips, the IMU holder, the switch housing) screws
+into grid pilots, so a device that turns out another size takes a reprinted holder, never a new hole. The old 30 mm GRID_PILOTS and the
+device-specific floor pilots are gone.
+Dec 3, later (Fernando: "zip ties are for future proofness, they should be everywhere, including under devices"; "make the upper floor 10 mm
+thick and a simple plate"): the floor is a plain 10 mm plate (z 176.5..186.5: it grows up, the lidar's top is 3.8 under it), no bosses, rim
+lips or ribs; every grid pilot has the full 10 mm of thread (Ø2.9). The side and front seams are half-laps inside the plate (the lip
+quadrant's lower 6 mm under the other's upper 4; M3 x 10 down through both, heads on top), the dovetails as before. The arm riser is 5 mm
+shorter (its foot plate drops into place over the plate's new top), so the arm, the D435, the bin deck and the face stay where they were;
+the computer stands on the plate (its clips' floors are outside it). Tie pairs on a 20 mm lattice over the whole floor, under the devices
+too, each slot in a grid cell, so they cost no pilots.
 Nothing here is printed, wired or load-tested. Purchased parts are envelopes unless a vendor model is named.
 """
 import json
@@ -50,8 +64,8 @@ import devices as LS                                              # noqa: E402
 import pod as P                                                        # noqa: E402
 import wheel_motor as W                                                # noqa: E402
 import palette as PAL                                                  # noqa: E402
-from dims import M3_PILOT, M3_CLR, DOVETAIL_CLR, HARNESS_SLOT_U, HARNESS_SLOT_R, TIE_SLOT_L, TIE_SLOT_W, TIE_PITCH   # noqa: E402
-from step_colour import write_part, write_step                         # noqa: E402
+from dims import M3_PILOT, M3_CLR, DOVETAIL_CLR, HARNESS_SLOT_U, HARNESS_SLOT_R, TIE_SLOT_L, TIE_SLOT_W, m3_pilot   # noqa: E402
+from step_colour import write_part, write_step, unlink_retry   # noqa: E402
 
 OUT = W.ROOT / 'step_export' / 'upper'
 VAL = W.ROOT / 'validation' / 'upper'
@@ -59,11 +73,16 @@ REF = W.REF                                                            # every r
 REF_PARTS = REF / 'parts'                                              # the SO-101, buck, bin, display, mic, speaker, riser + adapter STEPs
 box, cyl = P.box, W.cyl
 
-Z_UNDER, Z_TOP = F.FLOOR2_UNDER, F.FLOOR2_TOP                  # 176.5 / 181.5
+Z_UNDER, Z_TOP = F.FLOOR2_UNDER, F.FLOOR2_TOP                  # 176.5 / 186.5 (Dec 3: the 10 mm plate; 181.5 before)
+Z_V10 = 181.5                                                          # the floor top v10's riser, bin and screws were drawn on
+DZ_RISER = Z_TOP - Z_V10                                               # Dec 3: the riser's foot plate rises this much, its top stays (z 212)
+FLOOR_KEY_SEAM = 1.5                                                   # Dec 3: a floor key keeps this far inside its quadrant and off the laps
+LAP_TAB_KEEP = 2.5                                                     # ... the plate stays whole this far round a dovetail (a hole by its neck
+                                                                       # straddled the lap)
 R_FLOOR = 218.0                                                        # bumper inside r 222.2
-LIP_W, LIP_D = 6.0, 6.0                                                # lips under the floor
+LIP_W, LIP_D = 6.0, 6.0                                                # the 5 mm plate's lips (gone Dec 3); harness.py's floor tables still read them
 SEAM = 0.1                                                             # each quadrant stops this far off its seam line
-BOSS_D, BOSS_H = 8.0, 4.0                                              # under-floor bosses for device screws (5 + 4 >= 6 engagement + tip)
+BOSS_D, BOSS_H = 8.0, 4.0                                              # the 5 mm plate's bosses (gone Dec 3); harness.py's grid check still reads them
 CB = (7.2, 2.9)
 LID_Z = (239.5, 245.5)                                                 # bin deck: 3 mm over the computer (top 236.5)
 LID_X, LID_Y = (-200.0, 18.0), 100.0                                   # round 12: front edge 16 (was 12) to carry the front posts; round 13: 18
@@ -71,22 +90,23 @@ POSTS = ((10.0, 84.0), (10.0, -84.0), (-150.0, 97.0), (-150.0, -97.0))  # clear 
                                                                        # front posts 3 mm forward, off the battery's way out (+y); round 13:
                                                                        # (8, 92) -> (10, 84): its floor screw's head sat in the side fin's
                                                                        # flange and the seam lip, with no boss under it
-RIBS = (((-150.0, 9.5), (-150.0, 91.0)), ((-150.0, 103.0), (-150.0, 152.0)), ((-145.0, 101.0), (-56.0, 150.0)))   # round 12: under the
-RIB_W, RIB_D = 10.0, LIP_D                                             # rear quadrants (and mirrored): spine flange -> rear deck post ->
-                                                                       # rim, post -> side fin's tail; as deep as the lips (above the
-                                                                       # lidar's band)
 # Nov 18 (Fernando): the main button is his Switch.SLDPRT (reference/electronics/switch.step: a round snap-in rocker for a Ø20 hole, Ø23
-# bezel, three 4.8 mm tabs) in housing_switch (main_switch()) on the second floor's rim. Its model's frame: +y out of the panel (bezel's
-# back at y 23.1), the rocker tilting about x, the key rib at -x. The bin deck's e-stop pod is gone. Then (Fernando): toward the back, for
-# less intrusive access: on the rear rim, facing straight back (out 180 deg), right of the rear seam (y 0: its lip and screws) and behind
-# the computer; the rocker's tip ends inside the floor's edge, under the bin deck's rear edge (x -200) by 23 mm.
-SWITCH = dict(at=(-204.0, -45.0), out=180.0, zc=200.0, half=17.0, depth=48.0, top=216.0, wall=4.0, web=2.5, hole_r=10.1, side=3.0,
-              bezel_y=23.1, tabs=(0.0, -7.1),                         # at: the panel's outer face, centre (plan); hole Ø20.2; the panel
-              screws=((10.0, -13.0, True), (-10.0, -13.0, True),      # 2.5 at the hole (a Ø27 recess behind it for the snap fingers);
-                      (10.0, -40.0, True), (-10.0, -40.0, True)))     # tabs used (model x): VERIFY which close. Screws (local x, y, new
-                                                                       # pilot): four new floor pilots
+# bezel, three 4.8 mm tabs). Its model's frame: +y out of the panel (bezel's back at y 23.1), the rocker tilting about x, the key rib at -x.
+# Dec 3, later (Fernando: "the on/off switch should be rotated 90 deg, so it is parallel with the deck, therefore a sturdier stand with 4
+# legs"): the rocker points UP from a flat top plate on four legs over a base frame screwed to the floor. The bin deck covers the old rear-rim
+# place (y +-100), so the stand moves to the open rear-right corner, outside the bin deck, reached from above; the INA3221 moved 12 mm for it.
+ESTOP = dict(at=(-120.0, -140.0), top=Z_TOP + 72.0, t=4.0, hole_r=11.15 + 0.2, notch=(3.2 + 0.2, 24.1 + 0.2), plate=(24.0, 31.0),
+             plate_r=6.0, wall=(23.0, 28.0), base=(40.0, 31.0), base_r=8.0, base_t=3.0, opening=(18.0, 17.0), screw_at=(32.0, 14.0),
+             screw_l=10.0)
+# Dec 4 (Fernando): the real e-stop (IDEC HW1B-V4F11-R, estop_model.py) on floor 2 where the rocker was (the rocker went to floor 1 by the
+# INA226, electrical.rocker). A signal only: its NC block on a 2-wire lead to the carrier (J19), the Teensy stops the drives over CAN.
+# at: centre (plan); top: the panel's top face (the nameplate sits on it; the mushroom's top 32 over it, its blocks 53.4 under it); t: the
+# panel (0.8-6 allowed); hole_r / notch: IDEC's Ø22.3 cutout and its 3.2 wide anti-rotation notch to 24.1 (both +0.2 printed); plate: the
+# panel's half sizes x, y (the Ø60 nameplate overhangs it in x); wall: the two side walls' inner / outer y (the blocks are 41.4 long in y),
+# the +-x sides open (the terminals' screws face +-x, the lead leaves there); base: the frame's half sizes, its middle opening (half x, y);
+# screw_at: the four floor screws' wanted offset (outside the plate in x, so a driver reaches them from above)
 POST_W = 14.0
-DZ_BIN = LID_Z[1] - Z_TOP                                              # the v10 bin (drawn on the 181.5 plate) raised onto the deck
+DZ_BIN = LID_Z[1] - Z_V10                                              # the v10 bin (drawn on the 181.5 plate) raised onto the deck
 STOW = 'stow'
 
 # Nov 13: the printed parts take their filament (palette.py; README "Filament colours"); the rest keep role colours for review
@@ -94,7 +114,9 @@ COL = dict(floor=PAL.WHITE, riser=PAL.ORANGE, deck=PAL.WHITE, post=PAL.WHITE, br
            housing=PAL.WHITE, display=(0.05, 0.05, 0.08), computer=(0.35, 0.45, 0.85), battery=(0.85, 0.25, 0.25),
            power=(0.95, 0.60, 0.10), mcu=(0.20, 0.65, 0.30), servo_adapter=(0.60, 0.30, 0.75), plug=(0.12, 0.12, 0.12),
            label=(0.97, 0.97, 0.97), arm=PAL.WHITE, servo=(0.10, 0.10, 0.12), bin=PAL.ORANGE, audio=(0.30, 0.30, 0.34),
-           estop=(0.85, 0.10, 0.10), switch=(0.15, 0.15, 0.15), buck=(0.10, 0.40, 0.70))
+           estop=(0.85, 0.10, 0.10), switch=(0.15, 0.15, 0.15), buck=(0.10, 0.40, 0.70),
+           conv=(0.78, 0.80, 0.83), grommet=(0.08, 0.08, 0.08), wire_red=(0.80, 0.10, 0.10), wire_black=(0.10, 0.10, 0.10),
+           wire_yellow=(0.90, 0.80, 0.10))                            # Dec 3: the converters' aluminium cases and their leads
 
 
 def colour(name):
@@ -160,26 +182,24 @@ def lidar_keepout():
     return Point(F.LIDAR_X, 0).buffer(F.LIDAR['d'] / 2 + 4.0, 64)
 
 
-# round 13 (Fernando): the quadrants interlock. Every seam has dovetail tabs in the plate (one quadrant's tab in the other's socket; they go
-# together from above). Along the side and front seams the front quadrant's lip runs under the other's edge (a shiplap) and vertical M3 x 10
-# come down through that edge (flush counterbores) into vertical pilots in the lip (round 12: horizontal M3 through two lips, a pilot in the
-# layer plane). The rear seam lies on the spine fin's flange: its floor screws alternate 4.5 mm either side of the seam (they straddled it:
-# half a hole in each quadrant), with the tabs between them.
-SEAM_LIP_W, SEAM_LIP_D = 6.0, 8.0                                       # shiplap lip: half width either side of the seam, depth under the floor
-SEAM_SCREW_L, SEAM_SCREW_IN = 10.0, 3.1                                 # its screws, this far from the seam in the upper quadrant
-DOVETAIL = (4.0, 6.0, 7.0, DOVETAIL_CLR)                                # tab: neck / flare half width, length, socket clearance (round 14:
-                                                                       # 0.15 -> 0.1, the one value for every dovetail)
-# seams: (quadrant owning the lip or None, the other, the seam's direction ('y': the seam x = 0; 'x': y = 0), tabs (along, owner), screws (along))
-SEAMS = (('FL', 'RL', 'y', ((50.0, 'FL'), (135.0, 'RL'), (185.0, 'FL')), (25.0, 80.0, 160.0, 205.0)),
-         ('FR', 'RR', 'y', ((-50.0, 'FR'), (-135.0, 'RR'), (-185.0, 'FR')), (-25.0, -80.0, -160.0, -205.0)),
-         ('FL', 'FR', 'x', ((40.0, 'FR'), (120.0, 'FL')), (167.0,)),  # v13: the D435's notch takes the front seam from x 183.4 (its tab at
-                                                                       # 190 -> 120, over the lidar; screws 172 / 205 -> one at 167, on
-                                                                       # the lip between the lidar's keep-out (162) and the notch)
-         (None, 'RL', 'x', ((-62.0, 'RL'), (-110.0, 'RR'), (-155.0, 'RL'), (-208.0, 'RR')), ()))   # rear: on the spine's floor
-                                                                       # screws (chassis SPINE floor u 182..328): each hole lies in one tab.
-                                                                       # Round 15: the spine runs on to x 70 under the front seam: its
-                                                                       # floor screw at x 40 sits in the front tab (was at 25), the seam
-                                                                       # screw at x 50 went (its lip is over the spine's flange)
+# Dec 3, later (Fernando: "why are the dovetails on the 2nd floor so fancy, wouldn't regular dovetails like in the first floor work?"): the
+# deck's joint (chassis_mid.SEAMS / TAB): dovetail half-laps. On every seam FL and RR are the lower quadrants: a lower quadrant's bottom
+# layer runs across the seam as a dovetail tab into a socket in the other's bottom layer, whose top layer covers it; 2 x M3 x 10 down from
+# the top through the cover into the tab (heads on the top: the 3.5 mm cover leaves no room for a counterbore; 6.5 mm of thread, the tip
+# flush with the underside). RL and FR drop onto FL and RR. Where a lap's screws would sit under a device (the computer covers most of the
+# rear seam) the lap stays a plain dovetail lap. Replaces round 13-Dec 3's full-depth dovetails + separate half-lap lips + screws up from
+# below (a 5 mm plate's workaround). The riser's foot ties the front seam past x 97.
+LAP_Z = Z_UNDER + 6.5                                                   # the lap line: tab below, cover above
+LAP_TAB = dict(neck=8.0, flare=11.0, depth=13.0, root=1.0, clr=0.05, r=0.5)   # the deck's TAB (clr: the dovetail coupon's best fit)
+LAP_SCREW = dict(du=4.5, dv=6.5, l=10.0)                                # two screws at u +- du, dv into the tab; M3 x 10
+LAP_FIX_KEEP = 4.5                                                      # a fixed screw (fin, post, riser) this far outside a tab
+LAP_DEV_KEEP = 4.5                                                      # a lap screw this far outside a device / holder outline
+FIN_SCREW_L = 18.0                                                      # Dec 3: the fins' floor screws, M3 x 12 -> 18 through the 10 mm plate (8 in the fin)
+# seams: (lower quadrant, upper quadrant, the seam's direction ('y': the seam x = 0; 'x': y = 0), nominal lap positions along it)
+SEAMS = (('FL', 'RL', 'y', (40.0, 95.0, 150.0, 195.0)),
+         ('RR', 'FR', 'y', (-40.0, -95.0, -150.0, -195.0)),
+         ('FL', 'FR', 'x', (20.0, 70.0)),                               # past x 97 the riser's foot spans the seam
+         ('RR', 'RL', 'x', (-30.0, -75.0, -120.0, -165.0, -205.0)))     # on the spine's flange, between its floor screws
 
 
 def seam_pt(axis, along, across):
@@ -191,84 +211,115 @@ def across_sign(axis, quad):
     return QUADS[quad][0] if axis == 'y' else QUADS[quad][1]
 
 
-def dovetail(axis, along, into, grow=0.0):
-    """a tab crossing the seam at `along`, into the side whose across sign is `into` (narrow at the seam, flaring away from it)"""
-    n_, f_, d_, _ = DOVETAIL
-    pts = [(-into * 0.6, -n_ - grow), (into * (d_ + grow), -f_ - grow), (into * (d_ + grow), f_ + grow), (-into * 0.6, n_ + grow)]
-    return Polygon([seam_pt(axis, along + v, u) for u, v in pts])
+def lap_tab(axis, u, into, grow=0.0):
+    """the tab at `along` u reaching across the seam toward the side whose across sign is `into` (narrow at the seam, flaring away)"""
+    T = LAP_TAB
+    loc = Polygon([(u - T['neck'], -T['root']), (u + T['neck'], -T['root']), (u + T['flare'], T['depth']), (u - T['flare'], T['depth'])])
+    loc = loc.buffer(-T['r'], 16, join_style=1).buffer(T['r'] + grow, 16, join_style=1)
+    return Polygon([seam_pt(axis, x_, into * y_) for x_, y_ in loc.exterior.coords])
 
 
-def build_floor(holes_thru, pilots, flange, fin_pts, notch=None):
-    """four quadrants; holes_thru: [(x, y)] Ø3.4 (screws down through the floor into something below); pilots: [(x, y)] Ø2.8 with a boss
-    under the floor unless over the lidar or a fin flange (device screws from above); notch (v13): a plan region cut from the front edge
-    (plate and lips) for the D435"""
-    no_lip = union_all([flange.buffer(1.0), lidar_keepout(), Point(0, 0).buffer(1)])
+def no_lip_region(flange):
+    """where nothing may hang under the plate: the fins' flanges (the floor sits on them) and the lidar's top"""
+    return union_all([flange.buffer(1.0), lidar_keepout(), Point(0, 0).buffer(1)])
+
+
+_SEAMS_CACHE = {}
+
+
+def seam_layout(flange=None):
+    """the laps: tabs (per lower quadrant), sockets (per upper quadrant), screws [(x, y, upper, lower)]; lips: none (kept for callers).
+    Each lap takes the first offset from its nominal (0, +-5 .. +-30) whose tab keeps LAP_FIX_KEEP off every fixed screw (the fins', the
+    posts', the riser's) and stays inside the plate; its screws only where both keep LAP_DEV_KEEP off every device and holder outline"""
+    if 'v' in _SEAMS_CACHE:
+        return _SEAMS_CACHE['v']
+    _, fin_pts, long_pts = fin_flanges()
+    fixed = [tuple(p) for p in fin_pts + long_pts] + list(POSTS) + [p for p, _ in ADAPTER_SCREWS] + list(RISER_FOOT_SCREWS) \
+        + [(x, s_ * y) for x, y in RISER_EAR['grid'] for s_ in (1, -1)]
+    fixed_g = union_all([Point(p).buffer(M3_CLR / 2 + LAP_FIX_KEEP) for p in fixed])
+    devices = union_all(holder_plans() + [riser_foot_plan()])
+    disc = Point(0, 0).buffer(R_FLOOR - 3.0, 360)
+    tabs, sockets, screws, laps = {k: [] for k in QUADS}, {k: [] for k in QUADS}, [], []
+    for low, up, axis, nominal in SEAMS:
+        into = across_sign(axis, up)
+        for u0 in nominal:
+            for du in (0, 5, -5, 10, -10, 15, -15, 20, -20, 25, -25, 30, -30):
+                u = u0 + du
+                t = lap_tab(axis, u, into)
+                if not disc.contains(t.buffer(LAP_TAB['clr'] + 2.6)) or t.buffer(LAP_TAB['clr']).intersects(fixed_g):
+                    continue
+                if any(t.distance(o) < 6.0 for o in tabs[low]):
+                    continue
+                sc = [seam_pt(axis, u + k * LAP_SCREW['du'], into * LAP_SCREW['dv']) for k in (-1, 1)]
+                ok = all(devices.distance(Point(p)) > LAP_DEV_KEEP and not devices.contains(Point(p)) for p in sc)
+                tabs[low].append(t)
+                sockets[up].append(t.buffer(LAP_TAB['clr'], join_style=2))
+                if ok:
+                    screws += [(x, y, up, low) for x, y in sc]
+                laps.append(dict(seam=f'{low}/{up}', along=u, screws=2 if ok else 0))
+                break
+            else:
+                laps.append(dict(seam=f'{low}/{up}', along=u0, placed=False))
+    out = dict(lips={k: Polygon() for k in QUADS}, tabs=tabs, sockets=sockets, screws=screws, laps=laps)
+    _SEAMS_CACHE['v'] = out
+    return out
+
+
+def build_floor(holes_thru, pilots, flange, fin_pts, notch=None, ties=(), pilot_d=None):
+    """four quadrants of a plain 10 mm plate (Dec 3, Fernando: "a simple plate"; no bosses, rim lips or ribs); holes_thru: [(x, y)] Ø3.4
+    (screws down through the floor into something below); pilots: [(x, y)] thread-forming pilots (Ø pilot_d, FLOOR_GRID_PILOT) through the
+    plate; the seams are dovetail half-laps (seam_layout; Dec 3, later: the deck's joint); notch (v13): a plan region cut from the front edge for the D435; ties: the floor's tie pairs [(x, y, deg)] (floor_layout)"""
+    pilot_d = pilot_d or FLOOR_GRID_PILOT
     parts, hw, info = {}, [], {}
-    ribs = union_all([LineString([(a[0], s_ * a[1]), (c[0], s_ * c[1])]).buffer(RIB_W / 2, 16, cap_style=2) for a, c in RIBS for s_ in (1, -1)])
-    keep_off = union_all([Point(x, y).buffer(BOSS_D / 2 + 2.0) for x, y in pilots] + [g.buffer(2.0) for g in SLOTS.values()])
-    ribs = ribs.difference(no_lip).difference(keep_off).intersection(Point(0, 0).buffer(R_FLOOR - 0.5, 360))
-    disc = Point(0, 0).buffer(R_FLOOR - 0.5, 360)
-    seam_lips, tabs, sockets, screws = {k: [] for k in QUADS}, {k: [] for k in QUADS}, {k: [] for k in QUADS}, []
-    for low, up, axis, tb, sc in SEAMS:
-        if low:                                                           # the lip under both edges, owned by the lower (front) quadrant
-            sa = QUADS[low][1] if axis == 'y' else QUADS[low][0]          # which way the seam runs from the centre
-            a0, a1 = sorted((sa * 8.0, sa * R_FLOOR))
-            lip = Polygon([seam_pt(axis, a0, -SEAM_LIP_W), seam_pt(axis, a1, -SEAM_LIP_W), seam_pt(axis, a1, SEAM_LIP_W), seam_pt(axis, a0, SEAM_LIP_W)])
-            seam_lips[low].append(lip.intersection(disc).difference(no_lip))
-        pair = (low or 'RR', up)
-        for along, owner in tb:
-            other = pair[1] if owner == pair[0] else pair[0]
-            into = across_sign(axis, other)
-            tabs[owner].append(dovetail(axis, along, into))
-            sockets[other].append(dovetail(axis, along, into, DOVETAIL[3]))
-        for along in sc:
-            x, y = seam_pt(axis, along, across_sign(axis, up) * SEAM_SCREW_IN)
-            screws.append((x, y, up, low))
-    lip_all = {k: union_all(v) if v else Polygon() for k, v in seam_lips.items()}
+    fin_top = F.fin_top()                                                 # Dec 3: the fins' channels and key plans (chassis_mid writes them)
+    info['fin_channels'] = [[round(x, 1), round(y, 1)] for x, y in fin_top['channels']]
+    S = seam_layout(flange)
+    tabs, sockets, screws, lip_all = S['tabs'], S['sockets'], S['screws'], S['lips']
+    info['laps'] = S['laps']
+    pilots = list(dict.fromkeys((round(float(x), 2), round(float(y), 2)) for x, y in pilots))   # one hole per place
+    tie_g = tie_cutters(ties)
+    keep = union_all([g for v in list(tabs.values()) + list(sockets.values()) for g in v] or [Polygon()]).buffer(LAP_TAB_KEEP)
     for nm, (sx, sy) in QUADS.items():
         reg = quad_region(sx, sy)
-        plate = union_all([reg] + tabs[nm]).difference(union_all(sockets[nm] or [Polygon()]))
+        plate = reg
         s = prism(plate, Z_UNDER, Z_TOP)
-        lips = reg.difference(Point(0, 0).buffer(R_FLOOR - LIP_W, 360))  # rim
-        if sx < 0:
-            lips = union_all([lips, ribs.intersection(reg.buffer(-0.5))])
-        others = union_all([g for k, g in lip_all.items() if k != nm and not g.is_empty] or [Polygon()]).buffer(0.3)
-        lips = lips.difference(no_lip).difference(others)
-        if not lips.is_empty:
-            s = s + prism(lips, Z_UNDER - LIP_D, Z_UNDER + 0.01)
-        if not lip_all[nm].is_empty:                                      # flush with the plates' underside: fused to its own, touching the
-            s = s + prism(lip_all[nm], Z_UNDER - SEAM_LIP_D, Z_UNDER)   # other's (a 0.01 step between the two left SolidWorks no solid)
-        for (x, y) in pilots:
-            if reg.buffer(-3.0).contains(Point(x, y)):
-                if not no_lip.buffer(BOSS_D / 2).contains(Point(x, y)) and not lidar_keepout().buffer(BOSS_D / 2).contains(Point(x, y)):
-                    s = s + cyl(BOSS_D / 2, BOSS_H + 0.01, (x, y, Z_UNDER - BOSS_H / 2))
-                s = s - cyl(M3_PILOT / 2, 5.0 + BOSS_H + 0.2, (x, y, Z_TOP - (5.0 + BOSS_H) / 2))
-        for (x, y) in holes_thru:                                         # round 13: only the quadrant the hole is in (no half holes), its
-            if plate.contains(Point(x, y)):                               # tabs included (the rear seam's screws are on tabs)
-                s = s - cyl(M3_CLR / 2, 5.4 + LIP_D, (x, y, Z_TOP - (5.4 + LIP_D) / 2 + 0.1))
-        for x, y, up, low in screws:                                      # shiplap: flush heads in the upper quadrant, pilots in the lip
-            if nm == up:
-                s = s - cyl(M3_CLR / 2, 5.2, (x, y, (Z_UNDER + Z_TOP) / 2)) - cyl(CB[0] / 2, CB[1] + 0.1, (x, y, Z_TOP - CB[1] / 2 + 0.05))
-            elif nm == low:
-                s = s - cyl(M3_PILOT / 2, SEAM_LIP_D + 0.2, (x, y, Z_UNDER - SEAM_LIP_D / 2))
-        # Nov 11: the cable slots in the side fins' shadows (motor leads + CAN and the lidar's lead up to the second floor), and the
-        # zip-tie slot pairs (harness.TIES_FLOOR) cut through the plate
-        for g in SLOTS.values():
-            if reg.intersects(g):
-                s = s - prism(g, Z_UNDER - LIP_D - 1.0, Z_TOP + 1.0)
-        for g in tie_cutters(TIES_FLOOR):
-            if reg.intersects(g):
-                s = s - prism(g, Z_UNDER - 0.5, Z_TOP + 0.5)
+        if tabs[nm]:                                                      # Dec 3, later: its tabs, the bottom layer across the seams
+            s = s + prism(union_all(tabs[nm]), Z_UNDER, LAP_Z)
+        if sockets[nm]:                                                   # ... the sockets for the others' tabs under its top layer
+            s = s - prism(union_all(sockets[nm]), Z_UNDER - 1.0, LAP_Z)
+        # Dec 3 (Fernando: lego-like features between the fins and the floor): keys under the plate into the fins' top pockets, each whole
+        # inside this quadrant's own plate, off the seams' laps and the dovetails (the spine lies on the rear and front seams: it gets none)
+        own = reg.buffer(-FLOOR_KEY_SEAM).difference(union_all([g for g in lip_all.values() if not g.is_empty] or [Polygon()]).buffer(FLOOR_KEY_SEAM))
+        own = own.difference(keep.buffer(1.0))
+        for k in fin_top['keys']:
+            g = k.intersection(own)
+            for q in getattr(g, 'geoms', [g]):
+                if q.geom_type == 'Polygon' and not q.is_empty and q.area >= F.FLANGE_KEY['min_len'] * 2.0:
+                    s = s + prism(q.buffer(-0.5, 8).buffer(0.5, 8), Z_UNDER - F.FLANGE_KEY['h'], Z_UNDER + 0.01)
+                    info.setdefault('fin_keys', {}).setdefault(nm, []).append(round(q.area, 1))
+        near = reg.buffer(FLOOR_PITCH)
+        cuts = [cyl(pilot_d / 2, Z_TOP - Z_UNDER + 1.0, (x, y, (Z_TOP + Z_UNDER) / 2)) for x, y in pilots if near.contains(Point(x, y))]
+        cuts += [cyl(M3_CLR / 2, Z_TOP - Z_UNDER + 1.0, (x, y, (Z_TOP + Z_UNDER) / 2)) for x, y in holes_thru if near.contains(Point(x, y))]
+        for x, y, up, low in screws:                                      # Dec 3, later: down through the cover (clearance), a pilot in the tab
+            if near.contains(Point(x, y)):
+                cuts.append(cyl(M3_CLR / 2, Z_TOP - LAP_Z + 0.2, (x, y, (Z_TOP + LAP_Z) / 2)))
+                cuts.append(cyl(M3_PILOT / 2, LAP_Z - Z_UNDER + 0.2, (x, y, (LAP_Z + Z_UNDER) / 2)))
+        cuts += [prism(g, Z_UNDER - 1.0, Z_TOP + 1.0) for g in list(SLOTS.values()) + tie_g if near.intersects(g)]
+        cuts += [cyl(F.ARCH_CHANNEL['floor_d'] / 2, Z_TOP - Z_UNDER + 2.0 + F.FLANGE_KEY['h'], (x, y, (Z_TOP + Z_UNDER) / 2))   # Dec 3: over
+                 for x, y in fin_top['channels'] if near.contains(Point(x, y))]   # the fins' harness channels (on a seam: a notch in each)
+        if cuts:                                                          # Dec 3: hundreds of holes: one cut, not one each
+            s = s.cut(*cuts)
+        info.setdefault('pilots_per_quadrant', {})[nm] = sum(1 for x, y in pilots if plate.contains(Point(x, y)))
         if notch is not None and reg.intersects(notch):
             v0 = s.volume
-            s = s - prism(notch, Z_UNDER - SEAM_LIP_D - 1.0, Z_TOP + 1.0)
+            s = s - prism(notch, Z_UNDER - 1.0, Z_TOP + 1.0)
             info.setdefault('notch_removed_mm3', {})[nm] = round(v0 - s.volume, 0)
         parts[f'floor2_{nm}'] = s
         info[nm] = dict(bbox=[round(v, 1) for v in tuple(s.bounding_box().size)], tabs=len(tabs[nm]), sockets=len(sockets[nm]))
     for x, y, up, _ in screws:
-        hw.append(H.pan((x, y, Z_TOP - CB[1]), (0, 0, -1), SEAM_SCREW_L, f'bolt_seam_{up}'))
+        hw.append(H.pan((x, y, Z_TOP), (0, 0, -1), LAP_SCREW['l'], f'bolt_seam_{up}'))
     for x, y in fin_pts:                                                  # down into the fins' flanges (chassis.py's floor pilots)
-        hw.append(H.pan((x, y, Z_TOP), (0, 0, -1), 12.0, 'bolt_floor_fin'))
+        hw.append(H.pan((x, y, Z_TOP), (0, 0, -1), FIN_SCREW_L, 'bolt_floor_fin'))
     return parts, hw, info
 
 
@@ -297,12 +348,38 @@ GROMMETS = tuple((round(x, 1), round(y, 1), HARNESS_SLOT_R) for s in (-1, 1)    
 DECK_HOLES = ((-128.0, -82.0, 8.0), (-128.0, 82.0, 8.0), (-60.0, 88.0, 6.0), (-60.0, -88.0, 6.0))   # Nov 18: the switch's and the e-stop's gone
 
 
+# ---- Dec 3 (Fernando): the floor's mounting grid and its few tie pairs -------------------------------------------------------------------
+# "10 mm mounting holes on the 2nd floor + trays for components. Few zip ties, more holes than zip ties." The deck's v17 rule
+# (chassis_mid.accessory_holes) on the floor: pilots on a 10 mm square grid on the robot's origin, so the floor's holes stand over the deck's;
+# tie pairs with each slot in a grid cell (so no slot meets a pilot). The floor is only 5 mm thick, so every grid pilot has a boss under it
+# (5 + 4 = 9 mm of thread); a grid point is kept only where the plate round it is plain and its boss fits under the plate.
+# Replaces the Nov 11 tables (54 tie pairs from harness.py `ties`, 57 pilots on a 30 mm grid from harness.py `grid`) and every
+# device-specific floor pilot: the holders now pick grid pilots.
+FLOOR_PITCH = 10.0                     # the deck's ACC_PITCH
+FLOOR_GRID_THREAD = Z_TOP - Z_UNDER     # Dec 3, later: the plain 10 mm plate: every grid pilot threads its full depth
+FLOOR_GRID_PILOT = m3_pilot(FLOOR_GRID_THREAD)   # Ø2.9 by the Dec 1 rule (10..30 mm of thread). Fernando is testing the M3 coupon (Dec 3):
+                                       # change the rule in dims.py and every floor pilot follows (their places stay)
+FLOOR_WALL = 2.6                       # plate from a pilot's edge to an edge, seam, socket or tab (the deck's ACC_WALL)
+FLOOR_SCREW_KEEP = 7.0                 # a grid pilot's centre this far from another screw's (fin floor screws, seam screws, the riser's)
+FLOOR_POST_KEEP = 8.0                  # ... from a bin-deck post's screw (its head is under the floor)
+FLOOR_TIE_LATTICE = (50.0, 20.0, 20.0)  # (x pitch, y pitch, odd rows' x offset): a tie pair per lattice point wherever one fits, the cable
+                                       # direction alternating (x, y). Dec 3, later (Fernando: "add 50% more zip ties"): 50 x 20 staggered,
+                                       # 131 pairs (40 x 40: 83; on the 10 mm grid the nearest steps are +33 % and +58 %). Before: a tie pair per lattice point wherever one fits, the cable direction alternating (x, y) like a
+                                       # checkerboard. Dec 3, later (Fernando: "everywhere, including under devices"): 20 mm, 329 pairs; then
+                                       # ("reduce number of zip ties in the top deck, way too many"): 40 mm, the deck's spacing, still everywhere
+FLOOR_TIE_PITCH = 10.0                 # slot centre to centre across the cable: one grid cell (the deck's ACC_TIE_PITCH)
+FLOOR_SLOT_TIES = 2                    # tie pairs beside each harness slot (its two ends): the leads climbing from floor 1 are tied there
+FLOOR_SLOT_TIE_REACH = 40.0            # ... within this of the slot's end
+FLOOR_TIE_SEP = 3.0                    # tie footprints at least this far apart
+FLOOR_TIE_HEAD = 5.0                   # a tie's slots this far from a screw's centre (its head or nut)
+
+
 def tie_pair(x, y, deg):
-    """a zip-tie anchor at (x, y) for a cable running along `deg` (plan): two slots TIE_PITCH apart across it (shapely, plan)"""
+    """a zip-tie anchor at (x, y) for a cable running along `deg` (plan): two slots FLOOR_TIE_PITCH apart across it (shapely, plan)"""
     c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
     out = []
     for k in (-0.5, 0.5):
-        cx, cy = x - s_ * k * TIE_PITCH, y + c * k * TIE_PITCH
+        cx, cy = x - s_ * k * FLOOR_TIE_PITCH, y + c * k * FLOOR_TIE_PITCH
         r = sbox(-TIE_SLOT_L / 2, -TIE_SLOT_W / 2, TIE_SLOT_L / 2, TIE_SLOT_W / 2)
         out.append(affinity.translate(affinity.rotate(r, deg, origin=(0, 0)), cx, cy))
     return out
@@ -315,84 +392,110 @@ def tie_cutters(ties):
 def tie_footprint(x, y, deg, grow=0.0):
     """the pair and the bridge between its slots (where the tie runs under the plate), + grow"""
     c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-    r = sbox(-TIE_SLOT_L / 2, -(TIE_PITCH + TIE_SLOT_W) / 2, TIE_SLOT_L / 2, (TIE_PITCH + TIE_SLOT_W) / 2)
+    r = sbox(-TIE_SLOT_L / 2, -(FLOOR_TIE_PITCH + TIE_SLOT_W) / 2, TIE_SLOT_L / 2, (FLOOR_TIE_PITCH + TIE_SLOT_W) / 2)
     return affinity.translate(affinity.rotate(r, deg, origin=(0, 0)), x, y).buffer(grow, 4)
 
 
-# zip-tie anchors (x, y, cable direction deg) through the second floor: along the harness runs and spares round the floor (harness.py
-# `ties` places them clear of everything under and on the floor; regenerated with the routes, then pasted here)
-TIES_FLOOR = ((-49.6, -183.2, -137),
-              (-86.7, -171.4, -137),
-              (-49.6, 183.2, 137),
-              (-72.9, 158.4, 137),
-              (-86.7, 171.4, 137),
-              (-180.0, -90.0, -9),
-              (-180.0, 90.0, -6),
-              (-120.0, -150.0, 90),
-              (-120.0, -90.0, -45),
-              (-120.0, 90.0, 107),
-              (-120.0, 150.0, 90),
-              (-90.0, -90.0, -125),
-              (-90.0, 90.0, -6),
-              (-90.0, 150.0, 90),
-              (-60.0, -90.0, -89),
-              (-60.0, 90.0, 0),
-              (-60.0, 120.0, 90),
-              (-30.0, -90.0, 169),
-              (-30.0, 90.0, 90),
-              (-30.0, 180.0, 0),
-              (30.0, 30.0, 111),
-              (30.0, 60.0, 108),
-              (30.0, 120.0, 0),
-              (30.0, 150.0, 90),
-              (30.0, 180.0, 0),
-              (60.0, -90.0, 0),
-              (60.0, 90.0, 0),
-              (60.0, 120.0, 90),
-              (60.0, 150.0, 0),
-              (60.0, 180.0, 90),
-              (90.0, -90.0, 110),
-              (90.0, -60.0, 110),
-              (90.0, 60.0, 0),
-              (90.0, 90.0, 90),
-              (90.0, 120.0, 0),
-              (90.0, 150.0, 90),
-              (90.0, 180.0, 0),
-              (120.0, -150.0, 110),
-              (120.0, -90.0, 110),
-              (120.0, -60.0, 110),
-              (120.0, 60.0, 0),
-              (120.0, 90.0, 90),
-              (120.0, 120.0, 0),
-              (120.0, 150.0, 90),
-              (150.0, -120.0, 0),
-              (150.0, -90.0, 90),
-              (150.0, -60.0, 0),
-              (150.0, 60.0, 0),
-              (150.0, 90.0, 90),
-              (150.0, 120.0, 0),
-              (180.0, -90.0, 90),
-              (180.0, -60.0, 0),
-              (180.0, 60.0, 0),
-              (180.0, 90.0, 90))   # 54 pairs (harness.py ties, Nov 11)
+def _cell_pairs(cx, cy, reach):
+    """tie pairs (centre, deg) whose slots sit in grid cells, centres within reach of (cx, cy), nearest first"""
+    P = FLOOR_PITCH
+    out = []
+    for gx in np.arange(math.floor((cx - reach) / P) * P, cx + reach + 1e-6, P):
+        for gy in np.arange(math.floor((cy - reach) / P) * P, cy + reach + 1e-6, P):
+            for c, deg in (((gx + P / 2, gy), 0.0), ((gx, gy + P / 2), 90.0)):   # cable along x: slots at y +- 5; along y: x +- 5
+                d = math.hypot(c[0] - cx, c[1] - cy)
+                if d <= reach:
+                    out.append((d, (round(float(c[0]), 1), round(float(c[1]), 1)), deg))
+    return sorted(out)
 
-# Nov 11 (Fernando): M3 pilots (Ø2.8, boss under the floor) on a 30 mm square grid to attach things later, half a pitch off the tie grid
-# (dims.GRID_*). harness.py `grid` keeps a grid point where its boss fits under the plate (no lip, rib, flange, boss or lead) and the plate round
-# it is plain with nothing standing on it; regenerated with the routes, then pasted here
-GRID_PILOTS = ((-165.0, -105.0), (-165.0, -75.0), (-165.0, 75.0), (-165.0, 105.0),
-               (-135.0, -135.0), (-135.0, -75.0), (-135.0, 75.0), (-135.0, 135.0),
-               (-105.0, -165.0), (-105.0, -105.0), (-105.0, -75.0), (-105.0, 75.0), (-105.0, 105.0), (-105.0, 165.0),
-               (-75.0, -75.0), (-75.0, 105.0),
-               (-45.0, -135.0), (-45.0, -105.0), (-45.0, 105.0), (-45.0, 135.0),
-               (-15.0, -195.0), (-15.0, 105.0), (-15.0, 165.0), (-15.0, 195.0),
-               (15.0, -195.0), (15.0, -15.0), (15.0, 15.0), (15.0, 45.0), (15.0, 135.0), (15.0, 165.0), (15.0, 195.0),
-               (45.0, -195.0), (45.0, 45.0), (45.0, 105.0), (45.0, 135.0), (45.0, 165.0), (45.0, 195.0),
-               (75.0, -75.0), (75.0, 75.0), (75.0, 105.0), (75.0, 135.0), (75.0, 165.0),
-               (105.0, -75.0), (105.0, 75.0), (105.0, 105.0), (105.0, 135.0), (105.0, 165.0),
-               (135.0, -135.0), (135.0, -105.0), (135.0, -75.0), (135.0, 75.0), (135.0, 105.0), (135.0, 135.0),
-               (165.0, -105.0), (165.0, -75.0), (165.0, 75.0), (165.0, 105.0))   # 57 (harness.py grid, Nov 11): of 148 grid points
-               # inside the rim, 51 have a device on them, 26 something under the boss (fin flanges, ribs, lips, bosses, the lidar), 13 an edge,
-               # seam, notch or hole within 6 mm, 1 a lead
+
+def floor_layout(flange, fixed, posts, notch, reserve=()):
+    """Dec 3: the floor's tie pairs and grid pilots (plan). fixed: [(x, y)] screws through or into the floor that are not grid pilots (the
+    fins' floor screws, the riser's); posts: the bin deck's posts (screws from under the floor); reserve: unused since the ties go under the
+    devices too (Dec 3, later). Each tie slot sits in a grid cell, 3 mm of plate from the pilots round it, so a tie costs no pilot.
+    Returns (ties [(x, y, deg)], grid [(x, y)], info)"""
+    S = seam_layout(flange)
+    regs = {nm: quad_region(*q) for nm, q in QUADS.items()}
+    tabs = union_all([g for v in S['tabs'].values() for g in v])
+    sockets = union_all([g for v in S['sockets'].values() for g in v])
+    laps = union_all([g for g in S['lips'].values() if not g.is_empty])
+    screws = list(fixed) + [(x, y) for x, y, _, _ in S['screws']]
+    slots = union_all(list(SLOTS.values()))
+    # ties: plain plate (a slot through a half-lap would be blocked by the other layer) and nothing under the tie's bridge: no fin flange (the
+    # floor sits on it), not over the lidar (3.8 mm under the plate, spinning)
+    plain = union_all([r.buffer(-FLOOR_WALL) for r in regs.values()])
+    plain = plain.difference(union_all([tabs.buffer(1.0), sockets.buffer(1.0), laps.buffer(1.0), flange.buffer(1.0), lidar_keepout().buffer(1.0),
+                                        slots.buffer(2.0), notch.buffer(2.0)]
+                                       + [Point(p).buffer(FLOOR_TIE_HEAD) for p in screws + list(posts)]))
+    ties, feet, info_t = [], [], []
+
+    def try_add(c, deg, why):
+        f = tie_footprint(c[0], c[1], deg)
+        if f.within(plain) and all(f.distance(g) >= FLOOR_TIE_SEP for g in feet):
+            ties.append((c[0], c[1], deg))
+            feet.append(f)
+            info_t.append(why)
+            return True
+        return False
+    for side, nm in ((-1, 'R'), (1, 'L')):                                 # beside each harness slot's two ends first
+        for k, end in enumerate(slot_centreline(side)[:FLOOR_SLOT_TIES]):
+            for _, c, deg in _cell_pairs(end[0], end[1], FLOOR_SLOT_TIE_REACH):
+                if try_add(c, deg, f'slot {nm} end {k}'):
+                    break
+    (Lx, Ly, off), P = FLOOR_TIE_LATTICE, FLOOR_PITCH
+    nx, ny = math.ceil(R_FLOOR / Lx) + 1, math.ceil(R_FLOOR / Ly)
+    for j in range(-ny, ny + 1):
+        for i in range(-nx, nx + 1):
+            X, Y = i * Lx + (off if j % 2 else 0.0), j * Ly
+            first = 0.0 if (i + j) % 2 == 0 else 90.0
+            for dx, dy in ((0, 0), (P, 0), (0, P), (P, P)):                # the lattice point, else a cell over
+                done = False
+                for deg in (first, 90.0 - first):
+                    c = (X + dx + P / 2, Y + dy) if deg == 0.0 else (X + dx, Y + dy + P / 2)
+                    if try_add((round(float(c[0]), 1), round(float(c[1]), 1)), deg, f'lattice ({X:g}, {Y:g})'):
+                        done = True
+                        break
+                if done:
+                    break
+    # grid pilots: the plate plain round the pilot (FLOOR_WALL); not over a fin's flange (a device screw's tip would meet it)
+    rp = FLOOR_GRID_PILOT / 2
+    ok = union_all([r.buffer(-(rp + FLOOR_WALL)) for r in regs.values()])
+    ok = ok.difference(union_all([tabs.buffer(rp + FLOOR_WALL), sockets.buffer(rp + FLOOR_WALL), flange.buffer(rp + 1.0),
+                                  slots.buffer(rp + FLOOR_WALL), notch.buffer(rp + FLOOR_WALL)]
+                                 + [g.buffer(rp + FLOOR_WALL) for g in tie_cutters(ties)]))
+    grid, why = [], dict(edge_seam_or_flange=0, near_screw=0, on_fixed=0)
+    m = math.ceil(R_FLOOR / P)
+    scr, pst = np.array(screws, float).reshape(-1, 2), np.array(list(posts), float).reshape(-1, 2)
+    for x in np.arange(-m, m + 1) * P:
+        for y in np.arange(-m, m + 1) * P:
+            if math.hypot(x, y) > R_FLOOR:
+                continue
+            if not ok.contains(Point(x, y)):
+                why['edge_seam_or_flange'] += 1
+                continue
+            ds = np.hypot(scr[:, 0] - x, scr[:, 1] - y) if len(scr) else np.array([1e9])
+            dp = np.hypot(pst[:, 0] - x, pst[:, 1] - y) if len(pst) else np.array([1e9])
+            if ds.min() < 0.05:
+                why['on_fixed'] += 1                                       # a fixed screw's own pilot is already this hole
+                continue
+            if ds.min() < FLOOR_SCREW_KEEP or dp.min() < FLOOR_POST_KEEP:
+                why['near_screw'] += 1
+                continue
+            grid.append((float(x), float(y)))
+    return ties, grid, dict(grid_pilots=len(grid), tie_pairs=len(ties), ties_why=info_t, grid_dropped=why,
+                            pilot_d=FLOOR_GRID_PILOT, thread_mm=FLOOR_GRID_THREAD)
+
+
+def grid_pick(grid, want, region=None, reach=12.0):
+    """the grid pilot nearest `want` (within reach, inside the plan region if given); raises when none"""
+    best = None
+    for q in grid:
+        d = math.hypot(q[0] - want[0], q[1] - want[1])
+        if d <= reach and (region is None or region.contains(Point(q))) and (best is None or d < best[0]):
+            best = (d, q)
+    if best is None:
+        raise RuntimeError(f'no floor grid pilot within {reach} mm of {want}')
+    return best[1]
 
 
 # ---- arm ---------------------------------------------------------------------------------------------------------------------------------
@@ -400,33 +503,79 @@ def v10_instances():
     return json.loads((REF / 'robot_sim_instances.json').read_text())
 
 
+def riser_foot_plan():
+    """Dec 3, later: the riser's foot in plan: its body outline and the two front ears, blended (concave corners R6, convex R4)"""
+    R = RISER
+    body = sbox(R['x'][0], -R['half_w'], R['x'][1], R['half_w']).buffer(-R['r_out'], join_style=2).buffer(R['r_out'], 16)
+    E = RISER_EAR
+    ear = sbox(E['x'][0], E['y'][0] - 2.0, E['x'][1], E['y'][1]).intersection(Point(0, 0).buffer(E['r_max'], 360))
+    g = union_all([body, ear, affinity.scale(ear, 1.0, -1.0, origin=(0, 0))])
+    g = g.buffer(6.0, 16).buffer(-6.0, 16)                              # fillet the ears into the body
+    g = g.buffer(-4.0, 16).buffer(4.0, 16)                              # round the ears' corners
+    return g.intersection(Point(0, 0).buffer(E['r_max'], 360))
+
+
 def arm_kit():
-    """v10's riser + adapter (printed), the 12 V buck and its label, and their screws, as v10 placed them (same frame and heights)"""
+    """Dec 3, later (Fernando: "make the riser parts more organic, fillets, rounded corners"; "why is it so long? the half in the back is not
+    used for much"): the riser redrawn in one piece, x 100..205 (v10's riser ran from x 62 and round 15 added the front half under the
+    SO-101's base, x 117.6..204.6; behind x 100 it carried the adapter's rear screws, the old 12 V buck's bosses and the servo board): a rounded
+    open box (outer corners R10, inner R6) on a 4 mm foot that blends into the two front ears (the D435's mounting points), a centre web,
+    columns for the adapter's four screws, a 45 deg skirt where the walls meet the foot. v10's adapter plate is cut to the same length, its
+    rear corners R10. The arm, the adapter's top (z 212) and the D435 stay where they were"""
     parts, vendor, hw = {}, {}, []
-    riser = step(REF_PARTS / 'REC_arm_riser.step')
-    parts['riser_adapter'] = step(REF_PARTS / 'REC_arm_adapter.step')
-    # Nov 4: the adapter's four M3 (v10: x 18 into the riser's top) are made long so they clamp the riser's whole height (it prints z up and
-    # the arm's moment pulls one side up across its layers): the front two (over the lidar) M3 x 35 into the riser's lowest 10 mm, the rear
-    # two M3 x 45 on through the floor into bosses under it
-    for x, y in ADAPTER_SCREWS:
-        riser = riser + cyl(2.0, 212.0 - Z_TOP - 0.2, (x, y, (212.0 + Z_TOP) / 2))          # fill v10's pilot, then re-cut
-        long_ = x < 100
-        tip = 219.2 - (45.0 if long_ else 35.0)
-        riser = riser - cyl(M3_CLR / 2, 212.2 - (Z_TOP if long_ else tip + 10.0), (x, y, (212.2 + (Z_TOP if long_ else tip + 10.0)) / 2))
-        if not long_:
+    R = RISER
+    (x0, x1), hw_, t, top = R['x'], R['half_w'], R['wall'], R['top']
+    zf = Z_TOP + R['plate']
+    outer = sbox(x0, -hw_, x1, hw_).buffer(-R['r_out'], join_style=2).buffer(R['r_out'], 16)
+    inner = sbox(x0 + t, -hw_ + t, x1 - t, hw_ - t).buffer(-R['r_in'], join_style=2).buffer(R['r_in'], 16)
+    foot = riser_foot_plan()
+    riser = prism(foot, Z_TOP, zf) + prism(outer.difference(inner), zf - 0.01, top)
+    riser = riser + box(x0 + t - 0.5, x1 - t + 0.5, -R['web'] / 2, R['web'] / 2, zf - 0.01, top)       # centre web
+    sk = R['skirt']                                                       # the walls' foot: a 45 deg skirt outside them
+    skirt = b.extrude(B.face_of(outer.buffer(sk, 16)), amount=sk, taper=45).moved(b.Location((0, 0, zf - 0.01)))
+    riser = riser + skirt
+    for (x, y), long_ in ADAPTER_SCREWS:                                  # the adapter's screws in columns tied to the side wall
+        sy = math.copysign(1.0, y)
+        col = cyl(R['col_r'], top - zf + 0.01, (x, y, (top + zf - 0.01) / 2))   # its top at the riser's top, not 0.005 over
+        col = col + box(x - R['col_r'], x + R['col_r'], min(y, sy * (hw_ - t + 0.5)), max(y, sy * (hw_ - t + 0.5)), zf - 0.01, top)
+        riser = riser + col
+        tip = ADAPTER_SCREW_Z - ADAPTER_SCREW_L[long_]
+        if long_:                                                          # on through the foot into the floor
+            riser = riser - cyl(M3_CLR / 2, top - Z_TOP + 0.4, (x, y, (top + Z_TOP) / 2))
+        else:                                                              # into a pilot in the column's lowest 10 mm
+            riser = riser - cyl(M3_CLR / 2, top - tip - 10.0 + 0.2, (x, y, (top + tip + 10.0) / 2))
             riser = riser - cyl(M3_PILOT / 2, 10.8, (x, y, tip + 5.0 - 0.4))
-    # round 12: v10's two front floor screws (105, +-25) stood over the lidar, where the floor gets no boss (5 mm of thread): moved to
-    # (97, +-40.5) in the riser's 4 mm foot plate (head 0.25 off its side wall), over a boss 46.6 from the lidar's axis, M3 x 12
-    for (xo, yo), (xn, yn) in RISER_MOVED.items():
-        for s_ in (1, -1):
-            riser = riser + cyl(M3_CLR / 2 + 0.1, RISER_PLATE[1] - Z_TOP - 0.1, (xo, s_ * yo, (RISER_PLATE[1] + Z_TOP) / 2))
-            riser = riser - cyl(M3_CLR / 2, RISER_PLATE[1] - Z_TOP + 0.2, (xn, s_ * yn, (RISER_PLATE[1] + Z_TOP) / 2))
+        hw.append(H.pan((x, y, ADAPTER_SCREW_Z), (0, 0, -1), ADAPTER_SCREW_L[long_], f"bolt_arm_kit_M3x{ADAPTER_SCREW_L[long_]:g}"))
+    for x, y in RISER_FOOT_SCREWS:                                        # down through the foot into the floor (put in before the adapter)
+        riser = riser - cyl(M3_CLR / 2, R['plate'] + 0.4, (x, y, Z_TOP + R['plate'] / 2))
+        hw.append(H.pan((x, y, zf), (0, 0, -1), 12.0, 'bolt_riser_foot'))
+    E = RISER_EAR                                                         # Dec 3: the D435's mounting points (two grid pilots and the front
+    fins_front = {s_: F.floor_pts('front', s_)[0] for s_ in (1, -1)}      # fin's floor screw through each ear), gussets up the wall
+    for s_ in (1, -1):
+        for xg in E['gussets']:
+            tri = Polygon([(E['y'][0], Z_TOP), (E['y'][0], zf + E['gusset_h']), (E['y'][0] + E['gusset_d'], zf), (E['y'][0] + E['gusset_d'], Z_TOP)])
+            gs = b.extrude(b.Plane.YZ * b.Polygon(*[(y_, z_) for y_, z_ in tri.exterior.coords[:-1]], align=None), amount=E['gusset_w'] / 2, both=True)
+            riser = riser + (gs.mirror(b.Plane.XZ) if s_ < 0 else gs).moved(b.Location((xg, 0, 0)))
+        pts = [(x, s_ * y) for x, y in E['grid']]
+        fx, fy = (float(v) for v in fins_front[s_])
+        for x, y in pts + [(fx, fy)]:
+            riser = riser - cyl(M3_CLR / 2, R['plate'] + 0.4, (x, y, Z_TOP + R['plate'] / 2))
+        for x, y in pts:
+            hw.append(H.pan((x, y, zf), (0, 0, -1), 12.0, 'bolt_riser_ear'))
+        hw.append(H.pan((fx, fy, zf), (0, 0, -1), FIN_SCREW_L + R['plate'], 'bolt_riser_fin'))   # M3 x 22: 8 in the fin
     parts['riser_arm'] = riser
-    # round 13 (Fernando): the SO-101's base has four teardrop holes for this (Ø5 through 15 mm bosses in its floor, z 222.1..237.3; round 12
-    # missed them and held the base with two L-clamps and four M2.5 into 2.4 mm dimples underneath). Each boss's top is a 90 deg countersink
-    # (Ø5 flaring to ~Ø8.8 at z 239.6): one M4 x 25 countersunk flat head down through each into a Ø3.4 pilot through the adapter (7.9
-    # engagement, vertical: the adapter prints top face down). Driven from inside the base before its pan servo goes in. v10's unused pilots at (128 / 192, +-45) are filled
-    adapter = parts['riser_adapter']
+    # v10's adapter plate, cut at the riser's back (x 100) with R10 rear corners; its old rear holes (x 70) went with the cut, the front pair
+    # (x 122) keep v10's counterbores; the new rear pair (x 108) gets the same (Ø7.2 down to z 219.2)
+    adapter = step(REF_PARTS / 'REC_arm_adapter.step')
+    keep = union_all([sbox(x0, -57.0, x1 + 1.0, 57.0).buffer(-R['r_out'], join_style=2).buffer(R['r_out'], 16), sbox(150.0, -60.0, 210.0, 60.0)])
+    adapter = adapter & prism(keep, 200.0, 240.0)
+    for (x, y), long_ in ADAPTER_SCREWS:
+        if x < 115.0:
+            adapter = adapter - cyl(M3_CLR / 2, ADAPTER_TOP - top + 0.4, (x, y, (ADAPTER_TOP + top) / 2))
+            adapter = adapter - cyl(CB[0] / 2, ADAPTER_TOP - ADAPTER_SCREW_Z + 0.1, (x, y, (ADAPTER_TOP + ADAPTER_SCREW_Z) / 2 + 0.05))
+    # round 13 (Fernando): the SO-101's base has four teardrop holes for this (Ø5 through 15 mm bosses in its floor, z 222.1..237.3). Each boss's
+    # top is a 90 deg countersink: one M4 x 25 countersunk flat head down through each into a Ø3.4 pilot through the adapter (7.9 engagement,
+    # vertical: the adapter prints top face down). v10's unused pilots at (128 / 192, +-45) are filled
     for x in (128.0, 192.0):
         for s_ in (1, -1):
             adapter = adapter + cyl(1.5, 10.0, (x, s_ * 45.0, 217.1))
@@ -434,58 +583,19 @@ def arm_kit():
         adapter = adapter - cyl(M3_CLR / 2, ADAPTER_TOP - 212.0 + 0.2, (x, y, (ADAPTER_TOP + 212.0) / 2))
         hw.append(dict(kind='flat', size=4.0, L=BASE_SCREW_L, p=(x, y, BASE_CSK_TOP), d=(0.0, 0.0, -1.0), name='bolt_so101_base'))
     parts['riser_adapter'] = adapter
-    for r in v10_instances():
-        if not r['group'].startswith('mounts'):
-            continue
-        M = np.array(r['matrix'], float)
-        if r['product'] in ('12_V_buck_arm', 'label_12V_BUCK_ARM'):    # Nov 11: no buck on the riser (the arm's 12 V is electrical.py's
-            continue                                                   # converter); v17: its model and option left in cad/v15
-        if r['product'].startswith('M3_x_'):
-            o, z = M[:3, 3], M[:3, 2]
-            if np.allclose(np.abs(z), (0.64, 0, 0.77), atol=0.02) or abs(o[1]) > 58 and o[2] < 190:   # the cheeks' screws: no cheeks here
-                continue
-            if not 60.0 < o[0] < 210.0:                                    # round 13: v10's mounts beyond the arm kit (they floated at x -80 /
-                continue                                                   # -106, 4 mm over the floor, inside the computer)
-            if abs(z[1]) > 0.9:                                            # round 13: the buck's two, horizontal into the riser's side wall
-                continue                                                   # (a pilot in its layer plane): redone below with nuts
-            L = float(r['product'].split('_')[2])
-            if abs(o[2] - 219.2) < 0.5:                                    # the adapter's screws (see above)
-                L = 45.0 if o[0] < 100 else 35.0
-            moved = RISER_MOVED.get((round(float(o[0]), 1), round(abs(float(o[1])), 1)))
-            if moved and abs(o[2] - RISER_PLATE[1]) < 0.5:
-                o = np.array([moved[0], math.copysign(moved[1], o[1]), o[2]])
-                L = 12.0
-            hw.append(H.pan(tuple(o), tuple(-z), L, f"bolt_arm_kit_M3x{L:g}"))
-    # round 13: the 12 V buck 11 mm back (BUCK_DX), so both its screws come through the riser's 5 mm side wall where the riser is hollow
-    # behind it (at x 125 v10's screw went into the adapter screw's column): M3 x 14 through the buck's ear, a new boss and the wall into hex
-    # nuts on the wall's inside (put in from the top before the adapter goes on). v10's two pilots are filled
-    riser = parts['riser_arm']
-    for x0 in BUCK_SCREW_X:
-        riser = riser + W_y(1.6, x0, BUCK_WALL[0] + 0.2, BUCK_EAR_Y - 1.6, BUCK_Z)
-    for x0 in BUCK_SCREW_X:
-        x = x0 + BUCK_DX
-        riser = riser + W_y(4.5, x, BUCK_WALL[1] - 0.2, BUCK_EAR_Y - 1.6, BUCK_Z) - W_y(M3_CLR / 2, x, BUCK_WALL[0] - 0.5, BUCK_EAR_Y, BUCK_Z)
-        riser = riser - H.hex_recess((x, BUCK_WALL[0], BUCK_Z), (0, 1, 0))  # Nov 13 (Fernando): the nut sits in a hex recess in the wall's inside face
-    # round 15 (Fernando): v10's riser stops at x 130, so the SO-101's base (x 117.6..204.6) stood on 75 mm of cantilevered 10 mm adapter.
-    # The riser runs on under the whole adapter: an open-top box (side, front and centre walls on a foot plate) whose front corners stand
-    # over the front fins' flanges; 2 x M3 x 12 down through its foot plate into the floor (bosses under it, clear of the lidar)
-    E = RISER_EXT
-    (x0, x1), hw_, t = E['x'], E['half_w'], E['wall']
-    ext = box(x0, x1, -hw_, hw_, Z_TOP, 212.0) - box(x0 + t, x1 - t, -hw_ + t, hw_ - t, Z_TOP + E['plate'], 212.1)
-    ext = ext + box(x0, x1, -t / 2, t / 2, Z_TOP, 212.0)
-    riser = riser + ext
-    for y in (E['screw'][1], -E['screw'][1]):
-        riser = riser - cyl(M3_CLR / 2, E['plate'] + 0.2, (E['screw'][0], y, Z_TOP + E['plate'] / 2))
-        hw.append(H.pan((E['screw'][0], y, Z_TOP + E['plate']), (0, 0, -1), 12.0, 'bolt_riser_ext'))
-    parts['riser_arm'] = riser
     return parts, vendor, hw
 
 
-BUCK_DX, BUCK_SCREW_X, BUCK_EAR_Y, BUCK_Z = -11.0, (95.0, 125.0), 53.6, 195.0   # v10's buck screws (x), its ear face and height
-BUCK_WALL = (44.0, 48.0)                                               # the riser's +y side wall (y): hollow inside y < 44 for x 76..115
-RISER_EXT = dict(x=(129.5, 205.0), half_w=50.0, wall=4.0, plate=4.0, screw=(158.0, 30.0))   # round 15: the riser on under the adapter;
-                                                                       # v13: its floor screws (188, +-30) -> (158, +-30), out of the
-                                                                       # D435's notch and pocket (d435_riser.RISER_SCREW)
+RISER = dict(x=(100.0, 205.0), half_w=50.0, wall=4.0, plate=4.0, top=212.0, r_out=10.0, r_in=6.0, web=4.0, col_r=5.0, skirt=3.0)
+RISER_PLAN = (100.0, -67.0, 214.0, 67.0)                               # the riser's plan box with its ears (Dec 3, later: from x 100, was 60)
+RISER_EAR = dict(x=(160.0, 214.0), y=(48.0, 67.0), r_max=217.0, t=4.0, grid=((170.0, 60.0), (180.0, 60.0)), gussets=(164.0, 194.0),
+                 gusset_w=4.0, gusset_h=14.0, gusset_d=12.0)        # Dec 3: the riser's foot ears by the D435 (y +-, mirrored): plan box
+                                                                       # (clipped at r_max), thickness, the two grid pilots (+y side), gussets
+                                                                       # (x, width, height over the ear, depth from the wall); the third screw
+                                                                       # is the front fin's floor screw (fins.floor_pts('front'))
+RISER_FOOT_SCREWS = ((112.0, 20.0), (112.0, -20.0), (158.0, 30.0), (158.0, -30.0))   # through the foot into the floor (v13: the front pair out
+                                                                       # of the D435's notch, d435_riser.RISER_SCREW; Dec 3, later: the rear pair
+                                                                       # by the new back wall, was v10's (75 / 97, +-25 / 40.5))
 
 
 def W_y(r, x, y0, y1, z):
@@ -493,9 +603,12 @@ def W_y(r, x, y0, y1, z):
     return b.Solid.make_cylinder(r, abs(y1 - y0), b.Plane(origin=(x, min(y0, y1), z), z_dir=(0, 1, 0)))
 
 
-ADAPTER_SCREWS = ((70.0, 40.0), (70.0, -40.0), (122.0, 40.0), (122.0, -40.0))
-RISER_PLATE = (Z_TOP, 185.5)                                           # the v10 riser's foot plate
-RISER_MOVED = {(105.0, 25.0): (97.0, 40.5)}
+ADAPTER_SCREWS = (((108.0, 38.0), True), ((108.0, -38.0), True), ((122.0, 40.0), False), ((122.0, -40.0), False))   # (x, y), long:
+                                                                       # Dec 3, later: the rear pair at x 108 (was 70), behind the SO-101's base
+                                                                       # (x 117.6): long, through the riser into the floor; the front pair into the
+                                                                       # columns' lowest 10 mm
+ADAPTER_SCREW_L = {True: 40.0, False: 30.0}                            # 7.3 mm into the floor / 10 into the column
+ADAPTER_SCREW_Z = 219.2                                                # the heads' seat in the adapter's counterbores
 ADAPTER_TOP = 222.1                                                    # the SO-101 base stands on the adapter
 BASE_HOLES = ((125.8, 31.8), (125.8, -31.8), (195.5, 27.8), (195.5, -27.8))   # round 13: the base's four Ø5 teardrop holes (official model)
 BASE_CSK_TOP, BASE_SCREW_L = 239.2, 25.0                               # where the countersink is Ø8 (the M4 flat head's top); M4 x 25
@@ -512,13 +625,12 @@ def arm_parts_at(pose=STOW):
 
 
 # ---- electronics block --------------------------------------------------------------------------------------------------------------
-BLOCK = dict(computer=dict(xy=(-70.0, 0.0), yaw=0, z0=Z_TOP + 3.0),            # Nov 18: under the bin (was (-135, 1), yaw 90), its
-                                                                                 # front panel (USB 3) toward the arm, the rear (DC, HDMI,
-                                                                                 # USB 2) toward the face; corners on the four clips' floors
-             servo_adapter=dict(xy=(21.0, -7.0), yaw=90, z0=Z_TOP + 5.0))       # on two 5 mm spacers
+BLOCK = dict(computer=dict(xy=(-70.0, 0.0), yaw=0, z0=Z_TOP))   # on the plate, its front panel toward the arm (Nov 18: under the bin).
+                                                                 # Dec 3, later: the servo bus adapter left the riser for floor 2
+                                                                 # (electrical.BLOCKS['servo_adapter'])
 # Nov 18 (Fernando: power down): the power stack (box, shelf, posts, the distribution board) and the carrier's envelope are gone; the
 # converters, the battery's path, the carrier (pcb/v1) and the rest of the electrics are electrical.py's (both floors)
-LABELS = dict(computer='BMAX B8A PRO', servo_adapter='SERVO BUS')
+LABELS = dict(computer=LS.PC['label'])
 # Nov 11: the arm's 12 V comes from a converter (Nov 18: electrical.py), not a buck on the riser; the riser keeps the buck's two bosses and
 # holes (a spare mount for a module on the arm)
 
@@ -532,193 +644,156 @@ def to_robot(local_xy, xy, yaw):
     return (xy[0] + c * local_xy[0] - s * local_xy[1], xy[1] + s * local_xy[0] + c * local_xy[1])
 
 
-def electronics(fin_heads=(), flange=None):
+CLIP_TAB_R = 5.0                      # Dec 3: a computer clip's tab: round end round its grid pilot
+CLIP_OUT = 4.5                         # the clip's screw this far (at least) outside the device, so its head clears the body
+CLIP_REACH = 18.0                      # ... and within this of the clip's outer corner
+CLIP_PANEL_ARM = 6.0                   # Dec 3: the clip's wall along a panel (was 14): clear of the ports nearest the corners
+
+
+def computer_clip(c_local, sx, sy, l, w, at, grid, fin_heads):
+    """Dec 3: one corner clip (printed L, 20 tall, 2.5 walls, a 3 mm floor the device sits on) whose tab reaches the nearest floor grid pilot
+    outside the device (CLIP_OUT) within CLIP_REACH of its outer corner: the tab is the hull of the clip's corner and a round end at the
+    pilot. Returns (solid in the device frame, robot (x, y) of its screw)"""
+    clip = box(0.0, 2.5, -CLIP_PANEL_ARM, 2.5, 0, 20.0) + box(-14, 2.5, 0.0, 2.5, 0, 20.0)   # corner: walls outside the device (Dec 3: no floor
+                                                                       # under it: the device stands on the plate; the arm along the panel
+                                                                       # (x face) short: the M5's power button and DC jack sit 9-11 from it)
+    clip = clip.mirror(b.Plane.YZ) if sx < 0 else clip
+    clip = clip.mirror(b.Plane.XZ) if sy < 0 else clip
+    clip = clip.moved(b.Location((c_local[0], c_local[1], 0)))
+    corner = (c_local[0] + sx * 2.5, c_local[1] + sy * 2.5)
+    yaw = math.radians(at['yaw'])
+    best = None
+    for q in grid:
+        dx, dy = q[0] - at['xy'][0], q[1] - at['xy'][1]
+        u, v = dx * math.cos(yaw) + dy * math.sin(yaw), -dx * math.sin(yaw) + dy * math.cos(yaw)
+        if max(abs(u) - l / 2, abs(v) - w / 2) < CLIP_OUT or sx * u < l / 2 - 14.0 or sy * v < w / 2 - 14.0:
+            continue
+        if any(math.hypot(q[0] - hx, q[1] - hy) < 8.0 for hx, hy in fin_heads):
+            continue
+        d = math.hypot(u - corner[0], v - corner[1])
+        if d <= CLIP_REACH and (best is None or d < best[0]):
+            best = (d, (u, v), q)
+    if best is None:
+        raise RuntimeError(f'computer clip ({sx}, {sy}): no floor grid pilot within {CLIP_REACH} mm of its corner')
+    _, (u, v), q = best
+    cx0, cx1 = sorted((c_local[0] - sx * 12.0, corner[0]))
+    cy0, cy1 = sorted((c_local[1] - sy * 12.0, corner[1]))
+    tab = union_all([sbox(cx0, cy0, cx1, cy1), Point(u, v).buffer(CLIP_TAB_R, 32)]).convex_hull.difference(sbox(-l / 2, -w / 2, l / 2, w / 2))
+    clip = clip + prism(tab, 0.0, 3.0) - cyl(M3_CLR / 2, 3.2, (u, v, 1.5))
+    return clip, q
+
+
+def electronics(grid, fin_heads=(), flange=None):
     """devices (purchased: envelopes), their plugs, labels; printed holders; screws; floor pilots. Nov 18: + electrical.py's blocks on
-    both floors (fin_heads: the fins' floor screws, whose heads the floor-2 cradles clear)"""
+    both floors (fin_heads: the fins' floor screws, whose heads the floor-2 cradles clear). Dec 3: every floor-2 holder screws into the
+    floor's grid pilots (grid, floor_layout); the pilots returned are the grid pilots the holders use"""
     devs = {d['name']: d for d in LS.devices()}
-    c = devs['computer']                                                # layout_study stacked the two rear USB-A 2 plugs 17 mm apart: their
-                                                                       # (Nov 11, harness: the Teensy and the SO-101 adapter swap ports, so
-                                                                       # the Teensy and lidar leads use the face toward the power stack)
-    devs['computer'] = LS.device('computer', c['size'], c['mass'], zones=[('+x', 12.0)], note=c['note'])   # Nov 18: its plugs and leads
-                                                                       # are harness.py's (from the panels' ports)
+    # Dec 3: the GMKtec M5 Ultra (devices.computer): its panels' openings, and the plugs + bent leads on the ports in use (harness.py
+    # routes on from the leads' ends)
     bought, printed, hw, pilots = {}, {}, [], []
     for name, at in BLOCK.items():
-        if name == 'servo_adapter':                                     # round 13: on the arm (servo_adapter() below)
-            continue
         d = devs[name]
         l, w, h = d['size']
         bought[name] = place(d['body'], at['xy'], at['yaw'], at['z0'])
         for n, (lab, pl) in enumerate(d['plugs']):
             bought[f'plug_{name}_{n}'] = place(pl, at['xy'], at['yaw'], at['z0'])
         bought[f'label_{name}'] = label(LABELS[name], (*at['xy'], at['z0'] + h), size=min(7.0, w / 9), yaw=at['yaw'] + 90)
-    # computer: four corner clips (printed L, 20 tall, 2.5 walls), each one M3 x 12 into a floor boss
+    # computer: four corner clips, each one M3 x 12 through its tab into a floor grid pilot (Dec 3; a different computer: move the clips to
+    # its corners, they find their own pilots)
     d, at = devs['computer'], BLOCK['computer']
     l, w, h = d['size']
     for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
-        c = np.array([sx * l / 2, sy * w / 2])
-        clip = box(-14, 2.5, -14, 2.5, 0, 20.0) - box(-14.1, 0.1, -14.1, 0.1, 3.0, 20.1)          # corner: walls outside the device
-        if sx > 0:                                                      # Nov 18: the front clips' tabs point sideways (along x their
-            tab = box(-12.0, 0.0, 2.5, 14.0, 0, 3.0) - cyl(M3_CLR / 2, 3.2, (-6.0, 9.0, 1.5))   # screws fell on the floor's x 0 seam)
-            off = (-6.0, 9.0)
-        else:
-            tab = box(2.5, 14.0, -6, 6, 0, 3.0) - cyl(M3_CLR / 2, 3.2, (9.0, 0, 1.5))
-            off = (9.0, 0.0)
-        clip = clip + tab
-        clip = clip.mirror(b.Plane.YZ) if sx < 0 else clip
-        clip = clip.mirror(b.Plane.XZ) if sy < 0 else clip
-        clip = clip.moved(b.Location((c[0] - sx * 0.0, c[1], 0)))
+        clip, sp = computer_clip((sx * l / 2, sy * w / 2), sx, sy, l, w, at, grid, fin_heads)
         printed[f'bracket_computer_{i}'] = place(clip, at['xy'], at['yaw'], Z_TOP)
-        sp = to_robot((c[0] + sx * off[0], c[1] + sy * off[1]), at['xy'], at['yaw'])
         pilots.append(sp)
         hw.append(H.pan((*sp, Z_TOP + 3.0), (0, 0, -1), 12.0, 'bolt_clip_computer'))
-    # Nov 18: electrical.py's blocks (floor 1 cradles into the deck's accessory pilots; floor 2 into new floor pilots) and the carrier
+    # Nov 18: electrical.py's blocks (floor 1 cradles into the deck's accessory pilots; Dec 3: floor 2's into the floor's grid pilots) and
+    # the carrier's tray
     import chassis_mid as CM
     import electrical as EL
     ok2 = None
-    if flange is not None:                                              # where floor 2 may take a cradle's hold-down screw: off the seams
-        R = R_FLOOR                                                     # (x 0, y 0: their lips and tabs), the fins' flanges, the slots, the
+    if flange is not None:                                              # where a floor-2 tray's tab may go: off the computer with its
         comp = affinity.translate(affinity.rotate(sbox(-l / 2 - 18.0, -w / 2 - 18.0, l / 2 + 18.0, w / 2 + 18.0), at['yaw'], origin=(0, 0)),
-                                  *at['xy'])                           # lidar, the grid pilots and the computer with its clips
-        bad = union_all([flange.buffer(7.0), lidar_keepout().buffer(5.0), LineString([(0, -R), (0, R)]).buffer(11.0),
-                         LineString([(-R, 0), (R, 0)]).buffer(11.0), comp] + [g.buffer(7.0) for g in SLOTS.values()]
-                        + [Point(p).buffer(9.0) for p in GRID_PILOTS])
-        inner = Point(0, 0).buffer(R_FLOOR - LIP_W - 6.0, 180)
-        ok2 = lambda px, py: inner.contains(Point(px, py)) and not bad.contains(Point(px, py))   # noqa: E731
-    b3, p3, v3, h3, pl3 = EL.build(CM.built()[2]['accessory_pts'], fin_heads, ok2)
+                                  *at['xy'])                           # clips, the riser and the switch (the grid pilots themselves are
+        sw = estop_plan()                                               # already off seams, flanges, slots and the lidar), the IMU's holder
+        bad = union_all([comp, sbox(*RISER_PLAN), sbox(IMU_BASE[0], IMU_BASE[2], IMU_BASE[1], IMU_BASE[3]).buffer(EL.TAB_R + 1.0),
+                         sw.buffer(EL.TAB_R + 1.0)])                   # and the e-stop's stand
+        ok2 = lambda px, py: not bad.contains(Point(px, py))   # noqa: E731
+    b3, p3, v3, h3, pl3 = EL.build(CM.built()[2]['accessory_pts'], fin_heads, ok2, grid)
     bought.update(b3)
     printed.update(p3)
     hw += h3
     pilots += pl3
-    b2, p2, h2, riser_cuts = servo_adapter(devs['servo_adapter'])
-    bought.update(b2)
-    printed.update(p2)
-    hw += h2
-    b2, p2, h2, pl2, v2 = imu()
+    riser_cuts = []                                                    # Dec 3, later: nothing through the riser's walls from here
+    b2, p2, h2, pl2, v2 = imu(grid, fin_heads)
     bought.update(b2)
     printed.update(p2)
     hw += h2
     pilots += pl2
     v2.update(v3)
-    p2, b2, v4, h2, pl2 = main_switch(ok2)
+    p2, b2, v4, h2, pl2 = estop_stand(grid)
     printed.update(p2)
     bought.update(b2)
     v2.update(v4)
     hw += h2
     pilots += pl2
+    gs = {(round(x, 2), round(y, 2)) for x, y in grid}
+    off = [p for p in pilots if (round(p[0], 2), round(p[1], 2)) not in gs]
+    if off:
+        raise RuntimeError(f'floor-2 holder screws off the grid: {off}')
     return bought, printed, hw, pilots, v2, riser_cuts
 
 
-def switch_xy(lx, ly):
-    """the switch housing's local plan frame (x across the panel, centre 0; y out of the panel, its outer face at 0) to robot x, y"""
-    t = np.radians(SWITCH['out'] - 90.0)
-    return (SWITCH['at'][0] + lx * np.cos(t) - ly * np.sin(t), SWITCH['at'][1] + lx * np.sin(t) + ly * np.cos(t))
+def rsq(c, h, r):
+    """a rounded square (plan): centre c, half side h, corner radius r"""
+    return sbox(c[0] - h, c[1] - h, c[0] + h, c[1] + h).buffer(-r, join_style=2).buffer(r, 16)
 
 
-def switch_T():
-    """local frame -> robot (4 x 4): a turn about z, then the panel's centre"""
-    t = np.radians(SWITCH['out'] - 90.0)
-    T = W_T(*SWITCH['at'], 0.0)
-    T[:2, :2] = [[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]
-    return T
+def rrect(c, hx, hy, r):
+    """a rounded rectangle (plan): centre c, half sizes, corner radius r"""
+    return sbox(c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy).buffer(-r, join_style=2).buffer(r, 16)
 
 
-def main_switch(floor_ok=None):
-    """(printed, bought, vendor, hw, floor pilots): Fernando's rocker (SWITCH) in housing_switch on floor 2's rear rim, facing back (Nov
-    18: SWITCH['out'], the panel's outward direction in plan): a 4 mm panel (2.5 at the Ø20.2 hole, the bezel on its outer face, the snap
-    fingers in a Ø27 recess behind it; a notch for the key), a 3 mm base plate on the floor and two 3 mm webs, open at the back for the
-    leads. Four M3 x 10 through the base into floor pilots (put in before the switch snaps in: the outer pair lie under its body). Drawn in
-    its own frame (x across, y out, the panel's outer face at y 0) and turned into place. Two 4.8 mm insulated receptacles on the tabs
-    (ASSUMED 7.6 x 5.5 x 19.5) start the BUTTON lead (harness.py port switch_main)"""
-    S = SWITCH
-    x0, x1 = -S['half'], S['half']
-    zc, yf = S['zc'], 0.0
-    yi, yb = yf - S['wall'], -S['depth']
-    h = box(x0, x1, yi, yf, Z_TOP, S['top']) + box(x0, x1, yb, yf, Z_TOP, Z_TOP + 3.0)
-    for xa in (x0, x1 - S['side']):                                     # webs: triangles from the panel's top back to the base
-        pts = [(xa, yi + 0.5, Z_TOP + 2.9), (xa, yi + 0.5, S['top']), (xa, yb + 4.0, Z_TOP + 2.9)]
-        h = h + b.extrude(b.Face(b.Wire.make_polygon([b.Vector(*p) for p in pts], close=True)), amount=S['side'], dir=(1, 0, 0))
-    h = h - W_y(13.5, 0.0, yi - 0.1, yf - S['web'], zc)                 # the fingers' recess
-    h = h - W_y(S['hole_r'], 0.0, yi - 0.1, yf + 0.1, zc)
-    h = h - box(-11.0, -9.5, yf - S['web'] - 0.1, yf + 0.1, zc - 1.3, zc + 1.3)   # key notch (the rib: model x -10.6, z +-1.05)
-    y0 = yf - S['bezel_y']                                               # the model's y 0 (the tabs' tips) in the local frame
-    bought = {}
-    for i, tx in enumerate(S['tabs']):                                   # receptacles over the tabs (model y 0..8.6): to y 6.5, slotted
-        r = box(tx - 2.75, tx + 2.75, y0 - 13.0, y0 + 6.5, zc - 3.8, zc + 3.8)
-        bought[f'plug_switch_main_{i}'] = r - box(tx - 0.5, tx + 0.5, y0 - 0.1, y0 + 6.6, zc - 2.6, zc + 2.6)
+def estop_plan():
+    """the e-stop stand's base outline (plan)"""
+    S = ESTOP
+    return rrect(S['at'], *S['base'], S['base_r'])
+
+
+def estop_stand(grid):
+    """(printed, bought, vendor, hw, floor pilots): Dec 4: the e-stop (ESTOP) pointing up out of housing_estop: a 4 mm panel with IDEC's
+    cutout and notch, two 5 mm side walls down to a 3 mm base frame (open at +-x: the terminals' screwdriver and the lead), four M3 x 10
+    through the base into floor grid pilots beside the panel (driven from above). Rounded corners everywhere"""
+    S = ESTOP
+    cx, cy = S['at']
+    top, zb = S['top'], Z_TOP + S['base_t']
+    h = prism(rrect((cx, cy), *S['plate'], S['plate_r']), top - S['t'], top)
+    w0, w1 = S['wall']
+    for sy in (1, -1):
+        wall = sbox(cx - S['plate'][0], cy + sy * w0 - 0.01 * sy, cx + S['plate'][0], cy + sy * w1).buffer(-2.0, join_style=2).buffer(2.0, 16)
+        h = h + prism(wall, zb - 0.01, top - S['t'] + 0.01)
+    base = estop_plan().difference(rrect((cx, cy), *S['opening'], 4.0))
+    h = h + prism(base, Z_TOP, zb)
+    h = h - cyl(S['hole_r'], S['t'] + 0.2, (cx, cy, top - S['t'] / 2))
+    nw, nl = S['notch']
+    h = h - box(cx - nw / 2, cx + nw / 2, cy, cy - S['hole_r'] + nl, top - S['t'] - 0.1, top + 0.1)   # anti-rotation notch (+y)
     hw, pilots = [], []
-    for lx, ly, new in S['screws']:
-        h = h - cyl(M3_CLR / 2, 3.2, (lx, ly, Z_TOP + 1.5))
-    loc = mat_loc(switch_T())
-    h = h.moved(loc)
-    bought = {k: v.moved(loc) for k, v in bought.items()}
-    for lx, ly, new in S['screws']:
-        px, py = (round(float(v), 2) for v in switch_xy(lx, ly))
-        if new and floor_ok is not None and not floor_ok(px, py):
-            raise RuntimeError(f'housing_switch: its screw at ({px}, {py}) is on a seam, a flange, a slot or the computer')
-        if not new and not any(np.hypot(px - gx, py - gy) < 0.05 for gx, gy in GRID_PILOTS):
-            raise RuntimeError(f'housing_switch: ({px}, {py}) is not a grid pilot')
-        hw.append(H.pan((px, py, Z_TOP + 3.0), (0, 0, -1), 10.0, 'bolt_switch_housing'))
-        if new:
-            pilots.append((px, py))
-    vendor = {'switch_main': (REF / 'electronics' / 'switch.step', switch_T() @ W_T(0.0, y0, zc))}
-    return {'housing_switch': h}, bought, vendor, hw, pilots
+    keep = rrect((cx, cy), S['plate'][0] + 3.5, S['plate'][1] + 3.5, S['plate_r'])   # a driver reaches past the panel
+    region = estop_plan().buffer(-4.0).difference(keep).difference(rrect((cx, cy), S['opening'][0] + 4.0, S['opening'][1] + 4.0, 4.0))
+    left = list(grid)
+    for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+        q = grid_pick(left, (cx + sx * S['screw_at'][0], cy + sy * S['screw_at'][1]), region, reach=10.0)
+        left.remove(q)
+        pilots.append(q)
+    for px, py in pilots:
+        h = h - cyl(M3_CLR / 2, S['base_t'] + 0.2, (px, py, Z_TOP + S['base_t'] / 2))
+        hw.append(H.pan((px, py, zb), (0, 0, -1), S['screw_l'], 'bolt_estop_housing'))
+    vendor = {'estop': (REF / 'electronics' / 'estop_hw1b_v4f11r.step', W_T(cx, cy, top))}
+    return {'housing_estop': h}, {}, vendor, hw, pilots
 
 
-SWITCH_PORT = (*(float(v) for v in switch_xy(SWITCH['tabs'][1] / 2, -SWITCH['bezel_y'] - 13.0)), SWITCH['zc'])   # the BUTTON lead's start
-SWITCH_PORT_DIR = (float(-np.cos(np.radians(SWITCH['out']))), float(-np.sin(np.radians(SWITCH['out']))), 0.0)   # into the robot
-
-
-# round 13 (Fernando): the servo bus adapter rides on the arm module (riser, adapter, SO-101, its 12 V buck and this board), so the arm comes
-# out as one piece. Not on the SO-101's WaveShare plate: its four Ø5 teardrop holes have the base motor holder right behind them (no room for
-# a nut; they look like heat-set insert holes, which we don't use). On a printed bracket on the riser's back face instead: an 8 mm plate
-# (printed flat on its back, so every pilot in it runs along its print axis) held by two M3 x 16 through the riser's 4 mm back wall into
-# hex nuts inside the hollow riser; the board on four printed 5 mm spacers, M3 x 14 through the board and spacers into Ø2.8 pilots in the
-# bracket (7.4 deep). Board components face back; its holes assumed 37 x 28 apart (VERIFY on the board)
-SB = dict(x=(54.0, 62.0), y=(-26.0, 26.0), z=(183.5, 222.0), board=(0.0, 203.0), holes=(18.5, 14.0), mount=((-10.0, 197.0), (10.0, 197.0)),
-          wall_in=66.0, spacer=5.0, screw_l=14.0, mount_l=16.0)
-WS_M = np.array([[0, 0, -1.0], [-1.0, 0, 0], [0, 1.0, 0]])            # board frame (x along, y across, z up off the board) -> robot: its USB-C
-                                                                       # end (-x) toward +y, the open side (toward -y it hit the IMU and a deck post)
-
-
-def servo_adapter(d):
-    l, w, h = d['size']
-    x0 = SB['x'][0] - SB['spacer']                                     # the board's underside
-    yc, zc = SB['board']
-    T = np.eye(4)
-    T[:3, :3], T[:3, 3] = WS_M, (x0, yc, zc)
-    loc = mat_loc(T)
-    body = d['body'].moved(loc)
-    dy, dz = SB['holes']
-    for sy in (1, -1):                                                 # the envelope stands clear of the board's corner holes
-        for sz in (1, -1):
-            body = body - W.along_x(3.5, x0 - h - 1, x0 - 1.6, yc + sy * dy, zc + sz * dz)
-    bought = {'servo_adapter': body, 'label_servo_adapter': label(LABELS['servo_adapter'], (0, 0, h), size=4.5).moved(loc)}
-    pl = LS.plug('usb_c', '-y').rotate(b.Axis.Z, 180).moved(b.Location((-l / 2, 0, 8.0)))   # its USB-C on the -x end, the lead turning
-    bought['plug_servo_adapter_0'] = pl.moved(loc)                     # up (robot +z) toward the computer's lead route
-    (xa, xb), (ya, yb), (za, zb) = SB['x'], SB['y'], SB['z']
-    br = box(xa, xb, ya, yb, za, zb)
-    br, _ = L_round_x(br, 2.0, xb)
-    printed, hw = {}, []
-    for i, (sy, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
-        y, z = yc + sy * dy, zc + sz * dz
-        printed[f'spacer_servo_adapter_{i}'] = W.along_x(3.0, x0, xa, y, z) - W.along_x(M3_CLR / 2, x0 - 0.1, xa + 0.1, y, z)
-        br = br - W.along_x(M3_PILOT / 2, xa - 0.1, x0 - 1.6 + SB['screw_l'] + 0.8, y, z)
-        hw.append(H.pan((x0 - 1.6, y, z), (1, 0, 0), SB['screw_l'], 'bolt_servo_adapter'))
-    riser_cuts = []
-    for y, z in SB['mount']:                                           # bracket -> riser back wall -> nut inside
-        br = br - W.along_x(M3_CLR / 2, xa - 0.1, xb + 0.1, y, z)
-        riser_cuts.append(W.along_x(M3_CLR / 2, xb - 0.1, SB['wall_in'] + 0.1, y, z))
-        riser_cuts.append(H.hex_recess((SB['wall_in'], y, z), (-1, 0, 0)))  # Nov 13 (Fernando): the nut in a hex recess in the wall's inside face
-        hw.append(H.pan((xa, y, z), (1, 0, 0), SB['mount_l'], 'bolt_servo_bracket'))
-        hw.append(dict(kind='hexnut', size=3.0, L=0.0, p=(SB['wall_in'] - H.NUT_RECESS[1], y, z), d=(1.0, 0, 0), name='nut_servo_bracket'))
-    printed['bracket_servo_adapter'] = br
-    return bought, printed, hw, riser_cuts
-
-
-def L_round_x(s, r, x_bed):
-    """round the edges of a block printed on its x = x_bed face, except those on that face"""
-    import pod_lean as PL
-    return PL.round_edges_each(s, [e for e in s.edges() if not all(abs(e.position_at(t).X - x_bed) < 1e-3 for t in (0, 0.5, 1))], r)
+ESTOP_PORT = (ESTOP['at'][0], ESTOP['at'][1] - 41.4 / 4, ESTOP['top'] - 4.0 - 49.4 - 2.0)   # the ESTOP lead's start: under the NC block
+ESTOP_PORT_DIR = (0.0, 0.0, -1.0)                                                         # down, then out of the stand's open side
 
 
 # round 13 (Fernando): the IMU (BNO085 breakout, the Roomba project's model, IMU BNO085.SLDPRT exported to reference/imu_bno085.step) near
@@ -727,15 +802,19 @@ def L_round_x(s, r, x_bed):
 # component side up. A printed holder: 3 mm base on the floor (2 x M3 x 12 into floor bosses, clear of the board), two Ø6 standoffs 6 mm tall
 # under the board's two Ø3.3 holes (M3 x 10 down into their pilots). A 1 x 8 Dupont housing on its header row, lead up (envelope, VERIFY)
 IMU_STEP = W.ROOT / 'reference' / 'imu_bno085.step'
-IMU_AT = (39.78, -50.04)                                               # robot (x, y) of the board frame's origin: the board spans x 24.2..39.8, y -52.8..-27.3
+IMU_DX = 38.0                                                          # Dec 3, later: 38 mm forward (the computer's straight front plugs' leads
+                                                                       # pass where it stood; the riser's back half and the servo board are gone)
+IMU_AT = (39.78 + IMU_DX, -50.04)                                      # robot (x, y) of the board frame's origin: the board spans x 62.2..77.8, y -52.8..-27.3
 IMU_HOLES = ((-3.1, -20.1), (-3.1, 0.1))                               # board frame (X, Z) of its two Ø3.3 holes
 IMU_PINS = (-14.2, (-18.8, -1.3))                                      # its header row: X, Z range
 IMU_STANDOFF, IMU_BASE_T = 6.0, 3.0
-IMU_BASE = (14.0, 50.0, -56.0, -24.0)                                  # holder base: x0, x1, y0, y1 (clear of the battery tray's tab at x 11.5)
-IMU_BASE_SCREWS = ((18.0, -40.0), (46.0, -40.0))
+IMU_BASE = (44.0, 95.0, -56.0, -26.5)                                  # holder base: x0, x1, y0, y1 (Dec 3, later: x 44..95, the riser's foot
+                                                                       # from 97, so the grid pilots at x 50 and 90 fall on it beside the board)
+IMU_BASE_SCREWS = ((50.0, -40.0), (90.0, -50.0))                       # Dec 3: wanted places; each takes the nearest floor grid pilot on the base,
+                                                                       # 4 mm in from its edges and clear of the board (+3.5)
 
 
-def imu():
+def imu(grid, fin_heads=()):
     z_board = Z_TOP + IMU_BASE_T + IMU_STANDOFF                        # the board's underside
     T = np.eye(4)
     T[:3, :3] = [[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]]               # board X -> x, Y (its normal) -> z, Z -> -y
@@ -744,13 +823,23 @@ def imu():
     x0, x1, y0, y1 = IMU_BASE
     hold = box(x0, x1, y0, y1, Z_TOP, Z_TOP + IMU_BASE_T)
     hold, _ = L_round(hold, 1.5)
+    for fx, fy in fin_heads:                                            # Dec 3, later: a fin's floor screw head under the base
+        if x0 - 4.0 < fx < x1 + 4.0 and y0 - 4.0 < fy < y1 + 4.0:
+            hold = hold - cyl(4.0, IMU_BASE_T + 0.2, (fx, fy, Z_TOP + IMU_BASE_T / 2))
     hw, pilots = [], []
     for hx, hz in IMU_HOLES:
         x, y = IMU_AT[0] + hx, IMU_AT[1] - hz
         hold = hold + cyl(3.0, IMU_STANDOFF - 0.01, (x, y, Z_TOP + IMU_BASE_T + IMU_STANDOFF / 2 - 0.01))   # its top 0.02 under the board
         hold = hold - cyl(M3_PILOT / 2, 8.8, (x, y, z_board - 4.4 + 0.05))
         hw.append(H.pan((x, y, z_board + 2.0), (0, 0, -1), 10.0, 'bolt_imu'))
-    for x, y in IMU_BASE_SCREWS:
+    board = sbox(IMU_AT[0] - 15.6 - 3.5, IMU_AT[1] - 2.8 - 3.5, IMU_AT[0] + 3.5, IMU_AT[1] + 22.8 + 3.5)   # the board (x 24.2..39.8, y -52.8..-27.3) + 3.5
+    region = sbox(x0 + 4.0, y0 + 4.0, x1 - 4.0, y1 - 4.0).difference(board)
+    left, picks = list(grid), []
+    for want in IMU_BASE_SCREWS:
+        q = grid_pick(left, want, region, reach=15.0)
+        left.remove(q)
+        picks.append(q)
+    for x, y in picks:
         hold = hold - cyl(M3_CLR / 2, IMU_BASE_T + 0.2, (x, y, Z_TOP + IMU_BASE_T / 2))
         hw.append(H.pan((x, y, Z_TOP + IMU_BASE_T), (0, 0, -1), 12.0, 'bolt_imu_base'))
         pilots.append((x, y))
@@ -776,7 +865,7 @@ def deck():
         p = box(x - POST_W / 2, x + POST_W / 2, y - POST_W / 2, y + POST_W / 2, Z_TOP, LID_Z[0])
         p = p - cyl(M3_PILOT / 2, LID_Z[0] - Z_TOP + 0.4, (x, y, (Z_TOP + LID_Z[0]) / 2))   # Nov 13: one pilot through the post (both screws)
         printed[f'post_deck_{i}'] = p
-        hw.append(H.pan((x, y, Z_UNDER - BOSS_H), (0, 0, 1), 16.0, 'bolt_post_floor'))   # head under the floor's boss
+        hw.append(H.pan((x, y, Z_UNDER), (0, 0, 1), 16.0, 'bolt_post_floor'))   # head under the floor (Dec 3: no boss; 6 mm in the post)
         hw.append(H.pan((x, y, LID_Z[1]), (0, 0, -1), 12.0, 'bolt_post_deck'))
         lid = lid - cyl(M3_CLR / 2, 6.4, (x, y, sum(LID_Z) / 2))
         floor_pilots.append((x, y))
@@ -789,7 +878,7 @@ def deck():
                 o = M[:3, 3] + np.array([0, 0, DZ_BIN])
                 hw.append(H.pan(tuple(o), (0, 0, -1), 10.0, 'bolt_bin'))
                 lid = lid - cyl(M3_PILOT / 2, 6.2, (o[0], o[1], sum(LID_Z) / 2))
-    # Nov 18 (Fernando): the e-stop pod is gone from the deck: the main button is the rocker on floor 2 (main_switch())
+    # Nov 18 (Fernando): the e-stop pod is gone from the deck (Dec 4: the e-stop is on floor 2, estop_stand(); the power rocker on floor 1)
     for x, y, r in DECK_HOLES:                                             # Nov 11: cable pass-throughs (harness)
         lid = lid - cyl(r, LID_Z[1] - LID_Z[0] + 0.4, (x, y, sum(LID_Z) / 2))
     printed['deck_bin'] = lid
@@ -870,12 +959,70 @@ SPEAKER_X, SPEAKER_Y = (-192.0, -164.0), (26.0, 66.0)                 # the 28 x
 
 
 # ---- build -------------------------------------------------------------------------------------------------------------------------------
+def floor_plan(flange, notch, grid, ties, used, path):
+    """Dec 3: the floor's plan for review: quadrants, fin flanges, lidar, slots, notch, tie pairs, grid pilots (filled: a holder screws into
+    it) and the holders' plans"""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    def draw(ax, g, **kw):
+        for p in getattr(g, 'geoms', [g]):
+            if p.is_empty:
+                continue
+            ax.fill(*p.exterior.xy, **kw)
+            for r in p.interiors:
+                ax.fill(*r.xy, color='white')
+    fig, ax = plt.subplots(figsize=(11, 11))
+    for (sx, sy) in QUADS.values():
+        draw(ax, quad_region(sx, sy), color='#f2f2f2', ec='#888', lw=0.8)
+    draw(ax, flange, color='#9a9a9a', alpha=0.6)
+    draw(ax, lidar_keepout(), color='#e8c07a', alpha=0.6)
+    for g in SLOTS.values():
+        draw(ax, g, color='#5a7bd8', alpha=0.7)
+    draw(ax, notch, color='#5a7bd8', alpha=0.4)
+    for g in holder_plans():
+        ax.plot(*g.exterior.xy, color='#d06a1a', lw=1.0, ls='--')
+    for g in tie_cutters(ties):
+        draw(ax, g, color='#2a9d55')
+    us = {(round(x, 2), round(y, 2)) for x, y in used}
+    gx = [x for x, y in grid if (round(x, 2), round(y, 2)) not in us]
+    gy = [y for x, y in grid if (round(x, 2), round(y, 2)) not in us]
+    ax.scatter(gx, gy, s=9, facecolors='none', edgecolors='#333', lw=0.6)
+    ax.scatter([x for x, _ in us], [y for _, y in us], s=16, color='#c0392b')
+    ax.set_aspect('equal')
+    ax.set_xlim(-225, 225)
+    ax.set_ylim(-225, 225)
+    ax.set_title(f'floor 2 (v17, Dec 3): {len(grid)} M3 pilots Ø{FLOOR_GRID_PILOT} on the 10 mm grid (red: a holder screws in), {len(ties)} tie pairs '
+                 f'(green)\nfront = +x (right); dashed: devices and holders; grey: fin flanges; blue: harness slots and the D435 notch', fontsize=9)
+    fig.savefig(path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+def holder_marks():
+    """Dec 3: [(plan, label)] of the floor-2 devices and their holders: no tie pair goes under them (Dec 3, later: unused), and their
+    outlines and names are engraved in the floor's top (Fernando: "so we don't get lost in a sea of holes")"""
+    import electrical as EL
+    out = [(sbox(*RISER_PLAN), 'ARM'), (sbox(IMU_BASE[0], IMU_BASE[2], IMU_BASE[1], IMU_BASE[3]), 'IMU')]
+    out.append((estop_plan(), 'STOP'))
+    devs = {d['name']: d for d in LS.devices()}
+    l, w, _ = devs['computer']['size']
+    at = BLOCK['computer']
+    out.append((affinity.translate(affinity.rotate(sbox(-l / 2, -w / 2, l / 2, w / 2), at['yaw'], origin=(0, 0)), *at['xy']), 'PC'))
+    x0, y0 = EL.CARRIER_AT
+    out.append((sbox(x0 - 2.0, y0 - EL.CARRIER_SIZE[1] - 2.0, x0 + EL.CARRIER_SIZE[0] + 2.0, y0 + 2.0), 'PCB'))
+    out += EL.holder_marks(2)
+    return out
+
+
+def holder_plans():
+    """Dec 3: plan regions of the floor-2 devices and their holders (no tie pair goes under them)"""
+    return [g for g, _ in holder_marks()]
+
+
 def build():
     flange, fin_pts, long_pts = fin_flanges()
     kit, kit_vendor, kit_hw = arm_kit()
-    el_bought, el_printed, el_hw, el_pilots, el_vendor, riser_cuts = electronics(fin_pts + long_pts, flange)
-    for c in riser_cuts:                                                  # round 13: the servo bracket's screws through the riser's back wall
-        kit['riser_arm'] = kit['riser_arm'] - c
     dk_printed, dk_bought, dk_vendor, dk_hw, dk_pilots = deck()
     sc_printed, sc_vendor, sc_hw, sc_pilots = face()
     # v13 (Nov 5, proposal): the D435 on the riser's front (d435_riser.py): its cradle in a pocket in the riser, a notch in the floor's edge
@@ -883,22 +1030,61 @@ def build():
     mount = D.build_mount()
     kit['riser_arm'] = D.riser_pocket(kit['riser_arm'], mount)
     notch = D.floor_notch()
-    riser_pilots = [tuple(np.asarray(h['p'])[:2]) for h in kit_hw if abs(h['d'][2]) > 0.9 and (h['p'][2] < 190 or h['L'] > 40)]
-    floor, fl_hw, fl_info = build_floor(fin_pts + long_pts, el_pilots + dk_pilots + riser_pilots + list(GRID_PILOTS), flange, fin_pts, notch)
-    fl_info['grid_pilots'] = len(GRID_PILOTS)
+    riser_pilots = [tuple(np.asarray(h['p'])[:2]) for h in kit_hw if h['d'][2] < -0.9 and h['p'][2] - h['L'] < Z_TOP - 0.5
+                    and h['name'] != 'bolt_riser_fin']                 # Dec 3: every
+                                                                       # downward screw whose tip reaches the floor
+    # Dec 3: the floor's grid and ties first; every floor-2 holder then picks grid pilots
+    ties, grid, layout = floor_layout(flange, fin_pts + long_pts + riser_pilots, dk_pilots, notch, holder_plans())
+    el_bought, el_printed, el_hw, el_pilots, el_vendor, riser_cuts = electronics(grid, fin_pts + long_pts, flange)
+    for c in riser_cuts:                                                  # round 13: the servo bracket's screws through the riser's back wall
+        kit['riser_arm'] = kit['riser_arm'] - c
+    floor, fl_hw, fl_info = build_floor(fin_pts + long_pts, grid + dk_pilots + riser_pilots, flange, fin_pts, notch, ties)
+    import electrical as EL
+    k_ = SEAM + 1.5                                                        # Dec 4: no groove on a seam (SolidWorks sliver faces)
+    marks = EL.mark_cutter(holder_marks(), Z_TOP, keep_off=union_all([sbox(-k_, -500, k_, 500), sbox(-500, -k_, 500, k_)]))   # Dec 3: every
+                                                                       # holder's outline and name in the top
+    for k in floor:
+        near = [c for c in marks if W.near(floor[k], c, 0.0)]
+        if near:
+            floor[k] = floor[k].cut(*near)
+    for k in floor:                                                       # Dec 3, later: the notch's R3 rim corners left zero-volume
+        ss = floor[k].solids()                                           # slivers (polygonal rim vs the plate's): keep the real solids
+        if len(ss) > 1:
+            keep = [s for s in ss if s.volume > 1.0]
+            floor[k] = keep[0] if len(keep) == 1 else b.Compound(keep)
+    rf =[np.asarray(h['p'])[:2] for h in kit_hw if h['name'] == 'bolt_riser_fin']   # Dec 3: the riser's ears take the front fins' floor screws
+    fl_hw = [h for h in fl_hw if not (h['name'] == 'bolt_floor_fin' and any(np.hypot(*(np.asarray(h['p'])[:2] - q)) < 0.1 for q in rf))]
+    pc = [g for g, lab in holder_marks() if lab == 'PC'][0].buffer(H.PAN_HEAD[3.0][0] / 2 + 0.5)   # Dec 4 (SolidWorks interference: the computer
+    for h in fl_hw:                                                       # stood on two fin screws' pan heads, 78 mm3 each): under the
+        if h['name'] == 'bolt_floor_fin' and pc.contains(Point(*h['p'][:2])):   # computer they are flat heads, flush in a countersink
+            h['kind'] = 'flat'
+            x, y = h['p'][:2]
+            r0, r1 = H.FLAT_HEAD[3.0] / 2 + 0.25, M3_CLR / 2             # countersinks +0.5 on the diameter (printed-hole rule), 90 deg
+            sink = b.Solid.make_cone(r0, r1, r0 - r1, b.Plane(origin=(x, y, Z_TOP), z_dir=(0, 0, -1)))
+            sink = sink + cyl(r0, 0.5, (x, y, Z_TOP + 0.24))
+            for k in floor:
+                if W.near(floor[k], sink, 0.0):
+                    floor[k] = floor[k] - sink
+    layout['used_by_holders'] = len({(round(x, 2), round(y, 2)) for x, y in el_pilots})
+    fl_info['layout'] = layout
+    VAL.mkdir(parents=True, exist_ok=True)
+    (VAL / 'floor_grid.json').write_text(json.dumps(dict(layout, grid=grid, ties=ties, holder_pilots=sorted(set(map(tuple, el_pilots)))), indent=1),
+                                         encoding='utf-8')
+    floor_plan(flange, notch, grid, ties, el_pilots, VAL / 'floor_plan.png')
     for x, y in sc_pilots:                                                # the face frame's feet: pilots in the deck (6 thick)
         dk_printed['deck_bin'] = dk_printed['deck_bin'] - cyl(M3_PILOT / 2, 6.2, (x, y, sum(LID_Z) / 2))
     # the floor pilots under the deck posts take M3 x 16 from below: a through Ø3.4 there instead of a pilot (the post is the nut)
     for k in floor:
         for x, y in dk_pilots:
-            floor[k] = floor[k] - cyl(M3_CLR / 2, 12.0, (x, y, Z_TOP - 3.0))
+            floor[k] = floor[k] - cyl(M3_CLR / 2, Z_TOP - Z_UNDER + 1.0, (x, y, (Z_TOP + Z_UNDER) / 2))
     arm, q = arm_parts_at()
     printed = dict(floor, **kit, **el_printed, **dk_printed, **sc_printed, bracket_d435_riser=mount['cradle'])
     bought = dict(el_bought, **dk_bought, d435=mount['camera'], plug_d435=mount['plug'])
     vendor = dict(kit_vendor, **dk_vendor, **sc_vendor, **el_vendor, **arm)
     hw = fl_hw + kit_hw + el_hw + dk_hw + sc_hw + mount['hw']
     printed, through = H.make_through(printed, hw)                        # Nov 13 (Fernando): every screw's hole through its part
-    return printed, bought, vendor, hw, dict(through=through, floor=fl_info, arm_pose=[round(float(v), 3) for v in q], fin_screws=len(fin_pts),
+    printed, relief = H.relieve(printed, hw)                              # Dec 4: no M3 threads more than 10 mm (a Ø3.2 relief before it)
+    return printed, bought, vendor, hw, dict(through=through, thread_relief=relief, floor=fl_info, arm_pose=[round(float(v), 3) for v in q], fin_screws=len(fin_pts),
                                              d435=dict(pose=dict(centre=list(D.POSE[0]), tilt_down_deg=D.POSE[1], roll_deg=D.POSE[2]),
                                                        notch_bounds=[round(v, 1) for v in notch.bounds], pocket_x0=D.POCKET['x0'],
                                                        cradle_edges_rounded=mount['rounded']))
@@ -930,7 +1116,8 @@ def engagement(hw, solids):
         if r['kind'] not in ('pan', 'flat'):
             continue
         p, d = np.asarray(r['p'], float), np.asarray(r['d'], float)
-        rp = {3.0: (1.42, 1.68), 2.5: (1.05, 1.32), 4.0: (1.7, 2.15)}[r['size']]
+        rp = {3.0: (1.52, 1.68), 2.5: (1.05, 1.32), 4.0: (1.7, 2.15)}[r['size']]   # Dec 3: M3 inner 1.42 -> 1.52, outside v17's largest pilot
+                                                                       # (Ø3.0): at 1.42 a Ø2.9 pilot read 11 % short (6.1 mm as 5.4)
         pl = b.Plane(origin=tuple(p), z_dir=tuple(d))
         tube = b.Solid.make_cylinder(rp[1], r['L'], pl) - b.Solid.make_cylinder(rp[0], r['L'] + 0.1, b.Plane(origin=tuple(p - 0.05 * d), z_dir=tuple(d)))
         v = sum(W.overlap(tube, s) for s in solids.values() if W.near(tube, s, 0.0))
@@ -1006,8 +1193,8 @@ def check(printed, bought, vendor, hw, info):
         return H.up_axis(bd[0]) if bd and bd[0] else None
     au = H.audit(hw, dict(printed, **lower, **{k: v for k, v in vend.items() if not k.startswith('arm_') or 'Base_SO101' in k or 'WaveShare' in k}), up_of)
     rep['hole_audit'] = dict(screws=sum(1 for r in hw if r['kind'] in ('pan', 'flat')), partial_holes=au['partial'], threads_across_layers=au['across_layers'],
-                             heads_in_parts=au['head'], no_hole=au['no_hole'],
-                             note='partial: a hole that is not a full circle in a part (straddles a seam or runs off an edge); across layers: a '
+                             heads_in_parts=au['head'], no_hole=au['no_hole'], pilot_rule=au['pilot_rule'], thread_over_max=au['thread_over_max'],
+                             note='thread_over_max: an M3 thread over 10 mm (Dec 4 rule, was 20). partial: a hole that is not a full circle in a part (straddles a seam or runs off an edge); across layers: a '
                                   'thread-forming pilot whose axis is > 45 deg off the printed part\'s print-up axis')
     rep['holes_through (Nov 13)'] = dict(drilled=len(info['through']['drilled']), left_blind_mm_of_plastic=info['through']['left'],
                                          blind_now={k: v['solid'] for k, v in H.blind_holes(hw, dict(printed, **lower), up_of).items()},
@@ -1026,7 +1213,7 @@ def export(printed, bought, vendor, hw):
     """printed parts only, each alone and as one assembly STEP (no bought parts, vendor models or fasteners: Fernando's STEP rule)"""
     (OUT / 'parts').mkdir(parents=True, exist_ok=True)
     for f in (OUT / 'parts').glob('*.step'):
-        f.unlink()
+        unlink_retry(f)
     for k, s in printed.items():
         write_part(s, colour(k), OUT / 'parts' / f'{k}.step', k)
     write_step({k: (s, colour(k)) for k, s in printed.items()}, OUT / 'upper_assembly.step', 'upper')

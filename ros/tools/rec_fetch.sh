@@ -6,7 +6,10 @@
 #   bash ros/tools/rec_fetch.sh sd NAME           copy its MCU SD log if it landed after the fetch (sd_log.py reads it)
 #   bash ros/tools/rec_fetch.sh latest            copy the newest
 #   bash ros/tools/rec_fetch.sh faults            copy mcu_link's fault-stop dumps (faults/*.mcu.bin) not yet here
-# Then read the MCU's side: $py ros/tools/mcu_log.py DEST/NAME (tables in DEST/NAME_mcu/; the sim venv).
+#   bash ros/tools/rec_fetch.sh trip              copy the trip log (trip_log.py: 1 Hz, always) files not yet here,
+#                                                 and the newest again (it grows): ~/omni_data/triplog -> DEST/../triplog
+# Then read the MCU's side: $py ros/tools/mcu_log.py DEST/NAME (tables in DEST/NAME_mcu/; the sim venv); the trip
+# log: $py ros/tools/trip_log.py.
 # Where: the robot's ~/omni_data/recordings -> C:/Users/ferna/robot_data/recordings (outside Dropbox: real recordings
 # stay out of the source tree, AGENTS.md). OMNI_PI names the robot (default omni-cam; omni-cam-eth over the cable),
 # OMNI_REC_DEST the PC folder. A copy that exists already is skipped (delete it on the PC to fetch it again).
@@ -93,9 +96,22 @@ case "${1:-list}" in
             [ -f "$DEST/faults/$f" ] && continue
             "${SCP[@]}" "$HOST:omni_data/recordings/faults/$f" "$DEST/faults/$f" && echo "fetched faults/$f"
         done ;;
+    trip)                                        # the trip log (omni_console/trip_log.py): one gzip file per hour
+        TDEST=${OMNI_TRIP_DEST:-$(dirname "$DEST")/triplog}
+        mkdir -p "$TDEST"
+        files=$("${SSH[@]}" "$HOST" "cd omni_data/triplog 2>/dev/null && ls -1 *.jsonl.gz 2>/dev/null | sort" || true)
+        [ -n "$files" ] || { echo "no trip log on the robot"; exit 0; }
+        newest=$(echo "$files" | tail -1)
+        n=0
+        for f in $files; do
+            [[ "$f" =~ ^[0-9_-]+\.jsonl\.gz$ ]] || continue
+            [ -f "$TDEST/$f" ] && [ "$f" != "$newest" ] && continue
+            "${SCP[@]}" "$HOST:omni_data/triplog/$f" "$TDEST/$f" && n=$((n + 1))
+        done
+        echo "trip log: $n file(s) copied to $TDEST ($(du -sh "$TDEST" | cut -f1) here; read: \$py ros/tools/trip_log.py)" ;;
     latest)
         n=$("${SSH[@]}" "$HOST" "cd $SRC 2>/dev/null && ls -1d */ | sort -r | head -1 | tr -d /")
         [ -n "$n" ] || { echo "no recordings on the robot"; exit 1; }
         fetch "$n" ;;
-    *) sed -n '2,12p' "$0"; exit 1 ;;
+    *) sed -n '2,15p' "$0"; exit 1 ;;
 esac

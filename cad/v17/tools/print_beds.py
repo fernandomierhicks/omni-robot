@@ -50,30 +50,29 @@ BEDS = [  # (key prefix, up axis, supports, why)
     ('bracket_battery_clip', '-z', 'none', 'v15: on its tab (the face against the deck\'s underside), the two walls standing up: the pack bears on the walls sideways, in the layer planes; its M3 runs along the print axis'),
     # upper (robot frame)
     ('floor2', '-z', 'none', 'top face down: the lips and bosses on its underside grow up from the plate'),
-    ('riser_arm', '+z', 'none', 'on its foot (v10 part): the arm\'s moment pulls one side up across the layers; the adapter screws reach into its lowest 10 mm (see README)'),
-    ('riser_adapter', '-z', 'none (the underside recess opens upward)', 'top face down (v10 part)'),
+    ('riser_arm', '+z', 'none (a 45° skirt; the top plate bridges the open box)', 'Dec 3, later: on its foot (shortened to x 100-205, rounded): the arm\'s moment pulls one side up across the layers; the adapter screws reach into its lowest 10 mm (see README)'),
+    ('riser_adapter', '-z', 'none (the underside recess opens upward)', 'top face down (v10 part, cut to x >= 100 Dec 3)'),
     ('bracket_computer', '+z', 'none', 'on its tab'),
     ('bracket_power_box', '+z', 'none (open top; the ears sit on the bed)', 'Nov 16: the power stack\'s tray, on its floor: the modules\' weight and the corner screws\' clamp press across the layers, the walls stand in the layer planes; the ear holes run along the print axis'),
     ('bracket_power_shelf', '+z', 'none', 'Nov 16: flat plate, as printed it lies on the box\'s posts: its corner holes run along the print axis'),
     ('bracket_conv_', '+z', 'none (the wall notches under the ears are open at the top)', 'Nov 18: a converter cradle, on its plate: the module\'s weight and the screws\' clamp press across the layers; the screw holes run along the print axis'),
-    ('bracket_anti_spark', '+z', 'none', 'Nov 18: a cradle, on its plate (as bracket_conv_)'),
     ('bracket_xt30_block', '+z', 'none', 'Nov 18: a cradle, on its plate (as bracket_conv_)'),
     ('bracket_ina3221', '+z', 'none', 'Nov 18: a cradle, on its plate (as bracket_conv_)'),
-    ('bracket_usb_hub', '+z', 'none', 'Nov 18: a cradle, on its plate (as bracket_conv_)'),
+    ('bracket_servo_adapter', '+z', 'none', 'Dec 3, later: the servo bus adapter\'s floor-2 cradle, on its plate (as bracket_conv_)'),
+    ('bracket_current_sensor', '+z', 'none', 'Dec 4: the INA226 board cradle on floor 1, on its plate (as bracket_conv_)'),
+    ('bracket_lidar_adapter', '+z', 'none', 'Dec 4: the A2 USB adapter board cradle on floor 2, on its plate (as bracket_conv_)'),
     ('tray_carrier', '+z', 'none', 'Nov 18: the carrier\'s tray, on its plate: the four standoffs grow up from it, their pilots vertical'),
     ('bracket_imu', '+z', 'none', 'on its base: the two standoffs grow up from it, their pilots vertical'),
-    ('spacer_servo_adapter', '+x', 'none', 'standing on its end (a short tube along robot x)'),
-    ('bracket_servo_adapter', '-x', 'none', 'flat on its riser face: its board pilots and mounting holes run along the print axis'),
     ('bracket_battery', '+z', 'bridges over the strap slots (22 mm)', 'v14 tray (v15: the clips above)'),
     ('post', '+z', 'none', 'standing: compression'),
     ('deck_bin', '+z', 'none (hole roofs)', 'flat'),
     ('housing_face_crown', '+z', 'none', 'on its plate: the speaker cup, bosses and mic standoffs grow up from it'),
     ('housing_face', '+x', 'none (the panel slot\'s roof is the 3 mm bezel lip, bridged)', 'on its back plate: legs, rails and back in the layer planes, so the panel\'s weight and a knock bend it in-plane'),
     ('housing_speaker_cover', '+z', 'none', 'flat (grille plate)'),
-    ('housing_estop', '+z', 'none (the 22 mm hole\'s roof is a bridge)', 'on its base plate: a press on the button is compression down the tube'),
-    ('housing_switch', '+x','none (the base plate and webs grow up from the panel; the Ø27 recess opens upward)', 'Nov 18: the main '
-     'switch\'s housing on floor 2, on its panel\'s outer face: the Ø20.2 hole runs along the print axis (round, for the snap fit); a press '
-     'on the rocker bends the panel in its layer planes, the base\'s root across them (small load; the webs carry it)'),
+    ('housing_estop', '+z', 'the panel bridges the 46 mm between the side walls (the Ø22.6 hole roof with it)', 'Dec 4: the e-stop '
+     'stand on its base frame: a press on the mushroom is compression down the two walls; the cutout and its notch in the layer plane'),
+    ('housing_switch', '+x', 'the base counterbores (horizontal, 7 mm roofs)', 'Dec 4: the floor-1 rocker stand on its outer face (panel and '
+     'base front flush): the Ø20.2 hole along the print axis, the snap recess opening upward, the gussets and base in the layer planes'),
     ('bin', '+z', 'none', 'open side up (v10 part)'),
 ]
 

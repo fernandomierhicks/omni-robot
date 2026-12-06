@@ -23,3 +23,4 @@ uint32 reflexes          # how many times the reflex has stopped the arm
 string reflex            # the last reflex's joints and torques ("" none)
 bool reflex_active       # the reflex holds the arm until the next command
 string[] servo_notes     # what connect changed in the servos' settings (P / D, protections) or couldn't check
+bool estop               # the e-stop is pressed (the MCU's mode ESTOP): the arm holds and refuses moves

@@ -193,3 +193,18 @@ def _body(p):
     if i < 0:
         return txt
     return txt[:i] + txt[txt.find(';', i) + 1:]
+
+
+def unlink_retry(f, tries=20, wait=0.5):
+    """Dec 3: delete a file, retrying while Dropbox holds it mid-sync (WinError 5 twice in one rebuild); the last failure is raised"""
+    import time
+    for i in range(tries):
+        try:
+            f.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(wait)

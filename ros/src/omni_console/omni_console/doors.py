@@ -65,6 +65,22 @@ def _burn(occ: np.ndarray, grid, door: dict):
         occ[max(r - k, 0):r + k + 1, max(c - k, 0):c + k + 1] = True
 
 
+def _clear(occ: np.ndarray, free: np.ndarray, grid, door: dict):
+    """Mark the cells under a door's strip, hinge to free end (not into the jambs), free (in place): the door opened.
+    The live /map (slam_toolbox, localization) draws a shut leaf the lidar sees; without this, opening that door in
+    blocking_doors still found the way shut, and the robot standing at the door got a planner failure instead of the
+    door's name (Dec 5, v13 final d1)."""
+    hx, hy = door["hinge"]
+    sx, sy = door["shut"]
+    L = math.hypot(sx - hx, sy - hy)
+    n = max(2, int(L / (grid.res / 2)) + 1)
+    k = int(math.ceil(STRIP_T / 2 / grid.res))
+    for t in np.linspace(0.0, 1.0, n):
+        r, c = grid.cell(hx + t * (sx - hx), hy + t * (sy - hy))
+        occ[max(r - k, 0):r + k + 1, max(c - k, 0):c + k + 1] = False
+        free[max(r - k, 0):r + k + 1, max(c - k, 0):c + k + 1] = True
+
+
 def blocking_doors(grid, a, b, doors: dict, shut, clearance: float = 0.20) -> list:
     """grid: explore.Grid of the saved map; a, b: (x, y); doors: the places file's doors {name: {hinge, shut, ...}};
     shut: the names believed shut. The doors (sorted) whose opening alone would let a reach b, else every shut door
@@ -78,11 +94,13 @@ def blocking_doors(grid, a, b, doors: dict, shut, clearance: float = 0.20) -> li
     free = (grid.data >= 0) & (grid.data <= FREE_MAX)
 
     def reach(open_names) -> bool:
-        occ = base.copy()
+        occ, fr = base.copy(), free.copy()
         for k in shut:
-            if k not in open_names:
+            if k in open_names:
+                _clear(occ, fr, grid, doors[k])
+            else:
                 _burn(occ, grid, doors[k])
-        ok = free & ~occ & (ndimage.distance_transform_edt(~occ) * grid.res >= clearance)
+        ok = fr & ~occ & (ndimage.distance_transform_edt(~occ) * grid.res >= clearance)
         cells = []
         for x, y in (a, b):
             r, c = grid.cell(x, y)
