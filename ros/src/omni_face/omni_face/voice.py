@@ -184,22 +184,66 @@ class Sapi(Backend):
 
 
 class Server:
-    """The main PC's voice service (voice_server.py): POST /tts -> a WAV. up() is checked at most every 10 s."""
+    """The main PC's voice service (voice_server.py): POST /tts -> a WAV. up() asks /health every 10 s while it
+    answers and every 3 s while it doesn't (it keeps retrying for good). When its own address doesn't answer, the
+    address the service broadcasts on the LAN (voice_server.beacon, UDP BEACON_PORT) is tried, so a robot finds the
+    PC with no OMNI_VOICE_SERVER (Dec 5). source: "set" (OMNI_VOICE_SERVER / the default) or "found" (the beacon)."""
+    BEACON_PORT = 9886
 
-    def __init__(self, url: str = SERVER_URL):
-        self.url = url.rstrip("/")
+    def __init__(self, url: str = SERVER_URL, listen: bool = True):
+        self.url = self.home = url.rstrip("/")
         self.t_check, self.ok, self.voices = -1e9, False, []
+        self.source, self.error, self.t_ok = "set", "", None
+        self.heard = None                              # (url, monotonic time) of the last beacon
+        if listen:
+            threading.Thread(target=self._listen, daemon=True).start()
+
+    def _listen(self):
+        import socket
+        import time
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            u.bind(("", self.BEACON_PORT))
+        except OSError:
+            return                                     # another display here has it: no discovery for this one
+        while True:
+            try:
+                data, (ip, _) = u.recvfrom(256)
+                d = json.loads(data)
+                if d.get("omni_voice"):
+                    self.heard = (f"http://{ip}:{int(d.get('port', 9884))}", time.monotonic())
+            except (OSError, ValueError, TypeError):
+                time.sleep(1.0)
+
+    def _health(self, url: str) -> bool:
+        try:
+            with urllib.request.urlopen(url + "/health", timeout=1.5) as r:
+                d = json.loads(r.read())
+            self.ok, self.voices = bool(d.get("ok")), list(d.get("voices") or [])
+            return self.ok
+        except (OSError, ValueError) as e:
+            self.error = f"{url}: {getattr(e, 'reason', e)}"
+            return False
 
     def up(self) -> bool:
         import time
-        if time.monotonic() - self.t_check > 10.0:
-            self.t_check = time.monotonic()
-            try:
-                with urllib.request.urlopen(self.url + "/health", timeout=1.0) as r:
-                    d = json.loads(r.read())
-                self.ok, self.voices = bool(d.get("ok")), list(d.get("voices") or [])
-            except (OSError, ValueError):
-                self.ok = False
+        now = time.monotonic()
+        if now - self.t_check > (10.0 if self.ok else 3.0):
+            self.t_check = now
+            was = self.ok
+            ok = self._health(self.url)
+            if not ok and self.heard and now - self.heard[1] < 15.0 and self.heard[0] != self.url:
+                if self._health(self.heard[0]):            # the PC said where it is: use that
+                    self.url, self.source, ok = self.heard[0], "found", True
+            if not ok and self.url != self.home and self._health(self.home):
+                self.url, self.source, ok = self.home, "set", True
+            self.ok = ok
+            if ok:
+                self.error, self.t_ok = "", now
+            if ok != was:
+                print(f"voice service {'reached at ' + self.url + (' (its LAN beacon)' if self.source == 'found' else '') if ok else 'lost: ' + self.error}",
+                      flush=True)
         return self.ok
 
     def synth(self, text: str, out: Path, voice: str, emotion: str = "", timeout: float = 90.0) -> bool:

@@ -1,6 +1,6 @@
 // @ts-check
 /* Follow me and Tag: the robot finds a person's legs in its lidar scan (omni_console/people.py) and follows them, or
-   chases them at kid speed and backs off after each tag. */
+   chases them at a gentle speed and backs off after each tag. */
 import { html } from "../../vendor/htm-preact-standalone.mjs";
 import { useGate } from "../features.js";
 import { MapView } from "../mapview.js";

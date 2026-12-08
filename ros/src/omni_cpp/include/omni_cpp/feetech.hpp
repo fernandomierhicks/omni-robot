@@ -63,6 +63,7 @@ struct ServoStatus {
     double load = 0, volts = 0;                       // duty -1..1; V
     double current = 0;                               // A (signed)
     int temp_c = 0, status = 0;                       // C; the error bits it reports (65)
+    int error = 0;                                    // the reply's own error byte (the same bits)
     bool moving = false, has_current = false;
     bool ok = false;                                  // its reply carried no error
 };

@@ -615,6 +615,10 @@ class MissionNode(Node):
         self.p_traction = self.create_publisher(String, "/traction/config", LATCHED)
         self.traction_sent = None
         self.guard_state, self.guard_t = None, -1e9
+        # loc_monitor's SLAM speed guard (Dec 7): on / off (the setting), its state for the band
+        self.p_locspeed_enable = self.create_publisher(Bool, "/localization/speed_cap/enable", LATCHED)
+        self.locspeed_enable_sent = None
+        self.locspeed, self.locspeed_t = None, -1e9
         # the speed mode (Dec 1): the console's choice to mode_manager (not latched: a restarted mode_manager starts at
         # its own start mode, robot.yaml's slow), its state back on /speed_mode (latched)
         self.p_speed_set = self.create_publisher(String, "/speed_mode/set", 5)
@@ -649,6 +653,7 @@ class MissionNode(Node):
         self.create_subscription(String, "/drive_limits", self.on_limits, 5)
         self.create_subscription(String, "/localization/health", self.on_loc_health, 5)     # omni_slam, 2 Hz
         self.create_subscription(String, "/doors/state", self.on_doors, 2)                  # omni_slam, 1 Hz
+        self.create_subscription(String, "/localization/speed", self.on_locspeed, 5)        # omni_slam, 2 Hz
         self.create_subscription(String, "/robot_mode", self.on_robot_mode, LATCHED)
         self.create_subscription(String, "/speed_mode", self.on_speed_mode, LATCHED)
         self.create_subscription(String, "/mcu/diag", self.on_diag, 20)            # protocol 11: CAN and motors
@@ -663,6 +668,7 @@ class MissionNode(Node):
         self.create_subscription(String, "/face/affect", self.on_affect, 5)     # omni_face: its feeling, 2 Hz
         self.arm_brain, self.t_arm_brain, self.arm_hw, self.t_arm_hw = {}, -math.inf, {}, -math.inf
         self.create_subscription(String, "/arm/state", lm.wrap("arm", self.on_arm_state), 5)       # omni_arm: the task
+        self.create_subscription(String, "/arm/scene", self.on_arm_scene, 2)    # omni_arm: the Arm page's 3D points
         # omni_arm's height map (2 Hz): whether the floor camera can see a drop (Explore waits or stops when blind)
         self.create_subscription(String, "/floor_obstacles/state", self.on_floor_state, 5)
         self.create_subscription(OccupancyGrid, "/floor_obstacles/grid", self.on_floor_grid, MAP_QOS)
@@ -815,7 +821,8 @@ class MissionNode(Node):
     def on_info(self, m: McuInfo):
         self.info = dict(protocol=int(m.protocol), build=m.build, rc_ok=bool(m.rc_ok), rc_manual=bool(m.rc_manual),
                          rc=[round(float(c), 3) for c in m.rc], motor_temp=[int(c) for c in m.motor_temp_c],
-                         driver_temp=[int(c) for c in m.driver_temp_c])
+                         driver_temp=[int(c) for c in m.driver_temp_c],
+                         i_bus=round(float(getattr(m, "i_bus", 0.0)), 2))      # protocol 12: the pack's current (0: none)
         self.info_t = time.monotonic()
 
     def on_link(self, m: String):
@@ -829,6 +836,13 @@ class MissionNode(Node):
         """mode_manager's lidar guard (/drive_guard/state, 10 Hz): status, limit, free distance, the scan's age."""
         try:
             self.guard_state, self.guard_t = json.loads(m.data), time.monotonic()
+        except ValueError:
+            pass
+
+    def on_locspeed(self, m: String):
+        """loc_monitor's SLAM speed guard (/localization/speed, 2 Hz): cap, why, would, source, lateness, correction."""
+        try:
+            self.locspeed, self.locspeed_t = json.loads(m.data), time.monotonic()
         except ValueError:
             pass
 
@@ -1262,6 +1276,14 @@ class MissionNode(Node):
         self.arm_brain, self.t_arm_brain = s, time.monotonic()
         self.arm_merged()
 
+    def on_arm_scene(self, m: String):
+        try:
+            s = json.loads(m.data)
+        except ValueError:
+            return
+        if isinstance(s, dict):
+            self.core.on_arm_scene(s, time.monotonic())
+
     def on_arm_hw(self, m: ArmHardware):
         self.arm_hw = dict(connected=bool(m.connected), torque=bool(m.torque), ok=bool(m.ok), missing=list(m.missing),
                            port=m.port, names=list(m.joint_names), joints=[round(math.degrees(v), 1) for v in m.position],
@@ -1677,6 +1699,10 @@ class MissionNode(Node):
         if on != self.guard_enable_sent:
             self.p_guard_enable.publish(Bool(data=on))
             self.guard_enable_sent = on
+        ls = bool(self.core.values["nav.slam_speed"])
+        if ls != self.locspeed_enable_sent:
+            self.p_locspeed_enable.publish(Bool(data=ls))
+            self.locspeed_enable_sent = ls
         tc = self.core.traction_config()
         if tc != self.traction_sent:
             self.p_traction.publish(String(data=json.dumps(tc)))
@@ -1890,6 +1916,7 @@ class MissionNode(Node):
                                               age=round(now - self.info_t, 2))
         s["fw"] = None if i is None else dict(build=i["build"], protocol=i["protocol"])
         s["motor_temp"] = None if i is None else i["motor_temp"]       # deg C per drive motor (the Motors tab)
+        s["power"] = st.power_summary(self.mcu, i)                     # the band's Power: volts, amps, temperatures
         s["wifi"] = self.read_wifi()
         s["sys"] = self.read_sys()
         s["consoles"] = len(self.consoles)
@@ -1898,6 +1925,7 @@ class MissionNode(Node):
         g = self.guard_state
         s["guard"] = None if g is None or now - self.guard_t > 1.0 else g     # mode_manager's lidar guard, 10 Hz
         s["limits"] = None if now - self.limits_t > 1.0 else self.limits       # what mode_manager enforces now
+        s["loc_speed"] = None if now - self.locspeed_t > 1.5 else self.locspeed   # loc_monitor's SLAM speed guard
         s["lidar"] = self.lidar_health()
         s["lidar_test"] = self.read_lidar_test()
         rows = checks.preflight(s, self.fw_expected)     # the Test workspace; failures refuse the starts they block

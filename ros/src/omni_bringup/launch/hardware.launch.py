@@ -31,7 +31,11 @@ config/robot_steps.json, started from the console's Robot > System page). No sim
                    camera_info; with navigation on, omni_arm's height_map turns it into Nav2's floor layer (obstacles
                    and drops the lidar's plane misses, ramps told from steps) and a speed limit. The height map's
                    rate is 5 Hz; every part of it is CPU on a Pi 4, so nav_profile pi runs it at 2 Hz on every 2nd
-                   pixel (stack.PI_HEIGHT_MAP, ~0.4 of a core, measured Dec 4).
+                   pixel (stack.PI_HEIGHT_MAP, ~0.4 of a core, measured Dec 4). depth_color:=true adds the colour,
+                   registered to the depth (the arm's finds); depth_source:=tcp:host:port takes the frames from
+                   characterization/arm/d435_bridge.py instead (Dec 6: the arm pen, the camera on Windows).
+
+    arm_fixed:=false  the arm off the robot (Dec 6: the play pen on the arm bench): arm_node's fixed_base.
 
     nav:=true      navigation (Dec 1, on by default; needs lidar:=true; the console's Robot > System > Navigation switch):
                    the EKF (robot_localization: /odom + /imu, odom -> base_link, so mcu_link stops publishing it), Nav2
@@ -45,12 +49,15 @@ Not yet on the hardware, so not here: the colour cameras and the front camera (N
 depth:=true). Each joins this file as its driver is brought up (design.md 8).
 
     ros2 launch omni_bringup hardware.launch.py [mcu:=auto|/dev/...] [arm:=false] [arm_port:=auto|/dev/...]
-                                                [arm_calibration:=<json>] [map:=home]
-                                                [lidar:=true] [lidar_port:=auto|/dev/...] [face:=true]
+                                                [arm_calibration:=<json>] [arm_floor_z:=0.22] [arm_fixed:=false] [arm_config:=<json>]
+                                                [map:=home] [lidar:=true] [lidar_port:=auto|/dev/...] [face:=true]
                                                 [nav:=true] [nav_profile:=default|full|lean|pi] [depth:=false]
+                                                [depth_color:=false] [depth_source:=tcp:127.0.0.1:5772]
 
-mcu (auto): the MCU's serial device; auto takes a Teensy by id, else an Arduino (the bench's UNO R4), else /dev/ttyACM0.
-arm_port (auto): the SO-101 bus adapter (a CH340/CH343 by id: SERVO_PATTERNS), never the MCU's device.
+mcu (auto): the MCU's serial device; auto takes a Teensy by id, else an Arduino (the bench's UNO R4), else /dev/ttyACM0;
+    none: no MCU (the arm bench on the main PC: omni.sh arm-bench).
+arm_port (auto): the SO-101 bus adapter (a CH340/CH343 by id: SERVO_PATTERNS), never the MCU's device; tcp:host:port a
+    servo bus relayed over TCP (Dec 5: characterization/arm/tcp_bridge.py, the ESP8266 bridge on the main PC).
 lidar_port (auto): the lidar's adapter (rplidar_node's own search: a CP210x by id, else /dev/ttyUSB0).
 """
 
@@ -92,6 +99,7 @@ def arm_nodes(a: dict, mcu: str | None) -> list:
     state = os.path.expanduser(os.environ.get("OMNI_STATE_DIR", "~/.omni"))
     cal = os.path.expanduser(a["arm_calibration"]) if a["arm_calibration"] else os.path.join(state, "so101_calibration.json")
     port = find_servo_bus(mcu) if a["arm_port"] == "auto" else a["arm_port"]
+    spec = port if port and port.startswith(("tcp:", "serial:")) else f"serial:{port}"   # tcp: the bench's relay
     if not os.path.isfile(cal):
         return [LogInfo(msg=f"hardware: arm:=true but no arm calibration at {cal} (LeRobot's calibration json for this "
                             "SO-101): the arm stays off")]
@@ -99,13 +107,24 @@ def arm_nodes(a: dict, mcu: str | None) -> list:
         return [LogInfo(msg="hardware: arm:=true but no servo bus adapter found (" + ", ".join(SERVO_PATTERNS)
                             + "): plug it in (and its 12 V) and start the robot again, or set arm_port")]
     load_json = os.path.join(state, "arm_load_model.json")       # design.md 4.5: the arm load calibration's model
+    config = a["arm_config"] or "d435"                            # the pen: its lowered copy (pen_config.py)
+    brain = {"odom_topic": "/odom", "config": config, "load_model_path": load_json}
+    if config != "d435":                                          # a path: arm_brain picks the D435's topics by name only
+        brain.update(depth_topic="/d435/depth/image_rect_raw", color_topic="/d435/color/image_raw")
+    if a["arm_floor_z"]:                                          # the arm clamped on a bench: the table top
+        brain["floor_z"] = float(a["arm_floor_z"])
+    if a["arm_fixed"].lower() in ("1", "true", "yes"):            # the play pen: no robot under the arm
+        brain["fixed_base"] = True
+    jaw_cal = os.path.join(state, "jaw_cal.json")                 # Dec 6: the grip from the jaw's own current
+    if os.path.isfile(jaw_cal):
+        brain["jaw_cal_path"] = jaw_cal
     return [
         LogInfo(msg=f"hardware: the arm on {port}, calibration {cal}"),
         Node(package="omni_cpp", executable="arm_driver", name="arm_driver", output="screen",
-             parameters=[robot_params(), {"port": f"serial:{port}", "calibration": cal, "config": "d435",
+             parameters=[robot_params(), {"port": spec, "calibration": cal, "config": config,
                                           "load_calibration": load_json}]),
         Node(package="omni_arm", executable="arm_brain", name="arm_node", output="screen",
-             parameters=[robot_params(), {"odom_topic": "/odom", "config": "d435", "load_model_path": load_json}]),
+             parameters=[robot_params(), brain]),
     ]
 
 
@@ -218,6 +237,14 @@ def depth_nodes(a: dict) -> list:
     """The D435's depth (depth:=true): omni_arm's realsense driver. pyrealsense2 isn't in ROS's Python, so the Pi's
     venv ~/.venvs/rs is put on the node's PYTHONPATH (after ROS's own entries). The node doesn't end the step: it says
     why it can't open the camera and tries again."""
+    over = {}
+    if a["depth_color"].lower() in ("1", "true", "yes"):         # colour registered to the depth (the arm's finds)
+        over["color"] = True
+    if a["depth_source"]:                                         # tcp:host:port: d435_bridge.py's frames (the pen)
+        over["source"] = a["depth_source"]
+        return [LogInfo(msg=f"hardware: the D435 from {a['depth_source']} (characterization/arm/d435_bridge.py)"),
+                Node(package="omni_arm", executable="realsense", name="realsense", output="screen",
+                     parameters=[robot_params(), over])]
     paths = [p for g in RS_VENV_GLOBS for p in sorted(glob.glob(os.path.expanduser(g)))]
     env = {}
     if paths:
@@ -225,7 +252,7 @@ def depth_nodes(a: dict) -> list:
     return [LogInfo(msg="hardware: the D435's depth on (realsense node)"
                         + ("" if paths else "; no ~/.venvs/rs: pyrealsense2 must be importable by ROS's Python")),
             Node(package="omni_arm", executable="realsense", name="realsense", output="screen",
-                 parameters=[robot_params()], additional_env=env)]
+                 parameters=[robot_params(), over], additional_env=env)]
 
 
 def nav_nodes(a: dict, depth: bool = False) -> tuple[list, dict]:
@@ -273,10 +300,11 @@ def ends_step(name: str) -> Shutdown:
 
 
 def build(ctx):
-    a = {k: ctx.launch_configurations[k] for k in ("mcu", "arm", "arm_port", "arm_calibration", "map", "lidar",
-                                                   "lidar_port", "face", "nav", "nav_profile", "depth")}
+    a = {k: ctx.launch_configurations[k] for k in ("mcu", "arm", "arm_port", "arm_calibration", "arm_floor_z", "arm_fixed",
+                                                   "arm_config", "map", "lidar", "lidar_port", "face", "nav", "nav_profile", "depth",
+                                                   "depth_source", "depth_color")}
     on = lambda k: a[k].lower() in ("1", "true", "yes")          # noqa: E731
-    dev = find_mcu() if a["mcu"] == "auto" else a["mcu"]
+    dev = find_mcu() if a["mcu"] == "auto" else (None if a["mcu"] in ("none", "") else a["mcu"])
     acts = []
     nav, nav_mission = [], {}
     if on("nav") and not on("lidar"):
@@ -321,19 +349,41 @@ def build(ctx):
         acts += face_nodes()
     if on("depth"):
         acts += depth_nodes(a)
+    if on("depth") or on("arm"):
+        acts += video_nodes()
     return acts + nav
+
+
+def video_nodes() -> list:
+    """web_video_server (Dec 7): the camera topics as MJPEG for the page (the Arm page's annotated view,
+    /arm/view_image, and the D435's colour), never through rosbridge; OMNI_VIDEO_PORT (the arm bench's 8091)."""
+    from ament_index_python.packages import get_package_share_directory
+    try:
+        get_package_share_directory("web_video_server")
+    except Exception:                                    # noqa: BLE001 (not installed: the page says so)
+        return []
+    return [Node(package="web_video_server", executable="web_video_server", name="web_video_server", output="log",
+                 parameters=[{"port": int(os.environ.get("OMNI_VIDEO_PORT", 8081)), "address": "0.0.0.0"}])]
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("mcu", default_value="auto", description="the MCU's serial device; auto: a Teensy by "
-                              "id, else an Arduino (the bench's UNO R4), else /dev/ttyACM0"),
+                              "id, else an Arduino (the bench's UNO R4), else /dev/ttyACM0; none: no MCU"),
         DeclareLaunchArgument("arm", default_value="false", description="the SO-101: its driver, arm_node and "
                               "mode_manager's arm-out cap (needs arm_calibration)"),
         DeclareLaunchArgument("arm_port", default_value="auto", description="the servo bus adapter; auto: a CH340 / "
-                              "CH343 by id"),
+                              "CH343 by id; tcp:host:port: a relayed bus (characterization/arm/tcp_bridge.py)"),
         DeclareLaunchArgument("arm_calibration", default_value="", description="the SO-101's LeRobot calibration "
                               "json (default <state dir>/so101_calibration.json)"),
+        DeclareLaunchArgument("arm_floor_z", default_value="", description="arm_node's floor_z: the arm clamped on a "
+                              "bench, the table top in base_link (0.22); \"\" = robot.yaml's (the floor)"),
+        DeclareLaunchArgument("arm_fixed", default_value="false", description="the arm off the robot (the play pen, "
+                              "characterization/arm): arm_node's fixed_base, a tidy picks what it reaches from where it "
+                              "stands and never drives"),
+        DeclareLaunchArgument("arm_config", default_value="", description="the arm's robot_arm*.json for arm_driver "
+                              "and arm_node; \"\" = d435 (the robot); the pen: characterization/arm/pen_config.py's copy "
+                              "lowered onto its surface"),
         DeclareLaunchArgument("map", default_value="home", description="the console's map (maps/<map>; home: the real "
                               "house, from its drawings)"),
         DeclareLaunchArgument("face", default_value="false", description="omni_face's face_node: the robot's feelings "
@@ -350,5 +400,9 @@ def generate_launch_description():
                               "else full) | full | lean | pi: stack.py's Nav2 / SLAM profiles"),
         DeclareLaunchArgument("depth", default_value="false", description="the D435's depth: omni_arm's realsense "
                               "driver, and with navigation its height map as Nav2's floor layer (to try it)"),
+        DeclareLaunchArgument("depth_source", default_value="", description="\"\": the D435 on this computer; "
+                              "tcp:host:port: characterization/arm/d435_bridge.py's frames (the camera on Windows)"),
+        DeclareLaunchArgument("depth_color", default_value="false", description="the D435's colour too, registered to "
+                              "the depth (the arm's find; align costs CPU on a Pi)"),
         OpaqueFunction(function=build),
     ])

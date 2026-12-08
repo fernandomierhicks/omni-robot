@@ -207,7 +207,7 @@ def test_missing_drive_motors_refuse_driving_but_not_the_motor_test_of_the_ones_
     c.mcu = s["mcu"]
     c.preflight = checks.preflight(s, FW)
     r = c.command("mission", {"name": "MANUAL"})
-    assert not r.ok and "Drive motors" in r.message and r.data["error"] == "fault"
+    assert not r.ok and "Motors" in r.message and r.data["error"] == "fault"
     assert not c.command("dance", {}).ok
     assert c.command("mission", {"name": "MOTORS"}).ok and c.motors["wheels"] == [0]
     assert not c.command("motors", {"wheels": [0, 1]}).ok                 # wheel 2 isn't there
@@ -283,7 +283,7 @@ def test_the_robot_says_what_can_start_and_why_not():
     assert {"manual", "follow", "goto", "tidy", "calibrate"} <= set(av) and "motors" not in av and "arm" not in av
     assert "base" not in av                       # the Base page (the MCU's samples) isn't the drive group
     assert not {checks.MOTION, checks.BASE, checks.SELF_DRIVE} & {f["id"] for f in FEATURES}
-    assert "Drive motors" in av["manual"] and "IMU" not in av["manual"]      # by hand: only the motors stop it
+    assert "Motors" in av["manual"] and "IMU" not in av["manual"]      # by hand: only the motors stop it
     assert "IMU" in av["follow"] and "Lidar" in av["follow"]                  # every reason, in one line
     b = checks.brief(c.preflight)
     assert {r["id"]: r["state"] for r in b["rows"]}["drive"] == "fail" and "detail" in by_id(b["rows"])["drive"]

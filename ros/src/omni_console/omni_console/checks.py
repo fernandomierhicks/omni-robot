@@ -288,15 +288,15 @@ def drive_row(dm_err) -> dict:
     missing one refuses everything that drives the base, by hand too; the motor test turns the ones that answer."""
     codes = list(dm_err or [])[:N_WHEELS]
     if len(codes) < N_WHEELS:
-        return _row("drive", "Drive motors", "na", "The MCU's state has no motor codes")
+        return _row("drive", "Motors", "na", "The MCU's state has no motor codes")
     gone = [i for i, e in enumerate(codes) if e == DM_NO_REPLY]
     if not gone:
-        return _row("drive", "Drive motors", "ok", f"all {N_WHEELS} answering on CAN")
+        return _row("drive", "Motors", "ok", f"all {N_WHEELS} answering on CAN")
     have = [i for i in range(N_WHEELS) if i not in gone]
     if not have:
-        return _row("drive", "Drive motors", "fail", "No drive motor answers on CAN (motor power off? the CAN cable? "
+        return _row("drive", "Motors", "fail", "No drive motor answers on CAN (motor power off? the CAN cable? "
                                                      "each motor's CAN status broadcast on?)", (BASE,))
-    return _row("drive", "Drive motors", "fail",
+    return _row("drive", "Motors", "fail",
                 f"The {_wheels(gone)} motor{'s' if len(gone) > 1 else ''} not answering on CAN (only {len(have)} of "
                 f"{N_WHEELS}): driving needs all four. Sensors › Motors turns the {_wheels(have)} "
                 f"motor{'s' if len(have) > 1 else ''}", (BASE,))

@@ -1,0 +1,35 @@
+{
+ "source": "chassis_mid.py check: the generated fins at the scan plane",
+ "supports": [
+  {
+   "support": "support_spine",
+   "nearest": 54.4,
+   "bearing": -179.6,
+   "shadow_deg": 5.3
+  },
+  {
+   "support": "support_side_L",
+   "nearest": 78.0,
+   "bearing": 137.0,
+   "shadow_deg": 3.7
+  },
+  {
+   "support": "support_side_R",
+   "nearest": 78.0,
+   "bearing": -136.4,
+   "shadow_deg": 3.7
+  },
+  {
+   "support": "support_front_L",
+   "nearest": 84.0,
+   "bearing": 33.3,
+   "shadow_deg": 4.1
+  },
+  {
+   "support": "support_front_R",
+   "nearest": 84.0,
+   "bearing": -32.6,
+   "shadow_deg": 4.1
+  }
+ ]
+}

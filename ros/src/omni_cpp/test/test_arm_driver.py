@@ -48,6 +48,7 @@ class Servos:
         self.buf, self.tx = bytearray(), bytearray()
         self.goals, self.torque = {}, {}
         self.err, self.silent, self.reads = err, set(silent_after_connect), 0
+        self.err_of = {}                                  # id: its SYNC_READ replies' error byte instead of err
         self.writes = []
         self.mem = {}
         for s in range(1, 7):
@@ -83,7 +84,7 @@ class Servos:
             for s in p[2:]:
                 if self.reads > 1 and s in self.silent:
                     continue
-                self.tx += status(s, self.err, bytes(self.mem[s][addr:addr + n]))
+                self.tx += status(s, self.err_of.get(s, self.err), bytes(self.mem[s][addr:addr + n]))
         elif instr == READ and sid in self.mem:
             self.tx += status(sid, self.err, bytes(self.mem[sid][p[0]:p[0] + p[1]]))
         elif instr == SYNC_WRITE:
@@ -149,10 +150,23 @@ def test_refuses_a_malformed_move_and_relaxes_on_request():
 
 
 def test_a_servo_error_or_silence_is_not_ok():
-    d = arm_sil.CppArmDriver(Servos(err=0x20), CONFIG)
+    d = arm_sil.CppArmDriver(Servos(err=0x04), CONFIG)                              # overheat: every servo
     d.connect()
     st = d.read(0.0)
     assert not st.ok and st.errors == (1, 2, 3, 4, 5, 6) and st.missing == ()
+    # overload: a fault on the five arm joints, but the jaw's alone is its stall on an object (or itself), Dec 6
+    d = arm_sil.CppArmDriver(Servos(err=0x20), CONFIG)
+    d.connect()
+    st = d.read(0.0)
+    assert not st.ok and st.errors == (1, 2, 3, 4, 5)
+    s = Servos()
+    s.err_of[6] = 0x20                                                              # the jaw stalled alone: healthy
+    d = arm_sil.CppArmDriver(s, CONFIG)
+    d.connect()
+    assert d.read(0.0).ok
+    s.err_of[6] = 0x24                                                              # stalled and hot: a fault
+    st = d.read(0.1)
+    assert not st.ok and st.errors == (6,)
     d = arm_sil.CppArmDriver(Servos(silent_after_connect=(3,)), CONFIG)
     d.connect()
     st = d.read(0.0)
@@ -167,6 +181,70 @@ def test_a_missing_servo_keeps_it_from_connecting():
 
     d = arm_sil.CppArmDriver(Absent(), CONFIG)
     assert d.connect() == [5] and not d.state().connected
+
+
+def test_servos_back_from_a_power_cut_hold_where_they_are_not_the_old_goal():
+    """Dec 7, the bench SO-101: its 12 V off, the arm moved by hand; a servo obeys the first goal it gets after
+    power-up, so the driver must not send the goal it had before the cut."""
+    class Unpowered(Servos):
+        def __init__(self):
+            super().__init__()
+            self.off, self.first_goal = set(), {}
+
+        def handle(self, sid, instr, p):
+            if instr == SYNC_WRITE and p[0] == 42:
+                n = p[1]
+                for i in range(2, len(p), n + 1):
+                    if p[i] not in self.off:
+                        self.first_goal.setdefault(p[i], p[i + 1] | p[i + 2] << 8)
+                        self.goals[p[i]] = p[i + 1] | p[i + 2] << 8
+                return
+            if sid in self.off:                       # unpowered: hears nothing, answers nothing
+                return
+            if instr == SYNC_READ:                    # only the powered ones answer
+                self.reads += 1
+                addr, n = p[0], p[1]
+                for s_ in p[2:]:
+                    if s_ not in self.off:
+                        self.tx += status(s_, self.err, bytes(self.mem[s_][addr:addr + n]))
+                return
+            super().handle(sid, instr, p)
+
+    s = Unpowered()
+    d = arm_sil.CppArmDriver(s, CONFIG)
+    d.connect()
+    d.cycle(0.0)
+    assert d.command(arm_sil.MOVE, [1.0, 3.0], [[0.0] * 6, [0.5] * 6])
+    d.cycle(1.5)
+    assert d.state().moving
+    s.off = set(range(1, 7))                          # the 12 V off
+    t = 1.5
+    for _ in range(4):                                # a few lost replies: still moving (a glitch isn't a power cut)
+        t += 0.02
+        d.cycle(t)
+    assert d.state().moving
+    for _ in range(3):
+        t += 0.02
+        d.cycle(t)
+    st = d.state()
+    assert not st.ok and st.missing == (1, 2, 3, 4, 5, 6) and not st.moving       # unpowered: the motion stopped
+    assert not d.command(arm_sil.MOVE, [1.0], [[0.0] * 6]) and "servo power" in d.why()
+    for sid in range(1, 7):                           # moved by hand while off; the power back
+        s.mem[sid][56:58] = (2011 + 100 * sid).to_bytes(2, "little")
+        s.mem[sid][40] = 1                            # STS3215s power up with torque on
+    s.writes.clear()
+    s.first_goal.clear()
+    s.off = set()
+    d.cycle(t + 0.02)
+    assert d.state().ok
+    assert s.first_goal == {sid: 2011 + 100 * sid for sid in range(1, 7)}           # held where they were found
+    assert {sid for sid, a, v in s.writes if a == TORQUE_ENABLE and v == b"\x01"} == set(range(1, 7))
+    assert {sid: int.from_bytes(v, "little") for sid, a, v in s.writes if a == 48} == {
+        1: 1000, 2: 1000, 3: 1000, 4: 1000, 5: 1000, 6: 500}                        # its RAM settings again
+    for k in range(5):
+        d.cycle(t + 0.04 + 0.02 * k)
+    assert s.goals == {sid: 2011 + 100 * sid for sid in range(1, 7)}                 # and it stays there
+    assert d.command(arm_sil.MOVE, [1.0], [[0.0] * 6])                             # moves are taken again
 
 
 # -- design.md 4.5: the servo settings, the telemetry, the load model, the reflex, the hold trim ---------------------
@@ -233,7 +311,8 @@ def test_a_strained_joint_stops_the_move_backs_off_and_softens_until_the_next_co
     s = Servos()
     for sid in s.mem:                                                             # a still arm
         s.mem[sid][58:60] = (0).to_bytes(2, "little")
-    d = arm_sil.CppArmDriver(s, CONFIG, load=_model(tmp_path, thr=0.2, F=0.01, Fs=0.01, mu=0.0, mus=0.0))
+    # thr_move too: the arm in motion is judged by it (Dec 6), and this one is moving
+    d = arm_sil.CppArmDriver(s, CONFIG, load=_model(tmp_path, thr=0.2, thr_move=0.2, F=0.01, Fs=0.01, mu=0.0, mus=0.0))
     d.connect()
     q0 = d.read(0.0).q
     d.set_gravity((0.0, 0.0, 0.0))                                                # no gravity: all of it is outside
@@ -328,7 +407,8 @@ def test_the_load_model_matches_its_python_twin():
 
 def test_a_settled_joint_that_gives_is_strained(tmp_path):
     """The deflection cue: holding, settled (the hold trim's second), a joint the encoders say is off its goal past
-    0.7 deg is strained; the reflex lets it give the way it was pushed. Before it settles, nothing."""
+    0.7 deg is strained; the reflex lets it give the way it was pushed. Before it settles, nothing; and a joint that
+    never reached its goal (still catching up after a move, Dec 6) wasn't pushed: nothing either."""
     s = Servos()
     for sid in s.mem:
         s.mem[sid][58:60] = (0).to_bytes(2, "little")
@@ -341,13 +421,23 @@ def test_a_settled_joint_that_gives_is_strained(tmp_path):
     goal[1] += 0.05                                                               # the stand-in never gets there
     d.command(arm_sil.MOVE, [0.0, 0.1], [q0, goal])
     t = 0.0
-    while t < 1.0:
+    while t < 2.0:
         t += 0.02
         d.cycle(t)
-    assert d.load_state().reflexes == 0                                           # settling: not yet
-    while t < 1.4:
+    assert d.load_state().reflexes == 0                                           # never arrived: not a push
+    d.command(arm_sil.HOLD)                                                       # holding where it is: arrived
+    while t < 3.2:
+        t += 0.02
+        d.cycle(t)
+    assert d.load_state().reflexes == 0                                           # settled at its goal
+    held = d.state().q[1]
+    p = int.from_bytes(s.mem[2][56:58], "little")
+    s.mem[2][56:58] = (p + 33).to_bytes(2, "little")                              # pushed 33 ticks (0.05 rad)
+    while t < 3.4:
         t += 0.02
         d.cycle(t)
     ld, st = d.load_state(), d.state()
     assert ld.reflexes == 1 and ld.strained[1] and not any(ld.strained[k] for k in (0, 2, 3, 4))
-    assert st.goal[1] == pytest.approx(q0[1] - 0.05, abs=0.01)                   # gave further, away from the goal
+    push = math.copysign(1.0, st.q[1] - held)
+    assert abs(st.q[1] - held) == pytest.approx(0.05, abs=0.01)
+    assert st.goal[1] == pytest.approx(st.q[1] + push * 0.05, abs=0.01)           # gave further, the way it was pushed

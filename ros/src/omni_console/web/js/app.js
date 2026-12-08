@@ -14,7 +14,7 @@
    ros/tools/console_smoke.py keep working. The status band
    is always at the top. The robot serves this page (omni_console's supervisor, or console_web) and the page talks
    to it through rosbridge (ros.js) and, for starting and stopping its software, to the supervisor (system.js). */
-import { html, render, useEffect, useState } from "../vendor/htm-preact-standalone.mjs";
+import { html, render, useEffect, useRef, useState } from "../vendor/htm-preact-standalone.mjs";
 import { useDriveLoop } from "./drive.js";
 import { availability, features, isServer, payloadLabel, visible, WORKSPACES } from "./features.js";
 import { PAGE_VERSION, command, connect, useStore } from "./ros.js";
@@ -141,6 +141,17 @@ function NeedsRobot({ feature }) {
   </div></div>`;
 }
 
+/** Where the Robot menu opens: fixed to the viewport beside its button (Dec 5: inside the rail, which scrolls, an
+ *  absolute menu was clipped and hidden behind the page), growing up from the button's bottom when it sits low.
+ *  @param {HTMLElement | null} b */
+function menuPlace(b) {
+  if (!b) return "";
+  const r = b.getBoundingClientRect();
+  if (window.innerWidth <= 760) return `position: fixed; top: ${r.bottom}px; right: ${Math.max(4, window.innerWidth - r.right)}px; left: auto`;
+  const low = r.top > window.innerHeight / 2;
+  return `position: fixed; left: ${r.right + 2}px; right: auto; ${low ? `bottom: ${window.innerHeight - r.bottom}px; top: auto` : `top: ${r.top}px`}; max-height: calc(100vh - 16px); overflow-y: auto`;
+}
+
 /* The Launcher opens the page with ?drive=1: once the robot's software answers (it starts in Idle) it goes to Manual,
    so the gamepad drives straight away. Tried every few seconds for two minutes (the step may still be starting). */
 const drive = { want: new URLSearchParams(location.search).has("drive"), until: Date.now() + 120000, last: 0 };
@@ -154,6 +165,7 @@ function App() {
   const s = useStore("status", "conn", "version", "schema");
   const [tab, setTab] = useState(() => location.hash.slice(1) || "home");
   const [menu, setMenu] = useState(false);
+  const robotBtn = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const list = features();
   useDriveLoop(s.status?.mission, tab === "manual" || tab === "call" || tab === "motors");   // the gamepad: every tab
   useEffect(() => {
@@ -209,10 +221,10 @@ function App() {
         <${Icon} name=${WS_ICON[g] || "web"} size=${24} /><span>${labels[g]}</span>${inGroup(g).some(live) && html`<span class="live" title="A task here is running"></span>`}</button>`)}
       <span class="sep"></span>
       <span class="menu-wrap">
-        <button class=${`tab${group === "robot" ? " sel" : ""}`} onClick=${() => setMenu(!menu)} aria-haspopup="true" aria-expanded=${menu}
+        <button ref=${robotBtn} class=${`tab${group === "robot" ? " sel" : ""}`} onClick=${() => setMenu(!menu)} aria-haspopup="true" aria-expanded=${menu}
           title=${group === "robot" && cur ? `Robot: ${cur.label}` : "Robot"}>
           <${Icon} name="robot" size=${24} /><span>Robot ▸</span></button>
-        ${menu && html`<div class="menu" onMouseLeave=${() => setMenu(false)}>
+        ${menu && html`<div class="menu" style=${menuPlace(robotBtn.current)} onMouseLeave=${() => setMenu(false)}>
           ${robotPages.map((x) => {
             const a = availability(x, st);
             return html`<button class=${`item${tab === x.id ? " sel" : ""}${a.ok ? "" : " off"}`} title=${a.ok ? x.hint : a.why}

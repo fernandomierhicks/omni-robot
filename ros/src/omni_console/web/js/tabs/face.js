@@ -122,10 +122,12 @@ function VoiceStatus() {
     <div class="kv">
       <span class="k">PC voice</span>
       <span class=${err || !st ? "dim" : up ? "ok" : "warn"}>${err ? "the robot's display doesn't answer" : !st ? "…"
-        : up ? `reachable (${st.voice_url}): new lines in the picked voice (${st.preset})`
-        : `not reachable: new lines in ${st.voice || "the robot's own voice"}; the ~175 fixed lines stay in the picked voice`}</span>
+        : up ? `connected (${st.voice_url}${st.voice_source === "found" ? ", found by its LAN beacon" : ""}): new lines in the picked voice (${st.preset})`
+        : `not reachable: new lines in ${st.voice || "the robot's own voice"}; the ~175 fixed lines stay in the picked voice. It keeps trying every 3 s.`}</span>
+      ${st && !up && html`<span class="k">tried</span><span class="dim mono" style="font-size: 12px">${st.voice_error || st.voice_url || "–"}</span>
+        <span class="k">PC beacon</span><span class="dim" style="font-size: 12px">${st.voice_beacon ? `heard: ${st.voice_beacon}` : st.voice_beacon === null ? "not heard (the server isn't running on the LAN, or the network drops broadcasts)" : "– (an older display)"}</span>`}
     </div>
-    <div class="hint dim" style="font-size: 12px; margin-top: 4px">To start the PC voice server, use the <b>Launcher</b> on the PC (Launcher.cmd): Face › <b>Voice server for the robot</b>. Leave the PC on while the robot talks; this page can't start it.</div>
+    <div class="hint dim" style="font-size: 12px; margin-top: 4px">Start the PC voice server from the <b>Launcher</b> on the PC (Launcher.cmd): More › Face and voice › <b>Voice server for the robot</b>; its window line says when the robot connects. The robot finds it by itself (no address to set). Leave the PC on while the robot talks; this page can't start it.</div>
   </div>`;
 }
 

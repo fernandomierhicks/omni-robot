@@ -52,6 +52,7 @@ from omni_console.console_defs import (  # noqa: F401  (re-exported: tests and t
     ARM_JOG_MAX,
     ARM_POSES,
     ARM_STALE,
+    SCENE_FRESH,
     DRIVE_MISSIONS,
     EXPRESSIONS,
     FAST_EXPLORE,
@@ -285,6 +286,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.rc_held = ""                  # which: "drive" (SD) or "direct" (SA)
         self.zero_until = -math.inf        # zero twist until then, after a driving mission stops (a clean stop)
         self.found, self.t_found = None, -math.inf     # omni_arm's last find, and when it came
+        self.arm_scene, self.t_arm_scene = None, -math.inf   # omni_arm's last /arm/scene (the Arm page's 3D points)
+        self.page_finds = 0
         self.loc_epoch = self.found_epoch = 0          # SLAM changes since start; the find's (older: stale)
         # the Test workspace (checks.py): the node's latest preflight rows, the bring-up results, what a result records
         self.preflight = None              # list of checks.preflight rows, or None (no status assessed yet)
@@ -399,7 +402,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if verb == "mission":
             fid = MISSION_FEATURE.get(str(a.get("name", "")).upper())
         elif verb == "arm":
-            fid = "arm" if str(a.get("do", "")) in ("pose", "gripper", "jog", "cal_load", "goto", "nudge") else None
+            fid = ("arm" if str(a.get("do", "")) in ("pose", "gripper", "jog", "cal_load", "goto", "nudge", "dance",
+                                                      "pick", "bin", "put_down") else None)
         else:
             fid = VERB_FEATURE.get(verb)
         if fid is None or fid not in FEATURE:
@@ -838,10 +842,69 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             if self.arm is None or self.now - self.t_arm > ARM_STALE:
                 return Reply(False, "No arm node")
             return Reply(False, "Asked the arm for its model: try again", None, (("arm", dict(verb="model")),))
+        # what the arm sees (Dec 7, omni_arm arm_view.py): the cameras alone, any time arm_node runs
+        if what in ("scene", "view", "find"):
+            if self.arm is None or self.now - self.t_arm > ARM_STALE:
+                return Reply(False, "No arm node")
+            if what == "view":
+                return Reply(True, "", None, (("arm", dict(verb="view", mode="depth" if a.get("mode") == "depth"
+                                                               else "color", ttl=float(a.get("ttl", 10.0)))),))
+            if what == "find":
+                self.page_finds += 1
+                return Reply(True, "Looking", None, (("arm", dict(
+                    verb="find", id=f"page-{self.page_finds}", color=a.get("color") or None,
+                    shape=str(a.get("shape") or "any"), max_range=float(a.get("max_range_m", 1.6)))),))
+            fresh = self.arm_scene is not None and self.now - self.t_arm_scene < SCENE_FRESH
+            return Reply(fresh, "" if fresh else "Asked the arm for the scene: try again",
+                         self.arm_scene if fresh else None, (("arm", dict(verb="scene")),))
         if not self._arm_up():
             return Reply(False, "The arm isn't connected")
+        if what in ("bin", "put_down"):                  # what the page's pick holds: into the bin, or put down
+            held = ((self.arm or {}).get("tidy") or {}).get("held")
+            if held is None or (self.arm or {}).get("tidy_on"):
+                return Reply(False, "The arm isn't holding anything" if held is None else "The task runs the arm")
+            spd = {"speed": float(a["speed"])} if a.get("speed") is not None else {}   # the Arm page's slider
+            if what == "bin":
+                r = self._enter("TIDY", f"Object {held['id']} into the bin", "info")
+                return Reply(True, r.message, None, r.effects + (("arm", dict(verb="stop", **spd)),))
+            req = dict(verb="place", **spd)
+            if a.get("x") is not None and a.get("y") is not None:   # a point the page picked (base_link, m)
+                req.update(x=float(a["x"]), y=float(a["y"]), z=float(a.get("z", 0.0)), frame="base")
+            else:
+                req["ahead"] = True
+            r = self._enter("TIDY", f"Putting object {held['id']} down", "info")
+            return Reply(True, r.message, None, r.effects + (("arm", req),))
+        if what == "hold" and self.mission == "TIDY":   # freeze: the task ends where the arm is, nothing to the bin
+            self.mission, self.progress = "MANUAL", None
+            self.task = "The arm's task stopped: holding where it is" + (" (with what it holds)" if (
+                (self.arm or {}).get("tidy") or {}).get("held") else "")
+            self.event("warn", self.task)
+            return Reply(True, "Holding where it is", None, (("set_mode", "TELEOP", False), ("arm", dict(verb="hold"))))
         if self.mission == "TIDY":
             return Reply(False, "The tidy runs the arm: stop it first")
+        if what == "pick":                               # one object of the last find (the Arm page)
+            f = (self.arm or {}).get("found") or {}
+            cands = {int(c["id"]): c for c in f.get("candidates") or []}
+            try:
+                oid = int(a["id"])
+            except (KeyError, TypeError, ValueError):
+                return Reply(False, "pick: an object id from the last find")
+            if oid not in cands:
+                return Reply(False, f"No object {oid} in the last find (find again)")
+            if ((self.arm or {}).get("tidy") or {}).get("held") is not None:
+                return Reply(False, "The arm holds something: put it down or bin it first")
+            then = str(a.get("then", "bin"))
+            if then not in ("bin", "hold"):
+                return Reply(False, "pick: then = bin | hold")
+            radius = max(float(self.values["tidy.radius"]), float(cands[oid].get("range_m", 1.0)) + 0.5)
+            req = dict(verb="tidy", only=oid, max_objects=1, radius=radius)
+            if a.get("speed") is not None:
+                req["speed"] = float(a["speed"])             # the Arm page's slider: the whole pick at that speed
+            if then == "hold":
+                req.update(keep=True, carry="here")
+            r = self._enter("TIDY", f"Picking object {oid}" + (", then holding it" if then == "hold" else
+                                                                ", into the bin"), "info")
+            return Reply(True, r.message, None, r.effects + (("arm", req),))
         # by hand from a computer (omni_arm manual.py): arm_node plans every goal clear of the robot, the floor and
         # the arm itself and refuses (the Logbook says why); here only the shape of the request
         if what in ("goto", "preview"):
@@ -872,7 +935,10 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             name = str(a.get("name", ""))
             if name not in ARM_POSES:
                 return Reply(False, f"arm pose: one of {', '.join(ARM_POSES)}")
-            return Reply(True, f"Arm to {name}", None, (("arm", dict(verb="pose", name=name)),))
+            req = dict(verb="pose", name=name)
+            if a.get("speed") is not None:
+                req["speed"] = float(a["speed"])
+            return Reply(True, f"Arm to {name}", None, (("arm", req),))
         if what == "gripper":
             gap = float(a.get("gap_mm", 0.0)) / 1000.0
             if not 0.0 <= gap <= 0.085:
@@ -888,8 +954,15 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
             deg = float(a.get("deg", 0.0))
             if not 0.0 < abs(deg) <= ARM_JOG_MAX:
                 return Reply(False, f"jog: up to {ARM_JOG_MAX:.0f}° at a time")
-            return Reply(True, f"{joint.replace('_', ' ')} {deg:+g}°", None,
-                         (("arm", dict(verb="jog", joint=joint, delta=math.radians(deg))),))
+            req = dict(verb="jog", joint=joint, delta=math.radians(deg))
+            if a.get("speed") is not None:
+                req["speed"] = float(a["speed"])
+            return Reply(True, f"{joint.replace('_', ' ')} {deg:+g}°", None, (("arm", req),))
+        if what == "dance":                       # arm_node plans to the dance's start, then plays it, all checked
+            req = dict(verb="dance", name=str(a.get("name", "dance")))
+            if a.get("speed") is not None:
+                req["speed"] = float(a["speed"])
+            return Reply(True, "Dancing", None, (("arm", req),))
         if what in ("hold", "relax"):
             text = "Arm holding" if what == "hold" else "Arm torque off: it drops, hold it"
             return Reply(True, text, None, (("arm", dict(verb=what)),))
@@ -905,7 +978,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if what == "cal_cancel":
             return Reply(True, "Arm load calibration cancelled", None, (("arm", dict(verb="cal_cancel")),))
         return Reply(False, "arm: do = pose | gripper | jog | hold | relax | goto | preview | nudge | save_pose | "
-                            "delete_pose | model | cal_load | cal_input | cal_cancel")
+                            "delete_pose | model | cal_load | cal_input | cal_cancel | find | pick | bin | put_down | "
+                            "scene | view")
 
     # -- the AI client: console_ai.AiMixin; programs, zones, rooms, tf: console_edit.EditMixin; calibration:
     #    console_calib.CalibMixin -----------------------------------------------------------------------------
@@ -1031,11 +1105,9 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                  if self.mission == "EXPLORE" else
                  FAST_FULL_SPEED if self._fast_state()[1] else FAST_SPEED)
         speed = min(speed, self.speed_top())
-        # an AI goal's own speed (slow / medium / fast, console_ai _ai_goto) or the page's Go To top speed: each may
-        # only ask for less than the speed mode (Dec 5, Fernando: one global limit)
+        # an AI goal's own speed (slow / medium / fast, console_ai _ai_goto) may only ask for less than the speed mode
+        # (Dec 5, Fernando: one global limit; the page's own Go To top speed went Dec 5 too)
         ai_v = self.ai_nav_speed if self.mission == "GOTO" else None
-        if ai_v is None and self.mission == "GOTO" and self.values["goto.max_speed"] > 0.0:
-            ai_v = self.values["goto.max_speed"]
         if ai_v is not None:
             speed = min(speed, ai_v)
         turn_deg = min(max(turn_deg, FAST_TURN), math.degrees(self.turn_top()))
@@ -2516,10 +2588,22 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if not self._arm_up():
             return None
         s = self.arm
-        return {k: s.get(k) for k in ("torque", "source", "ok", "joints", "names", "loads", "temps", "volts", "out",
-                                      "tidy", "tidy_on", "wrist_cam", "external", "strained", "force", "load_model",
-                                      "reflexes", "reflex", "reflex_active", "current", "servo_notes", "cal",
-                                      "cal_last", "manual", "estop")}
+        out = {k: s.get(k) for k in ("torque", "source", "ok", "joints", "names", "loads", "temps", "volts", "out",
+                                     "tidy", "tidy_on", "wrist_cam", "external", "strained", "force", "load_model",
+                                     "reflexes", "reflex", "reflex_active", "current", "servo_notes", "cal",
+                                     "cal_last", "manual", "estop", "fixed_base", "missing")}
+        f = s.get("found")                                # the last find, for the Arm page's objects
+        if isinstance(f, dict):
+            out["found"] = {k: f.get(k) for k in ("id", "t", "error", "hint", "query")}
+            out["found"]["candidates"] = [
+                {k: c.get(k) for k in ("id", "x", "y", "range_m", "size_mm", "score", "status", "box")}
+                | dict(color=(c.get("color") or {}).get("name"), shape=(c.get("shape") or {}).get("class"))
+                for c in f.get("candidates") or []]
+        return out
+
+    def on_arm_scene(self, s: dict, now: float):
+        """omni_arm's /arm/scene (once per request: the depth as points, the find's objects as boxes)."""
+        self.arm_scene, self.t_arm_scene = s, now
 
     # -- localization health (design.md 10: omni_slam's /localization/health) ----------------------------------------
     def on_loc_health(self, h: dict, now: float):

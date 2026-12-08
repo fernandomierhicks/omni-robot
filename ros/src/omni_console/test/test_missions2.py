@@ -999,6 +999,60 @@ def test_tidy_mission_drives_the_arm_robot():
     assert not c.command("tidy").ok                                                   # /arm/state went quiet
 
 
+def test_the_arm_page_finds_picks_one_object_holds_it_then_bins_or_puts_it_down():
+    """Dec 7: the Arm page's objects: find, pick one (then the bin, or held where it lifted it), the bin or put it
+    down (ahead or at a point picked in the 3D view), and the scene for the 3D view."""
+    c = ready()
+    c.now = 100.0
+    arm = dict(connected=True, torque=True, source="hold", tidy=None, tidy_on=False, events=[])
+    c.on_arm_state(arm, 100.0)
+    (kind, req), = c.command("arm", {"do": "find", "color": "red"}).effects
+    assert kind == "arm" and req["verb"] == "find" and req["color"] == "red" and req["id"].startswith("page-")
+    assert not c.command("arm", {"do": "pick", "id": 4}).ok                             # no such object
+    found = dict(id=req["id"], t=1.0, candidates=[dict(id=4, x=0.35, y=0.03, range_m=0.35, size_mm=[44, 35, 40],
+                                                       score=1.0, status="new", box=[1, 2, 3, 4],
+                                                       color=dict(name="red"), shape={"class": "round"})])
+    c.on_arm_state(dict(arm, found=found), 101.0)
+    s = c._arm_summary()
+    assert s["found"]["candidates"][0]["color"] == "red" and s["found"]["candidates"][0]["shape"] == "round"
+    r = c.command("arm", {"do": "pick", "id": 4, "then": "hold"})
+    req = [f[1] for f in r.effects if f[0] == "arm"][0]
+    assert r.ok and c.mission == "TIDY" and req == dict(verb="tidy", only=4, max_objects=1, radius=2.0, keep=True,
+                                                         carry="here")
+    assert not c.command("arm", {"do": "pick", "id": 4}).ok                             # the task has the arm
+    held = dict(arm, found=found, tidy=dict(state="DONE", held=dict(id=4), picked=0, failed=0))
+    c.on_arm_state(dict(held, tidy_on=True), 102.0)
+    c.on_arm_state(held, 103.0)                                                          # ended, holding it
+    assert c.mission == "MANUAL"
+    assert not c.command("arm", {"do": "pick", "id": 4}).ok                             # holds something
+    r = c.command("arm", {"do": "put_down", "x": 0.34, "y": -0.05})
+    assert r.ok and ("arm", dict(verb="place", x=0.34, y=-0.05, z=0.0, frame="base")) in r.effects
+    c.on_arm_state(held, 104.0)
+    c.mission = "MANUAL"
+    r = c.command("arm", {"do": "bin"})
+    assert r.ok and ("arm", {"verb": "stop"}) in r.effects and c.mission == "TIDY"
+    c.on_arm_state(dict(arm, tidy=None), 105.0)
+    c.mission = "MANUAL"
+    assert not c.command("arm", {"do": "bin"}).ok and not c.command("arm", {"do": "put_down"}).ok
+    # the scene: asked of the arm; returned while fresh
+    r = c.command("arm", {"do": "scene"})
+    assert not r.ok and r.effects == (("arm", {"verb": "scene"}),)
+    c.on_arm_scene(dict(t=1.0, rows=2, cols=2), 105.5)
+    c.now = 106.0
+    r = c.command("arm", {"do": "scene"})
+    assert r.ok and r.data["rows"] == 2
+    c.on_arm_state(dict(arm, tidy=None), 109.0)
+    assert not c.command("arm", {"do": "scene"}).ok                                    # stale: asked again
+    assert c.command("arm", {"do": "view", "mode": "depth"}).effects == (
+        ("arm", dict(verb="view", mode="depth", ttl=10.0)),)
+    # Hold during a pick freezes the arm where it is: the task ends, nothing goes to the bin (the pen's bin is behind)
+    c.on_arm_state(dict(arm, found=found, tidy=None), 109.5)
+    assert c.command("arm", {"do": "pick", "id": 4}).ok and c.mission == "TIDY"
+    r = c.command("arm", {"do": "hold"})
+    assert r.ok and c.mission == "MANUAL" and ("arm", {"verb": "hold"}) in r.effects
+    assert ("arm", {"verb": "stop"}) not in r.effects
+
+
 def test_slam_requests():
     c = ready()
     assert not c.command("slam_new").ok                             # the launch runs SLAM, not the console

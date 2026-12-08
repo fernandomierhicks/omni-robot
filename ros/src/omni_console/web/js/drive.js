@@ -4,10 +4,9 @@
    sending: the robot stops by itself 0.3 s later (and the MCU 0.5 s after that if the robot's side died).
 
    Gamepads with the browser's "standard" mapping (Xbox, PlayStation, most pads): left stick moves, right stick turns,
-   hold LB or RB to drive, RT = boost. On every tab, not just Manual: a fresh press of the dead man takes control from
+   hold LB or RB to drive (full stick is the speed mode's top speed; boost went Dec 1). On every tab, not just Manual: a fresh press of the dead man takes control from
    any mission (see useDriveLoop), except the motor test (Sensors › Motors), where the stick turns the chosen wheels. Anything else (the Logitech Extreme 3D, other flight sticks) uses the axes and
-   buttons picked in the Manual tab; the defaults follow ros/tools/joystick_sender.py: thumb button drives, trigger
-   boosts.
+   buttons picked in the Manual tab; the defaults follow ros/tools/joystick_sender.py: thumb button drives.
 
    Every connected controller is read, not just the browser's first: a PC often lists more than the one in hand (an
    Xbox pad, a flight stick and the 3Dconnexion driver's "KMJ Emulator" on Fernando's), and whichever holds its dead

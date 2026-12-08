@@ -1,0 +1,11 @@
+{
+  "closed": -0.0291,
+  "opened": 1.037,
+  "free_a": 0.0325,
+  "stall_a": 0.247,
+  "torque": 300,
+  "threshold_a": 0.1183,
+  "margin": 0.05235987755982989,
+  "cycles": 3,
+  "note": "pen.py jaw jaw_20261206_144007.csv"
+}

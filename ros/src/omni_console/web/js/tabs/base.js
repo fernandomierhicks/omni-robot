@@ -64,7 +64,7 @@ export function BaseTab() {
           <span class="k">slip</span><span class="mono">${m.slip?.toFixed(3)} m/s</span>
           <span class="k">roll, pitch</span><span class="mono">${((m.roll ?? 0) * 57.3).toFixed(1)}°, ${((m.pitch ?? 0) * 57.3).toFixed(1)}°</span>
           <span class="k">doing</span><span>${DRIVE[m.drive_mode] ?? m.drive_mode}</span>
-          <span class="k">profile</span><span>${m.profile} (${m.profile === "kid" ? "0.8 m/s, gentle" : "2 m/s"})</span>
+          <span class="k">firmware profile</span><span>${m.profile} (${m.profile === "kid" ? "gentle: the Slow speed mode" : "Medium and Fast speed modes"})</span>
           <span class="k">pose (${st.pose?.frame || "?"})</span><span class="mono">${st.pose ? `${st.pose.x.toFixed(2)}, ${st.pose.y.toFixed(2)} m, ${(st.pose.yaw * 57.3).toFixed(0)}°` : "–"}</span>
           <span class="k">link round trip</span><span class="mono">${m.sync_rtt_ms != null ? `${m.sync_rtt_ms.toFixed(2)} ms` : "–"}</span>
         </div>` : html`<p class="dim">No MCU state yet.</p>`}

@@ -1,0 +1,891 @@
+{
+ "leads": {
+  "BAT_SW": {
+   "od": 7.0,
+   "bend_r_allowed": 14.0,
+   "bends": 14,
+   "tightest_bend_r": 1.9,
+   "bends_under_allowed": 10,
+   "length_drawn_mm": 333,
+   "inline": []
+  },
+  "SW_CS": {
+   "od": 7.0,
+   "bend_r_allowed": 14.0,
+   "bends": 2,
+   "tightest_bend_r": 11.3,
+   "bends_under_allowed": 1,
+   "length_drawn_mm": 87,
+   "inline": [
+    {
+     "kind": "fuse",
+     "s_mm": 44,
+     "clear": true
+    }
+   ]
+  },
+  "CS_BLK": {
+   "od": 7.0,
+   "bend_r_allowed": 14.0,
+   "bends": 4,
+   "tightest_bend_r": 3.9,
+   "bends_under_allowed": 2,
+   "length_drawn_mm": 43,
+   "inline": []
+  },
+  "M_FR": {
+   "od": 8.0,
+   "bend_r_allowed": 16.0,
+   "bends": 26,
+   "tightest_bend_r": 2.7,
+   "bends_under_allowed": 14,
+   "length_drawn_mm": 319,
+   "inline": [
+    {
+     "kind": "Wago",
+     "s_mm": 172,
+     "clear": true
+    }
+   ],
+   "od_thin": 4.0,
+   "bend_r_allowed_thin": 8.0
+  },
+  "M_FL": {
+   "od": 8.0,
+   "bend_r_allowed": 16.0,
+   "bends": 25,
+   "tightest_bend_r": 2.7,
+   "bends_under_allowed": 12,
+   "length_drawn_mm": 398,
+   "inline": [
+    {
+     "kind": "Wago",
+     "s_mm": 172,
+     "clear": true
+    }
+   ],
+   "od_thin": 4.0,
+   "bend_r_allowed_thin": 8.0
+  },
+  "M_RR": {
+   "od": 8.0,
+   "bend_r_allowed": 16.0,
+   "bends": 22,
+   "tightest_bend_r": 1.8,
+   "bends_under_allowed": 11,
+   "length_drawn_mm": 186,
+   "inline": [
+    {
+     "kind": "Wago",
+     "s_mm": 148,
+     "clear": false
+    }
+   ],
+   "od_thin": 4.0,
+   "bend_r_allowed_thin": 8.0
+  },
+  "M_RL": {
+   "od": 8.0,
+   "bend_r_allowed": 16.0,
+   "bends": 23,
+   "tightest_bend_r": 3.7,
+   "bends_under_allowed": 11,
+   "length_drawn_mm": 319,
+   "inline": [
+    {
+     "kind": "Wago",
+     "s_mm": 162,
+     "clear": true
+    }
+   ],
+   "od_thin": 4.0,
+   "bend_r_allowed_thin": 8.0
+  },
+  "BLK_12": {
+   "od": 5.0,
+   "bend_r_allowed": 10.0,
+   "bends": 11,
+   "tightest_bend_r": 1.3,
+   "bends_under_allowed": 6,
+   "length_drawn_mm": 213,
+   "inline": []
+  },
+  "BLK_19": {
+   "od": 5.0,
+   "bend_r_allowed": 10.0,
+   "bends": 10,
+   "tightest_bend_r": 1.9,
+   "bends_under_allowed": 9,
+   "length_drawn_mm": 209,
+   "inline": []
+  },
+  "SIG_DOWN": {
+   "od": 3.0,
+   "bend_r_allowed": 6.0,
+   "bends": 18,
+   "tightest_bend_r": 2.7,
+   "bends_under_allowed": 12,
+   "length_drawn_mm": 334,
+   "inline": []
+  },
+  "I2C_226": {
+   "od": 4.0,
+   "bend_r_allowed": 12.0,
+   "bends": 14,
+   "tightest_bend_r": 2.0,
+   "bends_under_allowed": 11,
+   "length_drawn_mm": 384,
+   "inline": []
+  },
+  "ESTOP": {
+   "od": 3.0,
+   "bend_r_allowed": 8.0,
+   "bends": 6,
+   "tightest_bend_r": 1.5,
+   "bends_under_allowed": 5,
+   "length_drawn_mm": 242,
+   "inline": []
+  },
+  "C12_OUT": {
+   "od": 5.0,
+   "bend_r_allowed": 10.0,
+   "bends": 24,
+   "tightest_bend_r": 1.3,
+   "bends_under_allowed": 15,
+   "length_drawn_mm": 591,
+   "inline": [
+    {
+     "kind": "XT30 pair",
+     "s_mm": 59,
+     "clear": true
+    }
+   ]
+  },
+  "C19_OUT": {
+   "od": 5.0,
+   "bend_r_allowed": 10.0,
+   "bends": 24,
+   "tightest_bend_r": 1.8,
+   "bends_under_allowed": 19,
+   "length_drawn_mm": 470,
+   "inline": [
+    {
+     "kind": "XT30 pair",
+     "s_mm": 59,
+     "clear": true
+    }
+   ]
+  },
+  "R12": {
+   "od": 5.0,
+   "bend_r_allowed": 10.0,
+   "bends": 13,
+   "tightest_bend_r": 4.5,
+   "bends_under_allowed": 10,
+   "length_drawn_mm": 311,
+   "inline": []
+  },
+  "R19": {
+   "od": 5.0,
+   "bend_r_allowed": 10.0,
+   "bends": 3,
+   "tightest_bend_r": 1.5,
+   "bends_under_allowed": 1,
+   "length_drawn_mm": 90,
+   "inline": []
+  },
+  "R5_DISP": {
+   "od": 3.8,
+   "bend_r_allowed": 8.0,
+   "bends": 10,
+   "tightest_bend_r": 3.2,
+   "bends_under_allowed": 4,
+   "length_drawn_mm": 189,
+   "inline": []
+  },
+  "R5_HUB": {
+   "od": 3.8,
+   "bend_r_allowed": 8.0,
+   "bends": 7,
+   "tightest_bend_r": 5.7,
+   "bends_under_allowed": 4,
+   "length_drawn_mm": 263,
+   "inline": []
+  },
+  "I2C_3221": {
+   "od": 4.0,
+   "bend_r_allowed": 12.0,
+   "bends": 2,
+   "tightest_bend_r": 11.3,
+   "bends_under_allowed": 1,
+   "length_drawn_mm": 216,
+   "inline": []
+  },
+  "IMU": {
+   "od": 4.5,
+   "bend_r_allowed": 14.0,
+   "bends": 3,
+   "tightest_bend_r": 2.0,
+   "bends_under_allowed": 3,
+   "length_drawn_mm": 55,
+   "inline": []
+  },
+  "TEENSY": {
+   "od": 3.8,
+   "bend_r_allowed": 19.0,
+   "bends": 4,
+   "tightest_bend_r": 4.1,
+   "bends_under_allowed": 4,
+   "length_drawn_mm": 66,
+   "inline": []
+  },
+  "D435": {
+   "od": 4.6,
+   "bend_r_allowed": 23.0,
+   "bends": 2,
+   "tightest_bend_r": 1.6,
+   "bends_under_allowed": 2,
+   "length_drawn_mm": 56,
+   "inline": []
+  },
+  "SO101": {
+   "od": 5.0,
+   "bend_r_allowed": 25.0,
+   "bends": 5,
+   "tightest_bend_r": 2.2,
+   "bends_under_allowed": 5,
+   "length_drawn_mm": 305,
+   "inline": []
+  },
+  "HUB": {
+   "od": 5.0,
+   "bend_r_allowed": 25.0,
+   "bends": 7,
+   "tightest_bend_r": 1.7,
+   "bends_under_allowed": 7,
+   "length_drawn_mm": 132,
+   "inline": []
+  },
+  "LIDAR": {
+   "od": 3.5,
+   "bend_r_allowed": 10.0,
+   "bends": 17,
+   "tightest_bend_r": 3.5,
+   "bends_under_allowed": 9,
+   "length_drawn_mm": 424,
+   "inline": []
+  },
+  "LIDARUSB": {
+   "od": 3.8,
+   "bend_r_allowed": 19.0,
+   "bends": 15,
+   "tightest_bend_r": 0.6,
+   "bends_under_allowed": 14,
+   "length_drawn_mm": 329,
+   "inline": []
+  },
+  "HDMI": {
+   "od": 6.0,
+   "bend_r_allowed": 6.0,
+   "bends": 2,
+   "tightest_bend_r": 2.7,
+   "bends_under_allowed": 1,
+   "length_drawn_mm": 80,
+   "inline": []
+  },
+  "MIC": {
+   "od": 3.8,
+   "bend_r_allowed": 19.0,
+   "bends": 6,
+   "tightest_bend_r": 2.7,
+   "bends_under_allowed": 5,
+   "length_drawn_mm": 236,
+   "inline": []
+  }
+ },
+ "leads_static_clearance_mm": {
+  "per_lead": {
+   "BAT_SW": {
+    "min_mm": 0.76,
+    "against": "plug_switch_main_1"
+   },
+   "SW_CS": {
+    "min_mm": 1000000000.0,
+    "against": null
+   },
+   "CS_BLK": {
+    "min_mm": 4.92,
+    "against": "bracket_current_sensor"
+   },
+   "M_FR": {
+    "min_mm": 3.26,
+    "against": "support_side_R"
+   },
+   "M_FL": {
+    "min_mm": 2.24,
+    "against": "support_spine"
+   },
+   "M_RR": {
+    "min_mm": 3.37,
+    "against": "RR/rx_tower_inner"
+   },
+   "M_RL": {
+    "min_mm": 3.35,
+    "against": "RL/rx_tower_inner"
+   },
+   "BLK_12": {
+    "min_mm": 3.4,
+    "against": "current_sensor"
+   },
+   "BLK_19": {
+    "min_mm": 3.49,
+    "against": "support_spine"
+   },
+   "SIG_DOWN": {
+    "min_mm": 2.3,
+    "against": "plug_blk_in"
+   },
+   "I2C_226": {
+    "min_mm": 1.94,
+    "against": "lidar_adapter"
+   },
+   "ESTOP": {
+    "min_mm": 2.86,
+    "against": "lidar_adapter"
+   },
+   "C12_OUT": {
+    "min_mm": -2.37,
+    "against": "floor2_RL"
+   },
+   "C19_OUT": {
+    "min_mm": 1.56,
+    "against": "ina3221"
+   },
+   "R12": {
+    "min_mm": 1.54,
+    "against": "ina3221"
+   },
+   "R19": {
+    "min_mm": -0.58,
+    "against": "plug_computer_6"
+   },
+   "R5_DISP": {
+    "min_mm": 1.56,
+    "against": "ina3221"
+   },
+   "R5_HUB": {
+    "min_mm": 1.68,
+    "against": "ina3221"
+   },
+   "I2C_3221": {
+    "min_mm": 1.87,
+    "against": "ina3221"
+   },
+   "IMU": {
+    "min_mm": 1000000000.0,
+    "against": null
+   },
+   "TEENSY": {
+    "min_mm": 1.52,
+    "against": "plug_computer_1"
+   },
+   "D435": {
+    "min_mm": -0.57,
+    "against": "plug_computer_0"
+   },
+   "SO101": {
+    "min_mm": 2.0,
+    "against": "servo_adapter"
+   },
+   "HUB": {
+    "min_mm": 0.94,
+    "against": "plug_computer_2"
+   },
+   "LIDAR": {
+    "min_mm": 1.77,
+    "against": "floor2_RR"
+   },
+   "LIDARUSB": {
+    "min_mm": -1.15,
+    "against": "plug_computer_3"
+   },
+   "HDMI": {
+    "min_mm": 0.43,
+    "against": "plug_computer_5"
+   },
+   "MIC": {
+    "min_mm": 0.93,
+    "against": "plug_computer_4"
+   }
+  },
+  "under_0": [
+   "C12_OUT",
+   "R19",
+   "D435",
+   "LIDARUSB"
+  ],
+  "under_2": [
+   "BAT_SW",
+   "I2C_226",
+   "C12_OUT",
+   "C19_OUT",
+   "R12",
+   "R19",
+   "R5_DISP",
+   "R5_HUB",
+   "I2C_3221",
+   "TEENSY",
+   "D435",
+   "HUB",
+   "LIDAR",
+   "LIDARUSB",
+   "HDMI",
+   "MIC"
+  ],
+  "centreline_inside_a_part": {
+   "C12_OUT": [
+    "floor2_RL"
+   ]
+  },
+  "in_d435_fields": {},
+  "over_another_leads_inline": {
+   "M_FR": [
+    "inline_M_RR_0"
+   ],
+   "M_FL": [
+    "inline_M_RR_0"
+   ],
+   "M_RL": [
+    "inline_M_RR_0"
+   ],
+   "BLK_12": [
+    "inline_M_RR_0"
+   ],
+   "BLK_19": [
+    "inline_C19_OUT_0",
+    "inline_M_RL_0"
+   ],
+   "C19_OUT": [
+    "inline_M_RL_0"
+   ],
+   "LIDAR": [
+    "inline_M_FR_0"
+   ]
+  },
+  "note": "centreline samples every 0.5 mm to the nearest surface sample of any part (~1 per mm2, +-0.3 mm) minus the lead's radius; its own two plugs and its last r + 1.5 mm at each end left out"
+ },
+ "plugs_overlap_mm3": {
+  "inline_M_RR_0 / support_side_R": 18.75,
+  "plug_blk_m1 / inline_M_RR_0": 3.14,
+  "plug_blk_m2 / inline_M_RR_0": 106.66,
+  "plug_blk_m3 / inline_M_RR_0": 49.74,
+  "plug_blk_m4 / inline_M_RR_0": 1.02
+ },
+ "leads_sharing_a_path": {
+  "pairs": {
+   "BAT_SW / SW_CS": -2.5,
+   "BAT_SW / C12_OUT": -2.5,
+   "M_FR / M_FL": -7.0,
+   "M_FR / M_RR": -3.4,
+   "M_FR / M_RL": -0.6,
+   "M_FR / LIDAR": -3.6,
+   "M_FL / M_RR": -3.8,
+   "M_RR / M_RL": -1.4,
+   "M_RL / BLK_12": -2.6,
+   "M_RL / BLK_19": -4.4,
+   "M_RL / C19_OUT": -2.3,
+   "BLK_12 / C12_OUT": -4.9,
+   "BLK_19 / C19_OUT": -5.0,
+   "SIG_DOWN / I2C_226": -3.5,
+   "SIG_DOWN / ESTOP": -0.9,
+   "SIG_DOWN / C19_OUT": -2.8,
+   "SIG_DOWN / LIDAR": -1.6,
+   "SIG_DOWN / LIDARUSB": -1.5,
+   "I2C_226 / ESTOP": -3.5,
+   "I2C_226 / C19_OUT": -2.8,
+   "I2C_226 / I2C_3221": -0.7,
+   "I2C_226 / LIDAR": -3.0,
+   "I2C_226 / LIDARUSB": -0.6,
+   "C12_OUT / R12": -2.4,
+   "C12_OUT / R19": -0.5,
+   "C12_OUT / R5_DISP": -1.8,
+   "C12_OUT / R5_HUB": -1.9,
+   "C12_OUT / LIDARUSB": -3.4,
+   "C19_OUT / R19": -3.5,
+   "C19_OUT / LIDAR": -0.3,
+   "C19_OUT / LIDARUSB": -2.3,
+   "R12 / R19": -4.5,
+   "R12 / R5_DISP": -4.4,
+   "R12 / R5_HUB": -4.4,
+   "R12 / I2C_3221": -2.0,
+   "R12 / LIDARUSB": -3.2,
+   "R19 / R5_DISP": -1.0,
+   "R19 / R5_HUB": -3.3,
+   "R5_DISP / R5_HUB": -3.8,
+   "R5_DISP / LIDARUSB": -3.2,
+   "R5_HUB / LIDARUSB": -3.5,
+   "LIDAR / LIDARUSB": -0.2
+  },
+  "note": "negative = the two drawn tubes overlap by that much: built, they lie side by side in one bundle"
+ },
+ "moving_pods_min_mm": {
+  "per_lead": {
+   "BAT_SW": {
+    "min_mm": 6.01,
+    "against": "RL/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "SW_CS": {
+    "min_mm": 14.03,
+    "against": "RR/bump/pod_fork_inner",
+    "pose": "bump"
+   },
+   "CS_BLK": {
+    "min_mm": 25.62,
+    "against": "RR/bump/pod_fork_inner",
+    "pose": "bump"
+   },
+   "M_FR": {
+    "min_mm": 27.62,
+    "against": "FR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "M_FL": {
+    "min_mm": 24.08,
+    "against": "RR/bump/plunger_i2",
+    "pose": "bump"
+   },
+   "M_RL": {
+    "min_mm": 41.04,
+    "against": "RR/bump/plunger_i2",
+    "pose": "bump"
+   },
+   "BLK_12": {
+    "min_mm": 4.68,
+    "against": "RR/nominal/pod_fork_inner",
+    "pose": "nominal"
+   },
+   "BLK_19": {
+    "min_mm": 26.83,
+    "against": "RL/static/rx_hanger_inner",
+    "pose": "droop"
+   },
+   "SIG_DOWN": {
+    "min_mm": 5.5,
+    "against": "RR/bump/plunger_i1",
+    "pose": "bump"
+   },
+   "I2C_226": {
+    "min_mm": 9.55,
+    "against": "RR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "ESTOP": {
+    "min_mm": 52.49,
+    "against": "RR/bump/plunger_o1",
+    "pose": "bump"
+   },
+   "C12_OUT": {
+    "min_mm": 3.95,
+    "against": "RL/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "C19_OUT": {
+    "min_mm": 5.45,
+    "against": "RR/bump/plunger_i1",
+    "pose": "bump"
+   },
+   "R12": {
+    "min_mm": 41.22,
+    "against": "RR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "R19": {
+    "min_mm": 41.1,
+    "against": "RR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "R5_DISP": {
+    "min_mm": 41.82,
+    "against": "RR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "R5_HUB": {
+    "min_mm": 41.82,
+    "against": "RR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "I2C_3221": {
+    "min_mm": 40.57,
+    "against": "RR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "IMU": {
+    "min_mm": 55.76,
+    "against": "FR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "TEENSY": {
+    "min_mm": 72.57,
+    "against": "FR/bump/plunger_i1",
+    "pose": "bump"
+   },
+   "D435": {
+    "min_mm": 42.16,
+    "against": "FR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "SO101": {
+    "min_mm": 74.78,
+    "against": "RL/bump/plunger_i2",
+    "pose": "bump"
+   },
+   "HUB": {
+    "min_mm": 44.03,
+    "against": "RL/bump/plunger_i1",
+    "pose": "bump"
+   },
+   "LIDAR": {
+    "min_mm": 10.17,
+    "against": "FR/bump/plunger_i1",
+    "pose": "bump"
+   },
+   "LIDARUSB": {
+    "min_mm": 43.9,
+    "against": "RR/bump/roller_tread_2_2",
+    "pose": "bump"
+   },
+   "HDMI": {
+    "min_mm": 133.95,
+    "against": "RL/bump/roller_tread_1_3",
+    "pose": "bump"
+   },
+   "MIC": {
+    "min_mm": 101.95,
+    "against": "RR/bump/roller_tread_2_3",
+    "pose": "bump"
+   }
+  },
+  "under_4mm": {
+   "C12_OUT": {
+    "min_mm": 3.95,
+    "against": "RL/bump/roller_tread_2_2",
+    "pose": "bump"
+   }
+  },
+  "note": "fork, wheel, motor, rings, retainer, plungers in droop / nominal / bump, and the hangers and beam (they drop out with the pod); a motor lead's fixed leg on its fork and its first 20 mm of service loop past the tie are left out; samples +-0.4 mm"
+ },
+ "arm_sweep_min_mm": {
+  "per_lead": {
+   "BAT_SW": 120.1,
+   "SW_CS": 131.8,
+   "CS_BLK": 129.3,
+   "M_FR": 74.1,
+   "M_FL": 73.3,
+   "M_RR": 162.9,
+   "M_RL": 127.4,
+   "BLK_12": 125.4,
+   "BLK_19": 123.5,
+   "SIG_DOWN": 109.7,
+   "I2C_226": 89.0,
+   "ESTOP": 69.6,
+   "C12_OUT": 97.2,
+   "C19_OUT": 111.8,
+   "R12": 23.2,
+   "R19": 108.0,
+   "R5_DISP": 44.2,
+   "R5_HUB": 74.0,
+   "I2C_3221": 99.1,
+   "IMU": 43.4,
+   "TEENSY": 59.0,
+   "D435": 34.0,
+   "SO101": 12.9,
+   "HUB": 64.1,
+   "LIDAR": 78.8,
+   "LIDARUSB": 100.9,
+   "HDMI": 50.7,
+   "MIC": 89.7
+  },
+  "min": 12.9,
+  "under_4mm": {},
+  "note": "to the nearest swept-arm cell centre minus half its diagonal and the lead radius (a lower bound on the grid)"
+ },
+ "scan_band": {
+  "per_lead": {
+   "SIG_DOWN": {
+    "samples": 18,
+    "outside_fin_shadows": 0,
+    "blind_added_deg": 0.0,
+    "shadow_margin_deg": 1.21
+   },
+   "I2C_226": {
+    "samples": 21,
+    "outside_fin_shadows": 0,
+    "blind_added_deg": 0.0,
+    "shadow_margin_deg": 1.11
+   },
+   "C12_OUT": {
+    "samples": 23,
+    "outside_fin_shadows": 0,
+    "blind_added_deg": 0.0,
+    "shadow_margin_deg": 0.96
+   },
+   "C19_OUT": {
+    "samples": 22,
+    "outside_fin_shadows": 0,
+    "blind_added_deg": 0.0,
+    "shadow_margin_deg": 0.96
+   },
+   "LIDAR": {
+    "samples": 19,
+    "outside_fin_shadows": 0,
+    "blind_added_deg": 0.0,
+    "shadow_margin_deg": 1.19
+   }
+  },
+  "blind_added_deg": 0.0,
+  "note": "a lead's full width, as the lidar sees it, wherever its centreline is within 3 mm + r of the scan plane; inside a fin's shadow it adds nothing (margin: deg of the shadow's half width left beside the lead)"
+ },
+ "bends_under_allowed": {
+  "BAT_SW": {
+   "tightest": 1.9,
+   "allowed": 14.0,
+   "n": 10
+  },
+  "SW_CS": {
+   "tightest": 11.3,
+   "allowed": 14.0,
+   "n": 1
+  },
+  "CS_BLK": {
+   "tightest": 3.9,
+   "allowed": 14.0,
+   "n": 2
+  },
+  "M_FR": {
+   "tightest": 2.7,
+   "allowed": 16.0,
+   "n": 14
+  },
+  "M_FL": {
+   "tightest": 2.7,
+   "allowed": 16.0,
+   "n": 12
+  },
+  "M_RR": {
+   "tightest": 1.8,
+   "allowed": 16.0,
+   "n": 11
+  },
+  "M_RL": {
+   "tightest": 3.7,
+   "allowed": 16.0,
+   "n": 11
+  },
+  "BLK_12": {
+   "tightest": 1.3,
+   "allowed": 10.0,
+   "n": 6
+  },
+  "BLK_19": {
+   "tightest": 1.9,
+   "allowed": 10.0,
+   "n": 9
+  },
+  "SIG_DOWN": {
+   "tightest": 2.7,
+   "allowed": 6.0,
+   "n": 12
+  },
+  "I2C_226": {
+   "tightest": 2.0,
+   "allowed": 12.0,
+   "n": 11
+  },
+  "ESTOP": {
+   "tightest": 1.5,
+   "allowed": 8.0,
+   "n": 5
+  },
+  "C12_OUT": {
+   "tightest": 1.3,
+   "allowed": 10.0,
+   "n": 15
+  },
+  "C19_OUT": {
+   "tightest": 1.8,
+   "allowed": 10.0,
+   "n": 19
+  },
+  "R12": {
+   "tightest": 4.5,
+   "allowed": 10.0,
+   "n": 10
+  },
+  "R19": {
+   "tightest": 1.5,
+   "allowed": 10.0,
+   "n": 1
+  },
+  "R5_DISP": {
+   "tightest": 3.2,
+   "allowed": 8.0,
+   "n": 4
+  },
+  "R5_HUB": {
+   "tightest": 5.7,
+   "allowed": 8.0,
+   "n": 4
+  },
+  "I2C_3221": {
+   "tightest": 11.3,
+   "allowed": 12.0,
+   "n": 1
+  },
+  "IMU": {
+   "tightest": 2.0,
+   "allowed": 14.0,
+   "n": 3
+  },
+  "TEENSY": {
+   "tightest": 4.1,
+   "allowed": 19.0,
+   "n": 4
+  },
+  "D435": {
+   "tightest": 1.6,
+   "allowed": 23.0,
+   "n": 2
+  },
+  "SO101": {
+   "tightest": 2.2,
+   "allowed": 25.0,
+   "n": 5
+  },
+  "HUB": {
+   "tightest": 1.7,
+   "allowed": 25.0,
+   "n": 7
+  },
+  "LIDAR": {
+   "tightest": 3.5,
+   "allowed": 10.0,
+   "n": 9
+  },
+  "LIDARUSB": {
+   "tightest": 0.6,
+   "allowed": 19.0,
+   "n": 14
+  },
+  "HDMI": {
+   "tightest": 2.7,
+   "allowed": 6.0,
+   "n": 1
+  },
+  "MIC": {
+   "tightest": 2.7,
+   "allowed": 19.0,
+   "n": 5
+  }
+ }
+}

@@ -748,6 +748,9 @@ def main(argv=None):
         sup.stop(wait=True)
     signal.signal(signal.SIGTERM, bye)
     signal.signal(signal.SIGINT, bye)
+    # Dec 5: its terminal window closed (the arm bench's): the step runs in its own session, so without this the
+    # supervisor died and left the launch running with nothing to stop it
+    signal.signal(signal.SIGHUP, bye)
     try:
         httpd.serve_forever()
     finally:

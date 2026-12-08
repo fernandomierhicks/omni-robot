@@ -2,6 +2,9 @@
 
 namespace fw {
 
+// the share of the direction table the base brakes at (the table is the speeding-up limit; real grip is ~0.82 of it)
+static constexpr float BRAKE_GRIP = 0.8f;
+
 static float approach_speed(float dist, float v_max, float a_brake, float gain) {
     float v = sqrtf(2.0f * a_brake * dist);
     float g = gain * dist;
@@ -53,8 +56,10 @@ float BaseController::accel_limit(Vec2 u_world, float yaw) const {
 float BaseController::brake_limit(Vec2 u_world, float yaw) const {
     // Dec 2 (Fernando: stops felt slow, the robot crashed): braking is the floor's grip in every profile, the
     // direction table unscaled (the kid profile's accel_scale gentles speeding up only)
-    if (prm::ACCEL_N == 0) return prm::ADULT_LIMITS[1];
-    return accel_scale > 1e-6f ? accel_limit(u_world, yaw) / accel_scale : accel_limit(u_world, yaw);
+    // Dec 5: x BRAKE_GRIP. The v12 fit of real stops (mu ~0.5 TPU on hardwood) has the body topping out at ~3.5 m/s^2
+    // along an axis, the table (4.26 forward) ~20% over it: the Teensy planned stops the wheels couldn't make
+    if (prm::ACCEL_N == 0) return BRAKE_GRIP * prm::ADULT_LIMITS[1];
+    return BRAKE_GRIP * (accel_scale > 1e-6f ? accel_limit(u_world, yaw) / accel_scale : accel_limit(u_world, yaw));
 }
 
 float BaseController::worst_accel() const {
@@ -124,7 +129,7 @@ void BaseController::goto_step(float dt, const Pose& pose, const Pose& target, V
     Vec2 e(target.x - pose.x, target.y - pose.y);
     float d = e.norm();
     // plan the stop with the worst-direction limit: the base often yaws while it brakes
-    float a_brake = brake_margin * worst_accel();
+    float a_brake = brake_margin * BRAKE_GRIP * worst_accel();
     float d_eff = d;
     if (max_jerk > 0.0f) {
         // reversing from the current acceleration to braking takes (|a| + a_brake) / jerk, and the base keeps moving

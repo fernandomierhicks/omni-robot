@@ -12,8 +12,9 @@ OpenCV's SGBM: VERIFY its rate on the Orin) gives a depth image in the left came
      the floor has floor round it: the ring of cells 1-2 cm out must be mostly seen floor (within 3 mm of the plane)
      with little raised in it; a rug's edge (8-16 mm, broken into patches by the depth noise), a threshold or a thing
      cut off by the image's edge fails that
-  5  each object: the centroid of its points, its height (95th percentile), its footprint's long and short sides and
-     yaw (PCA of the top-down points), the number of points behind it
+  5  each object: its middle (across the view the footprint's, along it its top's: a ball's far side is hidden),
+     its height (95th percentile), its footprint's long and short sides and yaw (PCA of the top-down points), the
+     number of points behind it
 FloorMap keeps them in the odom frame over many looks: a detection within 6 cm of a known object refines it, a known
 object the camera should see (in view, in range) but doesn't is dropped after misses, picked ones are kept out.
 """
@@ -31,6 +32,8 @@ CELL = 0.01
 MIN_SIZE, MAX_SIZE = 0.010, 0.15             # m: longer than MAX_SIZE is an obstacle (a marker pen, 13 cm, isn't)
 RANGE = 2.0                                   # m from the camera
 MIN_POINTS = 12
+TOP_P, TOP_CAP, TOP_BIN = 99.0, 0.003, 0.002   # a thing's top: its points within TOP_CAP of its TOP_P height
+                                               # percentile; its extent along the view from TOP_BIN bins of 2+ points
 RING_SEEN, RING_FLOOR, RING_RAISED = 0.4, 0.5, 0.35   # the ring round a thing: this much of it seen, and of what's
                                                       # seen at least this much floor, at most this raised
 RING_NEAR, RING_SEEN_FAR = 1.0, 0.15          # m: beyond this the floor is sampled cm apart along the view: a far
@@ -52,7 +55,7 @@ class DepthFrame:
 
 @dataclass
 class Detection:
-    x: float                     # base_link (or odom, after to_odom), the footprint's centre
+    x: float                     # base_link (or odom, after to_odom), its middle (_along_top: along the view, its top's)
     y: float
     top: float                   # height of its top above the floor
     length: float                # footprint, long side
@@ -285,9 +288,30 @@ def detect_points(P: np.ndarray, cam_xy, rng: np.random.Generator | None = None,
             + np.array([-ax[1], ax[0]]) * (np.percentile(across, 97) + np.percentile(across, 3)) / 2
         if max(L, W) < MIN_SIZE:
             continue
+        ctr = _along_top(ctr, xy, hq, cam_xy)
         out.append(Detection(float(ctr[0]), float(ctr[1]), float(np.percentile(hq, 95)), L, W,
                              float(math.atan2(ax[1], ax[0])), int(sel.sum()), big=max(L, W) > MAX_SIZE))
     return out, h, on_floor
+
+
+def _along_top(ctr, xy: np.ndarray, hq: np.ndarray, cam_xy) -> np.ndarray:
+    """The thing's middle along the view from its top, not its footprint (Dec 8). The camera sees a ball's front only:
+    its footprint ends half a radius past the centre, and the footprint's middle came out 10.7 mm short of a 44 mm
+    ball's centre and 5.2 mm short of a 40 mm cube's (the pen's D435, ray cast: the picks landed short). Its top (a
+    ball's crest, a box's top face, a lying can's ridge) is over its middle and in view: the middle of the top points'
+    extent along the view, from 2 mm bins (the far rows are seen at a grazing angle, fewer pixels: a percentile cut
+    them short; one stray point doesn't make a bin). Ray cast with 1.5 mm depth noise and flying pixels: a 44 mm
+    ball 3.4 mm short (was 7-11), a 40 mm cube 0.9 (was 4-5). Across the view the footprint is whole and stays."""
+    top = float(np.percentile(hq, TOP_P))
+    cap = hq >= top - TOP_CAP
+    if cap.sum() < 4:
+        return ctr
+    u = np.asarray(ctr, float) - np.asarray(cam_xy, float)[:2]
+    u = u / max(float(np.linalg.norm(u)), 1e-9)
+    a = (xy[cap] - ctr) @ u
+    b, n = np.unique(np.floor(a / TOP_BIN).astype(int), return_counts=True)
+    b = b[n >= 2] if (n >= 2).any() else b
+    return ctr + u * float((b.min() + b.max() + 1) * TOP_BIN / 2)
 
 
 def to_frame(dets, pose) -> list:

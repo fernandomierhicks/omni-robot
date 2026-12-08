@@ -89,7 +89,6 @@ function StickMapper({ g }) {
       <span class="k">Fore-aft axis</span>${sel("y", g.axes.length)}
       <span class="k">Twist axis</span>${sel("twist", g.axes.length)}
       <span class="k">Dead-man button</span>${sel("deadman", g.buttons.length)}
-      <span class="k">Boost button</span>${sel("boost", g.buttons.length)}
     </div>
     <div class="mono dim" style="font-size: 11px; margin-top: 6px">axes ${g.axes.map((a, i) => `${i}:${a.toFixed(2)}`).join(" ")}<br />
       buttons ${g.buttons.map((b, i) => (b ? i : null)).filter((x) => x !== null).join(" ") || "none"} pressed</div>

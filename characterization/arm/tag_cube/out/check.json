@@ -1,0 +1,54 @@
+{
+ "solids": 1,
+ "valid": true,
+ "volume_mm3": 56073,
+ "mass_g_est": [
+  31,
+  49
+ ],
+ "bed": {
+  "footprint_mm": [
+   40.0,
+   40.0
+  ],
+  "angle_deg": 0.0,
+  "fits": true,
+  "spare_mm": 212.0
+ },
+ "print_up": "the entry face up (J -z), the end face on the bed",
+ "overhang_mm2": 56.8,
+ "finger_clash_mm3": 0.0,
+ "jaw": {
+  "contact_model_deg": -5.8,
+  "contact_real_deg_est": 2.2,
+  "contact_x": [
+   -0.23,
+   -0.0
+  ],
+  "contact_y": [
+   -2.91,
+   2.65
+  ],
+  "contact_z": [
+   101.57,
+   104.4
+  ],
+  "on_jaw_face": true,
+  "clear_mm_at_model_deg": {
+   "20.0": 25.8,
+   "18.0": 24.6,
+   "16.0": 23.3,
+   "14.0": 22.0,
+   "12.0": 20.7,
+   "10.0": 19.3,
+   "8.0": 17.9,
+   "6.0": 15.5,
+   "4.0": 13.0,
+   "2.0": 10.4,
+   "0.0": 7.9,
+   "-2.0": 5.1,
+   "-4.0": 2.3
+  }
+ },
+ "slabs": 37
+}

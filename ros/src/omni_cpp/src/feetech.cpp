@@ -206,6 +206,7 @@ std::map<int, ServoStatus> Bus::sync_read_status(const std::vector<int>& ids, in
             s.has_current = true;
         }
         s.ok = p.code == 0;
+        s.error = p.code;
         out[sid] = s;
     }
     return out;

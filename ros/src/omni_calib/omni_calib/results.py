@@ -33,6 +33,8 @@ LIMITS = {
     # weight's force, the ruler's heights. (weight_err_n was 1.0 until Nov 20: the detailed sim arm's four runs gave
     # 1.08-1.19 N against 2.4-2.9 N nominal, so 1.0 refused clear gains; est until a real arm says)
     "arm_load": dict(static_rms_nm=0.15, weight_err_n=1.5, ruler_rms_mm=2.5),
+    # the unattended run (arm_load.plan free, Dec 6): free holds and sweeps only, nothing to check weights or heights on
+    "arm_load_free": dict(static_rms_nm=0.15),
     # the sensor mounts from driving (mounts.py, the console's Sensor mounts tab, Dec 1; est): the lidar's stations on
     # one circle, the two spins' centres agreeing, the legs' yaws agreeing, scans matching; the IMU at rest explained by
     # one up and a floor slope, its lever arm's sigma, its legs' directions

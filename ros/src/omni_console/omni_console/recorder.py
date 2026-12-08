@@ -16,8 +16,12 @@ second, always; its lines name the recording running then.
                    USB; <name>.sd.pending until then; <name>.sd-2.bin if the MCU restarted mid-recording). Read it on the PC
                    with ros/tools/sd_log.py
   <name>/          the bag (rosbag2, MCAP on Jazzy), with one of the topic lists (PROFILES):
-                   mcu    (the default on a Pi, Dec 2) no bag at all, the black box alone (an empty folder keeps the
-                          books): on the floor any bag beside driving took the Pi to 96-99% and Go To aborted
+                   mcu    no bag at all, the black box alone (an empty folder keeps the books): the Pi's default
+                          Dec 2-7 (on the floor any bag beside driving took the Pi to 96-99% and Go To aborted, before
+                          the events executors)
+                   pose   (the default on a Pi, Dec 7) POSE_TOPICS: SLAM's pose and what localization, the guard and the
+                          limit stack said, ~30 small messages a second: with the black box, enough to calibrate the
+                          odometry against SLAM and to see why it slowed
                    medium lean less /tf, /odom and the raw /scan (MEDIUM_DROP: ~1/3 of
                           lean's messages; SLAM's /pose, the EKF's output, /tf_static and /scan_filtered stay)
                    lean   LEAN_TOPICS: the scans, TF, both odometries, every cmd_vel input and
@@ -87,9 +91,17 @@ LEAN_TOPICS = (
 # and the raw /scan (13/s; /scan_filtered stays): ~1/3 of lean's messages
 MEDIUM_DROP = ("/tf", "/odom", "/scan")
 MEDIUM_TOPICS = tuple(t for t in LEAN_TOPICS if t not in MEDIUM_DROP)
+# the pose profile (Dec 7, the Pi's default): SLAM's pose (the robot's and the PC's, the arbiter's pick), the poses set
+# by hand, what localization and the limit stack said and the link's status. Low rates and small messages (/pose at the
+# scan-match rate, the rest 2-10 Hz): the odometry calibration's truth beside the black box's 200 Hz STATE and the IMU
+POSE_TOPICS = (
+    "/pose", "/offload/pose", "/slam_arbiter/state", "/initialpose", "/set_pose", "/tf_static",
+    "/localization/health", "/localization/speed", "/drive_limits", "/drive_guard/state", "/speed_mode",
+    "/robot_mode", "/cmd_vel/active", "/mcu/link", "/console/events",
+)
 # mcu: the black box alone, no ros2 bag (it costs the Pi ~1% of a core)
-PROFILES = ("mcu", "medium", "lean", "full")
-PROFILE_TOPICS = {"medium": MEDIUM_TOPICS, "lean": LEAN_TOPICS}
+PROFILES = ("mcu", "pose", "medium", "lean", "full")
+PROFILE_TOPICS = {"pose": POSE_TOPICS, "medium": MEDIUM_TOPICS, "lean": LEAN_TOPICS}
 POLL_MS = 1000                    # ms between ros2 bag's looks for new topics (its default 100)
 NICE = ("nice", "-n", "10", "ionice", "-c", "2", "-n", "7")    # below every robot node, for the CPU and the SD card
 CPU_EVERY_S = 2.0                 # s between ProcSampler's samples
@@ -105,10 +117,12 @@ def is_pi(model: str = "/proc/device-tree/model") -> bool:
 
 
 def default_profile() -> str:
-    """mcu (the black box alone) on a Raspberry Pi, full elsewhere. Dec 2 on the floor: any ros2 bag beside driving
-    (even medium) took the Pi to 96-99% busy and every Go To after Rec aborted (SLAM's map -> odom late); the black box
-    alone costs ~1% of a core."""
-    return "mcu" if is_pi() else "full"
+    """pose (SLAM's pose and the localization's and limits' state, POSE_TOPICS) on a Raspberry Pi, full elsewhere.
+    Dec 2 on the floor: any ros2 bag beside driving (even medium) took the Pi to 96-99% busy and every Go To after Rec
+    aborted (SLAM's map -> odom late), so the Pi had mcu (the black box alone) until Dec 7, when a recording without
+    SLAM's pose couldn't calibrate the odometry. The events executors (later Dec 2) took medium to ~5 points of CPU;
+    pose is a fraction of medium's messages."""
+    return "pose" if is_pi() else "full"
 
 
 def topic_args(profile: str) -> list:
@@ -253,7 +267,7 @@ def cpu_summary(samples: list) -> dict:
 
 class Recorder:
     """blackbox: an object with start(name, root) -> dict and stop(name) -> dict (mission_node's, which asks mcu_link);
-    what they return goes into the meta's "blackbox". profile: lean | full | auto (default_profile())."""
+    what they return goes into the meta's "blackbox". profile: one of PROFILES | auto (default_profile())."""
 
     def __init__(self, root, popen=subprocess.Popen, disk=shutil.disk_usage, clock=time.time,
                  cmd=NICE + ("ros2", "bag", "record"), sampler=None, blackbox=None, profile: str = "auto"):

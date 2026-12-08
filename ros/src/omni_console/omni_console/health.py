@@ -68,6 +68,8 @@ class Health:
                    load=sys.get("load") if sys else None, temp=sys.get("temp_c") if sys else None, gpu=gpu_load(),
                    motor=list(info.get("motor_temp") or []) if info else [],
                    driver=list(info.get("driver_temp") or []) if info else [],
+                   i=(info.get("i_bus") or None) if info else None,                      # the pack's current, A
+                   cur=[round(abs(float(c)), 2) for c in (mcu.get("wheel_cur") or [])] if mcu else [],   # each motor's
                    werr=sum(1 for e in (mcu.get("dm_err") or []) if e not in (0, 1)) if mcu else 0)
         self.hist.append(row)
         self.changed = True

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni faces, round three</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a contact sheet: fifty quick sketches to point at, not to read.
+   IDEA: a designer's pin-up wall: each card is a pair of panel prints, happy and sad, with a one-line pitch.
+   PICTURE: 100 static 800x480 panels in a dense grid, grouped by family.
+   COLOUR and TYPE: graphite page so the panels pop; IBM Plex Sans; amber for ratings.
+   LAYOUT: research notes first (what the study says, real faces to look at), then six families of cards. */
+:root{color-scheme:dark;--bg:#121315;--panel:#1b1d20;--line:#2c2f34;--ink:#ecebe6;--dim:#a3a6ab;--acc:#ffc566}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:600}
+h2{font-size:28px;line-height:1.1;margin:0 0 4px;font-weight:600}
+h3{font-size:17px;margin:0;font-weight:600}
+p{margin:0 0 8px}
+a{color:var(--acc)}
+.band{padding:clamp(22px,3.5vw,44px) max(4vw,16px)}
+.wrap{max-width:1400px;margin:0 auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;font-size:15px}
+.box ul{margin:6px 0 0;padding-left:18px}.box li{margin-bottom:4px}
+.note{color:var(--dim);font-size:14px}
+.jump{display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);border-block:1px solid var(--line);position:sticky;top:0;background:rgba(18,19,21,.95);z-index:5}
+.jump a{flex:none;font-size:14px;text-decoration:none;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+.jump a:hover{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:18px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pair figure{margin:0}
+.pair canvas{width:100%;aspect-ratio:5/3;display:block;border-radius:6px;background:#000}
+.pair figcaption{font-size:12px;color:var(--dim);text-align:center;margin-top:3px}
+.head{display:flex;align-items:baseline;gap:8px;margin-top:10px}
+.num{color:var(--acc);font-weight:600}
+.card p{font-size:14px;color:#cfd0cc;margin:4px 0 0}
+.row{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
+.stars button{background:none;border:0;min-height:44px;min-width:36px;padding:0;font-size:24px;line-height:1;color:#4a4e55;cursor:pointer}
+.stars button.on{color:var(--acc)}
+.stars button:focus-visible,textarea:focus-visible,.copy:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+textarea{width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:#16181a;border:1px solid #3a3e44;border-radius:8px;padding:6px 9px;resize:vertical}
+.copy{font:inherit;font-size:15px;color:#1a1405;background:var(--acc);border:0;border-radius:8px;min-height:44px;padding:4px 16px;cursor:pointer}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Omni's face, round three: fifty quick sketches</h1>
+<p>Static this time: each concept shown happy and sad, side by side, at the panel's 800 × 480 ratio. Rate what catches your eye; the stars and notes stay in this browser, and <b>Copy my picks</b> at the bottom collects them. Earlier rounds: <b>round one</b> (tab 1 above) (with the LED matrix) and <b>round two</b> (tab 2 above) (with the particle swarm). The swarm's relatives are family 5 below.</p>
+<div class="two" style="margin-top:18px">
+<div class="box"><h3>What 157 robot faces taught researchers</h3>
+<p class="note">Kalegina, Cakmak et al., HRI 2018, as reported by <a href="https://spectrum.ieee.org/what-people-see-in-157-robot-faces">IEEE Spectrum</a> (<a href="https://hcrlab.cs.washington.edu/assets/pdfs/2018/kalegina2018hri.pdf">paper</a>).</p>
+<ul>
+<li>Most screen faces are black with round eyes and a mouth; few have a nose, cheeks or brows.</li>
+<li><b>Least friendly, trusted and liked:</b> no mouth ("watching my every move"), no pupils (read as angry), and visible eyelids.</li>
+<li><b>Best liked:</b> coloured irises. <b>Most intelligent:</b> brows set low, close to the eyes; babyish faces read as naive.</li>
+<li>Small or close-set eyes and cheeks cost likability or apparent intelligence; cheeks split opinion. White faces were liked less.</li>
+<li>The friendliest real faces were detailed but not realistic. Very wide-set eyes read as goofy (the researcher's favourite).</li>
+<li>Match the face to the job; blinking should make staring eyes less unsettling.</li>
+</ul>
+<p class="note" style="margin-top:8px">What this means for Omni: keep a mouth and pupils, try irises, use lids for expression only (not at rest), and consider low brows for a capable look.</p></div>
+<div class="box"><h3>Real faces to look at</h3>
+<p class="note">Artifact pages can't load pictures from other sites, so these are links. Concepts here only evoke their ideas.</p>
+<ul>
+<li><a href="https://robotsguide.com/robots/jibo">Jibo</a>: one glowing orb on a round screen (rated least friendly in the study).</li>
+<li><a href="https://spectrum.ieee.org/robotics/industrial-robots/rethink-robotics-baxter-robot-factory-worker">Baxter</a>: cartoon eyes and brows on a tablet; a whole cluster of faces copies it.</li>
+<li><a href="https://keyirobot.com/blogs/buying-guide/inside-emo-robots-expressive-design-and-how-it-connects-with-you">EMO</a> and Eilik: desk robots whose screen eyes carry everything.</li>
+<li><a href="https://www.yankodesign.com/2026/03/05/samsungs-mini-petbot-gives-ai-a-face-so-it-feels-less-cold/amp/">Samsung's Mini PetBot</a>: a round OLED face, argued to feel more organic than a rectangle.</li>
+<li><a href="https://www.gla.ac.uk/news/headline_1288953_en.html">Glasgow study</a>: anime-like faces were more expressive than animal or robot-like ones.</li>
+<li><a href="https://hackaday.com/2019/09/17/your-next-robot-needs-googly-eyes-and-other-lessons-from-disney">Disney's googly-eye lesson</a> (Hackaday) and <a href="https://arxiv.org/html/2306.15828v1">graphical tropes from animation and comics</a> for robots.</li>
+<li><a href="https://docs.sunfounder.com/projects/summary-of-fun-projects/en/latest/arduino/roboeyes1.0.html">RoboEyes</a>: the open-source blinking-eye style many small robots use.</li>
+</ul></div>
+</div>
+<p class="note" style="margin-top:14px">Assumptions: "two emotions" means happy and sad for every concept, so they compare directly. These are sketches, not finished art; any could later be animated with the same engine as rounds one and two. Numbers run 21-70 after rounds one (0-10) and two (11-20).</p>
+</div></header>
+<nav class="jump" id="jump" aria-label="Families"></nav>
+<main id="list"></main>
+<section class="band"><div class="wrap two">
+<div><h2>Next step</h2><p>Pick a few you like, even for one detail ("27's shapes", "38's glow", "44's dabs"), and I'll combine them into two or three animated candidates on the engine from rounds one and two.</p></div>
+<div><h2>Copy my picks</h2><p class="note">Includes your ratings from this page only.</p><div class="row"><button class="copy" id="copy">Copy my picks</button><span class="note" id="copied" aria-live="polite"></span></div><textarea id="picks" aria-label="Your picks as text" readonly style="margin-top:8px;min-height:90px"></textarea></div>
+</div></section>
+<script>
+{
+const W=800,H=480;
+const css=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+function rr(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function ell(c,x,y,rx,ry,rot=0){c.beginPath();c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),rot,0,Math.PI*2)}
+function circ(c,x,y,r){c.beginPath();c.arc(x,y,Math.max(.1,r),0,Math.PI*2)}
+function fill(c,col){c.fillStyle=col;c.fillRect(0,0,W,H)}
+function sparkle(c,x,y,r,col){c.beginPath();for(let i=0;i<8;i++){const u=Math.PI/4*i,q=i%2?r*.3:r;c.lineTo(x+q*Math.cos(u),y+q*Math.sin(u))}c.closePath();c.fillStyle=css(col);c.fill()}
+const WH=[245,245,245];
+// a lid in the background colour (slant + = outer corner down)
+function lidCut(c,slant,cx,y,w,h,side,bg,cover){const outer=side<0?cx-w/2:cx+w/2,inner=side<0?cx+w/2:cx-w/2,dy=Math.tan(slant*Math.PI/180)*w/2,ye=y+cover*h;
+c.fillStyle=css(bg);c.beginPath();c.moveTo(outer-side*8,y-80);c.lineTo(inner+side*8,y-80);c.lineTo(inner+side*8,ye-dy);c.lineTo(outer-side*8,ye+dy);c.closePath();c.fill()}
+// a mouth: smile, grin, frown, o, flat
+function mouth(c,cx,cy,kind,col,s=1,lw=9){c.strokeStyle=css(col);c.fillStyle=css(col);c.lineWidth=lw;c.lineCap='round';const wd=120*s;
+if(kind==='smile'){c.beginPath();c.ellipse(cx,cy-10*s,wd/2,30*s,0,Math.PI*.1,Math.PI*.9);c.stroke()}
+else if(kind==='grin'){c.beginPath();c.ellipse(cx,cy,wd*.42,27*s,0,0,Math.PI);c.closePath();c.fill()}
+else if(kind==='frown'){c.beginPath();c.ellipse(cx,cy+22*s,wd*.4,22*s,0,Math.PI*1.12,Math.PI*1.88);c.stroke()}
+else if(kind==='o'){ell(c,cx,cy,16*s,20*s);c.stroke()}
+else{c.beginPath();c.moveTo(cx-wd*.3,cy);c.lineTo(cx+wd*.3,cy);c.stroke()}}
+function eyeShape(c,x,y,w,h,shape,r){switch(shape){case'rrect':rr(c,x-w/2,y-h/2,w,h,(r??.3)*w);break;case'pill':rr(c,x-w/2,y-h/2,w,h,Math.min(w,h)/2);break;
+case'almond':c.beginPath();c.moveTo(x-w/2,y);c.quadraticCurveTo(x,y-h,x+w/2,y);c.quadraticCurveTo(x,y+h,x-w/2,y);c.closePath();break;default:ell(c,x,y,w/2,h/2)}}
+// a generic eye: e = 1 happy (a smiling cut from below), -1 sad (a slanted lid, looking down)
+function eyeG(c,x,y,o,e,side,bg){const w=o.w||110,h=o.h||110,lb=o.lidBg||bg;eyeShape(c,x,y,w,h,o.shape,o.r);c.fillStyle=css(o.col||WH);c.fill();
+if(o.stroke){c.strokeStyle=css(o.stroke);c.lineWidth=o.lw||6;c.stroke()}
+const px=x,py=y+(e<0?h*.14:0);c.save();eyeShape(c,x,y,w,h,o.shape,o.r);c.clip();
+if(o.iris){c.fillStyle=css(o.iris);circ(c,px,py,(o.ir||.36)*w);c.fill()}
+if(o.pupil!==0){c.fillStyle=css(o.pupilCol||[12,14,22]);if(o.slit)ell(c,px,py,w*.06,h*.34);else circ(c,px,py,(o.pupil||.22)*w);c.fill();
+if(o.glint!==false){c.fillStyle='#fff';circ(c,px+w*.1,py-w*.1,w*.06);c.fill()}}c.restore();
+if(e<0)lidCut(c,16,x,y-h/2,w+(o.lw||0)*2,h,side,lb,o.sadLid??.32);else if(o.happy!=='none'){c.fillStyle=css(lb);ell(c,x,y+h*.68,w*.8,h*.5);c.fill()}}
+function brows(c,dx,y,o,e){c.strokeStyle=css(o.col);c.lineWidth=o.th||12;c.lineCap='round';for(const s of[-1,1]){const xi=W/2+s*(dx-55),xo=W/2+s*(dx+55);c.beginPath();
+if(e>0){c.moveTo(xi,y);c.quadraticCurveTo(W/2+s*dx,y-20,xo,y)}else{c.moveTo(xi,y-16);c.lineTo(xo,y+8)}c.stroke()}}
+function std(c,o,e){const bg=o.bg||[10,12,18];if(!o.noBg)fill(c,css(bg));if(o.pre)o.pre(c,e);const dx=o.dx||150,y=o.y||200,eo=o.eye||{};
+for(const s of[-1,1])eyeG(c,W/2+s*dx,y,eo,e,s,bg);if(o.brows)brows(c,dx,y-(eo.h||110)/2-(o.brows.gap??26),o.brows,e);
+if(o.nose)o.nose(c,e);if(o.mouth!==false){const m=o.mouth||{};mouth(c,W/2,o.my||340,e>0?(m.happy||'smile'):(m.sad||'frown'),m.col||eo.col||WH,m.s||1,m.lw||9)}if(o.post)o.post(c,e)}
+// the face as a region, for the particle and material concepts: 1 = eye, 2 = mouth
+function inFace(x,y,e){for(const s of[-1,1]){const cx=400+s*150,dx=(x-cx)/85,dy=(y-200)/95;if(dx*dx+dy*dy<1){if(e>0&&dy>-.1+.5*dx*dx)return 0;if(e<0&&dy<-.4+.3*dx*s)return 0;
+const px=x-cx,py=y-(e<0?222:195);if(px*px+py*py<26*26)return 0;return 1}}const u=(x-400)/120;if(Math.abs(u)<=1){const my=350+(e>0?26*(1-u*u)-10:-22*(1-u*u)+10);if(Math.abs(y-my)<10)return 2}return 0}
+function facePts(e,N,seed){const r=rng(seed),p=[];let g=0;while(p.length<N&&g++<N*60){const x=160+r()*480,y=100+r()*290,t=inFace(x,y,e);if(t)p.push([x,y,t])}return p}
+function eyePoly(x,y,rx,ry,e,s){const p=[];for(let k=0;k<40;k++){const u=2*Math.PI*k/40;let px=x+rx*Math.cos(u),py=y+ry*Math.sin(u),d=(px-x)/rx;
+if(e>0)py=Math.min(py,y-.1*ry+.5*ry*d*d);else py=Math.max(py,y-.4*ry+.3*ry*d*s);p.push([px,py])}return p}
+function mouthBand(c,e,cx,cy,w,th){c.beginPath();const f=u=>cy+(e>0?26*(1-u*u)-10:-22*(1-u*u)+10);for(let i=0;i<=20;i++){const u=i/10-1;c.lineTo(cx+u*w,f(u)-th)}for(let i=20;i>=0;i--){const u=i/10-1;c.lineTo(cx+u*w,f(u)+th)}c.closePath()}
+const poly=(c,p)=>{c.beginPath();p.forEach(q=>c.lineTo(q[0],q[1]));c.closePath()};
+
+const F1='From the study',F2='Clean product faces',F3='Characters',F4='Graphic and abstract',F5='Swarm relatives',F6='Materials and media';
+const C=[
+// ---- 1 from the study
+{g:F1,n:'Iris baseline',w:'The study\'s best-liked variant: coloured irises on a simple dark face.',d:(c,e)=>std(c,{bg:[12,14,20],eye:{iris:[60,140,230],ir:.34,pupil:.15}},e)},
+{g:F1,n:'Low brows',w:'Brows set low and close to the eyes read as the most intelligent and least babyish.',d:(c,e)=>std(c,{bg:[14,16,22],y:215,eye:{h:96,pupil:.24},brows:{col:WH,th:13,gap:14}},e)},
+{g:F1,n:'Wide-set and goofy',w:'Very widely spaced eyes look goofy and endearing; the researcher\'s favourite face had them.',d:(c,e)=>std(c,{bg:[18,20,28],dx:270,eye:{w:130,h:130,pupil:.26},mouth:{s:.5,lw:8}},e)},
+{g:F1,n:'The average robot face',w:'The corpus average: black screen, round eyes with pupils, a small mouth. The safe start.',d:(c,e)=>std(c,{bg:[0,0,0],eye:{w:100,h:100},mouth:{s:.7}},e)},
+{g:F1,n:'Detailed, not realistic',w:'The friendliest, most trusted faces had more detail (irises, brows, a nose) but stayed stylized.',d:(c,e)=>std(c,{bg:[26,32,46],eye:{shape:'almond',w:150,h:90,iris:[70,170,120],ir:.26,pupil:.12,happy:'none',lidBg:[26,32,46]},brows:{col:[200,210,230],th:10,gap:24},
+nose:c=>{c.fillStyle='rgba(200,210,230,.45)';c.beginPath();c.moveTo(400,248);c.lineTo(384,282);c.lineTo(416,282);c.closePath();c.fill()},mouth:{happy:'grin',s:.9,col:[230,235,245]}},e)},
+{g:F1,n:'Light face',w:'Dark features on a light screen. Liked less in the study; shown for contrast and as a daytime option.',d:(c,e)=>std(c,{bg:[236,236,230],eye:{col:[28,30,38],w:64,h:84,pupil:0},mouth:{col:[28,30,38],s:.8,lw:8},post:c=>{c.fillStyle='#fff';for(const s of[-1,1]){circ(c,400+s*150+10,192,8);c.fill()}}},e)},
+// ---- 2 clean product faces
+{g:F2,n:'Rounded squares',w:'Bright rounded squares and a tiny mouth: the desk-robot look, readable across a room.',d:(c,e)=>std(c,{bg:[6,8,10],eye:{shape:'rrect',r:.28,w:124,h:124,col:[80,240,170],pupil:0},mouth:{s:.4,lw:7}},e)},
+{g:F2,n:'Glass eyes with a rim',w:'Glossy dark eyes with a coloured rim: reads like glass behind the screen.',d:(c,e)=>std(c,{bg:[8,8,12],eye:{w:160,h:160,col:[22,24,30],stroke:[90,220,255],lw:8,pupil:0},mouth:{s:.4,lw:6,col:[90,220,255]},
+post:(c,e)=>{c.fillStyle='rgba(255,255,255,.85)';for(const s of[-1,1]){ell(c,400+s*150-30,e<0?196:152,22,13,-.6);c.fill();circ(c,400+s*150+30,e<0?228:196,7);c.fill()}}},e)},
+{g:F2,n:'Visor slits',w:'One visor band with two light slits: helmet-like, calm and very legible.',d:(c,e)=>{fill(c,'#050608');c.fillStyle='#1c2028';rr(c,90,130,620,150,75);c.fill();const col=[255,180,80];c.strokeStyle=css(col);c.lineWidth=24;c.lineCap='round';
+for(const s of[-1,1]){const x=400+s*150;c.beginPath();if(e>0){c.moveTo(x-60,218);c.quadraticCurveTo(x,160,x+60,218)}else{c.moveTo(x-s*60,190);c.lineTo(x+s*60,224)}c.stroke()}mouth(c,400,350,e>0?'smile':'frown',col,.6,7)}},
+{g:F2,n:'Round screen',w:'The face lives in a circle, as on a round OLED: more organic than a rectangle.',d:(c,e)=>{fill(c,'#000');c.save();circ(c,400,240,226);c.clip();std(c,{bg:[26,31,42],dx:88,y:205,eye:{shape:'pill',w:58,h:100,col:[255,255,255],pupil:0},mouth:{s:.6,lw:8},my:330},e);c.restore();c.strokeStyle='#30384a';c.lineWidth=6;circ(c,400,240,226);c.stroke()}},
+{g:F2,n:'Three dots',w:'The least possible face: three dots, and everything rides on where they sit.',d:(c,e)=>{fill(c,'#101218');c.fillStyle='#f2f2f2';c.strokeStyle='#f2f2f2';c.lineCap='round';for(const s of[-1,1]){circ(c,400+s*110,e>0?205:225,24);c.fill()}
+if(e>0){c.lineWidth=8;c.beginPath();c.arc(400,295,28,.2*Math.PI,.8*Math.PI);c.stroke()}else{circ(c,400,320,9);c.fill();c.lineWidth=5;for(const s of[-1,1]){c.beginPath();c.moveTo(400+s*82,176);c.lineTo(400+s*140,192);c.stroke()}}}},
+{g:F2,n:'Co-worker panel',w:'Wide eyes under heavy brows on a framed panel: an industrial co-worker look (the "Baxter cluster").',d:(c,e)=>std(c,{bg:[44,52,66],pre:c=>{c.strokeStyle='#11151c';c.lineWidth=44;c.strokeRect(0,0,W,H)},eye:{w:130,h:96,pupil:.2},brows:{col:[14,16,22],th:18,gap:22},mouth:{s:.6,col:[14,16,22],lw:9}},e)},
+// ---- 3 characters
+{g:F3,n:'Owl',w:'Big ringed eyes, ear tufts and a beak: watchful but soft.',d:(c,e)=>std(c,{bg:[38,28,22],dx:140,eye:{w:130,h:130,col:[240,190,70],pupil:.26,lidBg:[232,201,138]},
+pre:c=>{for(const s of[-1,1]){c.fillStyle='#c08a48';circ(c,400+s*140,200,98);c.fill();c.beginPath();c.moveTo(400+s*150,70);c.lineTo(400+s*235,40);c.lineTo(400+s*215,125);c.closePath();c.fill();c.fillStyle='#e8c98a';circ(c,400+s*140,200,82);c.fill()}},
+nose:c=>{c.fillStyle='#e07a2a';c.beginPath();c.moveTo(380,272);c.lineTo(420,272);c.lineTo(400,322);c.closePath();c.fill()},mouth:false},e)},
+{g:F3,n:'Cat',w:'Almond eyes, slit pupils and whiskers: independent and a little smug, which suits the dry humour.',d:(c,e)=>std(c,{bg:[22,22,28],eye:{shape:'almond',w:150,h:90,col:[190,240,110],slit:1,glint:false},mouth:false,
+post:(c,e)=>{c.strokeStyle='#ddd';c.lineWidth=5;c.lineCap='round';c.beginPath();if(e>0){c.arc(385,300,15,0,Math.PI);c.moveTo(430,300);c.arc(415,300,15,0,Math.PI)}else c.arc(400,328,22,1.15*Math.PI,1.85*Math.PI);c.stroke();
+c.fillStyle='#f39';c.beginPath();c.moveTo(388,280);c.lineTo(412,280);c.lineTo(400,294);c.fill();c.lineWidth=3;c.beginPath();for(const s of[-1,1])for(const k of[-1,0,1]){c.moveTo(400+s*60,300+k*10);c.lineTo(400+s*190,290+k*26)}c.stroke()}},e)},
+{g:F3,n:'Puppy',w:'Puppy eyes, a nose and floppy ears: the most forgivable face when a pick fails.',d:(c,e)=>std(c,{bg:[240,226,200],dx:130,y:205,eye:{w:96,h:104,col:[52,34,24],pupil:0},
+pre:c=>{c.fillStyle='#8a5a3a';for(const s of[-1,1]){ell(c,400+s*330,190,80,170,s*.25);c.fill()}},nose:c=>{c.fillStyle='#2a1a12';ell(c,400,290,34,24);c.fill()},mouth:{happy:'grin',col:[60,30,24],s:.8},
+post:(c,e)=>{c.fillStyle='#fff';for(const s of[-1,1]){circ(c,400+s*130+16,e<0?222:185,12);c.fill()}if(e>0){c.fillStyle='#f07a8a';ell(c,400,358,18,12);c.fill()}}},e)},
+{g:F3,n:'Frog',w:'Bulging eyes up top and a huge mouth: comic and readable from far away.',d:(c,e)=>std(c,{bg:[50,120,70],dx:170,y:130,eye:{w:150,h:150,col:[250,250,240],stroke:[30,80,45],lw:10,pupil:0},mouth:false,
+post:(c,e)=>{c.fillStyle='#111';for(const s of[-1,1]){ell(c,400+s*170,e<0?156:118,34,14);c.fill()}c.strokeStyle='#1d3d26';c.lineWidth=12;c.lineCap='round';c.beginPath();c.moveTo(150,330);c.quadraticCurveTo(400,e>0?450:260,650,330);c.stroke()}},e)},
+{g:F3,n:'Ghost',w:'A friendly ghost floating on the screen: playful, good at night.',d:(c,e)=>{fill(c,'#0c0c16');c.fillStyle='#eef0ff';c.beginPath();c.moveTo(230,420);c.lineTo(230,220);c.arc(400,220,170,Math.PI,0);c.lineTo(570,420);
+for(let k=1;k<=6;k++)c.lineTo(570-k*340/6,k%2?392:420);c.closePath();c.fill();std(c,{noBg:1,bg:[238,240,255],dx:70,y:215,eye:{w:50,h:70,col:[30,30,50],pupil:0},mouth:{col:[30,30,50],s:.45,lw:7},my:300},e)}},
+{g:F3,n:'Friendly cyclops',w:'One big eye and a toothy grin: a friendly monster.',d:(c,e)=>{const bg=[70,36,100];fill(c,css(bg));eyeG(c,400,190,{w:210,h:210,iris:[110,220,90],ir:.3,pupil:.14},e,1,bg);
+c.fillStyle='#1a0d24';c.beginPath();if(e>0)c.ellipse(400,335,130,70,0,0,Math.PI);else c.ellipse(400,390,110,40,0,Math.PI,2*Math.PI);c.closePath();c.fill();c.fillStyle='#fff';const y0=e>0?335:390;
+for(let k=0;k<5;k++){const x=e>0?310+k*40:340+k*25;c.beginPath();if(e>0){c.moveTo(x,y0);c.lineTo(x+20,y0);c.lineTo(x+10,y0+22)}else{c.moveTo(x,y0);c.lineTo(x+16,y0);c.lineTo(x+8,y0-14)}c.fill()}}},
+{g:F3,n:'Bear',w:'A bear face whose ears frame the screen: soft and huggable.',d:(c,e)=>{const bg=[96,64,44];fill(c,css(bg));c.fillStyle='#5e3c28';for(const s of[-1,1]){circ(c,400+s*300,60,90);c.fill()}c.fillStyle='#d8b48c';ell(c,400,330,140,100);c.fill();
+std(c,{noBg:1,bg,dx:130,y:200,eye:{w:44,h:48,col:[20,14,10],pupil:0},mouth:false,post:(c,e)=>{c.fillStyle='#2a1a10';ell(c,400,290,30,20);c.fill();mouth(c,400,348,e>0?'smile':'frown',[60,36,24],.6,7)}},e)}},
+{g:F3,n:'Three-eyed alien',w:'Three eyes: clearly not human, curious and odd.',d:(c,e)=>{const bg=[12,34,28];fill(c,css(bg));const o={col:[170,255,120],pupil:.25,w:100,h:100};eyeG(c,250,235,o,e,-1,bg);eyeG(c,550,235,o,e,1,bg);eyeG(c,400,140,{...o,w:130,h:130},e,1,bg);mouth(c,400,355,e>0?'smile':'frown',[170,255,120],.6,8)}},
+{g:F3,n:'Anime eyes',w:'Big glossy eyes with layered highlights and a tiny mouth: the most expression per pixel.',d:(c,e)=>std(c,{bg:[16,16,26],eye:{shape:'rrect',r:.46,w:120,h:160,iris:[80,140,255],ir:.44,pupil:.2,glint:false},mouth:{s:.4,lw:6},
+post:(c,e)=>{c.fillStyle='#fff';for(const s of[-1,1]){const x=400+s*150,y=e<0?222:196;ell(c,x+18,y-28,17,23);c.fill();circ(c,x-20,y+12,8);c.fill()}}},e)},
+{g:F3,n:'Chibi blush',w:'Dot eyes, a big blush and a tiny "ω": cute. Cheeks split opinion in the study.',d:(c,e)=>{fill(c,'#ffe6ec');const ink='#3a2a30';c.fillStyle='rgba(255,120,150,.55)';for(const s of[-1,1]){ell(c,400+s*170,270,60,26);c.fill()}
+c.strokeStyle=ink;c.fillStyle=ink;c.lineWidth=9;c.lineCap='round';for(const s of[-1,1]){const x=400+s*150;if(e>0){c.beginPath();c.arc(x,228,30,1.15*Math.PI,1.85*Math.PI);c.stroke()}else{circ(c,x,215,20);c.fill();c.beginPath();c.moveTo(x-s*30,170);c.lineTo(x+s*30,184);c.stroke()}}
+c.lineWidth=6;c.beginPath();if(e>0){c.arc(388,292,12,0,Math.PI);c.moveTo(424,292);c.arc(412,292,12,0,Math.PI)}else c.arc(400,308,14,1.1*Math.PI,1.9*Math.PI);c.stroke()}},
+{g:F3,n:'Rubber-hose cartoon',w:'1930s cartoon: pie-cut pupils, outlined eyes, a big grin. Warm and retro.',d:(c,e)=>{fill(c,'#f2e6cc');const ink='#141414';for(const s of[-1,1]){const x=400+s*80,y=200;c.fillStyle='#fff';ell(c,x,y,54,84);c.fill();c.strokeStyle=ink;c.lineWidth=8;c.stroke();
+const py=e<0?y+34:y+8;c.fillStyle=ink;ell(c,x+s*8,py,24,40);c.fill();c.fillStyle='#fff';c.beginPath();c.moveTo(x+s*8,py);c.arc(x+s*8,py,30,-1.25,-.65);c.closePath();c.fill();
+if(e<0){lidCut(c,18,x,y-84,124,168,s,[242,230,204],.36);c.strokeStyle=ink;c.lineWidth=7;const d=Math.tan(18*Math.PI/180)*62,ye=y-84+.36*168;c.beginPath();c.moveTo(x-62,ye+(s<0?d:-d));c.lineTo(x+62,ye+(s<0?-d:d));c.stroke()}}
+c.fillStyle=ink;c.beginPath();if(e>0){c.ellipse(400,330,150,80,0,0,Math.PI);c.closePath();c.fill();c.fillStyle='#d9483b';ell(c,400,385,52,22);c.fill()}else{c.strokeStyle=ink;c.lineWidth=12;c.lineCap='round';c.ellipse(400,400,90,40,0,Math.PI*1.1,Math.PI*1.9);c.stroke()}}},
+{g:F3,n:'Felt puppet',w:'Ping-pong-ball eyes that touch, a wide hinge mouth: felt-puppet charm.',d:(c,e)=>{fill(c,'#4f9a62');for(const s of[-1,1]){c.fillStyle='#fafafa';circ(c,400+s*58,170,62);c.fill();c.fillStyle='#111';circ(c,400+s*30,e<0?196:168,16);c.fill();
+if(e<0){c.fillStyle='#4f9a62';c.beginPath();c.moveTo(400+s*130,100);c.lineTo(400,100);c.lineTo(400,126);c.lineTo(400+s*130,152);c.closePath();c.fill()}}
+c.fillStyle='#2a1a1a';c.beginPath();if(e>0){c.moveTo(180,290);c.quadraticCurveTo(400,470,620,290);c.quadraticCurveTo(400,340,180,290)}else{c.moveTo(220,380);c.quadraticCurveTo(400,280,580,380);c.quadraticCurveTo(400,335,220,380)}c.fill()}},
+{g:F3,n:'Googly eyes',w:'Googly eyes, Disney\'s lesson for making anything feel alive, with jiggle physics for free.',d:(c,e)=>{fill(c,'#e8c840');for(const s of[-1,1]){const x=400+s*140;c.fillStyle='#fff';circ(c,x,190,80);c.fill();c.strokeStyle='#222';c.lineWidth=5;c.stroke();c.fillStyle='#111';circ(c,x+(e>0?s*20:-s*14),e>0?160:236,38);c.fill()}mouth(c,400,345,e>0?'grin':'frown',[40,30,10],.9,9)}},
+{g:F3,n:'Compound-eye bug',w:'Bug eyes made of tiny cells, with antennae: strange but cute.',d:(c,e)=>{fill(c,'#1a2a1e');c.strokeStyle='#7a9a6a';c.lineWidth=6;c.lineCap='round';for(const s of[-1,1]){c.beginPath();c.moveTo(400+s*40,90);c.quadraticCurveTo(400+s*90,10,400+s*165,32);c.stroke();c.fillStyle='#ffcc44';circ(c,400+s*165,32,12);c.fill()}
+for(const s of[-1,1]){const cx=400+s*150,cy=210;for(let j=-8;j<=8;j++)for(let i=-7;i<=7;i++){const x=cx+i*15+(j%2?7.5:0),y=cy+j*13,dx=(x-cx)/110,dy=(y-cy)/115;if(dx*dx+dy*dy>1)continue;
+let lit=e>0?(dy<.55*dx*dx-.05):(dy>-.35+.35*s*dx);c.fillStyle=lit?css(mix([255,150,40],[255,235,130],(dx+dy+2)/4)):'#2c3a2c';circ(c,x,y,6.4);c.fill()}}mouth(c,400,350,e>0?'smile':'frown',[255,200,90],.5,7)}},
+// ---- 4 graphic and abstract
+{g:F4,n:'Bauhaus',w:'Primary shapes, one per feature: a design-school face.',d:(c,e)=>{fill(c,'#efe6d0');c.fillStyle='#d8322a';circ(c,260,190,e>0?72:60);c.fill();c.fillStyle='#1f4fa8';const q=e>0?130:110;c.save();c.translate(540,e>0?190:200);c.rotate(e>0?0:.3);c.fillRect(-q/2,-q/2,q,q);c.restore();
+c.fillStyle='#f2c230';c.beginPath();c.moveTo(400,232);c.lineTo(440,300);c.lineTo(360,300);c.closePath();c.fill();c.fillStyle='#111';c.beginPath();if(e>0)c.arc(400,330,90,0,Math.PI);else c.arc(400,420,80,Math.PI,2*Math.PI);c.closePath();c.fill()}},
+{g:F4,n:'Memphis',w:'80s Memphis: pastel, confetti and squiggles. Loud and joyful.',d:(c,e)=>{const bg=[255,216,200];fill(c,css(bg));const r=rng(4),cols=['#2ec4b6','#ff5d8f','#ffbe0b','#3a86ff','#111'];
+for(let k=0;k<44;k++){const x=r()*W,y=r()*H,cl=cols[k%5];if(Math.abs(x-400)<290&&y>100&&y<410)continue;c.fillStyle=cl;c.strokeStyle=cl;if(k%3==0){c.beginPath();c.moveTo(x,y);c.lineTo(x+18,y+24);c.lineTo(x-14,y+22);c.fill()}else if(k%3==1){c.lineWidth=5;c.beginPath();for(let i=0;i<5;i++)c.lineTo(x+i*10,y+(i%2?10:0));c.stroke()}else{circ(c,x,y,7);c.fill()}}
+for(const s of[-1,1]){const x=400+s*150;c.fillStyle='#3a86ff';circ(c,x,200,70);c.fill();c.fillStyle='#111';circ(c,x,e<0?222:192,32);c.fill();if(e<0)lidCut(c,18,x,130,150,140,s,bg,.38);else{c.fillStyle=css(bg);ell(c,x,262,90,46);c.fill()}}
+c.strokeStyle='#ff5d8f';c.lineWidth=14;c.lineCap='round';c.lineJoin='round';c.beginPath();for(let i=0;i<=8;i++){const u=i/8*2-1;c.lineTo(400+u*110,345+(e>0?30*(1-u*u):-24*(1-u*u)+10)+(i%2?9:-9))}c.stroke()}},
+{g:F4,n:'One line',w:'The whole face is one continuous pen line: elegant, like a sketch.',d:(c,e)=>{fill(c,'#f4f1ea');c.strokeStyle='#1d1d1f';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(100,110);c.bezierCurveTo(170,150,200,190,225,205);
+if(e>0)c.bezierCurveTo(235,140,325,140,330,205);else{c.bezierCurveTo(235,255,320,255,325,200);c.bezierCurveTo(300,175,250,170,225,200)}
+c.bezierCurveTo(350,250,330,320,300,335);if(e>0)c.bezierCurveTo(360,410,440,410,500,335);else c.bezierCurveTo(360,290,440,290,500,345);
+c.bezierCurveTo(470,290,455,245,475,205);if(e>0)c.bezierCurveTo(480,140,570,140,575,205);else{c.bezierCurveTo(480,255,565,255,575,200);c.bezierCurveTo(550,172,500,175,480,200)}
+c.bezierCurveTo(610,190,650,150,700,110);c.stroke();if(e<0){c.fillStyle='#1d1d1f';circ(c,275,222,10);c.fill();circ(c,527,222,10);c.fill()}}},
+{g:F4,n:'Radar scopes',w:'Two radar scopes with blips for pupils: a watchful, nerdy sentry.',d:(c,e)=>{const bg=[3,16,10];fill(c,css(bg));const g=[90,255,140];for(const s of[-1,1]){const x=400+s*150,y=200,R=100;c.strokeStyle=css(g,.5);c.lineWidth=2;for(const k of[1,.66,.33]){circ(c,x,y,R*k);c.stroke()}
+c.beginPath();c.moveTo(x-R,y);c.lineTo(x+R,y);c.moveTo(x,y-R);c.lineTo(x,y+R);c.stroke();const a0=e>0?-2.4:.6;c.fillStyle=css(g,.18);c.beginPath();c.moveTo(x,y);c.arc(x,y,R,a0,a0+.8);c.closePath();c.fill();
+c.strokeStyle=css(g);c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(x+R*Math.cos(a0+.8),y+R*Math.sin(a0+.8));c.stroke();const bx=x+s*(e>0?30:-20),by=e>0?y-40:y+45;c.fillStyle=css(g,.3);circ(c,bx,by,22);c.fill();c.fillStyle=css(g);circ(c,bx,by,11);c.fill();
+if(e<0)lidCut(c,16,x,y-R,2*R+8,2*R,s,bg,.3);else{c.fillStyle=css(bg);ell(c,x,y+R*1.2,R*1.5,R*.85);c.fill()}}mouth(c,400,360,e>0?'smile':'frown',g,.8,6)}},
+{g:F4,n:'Moon phases',w:'Eyes as moons whose phase is the expression: dreamy, good at night.',d:(c,e)=>{const bg='#0a0c1e';fill(c,bg);const r=rng(2);c.fillStyle='rgba(220,225,255,.6)';for(let k=0;k<70;k++)c.fillRect(r()*W,r()*H,2,2);
+for(const s of[-1,1]){const x=400+s*150,y=200;c.fillStyle='#f3efd8';circ(c,x,y,80);c.fill();c.fillStyle='rgba(190,185,160,.6)';circ(c,x-20,y-25,12);c.fill();circ(c,x+25,y+15,8);c.fill();c.fillStyle=bg;if(e>0)circ(c,x,y+42,80);else circ(c,x-s*44,y-34,84);c.fill()}
+mouth(c,400,355,e>0?'smile':'frown',[243,239,216],.7,6)}},
+{g:F4,n:'Weather',w:'Its mood is weather over its head: a sun when happy, a rain cloud when sad.',d:(c,e)=>{fill(c,e>0?'#8cc8f0':'#8a96a6');if(e>0){c.fillStyle='#ffd23f';circ(c,690,80,46);c.fill();c.strokeStyle='#ffd23f';c.lineWidth=6;for(let k=0;k<8;k++){const a=k*Math.PI/4;c.beginPath();c.moveTo(690+60*Math.cos(a),80+60*Math.sin(a));c.lineTo(690+80*Math.cos(a),80+80*Math.sin(a));c.stroke()}}
+else{c.fillStyle='#5b6472';for(const[x,y,q]of[[340,70,50],[400,55,60],[460,72,48],[300,90,36],[500,92,36]]){circ(c,x,y,q);c.fill()}c.strokeStyle='#cfe3ff';c.lineWidth=4;for(let k=0;k<9;k++){const x=290+k*28;c.beginPath();c.moveTo(x,128+(k%3)*12);c.lineTo(x-8,152+(k%3)*12);c.stroke()}}
+std(c,{noBg:1,bg:e>0?[140,200,240]:[138,150,166],y:245,eye:{w:90,h:100,pupil:.24},my:375},e)}},
+{g:F4,n:'Eclipse',w:'Black discs with glowing coronas: dramatic but calm.',d:(c,e)=>{fill(c,'#000');for(const s of[-1,1]){const x=400+s*150,y=200,g=c.createRadialGradient(x,y,68,x,y,135);g.addColorStop(0,'rgba(255,225,160,1)');g.addColorStop(.25,'rgba(255,170,80,.6)');g.addColorStop(1,'rgba(255,120,40,0)');c.fillStyle=g;circ(c,x,y,135);c.fill();
+c.fillStyle='#000';circ(c,x,y+(e<0?8:0),74);c.fill();if(e>0){sparkle(c,x+s*52,y-52,30,[255,255,255]);c.fillStyle='#000';ell(c,x,y+150,170,90);c.fill()}else lidCut(c,18,x,y-135,280,270,s,[0,0,0],.36)}
+c.strokeStyle='rgba(255,180,90,.9)';c.lineWidth=5;c.beginPath();if(e>0)c.ellipse(400,330,70,30,0,.1*Math.PI,.9*Math.PI);else c.ellipse(400,385,60,24,0,1.12*Math.PI,1.88*Math.PI);c.stroke()}},
+{g:F4,n:'Contour map',w:'Eyes as peaks on a contour map: an explorer\'s face, fit for Explore mode.',d:(c,e)=>{fill(c,'#ece4d0');c.lineWidth=2;for(const s of[-1,1]){const x=400+s*150,y=e>0?190:212;c.strokeStyle='rgba(120,90,50,.55)';for(let k=1;k<=7;k++){c.beginPath();for(let i=0;i<=40;i++){const u=i/40*2*Math.PI,q=k*14*(1+.08*Math.sin(u*3+k+s));c.lineTo(x+q*Math.cos(u),y+q*Math.sin(u)*(e>0?.7:1))}c.stroke()}
+c.fillStyle='#7a5a32';circ(c,x,y+(e<0?14:-4),9);c.fill();if(e<0){c.strokeStyle='rgba(120,90,50,.9)';c.lineWidth=5;c.beginPath();c.moveTo(x-s*40,y-120);c.lineTo(x+s*60,y-100);c.stroke();c.lineWidth=2}}
+c.strokeStyle='rgba(120,90,50,.85)';c.lineWidth=4;c.beginPath();for(let i=0;i<=30;i++){const u=i/30*2-1;c.lineTo(400+u*140,362+(e>0?28*(1-u*u)-10:-22*(1-u*u)+8)+3*Math.sin(i*1.3))}c.stroke()}},
+{g:F4,n:'Stained glass',w:'Stained glass: the face is the lit panes of a leaded window.',d:(c,e)=>{const r=rng(8),cols=21,rows=13,P=[];for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++)P.push([i*W/cols+(i%cols?(r()-.5)*24:0),j*H/rows+(j%rows?(r()-.5)*24:0)]);
+const pal=['#26355e','#3e2a55','#1f4a4a','#4a2a34','#2a3f2a'];c.strokeStyle='#0b0b0b';c.lineWidth=4;c.lineJoin='round';
+for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=P[j*(cols+1)+i],b=P[j*(cols+1)+i+1],d=P[(j+1)*(cols+1)+i],f=P[(j+1)*(cols+1)+i+1];for(const t of[[a,b,f],[a,f,d]]){const mx=(t[0][0]+t[1][0]+t[2][0])/3,my=(t[0][1]+t[1][1]+t[2][1])/3,k=inFace(mx,my,e);
+c.fillStyle=k===1?((i+j)%2?'#ffd75a':'#ffbf3a'):k===2?'#ff6b6b':pal[Math.floor(r()*5)];poly(c,t);c.fill();c.stroke()}}}},
+{g:F4,n:'Op-art stripes',w:'Op-art: the eyes and mouth are where the stripes turn.',d:(c,e)=>{fill(c,'#fff');c.fillStyle='#111';for(let y=0;y<H;y+=24)c.fillRect(0,y,W,12);for(let y=96;y<400;y+=4)for(let x=150;x<650;x+=4){if(inFace(x+2,y+2,e)){c.fillStyle=Math.floor(x/12)%2?'#111':'#fff';c.fillRect(x,y,4,4)}}}},
+{g:F4,n:'Paper cut-outs',w:'Layered paper cut-outs with soft shadows: crafty and warm.',d:(c,e)=>{fill(c,'#f6c88a');const layer=(fn,col)=>{c.save();c.translate(6,8);c.fillStyle='rgba(80,40,10,.25)';fn();c.fill();c.restore();c.fillStyle=col;fn();c.fill()};
+layer(()=>rr(c,150,60,500,370,120),'#f08a5d');for(const s of[-1,1]){const x=400+s*120;layer(()=>poly(c,eyePoly(x,195,66,76,e,s)),'#fff7ea');if(e<0)layer(()=>circ(c,x,215,24),'#3b2a4a')}
+layer(()=>mouthBand(c,e,400,345,100,11),'#8c2f39');if(e>0){layer(()=>{ell(c,250,290,32,14)},'#ff9fb2');layer(()=>{ell(c,550,290,32,14)},'#ff9fb2')}}},
+// ---- 5 swarm relatives
+{g:F5,n:'Fireflies',w:'A cloud of fireflies hangs in the shape of a face; strays drift off. Warm, gentle, good in the dark.',d:(c,e)=>{fill(c,'#06120f');const r=rng(3),g=[220,255,120];for(const[x,y]of[...facePts(e,240,1),...[...Array(30)].map(()=>[r()*W,r()*H])]){c.fillStyle=css(g,.16);circ(c,x,y,8);c.fill();c.fillStyle=css(mix(g,[255,255,255],.5));circ(c,x,y,2.3);c.fill()}}},
+{g:F5,n:'Sand',w:'A face poured in sand, grains and shadows: tactile and warm, and its changes could be a pour.',d:(c,e)=>{fill(c,'#e2c08a');const r=rng(6);c.fillStyle='rgba(120,80,30,.25)';for(let k=0;k<500;k++)c.fillRect(r()*W,r()*H,2,2);const p=facePts(e,2600,2);c.fillStyle='rgba(90,55,20,.35)';for(const[x,y]of p)c.fillRect(x+3,y+3,2.4,2.4);c.fillStyle='#8a5a2a';for(const[x,y]of p)c.fillRect(x,y,2.4,2.4)}},
+{g:F5,n:'Iron filings',w:'Iron filings around magnets: the face is a magnetic field, with the eyes and mouth as poles.',d:(c,e)=>{fill(c,'#d8d8d2');const poles=[[250,e>0?185:212,1],[550,e>0?185:212,1],[400,350,-1.4]],a=new Path2D(),b=new Path2D();
+for(let y=6;y<H;y+=11)for(let x=6;x<W;x+=11){let vx=0,vy=0;for(const[px,py,q]of poles){const dx=x-px,dy=y-py,d2=dx*dx+dy*dy+400;vx+=q*dx/d2;vy+=q*dy/d2}const ang=Math.atan2(vy,vx)+Math.PI/2,f=inFace(x,y,e),L=f?8:4.5,p=f?a:b;p.moveTo(x-L*Math.cos(ang),y-L*Math.sin(ang));p.lineTo(x+L*Math.cos(ang),y+L*Math.sin(ang))}
+c.lineCap='round';c.strokeStyle='rgba(40,40,44,.35)';c.lineWidth=1.6;c.stroke(b);c.strokeStyle='#202024';c.lineWidth=2.6;c.stroke(a)}},
+{g:F5,n:'Bubbles',w:'A face made of bubbles that keep rising away from it: playful and light.',d:(c,e)=>{fill(c,'#13405e');const r=rng(9);const bub=(x,y,q,a)=>{c.strokeStyle=`rgba(220,245,255,${a})`;c.lineWidth=2;circ(c,x,y,q);c.stroke();c.fillStyle=`rgba(255,255,255,${a})`;circ(c,x-q*.35,y-q*.35,q*.22);c.fill()};
+for(let k=0;k<40;k++)bub(r()*W,r()*H,3+r()*8,.35);for(const[x,y]of facePts(e,170,4))bub(x,y,4+r()*8,.9)}},
+{g:F5,n:'Murmuration',w:'Starlings flocking into a face against a sunset sky: alive and unpredictable.',d:(c,e)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f6b26b');g.addColorStop(.6,'#e07a5f');g.addColorStop(1,'#6d597a');c.fillStyle=g;c.fillRect(0,0,W,H);const r=rng(5),p=new Path2D(),bird=(x,y,s)=>{p.moveTo(x-3*s,y-2*s);p.lineTo(x,y);p.lineTo(x+3*s,y-2*s)};
+for(const[x,y]of facePts(e,520,5))bird(x,y,1);for(let k=0;k<90;k++){const u=r();bird(640+u*150,120-u*90+(r()-.5)*30,.8)}c.strokeStyle='#2a1e2e';c.lineWidth=1.6;c.stroke(p)}},
+{g:F5,n:'Confetti',w:'A face of confetti: for wins, games and parties. Could burst into a cheer.',d:(c,e)=>{fill(c,'#1e1e2a');const r=rng(7),cols=['#ff595e','#ffca3a','#8ac926','#1982c4','#6a4c93','#ffffff'];for(const[x,y]of facePts(e,380,6)){c.save();c.translate(x,y);c.rotate(r()*Math.PI);c.fillStyle=cols[Math.floor(r()*6)];c.fillRect(-5,-2.5,10,5);c.restore()}}},
+{g:F5,n:'Pointillism',w:'A face painted in dabs, like a pointillist canvas: soft and artful up close, clear from afar.',d:(c,e)=>{fill(c,'#f4efe4');const r=rng(10),bgc=['#cfe3d8','#f3d9c6','#d9d6ef','#f0e6b8'];for(let k=0;k<900;k++){c.fillStyle=bgc[k%4];circ(c,r()*W,r()*H,3+r()*3);c.fill()}
+const eyeC=['#3d5a99','#5b3d99','#2f7a8a'],mC=['#c4453b','#e07a3b'];for(const[x,y,t]of facePts(e,1500,8)){c.fillStyle=t===1?eyeC[Math.floor(r()*3)]:mC[Math.floor(r()*2)];circ(c,x,y,3+r()*2);c.fill()}}},
+// ---- 6 materials and media
+{g:F6,n:'E-ink',w:'Paper-like, dithered and still, with a faint ghost of the last face. Near-zero power; slow refreshes suit a calm robot.',d:(c,e)=>{fill(c,'#e4e4de');const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];c.fillStyle='#22221f';
+for(let j=0;j<96;j++)for(let i=0;i<160;i++){const x=i*5+2.5,y=j*5+2.5;let v=inFace(x,y,e)?.92:inFace(x,y,-e)?.1:.04+.1*y/H;if(v>(B[(j%4)*4+i%4]+.5)/16)c.fillRect(i*5,j*5,5,5)}}},
+{g:F6,n:'Seven-segment',w:'Digital-clock segments: an appliance face, honest and cheap. A real LED part could replace the screen.',d:(c,e)=>{fill(c,'#060404');const on=[255,50,40];
+const seg=(x,y,w,h,m)=>{const t=w*.16,S={a:[x,y,w,t,0],d:[x,y+h,w,t,0],g:[x,y+h/2,w,t,0],f:[x,y,t,h/2,1],b:[x+w,y,t,h/2,1],e:[x,y+h/2,t,h/2,1],c:[x+w,y+h/2,t,h/2,1]};
+for(const k in S){const[sx,sy,sw,sh,v]=S[k];c.fillStyle=m.includes(k)?css(on):'rgba(255,50,40,.08)';if(v)rr(c,sx-t/2,sy+t*.6,t,sh-t*1.2,t/2);else rr(c,sx+t*.6,sy-t/2,sw-t*1.2,t,t/2);c.fill()}};
+seg(190,110,120,170,e>0?'abf':'cdeg');seg(490,110,120,170,e>0?'abf':'cdeg');const M=e>0?['ed','d','d','cd']:['eg','g','g','cg'];M.forEach((m,k)=>seg(250+k*80,320,70,90,m))}},
+{g:F6,n:'Nixie tubes',w:'Warm orange glyphs glowing in glass tubes: a vintage-lab face.',d:(c,e)=>{fill(c,'#140e0a');const gl=e>0?['^','‿','^']:['T','⌒','T'];gl.forEach((t,k)=>{const x=200+k*200;c.fillStyle='rgba(255,150,60,.06)';rr(c,x-80,70,160,330,70);c.fill();c.strokeStyle='rgba(220,230,255,.3)';c.lineWidth=3;c.stroke();
+c.strokeStyle='rgba(120,80,40,.35)';c.lineWidth=1;c.beginPath();for(let y=100;y<380;y+=12){c.moveTo(x-60,y);c.lineTo(x+60,y)}c.stroke();c.textAlign='center';c.textBaseline='middle';c.font='600 170px "IBM Plex Sans",serif';
+c.fillStyle='rgba(255,120,30,.35)';c.fillText(t,x+2,250);c.fillStyle='#ffb35c';c.fillText(t,x,246);c.fillStyle='rgba(255,255,255,.12)';rr(c,x-60,90,22,250,11);c.fill()})}},
+{g:F6,n:'Cross-stitch',w:'Embroidered cross-stitch on linen: homely, like a sampler on the wall.',d:(c,e)=>{fill(c,'#e8dec8');c.strokeStyle='rgba(150,130,100,.18)';c.lineWidth=1;c.beginPath();for(let x=0;x<W;x+=14){c.moveTo(x,0);c.lineTo(x,H)}for(let y=0;y<H;y+=14){c.moveTo(0,y);c.lineTo(W,y)}c.stroke();
+const a=new Path2D(),b=new Path2D(),bd=new Path2D(),X=(p,x,y)=>{p.moveTo(x-5,y-5);p.lineTo(x+5,y+5);p.moveTo(x+5,y-5);p.lineTo(x-5,y+5)};
+for(let y=7;y<H;y+=14)for(let x=7;x<W;x+=14){const t=inFace(x,y,e);if(t===1)X(a,x,y);else if(t===2)X(b,x,y);else if(x<30||x>W-30||y<30||y>H-30)X(bd,x,y)}
+c.lineCap='round';c.lineWidth=3;c.strokeStyle='#2c5aa0';c.stroke(a);c.strokeStyle='#c0392b';c.stroke(b);c.strokeStyle='#5a8a4a';c.stroke(bd)}},
+{g:F6,n:'Blueprint',w:'A blueprint of its own face, dimension lines included: engineer humour.',d:(c,e)=>{fill(c,'#1d4f8f');c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=1;c.beginPath();for(let x=0;x<W;x+=20){c.moveTo(x,0);c.lineTo(x,H)}for(let y=0;y<H;y+=20){c.moveTo(0,y);c.lineTo(W,y)}c.stroke();
+c.strokeStyle='#eaf2ff';c.fillStyle='#eaf2ff';c.lineWidth=2.5;for(const s of[-1,1]){const x=400+s*150,y=200;if(e>0){c.beginPath();c.arc(x,y+30,80,1.12*Math.PI,1.88*Math.PI);c.stroke()}else{circ(c,x,y,80);c.stroke();c.beginPath();c.moveTo(x-s*80,y-28);c.lineTo(x+s*80,y-62);c.stroke()}
+c.setLineDash([6,5]);c.lineWidth=1;c.beginPath();c.moveTo(x-95,y);c.lineTo(x+95,y);c.moveTo(x,y-95);c.lineTo(x,y+95);c.stroke();c.setLineDash([]);c.lineWidth=2.5}
+c.lineWidth=1.5;c.beginPath();c.moveTo(250,80);c.lineTo(550,80);c.moveTo(250,70);c.lineTo(250,90);c.moveTo(550,70);c.lineTo(550,90);c.stroke();c.font='500 18px "IBM Plex Mono",monospace';c.textAlign='center';c.fillText('300',400,72);c.fillText('Ø160',250,310);
+c.lineWidth=2.5;mouth(c,400,370,e>0?'smile':'frown',[234,242,255],1,3);c.fillText(e>0?'R 60  (happy)':'R 44  (sad)',400,430);c.textAlign='right';c.font='500 14px "IBM Plex Mono",monospace';c.fillText('OMNI · FACE · SCALE 1:1',W-24,H-20)}},
+{g:F6,n:'Thermal camera',w:'A thermal view of itself: hot eyes, cooler edges. Odd, striking, honest about being a machine.',d:(c,e)=>{fill(c,'#160a2a');c.globalCompositeOperation='lighter';for(const[x,y]of facePts(e,90,11)){const g=c.createRadialGradient(x,y,0,x,y,46);g.addColorStop(0,'rgba(255,230,120,.42)');g.addColorStop(.45,'rgba(255,70,40,.22)');g.addColorStop(1,'rgba(120,20,120,0)');c.fillStyle=g;circ(c,x,y,46);c.fill()}c.globalCompositeOperation='source-over';
+const sc=c.createLinearGradient(W-40,60,W-40,H-60);sc.addColorStop(0,'#fff6b0');sc.addColorStop(.4,'#ff6a2a');sc.addColorStop(.8,'#7a1a8a');sc.addColorStop(1,'#160a2a');c.fillStyle=sc;c.fillRect(W-46,60,14,H-120)}}];
+
+// ---- page
+const fams=[F1,F2,F3,F4,F5,F6],esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store={get(k,d){try{const v=localStorage.getItem('omniFace4.'+k);return v==null?d:v}catch(x){return d}},set(k,v){try{localStorage.setItem('omniFace4.'+k,v)}catch(x){}}};
+C.forEach((o,i)=>{o.id=String(21+i)});
+document.getElementById('jump').innerHTML=fams.map((f,i)=>`<a href="#fam-${i+1}">${i+1}. ${esc(f)}</a>`).join('');
+document.getElementById('list').innerHTML=fams.map((f,fi)=>`<section class="band" id="fam-${fi+1}"><div class="wrap"><h2>${fi+1}. ${esc(f)}</h2><div class="grid">${C.filter(o=>o.g===f).map(o=>`<article class="card">
+<div class="pair"><figure><canvas data-i="${o.id}" data-e="1" aria-label="${esc(o.n)}, happy"></canvas><figcaption>happy</figcaption></figure><figure><canvas data-i="${o.id}" data-e="-1" aria-label="${esc(o.n)}, sad"></canvas><figcaption>sad</figcaption></figure></div>
+<div class="head"><span class="num">${o.id}</span><h3>${esc(o.n)}</h3></div><p>${esc(o.w)}</p>
+<div class="row stars" role="group" aria-label="Rating for ${esc(o.n)}">${[1,2,3,4,5].map(k=>`<button data-star="${o.id}" data-v="${k}" aria-label="${k} star${k>1?'s':''}">★</button>`).join('')}</div>
+<textarea data-note="${o.id}" aria-label="Notes on ${esc(o.n)}" placeholder="Notes"></textarea></article>`).join('')}</div></div></section>`).join('');
+function paint(id){const v=+store.get('r.'+id,0);document.querySelectorAll(`[data-star="${id}"]`).forEach(b=>{b.classList.toggle('on',+b.dataset.v<=v);b.setAttribute('aria-pressed',String(+b.dataset.v===v))})}
+const picks=()=>C.map(o=>{const v=+store.get('r.'+o.id,0),n=store.get('n.'+o.id,'').trim();return v||n?`${o.id} ${o.n}: ${v?'★'.repeat(v)+' ('+v+'/5)':'-'}${n?' | '+n.replace(/\s+/g,' '):''}`:''}).filter(Boolean).join('\n')||'(nothing rated yet)';
+C.forEach(o=>paint(o.id));document.querySelectorAll('[data-note]').forEach(t=>{t.value=store.get('n.'+t.dataset.note,'');t.addEventListener('input',()=>{store.set('n.'+t.dataset.note,t.value);document.getElementById('picks').value=picks()})});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-star]');if(!b)return;const id=b.dataset.star,v=+b.dataset.v;store.set('r.'+id,String(+store.get('r.'+id,0)===v?0:v));paint(id);document.getElementById('picks').value=picks()});
+document.getElementById('picks').value=picks();
+document.getElementById('copy').addEventListener('click',async()=>{const t=picks();document.getElementById('picks').value=t;try{await navigator.clipboard.writeText(t);document.getElementById('copied').textContent='Copied.'}catch(x){document.getElementById('picks').select();document.getElementById('copied').textContent='Select the text and copy it.'}});
+// draw each panel once, when it first comes into view
+const draw=cv=>{const o=C.find(x=>x.id===cv.dataset.i),dpr=Math.min(2,window.devicePixelRatio||1),w=Math.max(160,Math.round(cv.clientWidth*dpr));cv.width=w;cv.height=Math.round(w*.6);const c=cv.getContext('2d');c.setTransform(w/W,0,0,w/W,0,0);try{o.d(c,+cv.dataset.e)}catch(err){console.error(o.n,err)}};
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){io.unobserve(en.target);draw(en.target)}}),{rootMargin:'300px'});
+document.querySelectorAll('canvas[data-i]').forEach(cv=>io.observe(cv));
+document.fonts&&document.fonts.ready.then(()=>document.querySelectorAll('canvas[data-i]').forEach(cv=>{if(cv.width>300)draw(cv)}));
+}
+</script>
+</body>
+</html>

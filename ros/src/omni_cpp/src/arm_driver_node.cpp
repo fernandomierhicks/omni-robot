@@ -215,6 +215,8 @@ public:
         // the strain detector and the reflex (design.md 4.5)
         core_->detector.tau = P::number(*this, "strain_tau", 0.04, 0.0, 1.0, "s: the outside torque's low-pass", true);
         core_->detector.n = (int)P::integer(*this, "strain_cycles", 4, 1, 50, "cycles over the threshold before a joint is strained", true);
+        core_->detector.settle = P::number(*this, "strain_settle", 0.3, 0.0, 2.0,
+                                           "s after a joint stops: the moving threshold still (the servo catching up)", true);
         core_->reflex.on = P::flag(*this, "reflex", true, "a strained joint (guarded motion) stops the arm and backs it off");
         core_->reflex.nominal_ok = P::flag(*this, "reflex_nominal", false,
                                            "the reflex fires on the nominal model too (before the arm load calibration)");
@@ -392,7 +394,8 @@ private:
         }
         if (now_s() - t_imu_ > 1.0) core_->set_gravity({0, 0, -9.81});   // no IMU: straight down
         if (k_ % std::max(1, (int)rate_) == 0) check_load_file();
-        int reflexes = core_->reflexes;
+        int reflexes = core_->reflexes, revivals = core_->revivals;
+        auto silent0 = core_->silent;
         try {
             core_->read(now_s());
         } catch (const std::exception& e) {
@@ -417,7 +420,17 @@ private:
         publish_servo();
         if (core_->reflexes != reflexes)
             RCLCPP_WARN(get_logger(), "arm strained: %s; stopped and backed off", core_->reflex_why.c_str());
-        if (k_ % hw_every_ == 0 || was_moving != core_->moving || core_->reflexes != reflexes) publish_hw();
+        std::string gone;
+        for (int i = 0; i < 6; ++i)
+            if (core_->silent[i] && !silent0[i]) gone += (gone.empty() ? "" : ", ") + core_->joint_name(i);
+        if (!gone.empty())
+            RCLCPP_WARN(get_logger(), "no answer from %s (servo power?): no goals to it until it answers, then it "
+                        "holds where it is", gone.c_str());
+        if (core_->revivals != revivals)
+            RCLCPP_WARN(get_logger(), "%s answering again: holding where it is", core_->revived.c_str());
+        if (k_ % hw_every_ == 0 || was_moving != core_->moving || core_->reflexes != reflexes || !gone.empty() ||
+            core_->revivals != revivals)
+            publish_hw();
     }
 
     void publish_servo() {

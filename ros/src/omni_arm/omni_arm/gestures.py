@@ -43,6 +43,57 @@ GESTURES = {
 }
 
 
+# Dances (Dec 5, the Arm page's Dance): a whole routine from a start pose of its own (the arm is planned there first,
+# checked like a goto), keyframes as offsets from that pose, played at full size and checked whole like a gesture.
+# "dance": ~10 s, the "look" pose's raised forearm with the pan centred: sway left and right twice with the wrist
+# rolling, reach up and snap the gripper twice, a bow, a full wrist twirl both ways, home. Checked Dec 5 on the robot
+# (floor at z 0) and on a bench (floor_z 0.22): the tool stays 0.43-0.70 m up; every segment under the servos' speed
+# with the quintic's peak.
+_UP = {"shoulder_lift": -20.0, "elbow_flex": -25.0, "wrist_flex": -30.0}
+_BOW = {"shoulder_lift": 10.0, "elbow_flex": 20.0, "wrist_flex": 25.0}
+DANCES = {
+    "dance": ([0.0, -0.609, -0.668, 1.102, 0.0], [
+        (0.7, {"shoulder_pan": 35.0, "wrist_flex": -15.0, "wrist_roll": 30.0}),
+        (1.4, {"shoulder_pan": -35.0, "wrist_flex": 10.0, "wrist_roll": -30.0}),
+        (2.1, {"shoulder_pan": 35.0, "wrist_flex": -15.0, "wrist_roll": 30.0}),
+        (2.8, {"shoulder_pan": -35.0, "wrist_flex": 10.0, "wrist_roll": -30.0}),
+        (3.6, dict(_UP)),
+        (4.0, {**_UP, "gripper": 45.0}), (4.35, {**_UP, "gripper": 5.0}),
+        (4.7, {**_UP, "gripper": 45.0}), (5.05, dict(_UP)),
+        (5.9, dict(_BOW)),
+        (6.8, {**_BOW, "wrist_roll": 90.0}), (8.2, {**_BOW, "wrist_roll": -90.0}), (9.1, dict(_BOW)),
+        (10.0, {}),
+    ]),
+}
+
+
+def dance_start(kin, name: str):
+    """The dance's start pose (rad, 6: the gripper closed), or None for no such dance."""
+    d = DANCES.get(name)
+    if d is None:
+        return None
+    from omni_arm.kinematics import q_for_gap
+    return np.array(list(d[0]) + [q_for_gap(kin.cfg, 0.0)], float)
+
+
+def dance_track(kin, name: str, holding: bool = False):
+    """(times from 0, waypoints) of the dance from its start pose, checked whole; or (None, why)."""
+    q0 = dance_start(kin, name)
+    if q0 is None:
+        return None, f"no dance '{name}' ({', '.join(DANCES)})"
+    joints = list(kin.cfg.joints)
+    points = []
+    for t, offs in DANCES[name][1]:
+        q = q0.copy()
+        for j, deg in offs.items():
+            if j == "gripper" and holding:
+                continue
+            q[joints.index(j)] += math.radians(deg)
+        points.append((t, list(q)))
+    vmax = float(np.min(np.atleast_1d(kin.cfg.servos["speed"]))) / 1.875
+    return mo.check_trajectory(kin, q0, joints, points, max_speed=vmax)
+
+
 def track(kin, q0, name: str, size: float, holding: bool = False):
     """(times from 0, waypoints from q0) of the gesture at this size, checked; or (None, why)."""
     keys = GESTURES.get(name)

@@ -146,8 +146,11 @@ PERSONAS = {
 # what it says as a mission goes along (Fernando, Oct 26: progress when it's useful, funny or cool). mission -> moment ->
 # Lines; {place} {i} {n} {lap} {m2} {picked} {failed} are filled in, a line whose field is unknown is skipped (_line)
 MISSION_SAY = {
+    # Dec 5 (Fernando): not every goal gets all three lines (BrainConfig goto_*: a chance each), no "almost there" on a
+    # short one, short plain lines among them, and not all of them funny
     "GOTO": {
-        "start": Lines(["On my way.", "Heading to the {place}.", "Going to the {place}."],
+        "start": Lines(["On my way.", "Heading to the {place}.", "Going to the {place}.", "Okay.", "On it.", "Going.",
+                        "Sure.", "Right away."],
                        ["To the {place}. Adventure awaits. Probably.", "The {place}? I know the way. Mostly.",
                         "On my way. Try to look surprised when I get there.",
                         "Consider it done. Well. Consider it started.", "Onward to the {place}."]),
@@ -156,7 +159,8 @@ MISSION_SAY = {
         "near": Lines(["Almost there.", "The {place} is just ahead."],
                       ["I can see the {place}. Try to contain your excitement.", "Final approach.",
                        "Nearly there. Victory is close."]),
-        "arrived": Lines(["Arrived.", "Here at the {place}.", "Destination reached."],
+        "arrived": Lines(["Arrived.", "Here at the {place}.", "Destination reached.", "Done.", "Complete.", "Here.",
+                          "Made it.", "What's next?", "Done. What's next?", "Here we are."],
                          ["Arrived. Hold your applause.", "The {place}, as requested. No tip required.",
                           "Here. That went better than expected. And I expected it to go well.",
                           "Destination reached. Nailed it."]),
@@ -410,6 +414,14 @@ class BrainConfig:
     mood_s: float = 2.5            # how long a happy / sad moment lasts
     fast_throw: float = 9.0        # m/s
     far_throw: float = 1.5         # m from the waiting spot
+    # Go To's lines (Dec 5, Fernando: not the same three every time): the chance of each, and how long a goal must be
+    # (m, from the first "m left") for "halfway" and "almost there"
+    goto_start: float = 0.7
+    goto_half: float = 0.35
+    goto_near: float = 0.4
+    goto_arrived: float = 0.75     # else only its little sound
+    goto_half_min: float = 6.0
+    goto_near_min: float = 4.0
 
 
 class Brain:
@@ -462,11 +474,12 @@ class Brain:
 
     # -- its feelings (affect.py, expression.py) -------------------------------------------------------------------
     def feel(self, event: str, now: float, outs: list, k: float | None = None, antic: bool = True,
-             line: bool = True, body: bool = True) -> tuple:
+             line: bool = True, body: bool = True, sound: bool = True) -> tuple:
         """Something happened: feel it (affect.APPRAISAL), and let it show on each channel as far as its level allows:
         an antic (unless one plays, or antic=False: the caller shows its own), a vocalization or chirp, a body gesture
         request for the console (body=False: not now), and a reaction line (lines.REACT[event], line=False: the
-        caller says its own). -> (emotion, intensity)."""
+        caller says its own; sound=False: no chirp or vocalization, the caller's line is the sound). -> (emotion,
+        intensity)."""
         if self.affect is None:
             self.affect = Affect(now)
         emo, k = self.affect.feel(event, now, k)
@@ -477,6 +490,8 @@ class Brain:
         if name and antic and name in ANTICS and (self.act is None or self.act[0] in ("look", "think", "smile")):
             self.start_act(now, name, outs)
         for d in extra:
+            if not sound and d["kind"] in ("sound", "vocal"):
+                continue
             gain = self._gain() if d["kind"] == "sound" else 1.0
             outs.append(Out(d["kind"], d["value"], d.get("prio", 1), self.persona.get("name", ""),
                             d.get("emotion", emo), gain))
@@ -761,6 +776,7 @@ class Brain:
     # -- how a mission is going (MISSION_SAY) ----------------------------------------------------------------------
     def _reset_progress(self):
         self.goal_key, self.goal_name, self.goto_said = None, None, set()   # Go To: the goal, half / near said
+        self.goto_total = None                                               # Go To: m left when it started
         self.patrol_i = self.lap = None                                      # Patrol: the point and lap
         self.m2 = self.m2_step = self.explore_phase = None                   # Explore: m² mapped, per 25 m², phase
         self.follow_phase, self.far_since = None, None                       # Follow: its phase, the person far since
@@ -779,21 +795,28 @@ class Brain:
         Explore's area mapped (every 25 m²) and the way back; Follow finding, losing or outrunning its person and
         Tag's moments; Program's steps; the tidy's things in the bin. Hushed by "be quiet" (sounds still play)."""
         o = outs if now >= self.hush_until else []
+        c = self.c
         if mission == "GOTO":
             g = status.get("goal") or {}
             key = (g.get("x"), g.get("y"))
             if g and key != self.goal_key:                       # a new goal (a mission or a change of mind)
-                self.goal_key, self.goal_name, self.goto_said = key, g.get("name"), set()
-                self._line(o, "GOTO", "start", now, every=4.0, place=self.goal_name)
+                self.goal_key, self.goal_name, self.goto_said, self.goto_total = key, g.get("name"), set(), None
+                if self.rng.random() < c.goto_start:
+                    self._line(o, "GOTO", "start", now, every=4.0, place=self.goal_name)
             m = re.search(r"([\d.]+) m left", str(status.get("task") or ""))
             left, prog = (float(m.group(1)) if m else None), status.get("progress")
-            if left is not None and prog is not None:
+            if left is not None and self.goto_total is None:
+                self.goto_total = left
+            total = self.goto_total or 0.0
+            if left is not None and prog is not None:            # each moment decided once a goal, by its chance
                 if left < 1.5 and prog > 0.5 and "near" not in self.goto_said:
                     self.goto_said |= {"half", "near"}
-                    self._line(o, "GOTO", "near", now, place=self.goal_name)
+                    if total >= c.goto_near_min and self.rng.random() < c.goto_near:
+                        self._line(o, "GOTO", "near", now, place=self.goal_name)
                 elif prog >= 0.5 and left > 2.5 and "half" not in self.goto_said:
                     self.goto_said.add("half")
-                    self._line(o, "GOTO", "half", now, place=self.goal_name)
+                    if total >= c.goto_half_min and self.rng.random() < c.goto_half:
+                        self._line(o, "GOTO", "half", now, place=self.goal_name)
         elif mission == "PATROL":
             p = status.get("patrol") or {}
             i, n, lap = p.get("i"), p.get("n"), p.get("lap")
@@ -868,9 +891,13 @@ class Brain:
 
     def _ended(self, now, mission, task, outs):
         """A mission just ended: say how (the console's task line says: omni_console.missions)."""
+        quiet_end = False
         if mission == "GOTO":
             moment = "arrived" if task.startswith("Arrived") else "failed" if task.startswith("Could not reach") else None
-            if moment:
+            # one acknowledgement, not a sound, a chirp and a line at once (Dec 5): arriving, a line by its chance,
+            # else the little sound alone
+            quiet_end = moment == "arrived" and self.rng.random() >= self.c.goto_arrived
+            if moment == "failed" or quiet_end:
                 self._sound(outs, "tada" if moment == "arrived" else "miss", 2)
         elif mission == "PATROL":
             moment = "done" if task.endswith("finished") else "stopped" if task.startswith("Patrol stopped") else None
@@ -894,9 +921,10 @@ class Brain:
                   "done_missed": "tidy_done" if (self.picked or 0) > (self.tidy_failed or 0) else "arrived",
                   "done": "tidy_done" if mission == "TIDY" else "arrived"}.get(moment)
             if ev:
-                self.feel(ev, now, outs, line=False)
-            self._line(outs, mission, moment, now, 2, place=self.goal_name, picked=self.picked,
-                       failed=self.tidy_failed or None, m2=round(self.m2) if self.m2 else None)
+                self.feel(ev, now, outs, line=False, sound=not (mission == "GOTO" and moment == "arrived"))
+            if not quiet_end:
+                self._line(outs, mission, moment, now, 2, place=self.goal_name, picked=self.picked,
+                           failed=self.tidy_failed or None, m2=round(self.m2) if self.m2 else None)
             if moment in ("arrived", "done", "done_missed") and not self.levels.on:
                 self.moment = ("happy", now + self.c.mood_s)
 

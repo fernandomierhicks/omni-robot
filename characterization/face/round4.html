@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni faces, round four</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a contact sheet: fifty quick sketches to point at, not to read.
+   IDEA: a designer's pin-up wall: each card is a pair of panel prints, happy and sad, with a one-line pitch.
+   PICTURE: 100 static 800x480 panels in a dense grid, grouped by family.
+   COLOUR and TYPE: graphite page so the panels pop; IBM Plex Sans; amber for ratings.
+   LAYOUT: research notes first (what the study says, real faces to look at), then six families of cards. */
+:root{color-scheme:dark;--bg:#121315;--panel:#1b1d20;--line:#2c2f34;--ink:#ecebe6;--dim:#a3a6ab;--acc:#ffc566}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:600}
+h2{font-size:28px;line-height:1.1;margin:0 0 4px;font-weight:600}
+h3{font-size:17px;margin:0;font-weight:600}
+p{margin:0 0 8px}
+a{color:var(--acc)}
+.band{padding:clamp(22px,3.5vw,44px) max(4vw,16px)}
+.wrap{max-width:1400px;margin:0 auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;font-size:15px}
+.box ul{margin:6px 0 0;padding-left:18px}.box li{margin-bottom:4px}
+.note{color:var(--dim);font-size:14px}
+.jump{display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);border-block:1px solid var(--line);position:sticky;top:0;background:rgba(18,19,21,.95);z-index:5}
+.jump a{flex:none;font-size:14px;text-decoration:none;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+.jump a:hover{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:18px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pair figure{margin:0}
+.pair canvas{width:100%;aspect-ratio:5/3;display:block;border-radius:6px;background:#000}
+.pair figcaption{font-size:12px;color:var(--dim);text-align:center;margin-top:3px}
+.head{display:flex;align-items:baseline;gap:8px;margin-top:10px}
+.num{color:var(--acc);font-weight:600}
+.card p{font-size:14px;color:#cfd0cc;margin:4px 0 0}
+.row{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
+.stars button{background:none;border:0;min-height:44px;min-width:36px;padding:0;font-size:24px;line-height:1;color:#4a4e55;cursor:pointer}
+.stars button.on{color:var(--acc)}
+.stars button:focus-visible,textarea:focus-visible,.copy:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+textarea{width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:#16181a;border:1px solid #3a3e44;border-radius:8px;padding:6px 9px;resize:vertical}
+.copy{font:inherit;font-size:15px;color:#1a1405;background:var(--acc);border:0;border-radius:8px;min-height:44px;padding:4px 16px;cursor:pointer}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Omni's face, round four: thirty that aren't faces</h1>
+<p>No two-eyes-and-a-mouth this time. The robot shows how it feels through a lens, a light bar, antennas, a waveform, a creature, a mechanism or a symbol. Each concept is shown happy and sad. Rate what catches your eye; stars and notes stay in this browser, and <b>Copy my picks</b> at the bottom collects them.</p>
+<p>Earlier rounds: <b>one</b> (tab 1 above) (LED matrix), <b>two</b> (tab 2 above) (particle swarm), <b>three</b> (tab 3 above) (fifty sketches and the 157-faces study).</p>
+<p class="note">Assumptions: the film and game machines you named are evoked, not copied (no exact designs, colours or names), so family 1 reads "in the spirit of" a ship computer, a 90s TV helper robot, an astromech, an antenna-eared scout robot, a comedy-film flying helper and a strategy game's machine empires. The research's warning about faces without a mouth applies here: these trade friendliness for character, so they suit a robot people already know. Numbers run 71-100.</p>
+</div></header>
+<nav class="jump" id="jump" aria-label="Families"></nav>
+<main id="list"></main>
+<section class="band"><div class="wrap two">
+<div><h2>Next step</h2><p>Pick a few you like, even for one detail ("78's sweep", "88's goo", "94's gears"), and I'll combine them into two or three animated candidates on the engine from rounds one and two.</p></div>
+<div><h2>Copy my picks</h2><p class="note">Includes your ratings from this page only.</p><div class="row"><button class="copy" id="copy">Copy my picks</button><span class="note" id="copied" aria-live="polite"></span></div><textarea id="picks" aria-label="Your picks as text" readonly style="margin-top:8px;min-height:90px"></textarea></div>
+</div></section>
+<script>
+{
+const W=800,H=480;
+const css=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+function rr(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function ell(c,x,y,rx,ry,rot=0){c.beginPath();c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),rot,0,Math.PI*2)}
+function circ(c,x,y,r){c.beginPath();c.arc(x,y,Math.max(.1,r),0,Math.PI*2)}
+function fill(c,col){c.fillStyle=col;c.fillRect(0,0,W,H)}
+function sparkle(c,x,y,r,col){c.beginPath();for(let i=0;i<8;i++){const u=Math.PI/4*i,q=i%2?r*.3:r;c.lineTo(x+q*Math.cos(u),y+q*Math.sin(u))}c.closePath();c.fillStyle=css(col);c.fill()}
+const WH=[245,245,245];
+// a lid in the background colour (slant + = outer corner down)
+function lidCut(c,slant,cx,y,w,h,side,bg,cover){const outer=side<0?cx-w/2:cx+w/2,inner=side<0?cx+w/2:cx-w/2,dy=Math.tan(slant*Math.PI/180)*w/2,ye=y+cover*h;
+c.fillStyle=css(bg);c.beginPath();c.moveTo(outer-side*8,y-80);c.lineTo(inner+side*8,y-80);c.lineTo(inner+side*8,ye-dy);c.lineTo(outer-side*8,ye+dy);c.closePath();c.fill()}
+// a mouth: smile, grin, frown, o, flat
+function mouth(c,cx,cy,kind,col,s=1,lw=9){c.strokeStyle=css(col);c.fillStyle=css(col);c.lineWidth=lw;c.lineCap='round';const wd=120*s;
+if(kind==='smile'){c.beginPath();c.ellipse(cx,cy-10*s,wd/2,30*s,0,Math.PI*.1,Math.PI*.9);c.stroke()}
+else if(kind==='grin'){c.beginPath();c.ellipse(cx,cy,wd*.42,27*s,0,0,Math.PI);c.closePath();c.fill()}
+else if(kind==='frown'){c.beginPath();c.ellipse(cx,cy+22*s,wd*.4,22*s,0,Math.PI*1.12,Math.PI*1.88);c.stroke()}
+else if(kind==='o'){ell(c,cx,cy,16*s,20*s);c.stroke()}
+else{c.beginPath();c.moveTo(cx-wd*.3,cy);c.lineTo(cx+wd*.3,cy);c.stroke()}}
+function eyeShape(c,x,y,w,h,shape,r){switch(shape){case'rrect':rr(c,x-w/2,y-h/2,w,h,(r??.3)*w);break;case'pill':rr(c,x-w/2,y-h/2,w,h,Math.min(w,h)/2);break;
+case'almond':c.beginPath();c.moveTo(x-w/2,y);c.quadraticCurveTo(x,y-h,x+w/2,y);c.quadraticCurveTo(x,y+h,x-w/2,y);c.closePath();break;default:ell(c,x,y,w/2,h/2)}}
+// a generic eye: e = 1 happy (a smiling cut from below), -1 sad (a slanted lid, looking down)
+function eyeG(c,x,y,o,e,side,bg){const w=o.w||110,h=o.h||110,lb=o.lidBg||bg;eyeShape(c,x,y,w,h,o.shape,o.r);c.fillStyle=css(o.col||WH);c.fill();
+if(o.stroke){c.strokeStyle=css(o.stroke);c.lineWidth=o.lw||6;c.stroke()}
+const px=x,py=y+(e<0?h*.14:0);c.save();eyeShape(c,x,y,w,h,o.shape,o.r);c.clip();
+if(o.iris){c.fillStyle=css(o.iris);circ(c,px,py,(o.ir||.36)*w);c.fill()}
+if(o.pupil!==0){c.fillStyle=css(o.pupilCol||[12,14,22]);if(o.slit)ell(c,px,py,w*.06,h*.34);else circ(c,px,py,(o.pupil||.22)*w);c.fill();
+if(o.glint!==false){c.fillStyle='#fff';circ(c,px+w*.1,py-w*.1,w*.06);c.fill()}}c.restore();
+if(e<0)lidCut(c,16,x,y-h/2,w+(o.lw||0)*2,h,side,lb,o.sadLid??.32);else if(o.happy!=='none'){c.fillStyle=css(lb);ell(c,x,y+h*.68,w*.8,h*.5);c.fill()}}
+function brows(c,dx,y,o,e){c.strokeStyle=css(o.col);c.lineWidth=o.th||12;c.lineCap='round';for(const s of[-1,1]){const xi=W/2+s*(dx-55),xo=W/2+s*(dx+55);c.beginPath();
+if(e>0){c.moveTo(xi,y);c.quadraticCurveTo(W/2+s*dx,y-20,xo,y)}else{c.moveTo(xi,y-16);c.lineTo(xo,y+8)}c.stroke()}}
+function std(c,o,e){const bg=o.bg||[10,12,18];if(!o.noBg)fill(c,css(bg));if(o.pre)o.pre(c,e);const dx=o.dx||150,y=o.y||200,eo=o.eye||{};
+for(const s of[-1,1])eyeG(c,W/2+s*dx,y,eo,e,s,bg);if(o.brows)brows(c,dx,y-(eo.h||110)/2-(o.brows.gap??26),o.brows,e);
+if(o.nose)o.nose(c,e);if(o.mouth!==false){const m=o.mouth||{};mouth(c,W/2,o.my||340,e>0?(m.happy||'smile'):(m.sad||'frown'),m.col||eo.col||WH,m.s||1,m.lw||9)}if(o.post)o.post(c,e)}
+// the face as a region, for the particle and material concepts: 1 = eye, 2 = mouth
+function inFace(x,y,e){for(const s of[-1,1]){const cx=400+s*150,dx=(x-cx)/85,dy=(y-200)/95;if(dx*dx+dy*dy<1){if(e>0&&dy>-.1+.5*dx*dx)return 0;if(e<0&&dy<-.4+.3*dx*s)return 0;
+const px=x-cx,py=y-(e<0?222:195);if(px*px+py*py<26*26)return 0;return 1}}const u=(x-400)/120;if(Math.abs(u)<=1){const my=350+(e>0?26*(1-u*u)-10:-22*(1-u*u)+10);if(Math.abs(y-my)<10)return 2}return 0}
+function facePts(e,N,seed){const r=rng(seed),p=[];let g=0;while(p.length<N&&g++<N*60){const x=160+r()*480,y=100+r()*290,t=inFace(x,y,e);if(t)p.push([x,y,t])}return p}
+function eyePoly(x,y,rx,ry,e,s){const p=[];for(let k=0;k<40;k++){const u=2*Math.PI*k/40;let px=x+rx*Math.cos(u),py=y+ry*Math.sin(u),d=(px-x)/rx;
+if(e>0)py=Math.min(py,y-.1*ry+.5*ry*d*d);else py=Math.max(py,y-.4*ry+.3*ry*d*s);p.push([px,py])}return p}
+function mouthBand(c,e,cx,cy,w,th){c.beginPath();const f=u=>cy+(e>0?26*(1-u*u)-10:-22*(1-u*u)+10);for(let i=0;i<=20;i++){const u=i/10-1;c.lineTo(cx+u*w,f(u)-th)}for(let i=20;i>=0;i--){const u=i/10-1;c.lineTo(cx+u*w,f(u)+th)}c.closePath()}
+const poly=(c,p)=>{c.beginPath();p.forEach(q=>c.lineTo(q[0],q[1]));c.closePath()};
+
+const F1='Film-machine moods',F2='Signals',F3='Organic',F4='Mechanisms and systems';
+const glow=(c,x,y,r,col,a=1)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,css(col,a));g.addColorStop(1,css(col,0));c.fillStyle=g;circ(c,x,y,r);c.fill()};
+const hexP=(c,x,y,r)=>{c.beginPath();for(let k=0;k<6;k++){const u=k*Math.PI/3+Math.PI/6;c.lineTo(x+r*Math.cos(u),y+r*Math.sin(u))}c.closePath()};
+function gear(c,x,y,r,n,rot,col){c.beginPath();for(let k=0;k<n*2;k++){const u=rot+k*Math.PI/n,q=k%2?r:r*1.18;c.lineTo(x+q*Math.cos(u),y+q*Math.sin(u))}c.closePath();c.fillStyle=col;c.fill();c.fillStyle='rgba(0,0,0,.55)';circ(c,x,y,r*.32);c.fill()}
+const C=[
+// ---- 1 film-machine moods (evoking the idea only)
+{g:F1,n:'The panel lens',w:'A single lens in a tall black panel with a speaker grille: the watchful ship-computer idea. Warm amber when content, a small cold ember when sad.',d:(c,e)=>{fill(c,'#16171a');c.fillStyle='#050506';rr(c,300,16,200,448,10);c.fill();c.fillStyle='#b8bcc4';c.fillRect(312,30,176,30);c.fillStyle='#16171a';c.font='600 18px "IBM Plex Mono",monospace';c.textAlign='center';c.textBaseline='middle';c.fillText('OMNI',400,46);
+const g=c.createLinearGradient(320,150,480,310);g.addColorStop(0,'#f2f4f8');g.addColorStop(.5,'#6a6e76');g.addColorStop(1,'#dfe2e8');c.fillStyle=g;circ(c,400,230,82);c.fill();c.fillStyle='#000';circ(c,400,230,70);c.fill();
+const col=e>0?[255,170,60]:[200,30,30];glow(c,400,230,e>0?70:34,col,e>0?1:.7);c.fillStyle=css(mix(col,[255,255,255],.6),e>0?1:.5);circ(c,400,230,e>0?10:5);c.fill();c.fillStyle='rgba(255,255,255,.25)';ell(c,375,205,16,7,-.6);c.fill();
+c.fillStyle='#202226';for(let j=0;j<8;j++)for(let i=0;i<7;i++){rr(c,330+i*21,350+j*12,14,5,2.5);c.fill()}}},
+{g:F1,n:'Lightning visor',w:'A dark dome visor with a bolt of lights across it, like a 90s TV helper robot. The bolt surges up when happy and sags half-lit when sad.',d:(c,e)=>{fill(c,'#123a8a');c.fillStyle='#d7d9de';rr(c,120,40,560,420,200);c.fill();c.fillStyle='#0b0f18';rr(c,170,90,460,300,150);c.fill();
+const pts=e>0?[[210,300],[300,220],[330,270],[420,160],[450,220],[560,110]]:[[210,200],[300,260],[330,220],[420,300],[450,260],[560,330]];c.lineJoin='miter';c.lineCap='butt';
+c.strokeStyle=e>0?'rgba(255,210,60,.3)':'rgba(255,210,60,.08)';c.lineWidth=34;c.beginPath();pts.forEach(p=>c.lineTo(p[0],p[1]));c.stroke();
+pts.forEach((p,k)=>{if(k===pts.length-1)return;const q=pts[k+1];for(let s=0;s<6;s++){const u=s/6,x=p[0]+(q[0]-p[0])*u,y=p[1]+(q[1]-p[1])*u,lit=e>0||k<2;c.fillStyle=lit?'#ffd23c':'#4a3e12';circ(c,x,y,8);c.fill()}});
+if(e>0)for(const[x,y]of[[590,90],[620,140],[565,60]])sparkle(c,x,y,14,[255,230,120])}},
+{g:F1,n:'Astromech dome',w:'A silver dome with one radar eye, logic lights and a projector: it emotes in lights and beeps, never a face.',d:(c,e)=>{fill(c,'#0d1a33');const g=c.createLinearGradient(160,0,640,0);g.addColorStop(0,'#8a909a');g.addColorStop(.4,'#f2f4f8');g.addColorStop(1,'#7a808a');c.fillStyle=g;c.beginPath();c.arc(400,470,250,Math.PI,0);c.closePath();c.fill();
+c.fillStyle='#2a5bd7';c.fillRect(230,330,60,80);c.fillRect(510,330,60,80);c.fillRect(330,250,140,26);c.fillStyle='#111';circ(c,400,320,34);c.fill();c.fillStyle=e>0?'#ff4040':'#5a1a1a';circ(c,410,312,8);c.fill();
+const r=rng(e>0?3:4);for(const[x0,y0]of[[300,375],[440,375]])for(let j=0;j<3;j++)for(let i=0;i<5;i++){const on=r()<(e>0?.85:.2);c.fillStyle=on?(r()<.5?'#5ad0ff':'#ff5050'):'#1a2330';c.fillRect(x0+i*12,y0+j*12,9,9)}
+c.fillStyle='#c8ccd4';circ(c,560,280,14);c.fill();c.fillStyle='#111';circ(c,560,280,7);c.fill();c.fillStyle='#eaf2ff';c.font='600 46px "IBM Plex Sans",sans-serif';c.textAlign='center';
+if(e>0){c.fillText('♪',250,150);c.fillText('♫',560,110);c.fillText('♪',470,170)}else{c.globalAlpha=.6;c.fillText('…',400,170);c.globalAlpha=1}}},
+{g:F1,n:'Antenna-ear visor',w:'A blocky head with a light-bar visor and two antennas that work like dog ears: up when happy, drooping when sad.',d:(c,e)=>{fill(c,'#2a2d33');c.strokeStyle='#c9ccd2';c.lineWidth=10;c.lineCap='round';for(const s of[-1,1]){c.beginPath();c.moveTo(400+s*170,140);if(e>0)c.lineTo(400+s*200,30);else c.quadraticCurveTo(400+s*260,120,400+s*290,200);c.stroke();c.fillStyle='#ff8a3a';circ(c,e>0?400+s*200:400+s*290,e>0?30:200,12);c.fill()}
+c.fillStyle='#d9dce2';rr(c,200,130,400,280,40);c.fill();c.fillStyle='#14161a';rr(c,230,210,340,70,35);c.fill();for(let k=0;k<12;k++){const lit=e>0?1:(k>3&&k<8?.5:0),x=258+k*25.5,y=245+(e>0?-8*Math.sin(Math.PI*k/11):6);c.fillStyle=lit?`rgba(170,240,255,${lit})`:'#22262c';rr(c,x-9,y-12,18,24,6);c.fill()}
+c.fillStyle='#8a8f98';for(let k=0;k<5;k++){c.fillRect(270+k*55,330,36,8)}}},
+{g:F1,n:'Hovering screen saucer',w:'A little flying saucer whose screen shows pictures instead of a face: a sun when happy, a rain cloud when sad (the comedy-film helper idea).',d:(c,e)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#203050');g.addColorStop(1,'#0c1220');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='rgba(0,0,0,.35)';ell(c,400,440,140,16);c.fill();
+c.fillStyle='#c9cdd4';ell(c,400,300,230,50);c.fill();c.fillStyle='#8c919a';ell(c,400,310,230,30);c.fill();c.fillStyle='#e8ebf0';ell(c,400,290,230,40);c.fill();
+c.fillStyle='#0c1424';rr(c,300,120,200,150,40);c.fill();c.strokeStyle='#c9cdd4';c.lineWidth=8;c.stroke();
+for(let k=0;k<7;k++){c.fillStyle=k%2?'#ff5a5a':'#5adcff';circ(c,210+k*63,300,6);c.fill()}
+if(e>0){c.fillStyle='#ffd23f';circ(c,400,195,32);c.fill();c.strokeStyle='#ffd23f';c.lineWidth=5;for(let k=0;k<8;k++){const a=k*Math.PI/4;c.beginPath();c.moveTo(400+42*Math.cos(a),195+42*Math.sin(a));c.lineTo(400+56*Math.cos(a),195+56*Math.sin(a));c.stroke()}}
+else{c.fillStyle='#8a96a6';for(const[x,y,q]of[[380,180,26],[410,172,30],[436,184,22]]){circ(c,x,y,q);c.fill()}c.strokeStyle='#7ab8ff';c.lineWidth=4;for(let k=0;k<5;k++){c.beginPath();c.moveTo(372+k*16,214);c.lineTo(366+k*16,236);c.stroke()}}
+c.strokeStyle='rgba(255,255,255,.25)';c.lineWidth=3;for(const s of[-1,1]){c.beginPath();c.moveTo(400+s*250,300);c.lineTo(400+s*300,300);c.stroke()}}},
+{g:F1,n:'Machine-empire portrait',w:'An alien machine intelligence in the strategy-game tradition: nested hexagons, sensor nodes and cables. Cyan and open when content, red and folded when not.',d:(c,e)=>{fill(c,'#06161a');const col=e>0?[80,230,255]:[255,70,60];c.strokeStyle='rgba(120,160,170,.35)';c.lineWidth=6;for(let k=0;k<7;k++){c.beginPath();c.moveTo(250+k*50,480);c.bezierCurveTo(260+k*50,400,330+k*25,380,400,330);c.stroke()}
+c.save();c.translate(400,220);c.rotate(e>0?0:.18);for(let k=5;k>=1;k--){hexP(c,0,0,k*34*(e>0?1:.85));c.fillStyle=k%2?'#1c2a30':'#26363d';c.fill();c.strokeStyle=css(col,.25+k*.05);c.lineWidth=2;c.stroke()}
+const n=e>0?6:3;for(let k=0;k<6;k++){const u=k*Math.PI/3-Math.PI/2,x=150*Math.cos(u),y=120*Math.sin(u);c.strokeStyle='rgba(120,160,170,.5)';c.lineWidth=3;c.beginPath();c.moveTo(0,0);c.lineTo(x,y);c.stroke();glow(c,x,y,28,col,k<n?.9:.15);c.fillStyle=k<n?css(mix(col,[255,255,255],.5)):'#334';circ(c,x,y,8);c.fill()}
+glow(c,0,0,50,col,e>0?1:.5);c.restore()}},
+{g:F1,n:'Monolith',w:'A black slab with one thin line of light, in the space-odyssey spirit. The line rises and brightens when happy, sinks and fades when sad. The most minimal here.',d:(c,e)=>{fill(c,'#05060a');const r=rng(12);c.fillStyle='rgba(255,255,255,.5)';for(let k=0;k<60;k++)c.fillRect(r()*W,r()*H,1.5,1.5);c.fillStyle='#000';c.fillRect(330,40,140,400);c.strokeStyle='rgba(160,170,190,.35)';c.lineWidth=2;c.strokeRect(330,40,140,400);
+const y=e>0?150:360,w=e>0?120:46,col=e>0?[255,240,210]:[120,140,200];c.fillStyle=css(col,e>0?.35:.15);c.fillRect(400-w/2-14,y-10,w+28,20);c.fillStyle=css(col,e>0?1:.6);c.fillRect(400-w/2,y-2,w,4)}},
+{g:F1,n:'Scanner bar',w:'A slot with a light that sweeps side to side, in the spirit of TV-car and space-robot scanners. Wide cyan sweep when happy, a dim red light parked at one end when sad.',d:(c,e)=>{fill(c,'#050505');c.fillStyle='#16181c';rr(c,60,190,680,100,50);c.fill();c.fillStyle='#000';rr(c,90,215,620,50,25);c.fill();
+const x=e>0?400:130,col=e>0?[90,230,255]:[200,30,30];for(let k=8;k>=0;k--){const dx=k*26;c.fillStyle=css(col,(e>0?.9:.5)*(1-k/9)*(e>0?1:k<3?1:0));rr(c,x-dx-20,222,40,36,10);c.fill();if(e>0){rr(c,x+dx-20,222,40,36,10);c.fill()}}glow(c,x,240,e>0?90:40,col,e>0?.5:.25)}},
+// ---- 2 signals
+{g:F2,n:'Waveform',w:'It is just a voice line. Happy is big, bright, many-coloured motion; sad is nearly flat, low and blue.',d:(c,e)=>{fill(c,'#0a0b10');const cols=e>0?['#ff5d8f','#ffbe0b','#3ae0c8']:['#4a6aa8'];cols.forEach((cl,k)=>{c.strokeStyle=cl;c.lineWidth=e>0?6:4;c.beginPath();for(let x=40;x<=760;x+=4){const u=(x-40)/720,env=Math.sin(Math.PI*u);const y=e>0?240+env*(110-k*25)*Math.sin(u*(14+k*5)+k):300+env*8*Math.sin(u*9)+u*20;c.lineTo(x,y)}c.stroke()})}},
+{g:F2,n:'Glowing orb',w:'A soft living orb, like a voice assistant\'s: round, warm and orbited by sparks when happy; deflated, blue and dripping when sad.',d:(c,e)=>{fill(c,'#040408');if(e>0){glow(c,400,230,190,[255,170,90],.35);const g=c.createRadialGradient(370,200,10,400,230,120);g.addColorStop(0,'#fff4d8');g.addColorStop(.5,'#ffb04a');g.addColorStop(1,'#ff5a7a');c.fillStyle=g;circ(c,400,230,120);c.fill();const r=rng(2);for(let k=0;k<9;k++){const u=k/9*2*Math.PI;sparkle(c,400+175*Math.cos(u),230+105*Math.sin(u),6+r()*8,[255,230,170])}}
+else{glow(c,400,320,150,[60,90,200],.25);const g=c.createRadialGradient(400,330,10,400,320,120);g.addColorStop(0,'#9ab8ff');g.addColorStop(1,'#1c2a6a');c.fillStyle=g;c.beginPath();c.moveTo(280,340);c.bezierCurveTo(280,250,340,230,400,230);c.bezierCurveTo(460,230,520,250,520,340);c.bezierCurveTo(520,400,280,400,280,340);c.fill();c.fillStyle='#6a8adf';ell(c,430,420,9,14);c.fill()}}},
+{g:F2,n:'Halo ring',w:'A ring of light segments. Full, bright and chasing when happy; broken, a third lit and blue when sad.',d:(c,e)=>{fill(c,'#07080c');for(let k=0;k<36;k++){const u=k/36*2*Math.PI-Math.PI/2,lit=e>0?.35+.65*(k/36):(k<12?.5:0),col=e>0?mix([255,120,180],[120,220,255],k/36):[80,110,200];c.save();c.translate(400+150*Math.cos(u),240+150*Math.sin(u));c.rotate(u);c.fillStyle=lit?css(col,lit):'#1a1d24';rr(c,-14,-6,28,12,5);c.fill();c.restore()}if(e>0)glow(c,400,240,110,[255,200,230],.25)}},
+{g:F2,n:'Radial equalizer',w:'Equalizer bars around a circle: tall and colourful when happy, short and grey-blue when sad.',d:(c,e)=>{fill(c,'#0b0b12');const r=rng(e>0?5:6);for(let k=0;k<48;k++){const u=k/48*2*Math.PI,L=e>0?30+r()*110:8+r()*22,col=e>0?mix([255,90,140],[255,210,80],(Math.sin(u)+1)/2):[90,110,150];c.strokeStyle=css(col);c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(400+90*Math.cos(u),240+90*Math.sin(u));c.lineTo(400+(90+L)*Math.cos(u),240+(90+L)*Math.sin(u));c.stroke()}c.fillStyle=e>0?'#ffd2e0':'#2a3040';circ(c,400,240,60);c.fill()}},
+{g:F2,n:'Heartbeat',w:'Its mood is a pulse on a monitor: quick and tall in green when happy, slow and small in blue when sad.',d:(c,e)=>{fill(c,'#030a06');c.strokeStyle='rgba(60,160,90,.15)';c.lineWidth=1;c.beginPath();for(let x=0;x<W;x+=40){c.moveTo(x,0);c.lineTo(x,H)}for(let y=0;y<H;y+=40){c.moveTo(0,y);c.lineTo(W,y)}c.stroke();
+const col=e>0?[90,255,140]:[90,140,255],per=e>0?150:380,amp=e>0?150:50;c.strokeStyle=css(col);c.lineWidth=4;c.lineJoin='round';c.beginPath();for(let x=0;x<=W;x+=3){const p=(x%per)/per;let y=260;if(p>.40&&p<.45)y-=amp*(p-.40)/.05;else if(p>=.45&&p<.5)y-=amp*(1-(p-.45)/.05)-(p>.48?-amp*.3:0);else if(p>.6&&p<.7)y-=amp*.15*Math.sin(Math.PI*(p-.6)/.1);c.lineTo(x,y)}c.stroke();
+c.fillStyle=css(col);c.font='600 40px "IBM Plex Mono",monospace';c.textAlign='right';c.fillText(e>0?'112':'48',W-30,60)}},
+{g:F2,n:'Lissajous',w:'A figure traced by two oscillators: a rich, knotted shape when happy, a thin ellipse sagging low when sad.',d:(c,e)=>{fill(c,'#050810');const col=e>0?[255,200,90]:[100,130,200];c.strokeStyle=css(col,.25);c.lineWidth=10;const tr=()=>{c.beginPath();for(let k=0;k<=600;k++){const t=k/600*2*Math.PI;const x=e>0?400+200*Math.sin(3*t+.5):400+180*Math.sin(t),y=e>0?240+150*Math.sin(4*t):320+30*Math.sin(t+.3);c.lineTo(x,y)}c.stroke()};tr();c.strokeStyle=css(mix(col,[255,255,255],.4));c.lineWidth=3;tr()}},
+{g:F2,n:'Sonar ping',w:'Rings going out from the centre, like sonar: many bright rings and contacts when happy, one faint ring when sad.',d:(c,e)=>{fill(c,'#02090c');const col=[90,230,200];const n=e>0?6:1;for(let k=1;k<=n;k++){c.strokeStyle=css(col,e>0?.9-k*.12:.3);c.lineWidth=e>0?4:2;circ(c,400,240,k*36+(e>0?0:60));c.stroke()}
+if(e>0){for(const[x,y]of[[520,170],[290,320],[470,330]]){glow(c,x,y,26,col,.8);c.fillStyle='#eafff8';circ(c,x,y,5);c.fill()}}c.fillStyle=css(col);circ(c,400,240,8);c.fill()}},
+{g:F2,n:'Glyph',w:'It says how it feels with one big symbol: a star when happy, an ellipsis when sad. Like an icon on a status screen.',d:(c,e)=>{fill(c,e>0?'#151021':'#0e1016');c.textAlign='center';c.textBaseline='middle';c.font='600 280px "IBM Plex Sans",sans-serif';const t=e>0?'★':'…',col=e>0?[255,200,90]:[120,130,160];c.fillStyle=css(col,.25);c.fillText(t,404,254);c.fillStyle=css(col);c.fillText(t,400,248)}},
+// ---- 3 organic
+{g:F3,n:'Living goo',w:'A blob of bouncy green goo, in the spirit of film-comedy goo: tall, spiky and bubbling when happy; a sad puddle when not.',d:(c,e)=>{fill(c,'#101418');const col=[120,230,60];c.fillStyle=css(col);c.beginPath();if(e>0){c.moveTo(220,440);for(let k=0;k<=12;k++){const u=k/12,x=220+u*360,top=440-(160+80*Math.sin(u*Math.PI))*Math.sin(u*Math.PI)-(k%3===1?60:0);c.quadraticCurveTo(x-15,top-30,x,top)}c.lineTo(580,440)}else{c.moveTo(120,440);c.bezierCurveTo(140,380,300,360,400,370);c.bezierCurveTo(500,360,660,380,680,440)}c.closePath();c.fill();
+c.fillStyle='rgba(255,255,255,.35)';if(e>0){ell(c,330,250,18,40,-.3);c.fill();for(const[x,y,q]of[[460,120,10],[500,80,6],[420,60,8]]){c.strokeStyle='rgba(160,255,120,.8)';c.lineWidth=3;circ(c,x,y,q);c.stroke()}}else{ell(c,330,385,50,8);c.fill()}}},
+{g:F3,n:'Jellyfish',w:'A bioluminescent jellyfish: bell open, tentacles flowing and bright when happy; contracted and sinking, tentacles limp, when sad.',d:(c,e)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#04122a');g.addColorStop(1,'#010510');c.fillStyle=g;c.fillRect(0,0,W,H);const y0=e>0?150:250,col=e>0?[255,120,220]:[90,110,180],bw=e>0?150:100;
+glow(c,400,y0,bw*1.6,col,e>0?.35:.15);c.fillStyle=css(col,.75);c.beginPath();c.ellipse(400,y0,bw,bw*.75,0,Math.PI,0);c.quadraticCurveTo(400,y0+30,400-bw,y0);c.fill();c.strokeStyle=css(mix(col,[255,255,255],.3),.8);c.lineWidth=3;
+for(let k=0;k<7;k++){const x=400-bw*.8+k*bw*1.6/6;c.beginPath();c.moveTo(x,y0+10);for(let s=1;s<=10;s++){const y=y0+10+s*(e>0?24:20);c.lineTo(x+(e>0?18*Math.sin(s*.8+k):2*Math.sin(s)),y)}c.stroke()}
+if(e>0)for(const[x,y]of[[300,70],[520,90],[470,40]]){c.strokeStyle='rgba(200,230,255,.5)';c.lineWidth=2;circ(c,x,y,7);c.stroke()}}},
+{g:F3,n:'Bloom',w:'A flower of light: petals open and lifted when happy, few, faded and drooping when sad.',d:(c,e)=>{fill(c,'#0d0b14');const n=e>0?10:6;for(let k=0;k<n;k++){const u=k/n*2*Math.PI-Math.PI/2+(e<0?.3:0),L=e>0?150:110,droop=e>0?0:.9*Math.max(0,Math.cos(u-Math.PI/2));c.save();c.translate(400,e>0?230:260);c.rotate(u+droop*(Math.cos(u)>0?1:-1)*.6);c.fillStyle=e>0?css(mix([255,120,170],[255,210,110],k/n),.9):'rgba(140,120,160,.6)';ell(c,L*.55,0,L*.5,L*.18);c.fill();c.restore()}c.fillStyle=e>0?'#ffe08a':'#6a6070';circ(c,400,e>0?230:260,36);c.fill()}},
+{g:F3,n:'Cilia field',w:'A field of strands like sea grass or hair: standing and waving with bright tips when happy, drooping over when sad.',d:(c,e)=>{fill(c,'#07100f');const r=rng(14);for(let k=0;k<70;k++){const x=40+k*10.4,L=170+r()*150,col=e>0?mix([60,220,180],[255,220,120],r()):[60,90,100];c.strokeStyle=css(col,.8);c.lineWidth=3;c.beginPath();c.moveTo(x,H);
+if(e>0)c.quadraticCurveTo(x+20*Math.sin(k*.6),H-L/2,x+30*Math.sin(k*.4),H-L);else c.quadraticCurveTo(x+10,H-L*.6,x+L*.45,H-L*.25);c.stroke();if(e>0){c.fillStyle=css(col);circ(c,x+30*Math.sin(k*.4),H-L,4);c.fill()}}}},
+{g:F3,n:'Plasma ball',w:'A plasma globe: many bright tendrils reaching out when happy, two weak ones when sad.',d:(c,e)=>{fill(c,'#05040a');c.strokeStyle='rgba(200,200,255,.25)';c.lineWidth=3;circ(c,400,230,190);c.stroke();c.fillStyle='rgba(120,120,200,.05)';c.fill();const r=rng(e>0?21:22),n=e>0?11:2,col=e>0?[255,110,240]:[110,90,200];
+for(let k=0;k<n;k++){let a=r()*2*Math.PI,x=400,y=230;c.strokeStyle=css(col,e>0?.9:.5);c.lineWidth=e>0?3:2;c.beginPath();c.moveTo(x,y);for(let s=1;s<=12;s++){a+=(r()-.5)*.6;const q=s*15;x=400+q*Math.cos(a);y=230+q*Math.sin(a);c.lineTo(x,y)}c.stroke();if(e>0)glow(c,x,y,16,col,.7)}glow(c,400,230,50,col,e>0?1:.5);c.fillStyle='#fff';circ(c,400,230,12);c.fill();c.fillStyle='#222';c.fillRect(330,420,140,60)}},
+{g:F3,n:'Aurora',w:'Curtains of northern lights: tall and bright green when happy, faint, low and violet when sad.',d:(c,e)=>{fill(c,'#03060f');const r=rng(9);c.fillStyle='rgba(255,255,255,.5)';for(let k=0;k<50;k++)c.fillRect(r()*W,r()*H*.6,1.5,1.5);const col=e>0?[90,255,160]:[150,90,220],top=e>0?60:250,a=e>0?.5:.18;
+for(let x=0;x<W;x+=6){const y=top+40*Math.sin(x/90)+20*Math.sin(x/37),g=c.createLinearGradient(0,y,0,y+(e>0?260:120));g.addColorStop(0,css(col,0));g.addColorStop(.3,css(col,a));g.addColorStop(1,css(col,0));c.fillStyle=g;c.fillRect(x,y,5,e>0?260:120)}c.fillStyle='#02040a';c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=40)c.lineTo(x,430-20*Math.abs(Math.sin(x/70)));c.lineTo(W,H);c.fill()}},
+{g:F3,n:'Galaxy',w:'A spiral galaxy of particles: tight, bright arms when happy, a diffuse and drifting cloud when sad.',d:(c,e)=>{fill(c,'#03030a');const r=rng(e>0?31:32);glow(c,400,240,e>0?90:50,[255,220,180],e>0?.8:.3);for(let k=0;k<1400;k++){const arm=k%2,t=r()*4.5,rad=t*55,a=t*1.4+arm*Math.PI;let x,y;if(e>0){x=400+rad*Math.cos(a)+(r()-.5)*18;y=240+rad*Math.sin(a)*.6+(r()-.5)*12}else{x=400+(r()-.5)*520;y=270+(r()-.5)*260}c.fillStyle=e>0?(r()<.3?'#bcd4ff':'#ffe6c8'):'rgba(150,160,200,.5)';c.fillRect(x,y,1.8,1.8)}}},
+// ---- 4 mechanisms and systems
+{g:F4,n:'Gear mandala',w:'Interlocking gears, its inner workings as a face: meshing amber gears when happy, one fallen and grey when sad.',d:(c,e)=>{fill(c,'#141210');const cols=e>0?['#e0a040','#c88a30','#f2c060']:['#6a6a6a','#555','#7a7a7a'];gear(c,400,230,70,12,0,cols[0]);gear(c,530,170,44,8,.2,cols[1]);gear(c,270,170,44,8,.1,cols[1]);gear(c,520,320,36,7,.3,cols[2]);
+if(e>0){gear(c,280,320,36,7,0,cols[2]);c.strokeStyle='rgba(240,190,100,.6)';c.lineWidth=4;for(const[x,y,q]of[[400,230,110],[530,170,70]]){c.beginPath();c.arc(x,y,q,-.5,.6);c.stroke()}}else{c.save();c.translate(250,430);c.rotate(.6);gear(c,0,0,36,7,0,'#4a4a4a');c.restore()}}},
+{g:F4,n:'Camera lens',w:'Its real eye, honestly drawn: one big lens with aperture blades. Wide open and catching warm light when happy, stopped down and tilted when sad.',d:(c,e)=>{fill(c,'#0a0a0c');c.fillStyle='#1d1e22';circ(c,400,240,200);c.fill();c.strokeStyle='#3a3c42';c.lineWidth=10;circ(c,400,240,185);c.stroke();c.fillStyle='#050506';circ(c,400,240,160);c.fill();
+const ro=e>0?120:36,rot=e>0?.1:.6;c.fillStyle='#14151a';c.beginPath();c.arc(400,240,158,0,2*Math.PI);for(let k=6;k>=0;k--){const u=rot+k*2*Math.PI/7;c.lineTo(400+ro*Math.cos(u),240+ro*Math.sin(u))}c.fill('evenodd');c.strokeStyle='#2a2c32';c.lineWidth=2;for(let k=0;k<7;k++){const u=rot+k*2*Math.PI/7;c.beginPath();c.moveTo(400+ro*Math.cos(u),240+ro*Math.sin(u));c.lineTo(400+158*Math.cos(u+.9),240+158*Math.sin(u+.9));c.stroke()}
+glow(c,400,240,ro,e>0?[120,160,255]:[60,60,90],.6);c.fillStyle=e>0?'rgba(255,200,140,.55)':'rgba(255,255,255,.12)';ell(c,350,190,e>0?40:14,e>0?18:7,-.6);c.fill();if(e>0){c.fillStyle='rgba(140,255,200,.35)';ell(c,450,290,22,10,-.6);c.fill()}}},
+{g:F4,n:'Network graph',w:'Its mind as a network: dense, bright and connected when happy, a few disconnected, dim nodes when sad.',d:(c,e)=>{fill(c,'#06080d');const r=rng(e>0?41:42),n=e>0?42:16,P=[...Array(n)].map(()=>[120+r()*560,70+r()*340]);c.lineWidth=1.5;
+for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const d=Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]);if(d<(e>0?130:60)){c.strokeStyle=e>0?`rgba(120,220,255,${1-d/130})`:'rgba(90,100,140,.4)';c.beginPath();c.moveTo(P[i][0],P[i][1]);c.lineTo(P[j][0],P[j][1]);c.stroke()}}
+for(const[x,y]of P){if(e>0)glow(c,x,y,14,[120,220,255],.5);c.fillStyle=e>0?'#e8f8ff':'#5a6280';circ(c,x,y,e>0?5:4);c.fill()}}},
+{g:F4,n:'Cellular automaton',w:'A grid of living cells: a rich, growing pattern when happy, a few dying cells when sad. Thinking made visible.',d:(c,e)=>{fill(c,'#0a0a0e');const cols=80,rows=48,cw=10;let row=new Array(cols).fill(0);row[40]=1;for(let j=0;j<rows;j++){for(let i=0;i<cols;i++){if(row[i]){c.fillStyle=e>0?css(mix([255,90,140],[90,220,255],j/rows)):'rgba(110,120,150,.55)';c.fillRect(i*cw+1,j*cw+1,cw-2,cw-2)}}
+const nx=new Array(cols).fill(0);for(let i=0;i<cols;i++){const l=row[(i+cols-1)%cols],m=row[i],rr2=row[(i+1)%cols],idx=l*4+m*2+rr2;nx[i]=e>0?((30>>idx)&1):(((90>>idx)&1)&&Math.random()<0?1:0)}row=nx;if(e<0&&j===0){row=new Array(cols).fill(0);[12,13,40,55,56,57,70].forEach(k=>row[k]=1)}if(e<0&&j>0){row=row.map((v,i)=>((i*7+j*3)%11===0)&&j<20?1:0)}}}},
+{g:F4,n:'Pin art',w:'A pin screen pushed from behind: the pins rise into a sunburst when happy and sink into a teardrop when sad.',d:(c,e)=>{fill(c,'#1a1b1f');for(let y=12;y<H;y+=20)for(let x=12;x<W;x+=20){const dx=(x-400)/200,dy=(y-240)/200;let h;if(e>0){const a=Math.atan2(dy,dx),d=Math.hypot(dx,dy);h=Math.max(0,1-d)*(.6+.4*Math.cos(a*8))}else{const ty=dy+.4,d=Math.hypot(dx*1.6,ty<0?ty*1.0:ty*.7);h=Math.max(0,.9-d*1.6)*(dy>-.6?1:0)}
+c.fillStyle=`rgb(${60+h*190|0},${62+h*180|0},${70+h*160|0})`;circ(c,x+h*4,y-h*6,6+h*2);c.fill()}}},
+{g:F4,n:'Honeycomb lights',w:'A hexagon grid of lights: a rising burst when happy, a slow drip down one side when sad.',d:(c,e)=>{fill(c,'#08090c');const R=22,dx=R*Math.sqrt(3);for(let j=0;j<13;j++)for(let i=0;i<20;i++){const x=i*dx+(j%2?dx/2:0),y=20+j*R*1.5,u=(x-400)/300,v=(y-240)/240;let b=0;if(e>0){const d=Math.hypot(u,v);b=Math.max(0,1-d*1.4)*(.5+.5*Math.cos(Math.atan2(v,u)*6))+(Math.abs(u)<.08&&v<0?.8:0)}else{b=(Math.abs(u-.15)<.07&&v>-.5)?Math.max(0,.9-(v+.5)*.6):Math.abs(u+.35)<.06&&v>0&&v<.3?.4:0}
+hexP(c,x,y,R-2);c.fillStyle=b>.05?css(e>0?mix([255,140,60],[255,240,160],b):[90,120,220],Math.min(1,b+.15)):'#15171d';c.fill()}}},
+{g:F4,n:'Inkblot',w:'A symmetric inkblot whose shape is the mood: wings lifting like a butterfly when happy, a drooping drip when sad.',d:(c,e)=>{fill(c,'#efe9dc');const r=rng(e>0?51:52),col=e>0?'#2a2a6a':'#1a1a1a';c.fillStyle=col;for(let k=0;k<26;k++){const t=r(),x=e>0?40+t*220:20+t*120,y=e>0?220-t*150+(r()-.5)*90:150+t*220+(r()-.5)*40,q=e>0?20+r()*36:16+r()*30;for(const s of[-1,1]){circ(c,400+s*x,y,q);c.fill()}}
+if(e>0){c.fillStyle='#b8323a';for(const s of[-1,1]){circ(c,400+s*120,160,16);c.fill()}}else{ell(c,400,440,10,18);c.fill()}}}];
+
+// ---- page
+const fams=[F1,F2,F3,F4],esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store={get(k,d){try{const v=localStorage.getItem('omniFace5.'+k);return v==null?d:v}catch(x){return d}},set(k,v){try{localStorage.setItem('omniFace5.'+k,v)}catch(x){}}};
+C.forEach((o,i)=>{o.id=String(71+i)});
+document.getElementById('jump').innerHTML=fams.map((f,i)=>`<a href="#fam-${i+1}">${i+1}. ${esc(f)}</a>`).join('');
+document.getElementById('list').innerHTML=fams.map((f,fi)=>`<section class="band" id="fam-${fi+1}"><div class="wrap"><h2>${fi+1}. ${esc(f)}</h2><div class="grid">${C.filter(o=>o.g===f).map(o=>`<article class="card">
+<div class="pair"><figure><canvas data-i="${o.id}" data-e="1" aria-label="${esc(o.n)}, happy"></canvas><figcaption>happy</figcaption></figure><figure><canvas data-i="${o.id}" data-e="-1" aria-label="${esc(o.n)}, sad"></canvas><figcaption>sad</figcaption></figure></div>
+<div class="head"><span class="num">${o.id}</span><h3>${esc(o.n)}</h3></div><p>${esc(o.w)}</p>
+<div class="row stars" role="group" aria-label="Rating for ${esc(o.n)}">${[1,2,3,4,5].map(k=>`<button data-star="${o.id}" data-v="${k}" aria-label="${k} star${k>1?'s':''}">★</button>`).join('')}</div>
+<textarea data-note="${o.id}" aria-label="Notes on ${esc(o.n)}" placeholder="Notes"></textarea></article>`).join('')}</div></div></section>`).join('');
+function paint(id){const v=+store.get('r.'+id,0);document.querySelectorAll(`[data-star="${id}"]`).forEach(b=>{b.classList.toggle('on',+b.dataset.v<=v);b.setAttribute('aria-pressed',String(+b.dataset.v===v))})}
+const picks=()=>C.map(o=>{const v=+store.get('r.'+o.id,0),n=store.get('n.'+o.id,'').trim();return v||n?`${o.id} ${o.n}: ${v?'★'.repeat(v)+' ('+v+'/5)':'-'}${n?' | '+n.replace(/\s+/g,' '):''}`:''}).filter(Boolean).join('\n')||'(nothing rated yet)';
+C.forEach(o=>paint(o.id));document.querySelectorAll('[data-note]').forEach(t=>{t.value=store.get('n.'+t.dataset.note,'');t.addEventListener('input',()=>{store.set('n.'+t.dataset.note,t.value);document.getElementById('picks').value=picks()})});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-star]');if(!b)return;const id=b.dataset.star,v=+b.dataset.v;store.set('r.'+id,String(+store.get('r.'+id,0)===v?0:v));paint(id);document.getElementById('picks').value=picks()});
+document.getElementById('picks').value=picks();
+document.getElementById('copy').addEventListener('click',async()=>{const t=picks();document.getElementById('picks').value=t;try{await navigator.clipboard.writeText(t);document.getElementById('copied').textContent='Copied.'}catch(x){document.getElementById('picks').select();document.getElementById('copied').textContent='Select the text and copy it.'}});
+// draw each panel once, when it first comes into view
+const draw=cv=>{const o=C.find(x=>x.id===cv.dataset.i),dpr=Math.min(2,window.devicePixelRatio||1),w=Math.max(160,Math.round(cv.clientWidth*dpr));cv.width=w;cv.height=Math.round(w*.6);const c=cv.getContext('2d');c.setTransform(w/W,0,0,w/W,0,0);try{o.d(c,+cv.dataset.e)}catch(err){console.error(o.n,err)}};
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){io.unobserve(en.target);draw(en.target)}}),{rootMargin:'300px'});
+document.querySelectorAll('canvas[data-i]').forEach(cv=>io.observe(cv));
+document.fonts&&document.fonts.ready.then(()=>document.querySelectorAll('canvas[data-i]').forEach(cv=>{if(cv.width>300)draw(cv)}));
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 """The robot's voice and chat service on the main PC (ROS-free; Nov 21): HTTP on port 9884.
 
-  GET  /health          {"ok": true, "voices": [ids], "chat": model}
+  GET  /health          {"ok": true, "voices": [ids], "chat": model, "url": its LAN address, "clients": [{ip, age_s,
+                        what}]: who asked it lately (the robot's display checks every few seconds), "up_s"}
   GET  /voices          voice_engines.VOICES (what each is)
   POST /tts             {"text", "voice": a VOICES id, "emotion"} -> audio/wav (16-bit mono, 22050 Hz), cached
   POST /chat            {"text": what was heard, "context": the robot's facts} -> {say, emotion, intensity, remember
@@ -17,6 +18,11 @@ ros/src/omni_face), or started by the face window itself (display.py) when it is
 Server backend) asks it for every line and falls back to its own Kokoro if it doesn't answer. Lines repeat, so each
 (voice, feeling, text) is made once and kept in CACHE. --bind 0.0.0.0 lets the robot computer reach it over the LAN
 (its face then sets OMNI_VOICE_SERVER=http://<pc>:9884).
+
+Finding each other (Dec 5, Fernando: the robot said it couldn't find the server the Launcher had started): bound to
+the LAN, it also says where it is every 2 s by a UDP broadcast on BEACON_PORT ({"omni_voice": 1, "port"}); the robot's
+display (voice.Server) listens and switches to the address it hears when its own doesn't answer, so the Pi needs no
+OMNI_VOICE_SERVER. /health lists who reached it, which the Launcher shows as "robot connected".
 """
 
 from __future__ import annotations
@@ -35,6 +41,9 @@ from pathlib import Path
 import numpy as np
 
 PORT = 9884
+BEACON_PORT = 9886                # UDP: "the voice service is here" (voice.Server listens)
+T0 = time.time()
+CLIENTS: dict = {}                # ip -> (time, what it asked) for the last requests not from this computer
 # who answers a sentence that isn't a command: claude_code (Nov 23, Fernando: a Claude Code session kept open on this
 # PC, voice_brain.cmd; through omni_mcp's voice desk), api (brain.py: Claude Haiku over the API, needs a key), chat
 # (chat.py: talk only, over the API)
@@ -95,6 +104,7 @@ class Service:
         self.engines = Engines()
         self.chat = None
         self.chat_lock = threading.Lock()
+        self.url = ""
 
     def tts(self, text: str, voice: str, emotion: str = "") -> bytes:
         if voice not in self.voices:
@@ -168,10 +178,47 @@ function ren(n){const x=prompt('New name (lower case, digits, _)',n);if(x&&x!==n
 load()</script>"""
 
 
+def lan_ip() -> str:
+    """This computer's address on the LAN (the route out; no packet is sent)."""
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
+        try:
+            u.connect(("192.168.1.1", 9))
+            return u.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
+
+
+def beacon(port: int, every: float = 2.0):
+    """Say where the service is on the LAN, forever (a daemon thread): a small UDP broadcast every `every` s."""
+    import socket
+    msg = json.dumps(dict(omni_voice=1, port=port)).encode()
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    u.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    while True:
+        try:
+            u.sendto(msg, ("255.255.255.255", BEACON_PORT))
+        except OSError:
+            pass                                       # no network yet: try again
+        time.sleep(every)
+
+
+def clients_now() -> list:
+    now = time.time()
+    return [dict(ip=ip, age_s=round(now - t, 1), what=w) for ip, (t, w) in sorted(CLIENTS.items()) if now - t < 120]
+
+
 def handler(svc: Service):
     class H(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
+
+        def _seen(self):
+            ip = self.client_address[0]
+            if ip not in ("127.0.0.1", "::1"):
+                if ip not in CLIENTS or time.time() - CLIENTS[ip][0] > 120:
+                    print(f"robot connected: {ip} ({self.path})", flush=True)
+                CLIENTS[ip] = (time.time(), self.path)
 
         def _send(self, code: int, body: bytes, ctype: str = "application/json"):
             self.send_response(code)
@@ -184,9 +231,11 @@ def handler(svc: Service):
             self._send(code, json.dumps(obj).encode())
 
         def do_GET(self):
+            self._seen()
             if self.path == "/health":
                 from omni_face.chat import MODEL
-                self._json(200, dict(ok=True, voices=list(svc.voices), chat=MODEL, brain=BRAIN))
+                self._json(200, dict(ok=True, voices=list(svc.voices), chat=MODEL, brain=BRAIN, url=svc.url,
+                                     clients=clients_now(), up_s=round(time.time() - T0)))
             elif self.path == "/voices":
                 self._json(200, svc.voices)
             elif self.path == "/skills":
@@ -197,6 +246,7 @@ def handler(svc: Service):
                 self._json(404, dict(error="not found"))
 
         def do_POST(self):
+            self._seen()
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 req = json.loads(self.rfile.read(min(n, 100_000)) or b"{}")
@@ -240,7 +290,12 @@ def main():
     a = ap.parse_args()
     svc = Service()
     srv = ThreadingHTTPServer((a.bind, a.port), handler(svc))
-    print(f"voice service on http://{a.bind}:{a.port} ({len(svc.voices)} voices)", flush=True)
+    lan = a.bind not in ("127.0.0.1", "localhost")
+    svc.url = f"http://{lan_ip() if lan else a.bind}:{a.port}"
+    if lan:
+        threading.Thread(target=beacon, args=(a.port,), daemon=True).start()
+    print(f"voice service READY on {svc.url} ({len(svc.voices)} voices)"
+          + (f"; telling the LAN every 2 s (UDP {BEACON_PORT})" if lan else "; this computer only"), flush=True)
     if a.warm in svc.voices:
         threading.Thread(target=lambda: svc.tts("Online.", a.warm, "neutral"), daemon=True).start()
     try:

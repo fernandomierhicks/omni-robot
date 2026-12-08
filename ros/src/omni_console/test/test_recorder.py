@@ -126,6 +126,16 @@ def test_lean_is_the_default_on_a_pi_only(tmp_path):
     assert rec.default_profile() in rec.PROFILES
 
 
+def test_pose_profile_records_slams_pose(tmp_path):
+    # Dec 7: a Pi recording must carry SLAM's pose (the odometry calibration's truth), and stay a short list
+    assert rec.topic_args("pose") == ["--topics", *rec.POSE_TOPICS]
+    assert {"/pose", "/offload/pose", "/tf_static", "/localization/speed"} <= set(rec.POSE_TOPICS)
+    assert not {"/scan", "/tf", "/odom", "/mcu/state", "/imu", "/console/status"} & set(rec.POSE_TOPICS)
+    assert len(rec.POSE_TOPICS) < len(rec.MEDIUM_TOPICS)
+    r, t, bags = make(tmp_path, profile="pose")
+    assert r.start("calibration drive")[0] and len(bags) == 1
+
+
 def test_medium_drops_the_busiest_three_and_mcu_runs_no_bag(tmp_path):
     bb = FakeBlackBox()
     r, t, bags = make(tmp_path, profile="medium", blackbox=bb)

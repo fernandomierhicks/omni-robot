@@ -24,6 +24,11 @@ mode_manager:
     turn_medium: 2.5               # rad/s (143 deg/s) (live)
     turn_fast: 3.0                 # rad/s (172 deg/s); the adult profile caps 4.0 (live)
     arm_out_turn: 1.05             # rad/s (60 deg/s) while the arm is out; its speed and accel caps: robot_arm.json (live)
+    # the localization's cap (Dec 7, Fernando): loc_monitor's /localization/speed_cap on the self-driving source only
+    loc_cap: true                  # on (live)
+    loc_cap_timeout: 1.0           # s: an older cap is none (loc_monitor sends it at 10 Hz) (live)
+    loc_cap_source: /cmd_vel       # the twist source it caps: Nav2's (read-only)
+    loc_cap_topic: /localization/speed_cap   # (read-only)
     rc_speed_channel: 7            # the speed switch's RC channel: TX15 SC, up slow, middle medium, down fast (live)
     arm_out_timeout: 0.5           # s: /arm/out older than this counts as arm out (live)
     lock_timeout: 1.0              # s: a true /cmd_vel/lock holds this long (live)
@@ -53,9 +58,14 @@ mode_manager:
     # Dec 2: the law brakes as the robot does: the firmware's direction table (2.8-4.3 m/s^2, est; every profile since
     # the Dec 2 firmware) x guard_brake_scale, capped by the arm-out a_cap while the arm is out
     guard_brake_table: true        # (live)
-    guard_brake_scale: 0.8         # the share of the firmware's braking counted on (live)
+    guard_brake_scale: 0.5         # the share of the firmware's table counted on (live). Dec 7: was 0.65 (Dec 5: 0.8). The
+                                   # Dec 2 black box (v12 fit): when the wheels ask 3-4 m/s^2 (the firmware's forward
+                                   # braking, 0.8 x 4.26 = 3.4) the body makes 2.78 median; 3.5 is only its top-out at
+                                   # 10-30 asked. 0.65 x 4.26 = 2.77 was the median itself, no margin. 0.5: 2.1 forward,
+                                   # 1.4-1.5 diagonally, 1.85 sideways, ~75% of the median real stop
     guard_kid_brake: 1.0           # slow: braking as a share of the table; 0.6 on firmware before Dec 2 (live)
-    guard_latency: 0.10            # s: a lower limit to the wheels braking: tick, link, jerk ramp, motor (est) (live)
+    guard_latency: 0.15            # s: a lower limit to the wheels braking: tick, link, jerk ramp (40 m/s^3 to 3.4: ~45 ms),
+                                   # motor, the 30-50 ms grip -> slide of a hard stop, the Pi's jitter (est). Dec 7: was 0.10 (live)
     guard_touch_speed: 0.05        # m/s: the creep at the buffer, falling to 0 at contact (live)
     guard_self_margin: 0.01        # m: returns this far inside the rim are the robot itself (live)
     guard_moving_margin: 0.10      # m/s: the robot's measured motion this far over the law toward what it would hit drops
@@ -168,6 +178,7 @@ arm_driver:
     # the strain detector and its reflex (design.md 4.5): thresholds come from the arm load calibration
     strain_tau: 0.04               # s: the outside torque's low-pass (read-only)
     strain_cycles: 4               # cycles over the threshold in a row (read-only)
+    strain_settle: 0.3             # s after a joint stops: still the moving threshold (read-only)
     reflex: true                   # a strained joint stops a guarded motion and gives (live)
     reflex_nominal: false          # ... on the nominal model too, before the arm load calibration (live)
     reflex_backoff: 0.05           # rad (live)
@@ -176,7 +187,7 @@ arm_driver:
     hold_trim_rate: 3.0            # 1/s (live)
     hold_trim_max: 0.07            # rad (live)
     deflect: true                  # settled, a joint pushed off its goal is strained (live)
-    deflect_angle: 0.012           # rad (~0.7 deg) (live)
+    deflect_angle: 0.035           # rad (2.0 deg) (live). Dec 6: 0.012 tripped the bench SO-101 at rest, its servos hold up to 1.4 deg off their goals once settled
     deflect_settle: 1.0            # s after a motion: the trim settles the droop, then the cue watches (live)
 
 arm_node:                          # omni_arm's arm_brain
@@ -185,6 +196,8 @@ arm_node:                          # omni_arm's arm_brain
     hw_stale: 2.0                  # s without /arm/hw: the driver isn't running (live)
     plan_time: 5.0                 # s: a goal's free search at most when no via pose gives a clear way (live)
     floor_z: 0.0                   # m: the lowest any link may reach; the arm clamped on a bench: 0.22 (read-only)
+    fixed_base: false              # the arm off the robot (the play pen): picks from where it stands, never drives (read-only)
+    jaw_cal_path: ""               # the jaw's own calibration (pen.py jaw), "" = the jaw model's gap; launch passes <state>/jaw_cal.json (read-only)
 
 catch_perception:
   ros__parameters:
@@ -212,10 +225,11 @@ realsense:                         # omni_arm: the real D435's driver (hardware.
     width: 424                     # px, depth (read-only)
     height: 240                    # px
     fps: 6                         # Hz: the height map's rate; the Pi 4 keeps up (read-only)
-    color: false                   # also publish the colour image (not registered to depth)
+    color: false                   # also publish the colour image (registered to the depth since Dec 6)
     serial: ""                     # "": the first D435
     emitter: true                  # the IR dot projector
     frame: d435_depth_optical_frame
+    source: ""                     # "": the D435 on this computer; tcp:host:port: d435_bridge.py (the arm bench)
 
 height_map:                        # omni_arm (depth_layer:=height)
   ros__parameters:
@@ -269,6 +283,20 @@ loc_monitor:                       # omni_slam (Nov 28): the scan against the sa
     auto_relocalize: true          # search the whole map when LOST (live)
     reloc_local_r: 2.0             # m: of two near-equal fits, the one this near the last good pose wins (live)
     door_range: 6.0                # m: doors judged within this (read-only)
+    # the self-driving speed cap (Dec 7, Fernando; omni_slam locspeed.py): SLAM's lateness and corrections ->
+    # /localization/speed_cap, which mode_manager applies to Nav2's /cmd_vel and the racing line plans under. All est
+    speed_cap: true                # on (live)
+    odom_only_m: 0.6               # m on odometry alone: ~5-8% drift keeps the map error within the racing line's 5 cm.
+                                   # The cap is this over the lateness: the PC's 0.15 s -> none, the Pi's 0.26 s -> 2.3 m/s,
+                                   # its 0.94 s at 1.9 m/s -> 0.64 (characterization/wifi, Dec 5) (live)
+    latency_window_s: 2.0          # s: the worst lateness over this counts (live)
+    stale_m: 1.2                   # m driven past the last correction with no newer one: stalled (slam_toolbox corrects
+                                   # every 0.1 m localizing, 0.25 m mapping) (live)
+    correction_window_s: 5.0       # s: the largest correction over this counts (live)
+    correction_caps: [0.05, 1.4, 0.15, 0.6, 0.30, 0.3]   # (m, m/s) pairs: a correction this large caps this (read-only)
+    speed_min: 0.3                 # m/s: the cap's floor; LOST stops through the console (live)
+    speed_hold_s: 2.0              # s with nothing lower before the cap rises (live)
+    speed_rise: 1.0                # m/s per s (live)
 
 slam_arbiter:                      # omni_slam (Dec 5): map -> odom while SLAM runs on the main PC (the console starts it)
   ros__parameters:

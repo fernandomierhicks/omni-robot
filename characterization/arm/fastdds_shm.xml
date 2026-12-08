@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The arm bench's Fast DDS (Dec 6): shared memory only, no UDP. Every bench node runs in the one WSL; Windows reaches
+     them over TCP (the relay) and the page's websocket, never DDS. Over WSL's mirrored network (two LAN interfaces)
+     UDP discovery lost nodes: 4-6 of 7 trivial publishers found, arm_brain's commands never reached arm_driver;
+     with this, 30 of 30. omni.sh arm-bench sets FASTRTPS_DEFAULT_PROFILES_FILE to it; a ros2 CLI against the bench
+     needs the same, and ROS_DOMAIN_ID=42. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor><transport_id>shm</transport_id><type>SHM</type></transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="arm_bench_shm" is_default_profile="true">
+    <rtps>
+      <userTransports><transport_id>shm</transport_id></userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

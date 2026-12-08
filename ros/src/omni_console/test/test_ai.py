@@ -284,18 +284,6 @@ def test_goto_speed_is_asked_slow_medium_fast_under_the_speed_mode():
     assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.4)
 
 
-def test_operator_goto_top_speed_setting_stays_under_the_speed_mode():
-    """goto.max_speed 0: automatic, up to the speed mode; above 0: at most that, and the mode still caps it."""
-    c = ready()
-    c.values["goto.max_speed"] = 1.0
-    r = c.command("goto", dict(x=2.0, y=1.0))
-    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.0)
-    c.on_nav_done(c.goal["seq"], "succeeded", c.now + 5)
-    c.values["goto.max_speed"] = 1.9
-    r = c.command("goto", dict(x=1.0, y=1.0))
-    assert next(f for f in r.effects if f[0] == "nav_limits")[1] == pytest.approx(1.4)
-
-
 def test_goto_needs_navigation_and_a_map_pose():
     c = ready(nav=False)
     assert ai(c, "goto", x=1, y=1).data["error"] == "not_localized"

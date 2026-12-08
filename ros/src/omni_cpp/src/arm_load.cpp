@@ -140,14 +140,20 @@ Joints encoder_goals(const LoadModel& m, const ArmFk& fk, const Joints& q_true, 
 
 void StrainDetector::reset() {
     filt = {}, count = {}, strained = {};
+    since_move.fill(0.0);                         // a new command: the settle window first (a hold after a move too)
 }
 
 bool StrainDetector::update(const LoadModel& m, const LoadEstimate& e, double dt) {
     double a = dt > 0 ? dt / (tau + dt) : 1.0;
     bool fresh = false;
+    // the arm in motion: any joint moving or accelerating (a motion's first cycles are slower than the moving cut but
+    // already accelerate, and a moving link's reaction loads the still ones: Dec 6, the bench SO-101's false contacts)
+    bool active = false;
+    for (int i = 0; i < N_ARM; ++i) active = active || e.moving[i] || std::fabs(e.inertia[i]) > 1e-4;
     for (int i = 0; i < N_ARM; ++i) {
         filt[i] += a * (e.ext[i] - filt[i]);
-        double thr = e.moving[i] ? m.j[i].thr_move : m.j[i].thr;
+        since_move[i] = active ? 0.0 : since_move[i] + dt;
+        double thr = since_move[i] < settle ? m.j[i].thr_move : m.j[i].thr;
         count[i] = std::fabs(filt[i]) > thr ? count[i] + 1 : 0;
         bool s = count[i] >= n;
         fresh = fresh || (s && !strained[i]);

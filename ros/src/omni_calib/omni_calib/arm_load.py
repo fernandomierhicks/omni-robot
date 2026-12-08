@@ -162,6 +162,12 @@ DELTA = math.radians(4.0)            # each hold approached from this far on eve
 SETTLE, SETTLE_WEIGHT, RECORD = 1.0, 1.6, 0.6     # s: the weight's string swings a while (est)
 SWEEP_SPEEDS = (0.25, 0.6)           # rad/s
 CLOSED = -0.17                       # the gripper during the calibration
+HANG_TILT = math.radians(20.0)       # a weight's poses: the fixed finger at most this far off straight down
+HANG_Z = 0.15                        # m: its hang point at least this high (the weight's bottom <= ~12 cm under it)
+HANG_CLEAR = 0.03                   # m: and its hang point this far under every other part of the arm
+RULER_TILT = 5.0                     # deg: the ruler's poses fingers down (Dec 6: a flat face of the gripper is read,
+                                     # level only with the fingers vertical)
+WEIGHT_FRAC = 0.15                  # the moves' speed with a weight hanging (0.3 without): it swings less
 
 
 def hang_point(dist_mm: float) -> np.ndarray:
@@ -178,14 +184,24 @@ def _tip_base(kin, q) -> np.ndarray:
     return T[:3, :3] @ TIP + T[:3, 3]
 
 
-def plan(kin, seed: int = 0, quick: bool = False) -> list:
+FREE_BOX_DEG = ((-55, 55), (-75, 35), (-70, 85), (-85, 85), (-90, 90))   # pan, lift, elbow, wrist flex, roll
+
+
+def plan(kin, seed: int = 0, quick: bool = False, free: bool = False, box_deg=None, jaw: float | None = None,
+         skip_free: bool = False, done_weights=()) -> list:
     """The steps, in order: dicts with "op" hold | sweep | prompt | ruler | pull and their poses (checked clear of the
-    robot; loads under 1.1 N m on every joint with the heavier weight, est 0.32 kg, so the servos don't heat)."""
+    robot; loads under 1.1 N m on every joint with the heavier weight, est 0.32 kg, so the servos don't heat).
+    free: the unattended run (Dec 6, the arm pen): the free holds and the sweeps only, no person, no weights, ruler or
+    pull (the fit then has no zeros or sag, and no weight check). box_deg: the joints' box for the holds and sweeps
+    (default FREE_BOX_DEG), e.g. a smaller pan and lift where a stand's clamp is behind the arm. jaw: the gripper's
+    angle during the run (default CLOSED, the model's closed, which a real jaw that meets earlier pushes against)."""
     rng = np.random.default_rng(seed + 7100)
+    jq = CLOSED if jaw is None else float(jaw)
+    box = np.radians(np.asarray(box_deg if box_deg is not None else FREE_BOX_DEG, float))
     lo, hi = kin.lo, kin.hi
     nom = LoadModel.nominal(kin.cfg)
 
-    def ok_pose(q, w_kg=0.0, out_front=False, z_min=0.12):
+    def ok_pose(q, w_kg=0.0, out_front=False, z_min=0.12, hang_z=0.20):
         if not kin.clear(q)[0]:
             return False
         tip = _tip_base(kin, q)
@@ -197,15 +213,14 @@ def plan(kin, seed: int = 0, quick: bool = False) -> list:
         if out_front:                                    # the weight hangs clear of the robot, in front
             P = kin.joint_frames(q)[1]["arm_gripper"]
             hp = P[:3, :3] @ hang_point(12.0) + P[:3, 3]
-            if hp[0] < 0.30 or hp[2] < 0.20 or abs(hp[1]) > 0.2:
+            if hp[0] < 0.25 or hp[2] < hang_z or abs(hp[1]) > 0.2:
                 return False
         return True
 
     def draw(n, **kw):
-        box = np.radians([[-55, 55], [-75, 35], [-70, 85], [-85, 85], [-90, 90]])
         cands = []
         for _ in range(6000):
-            q = np.r_[rng.uniform(box[:, 0], box[:, 1]), CLOSED]
+            q = np.r_[rng.uniform(box[:, 0], box[:, 1]), jq]
             q[:5] = np.clip(q[:5], lo[:5], hi[:5])
             if ok_pose(q, **kw):
                 cands.append(q)
@@ -224,21 +239,75 @@ def plan(kin, seed: int = 0, quick: bool = False) -> list:
             d = np.minimum(d, np.linalg.norm(feat - feat[k], axis=1))
         return [C[k] for k in pick]
 
+    def hangs_free(q, hp):
+        """The weight's string falls clear (Dec 6, the bench: a random pose swung the weight into the arm): the fixed
+        finger within HANG_TILT of straight down and its hang point the arm's lowest by HANG_CLEAR."""
+        frames, T = kin.joint_frames(q)
+        R = T["arm_gripper"][:3, :3]
+        if R[2, 2] < math.cos(HANG_TILT):               # the fingers along the gripper's -z: down when its z is up
+            return False
+        # every other part over the string (within 8 cm of its line) at least HANG_CLEAR above the hang point
+        pts = [o for o, _ in frames] + [Tb[:3, 3] for b, Tb in T.items() if b != "arm_gripper"]
+        near = [p for p in pts if math.hypot(p[0] - hp[0], p[1] - hp[1]) < 0.08]
+        return all(p[2] > hp[2] + HANG_CLEAR for p in near)
+
+    def draw_hanging(n, w_kg):
+        """Weighted holds: fingers down (by the IK) at tool points in front, inside the box, the string hanging free,
+        loads under the limit; spread like draw(), then in nearest-first order (short moves: the weight swings less)."""
+        # the SO-101 reaches fingers-down only with the tool 0.11-0.23 m over its floor (shoulder at 0.23, the pen):
+        # the hang point HANG_Z up at least, the weight's bottom hangs <= ~12 cm under it (short loops)
+        cands = []
+        for _ in range(1500):
+            p = np.array([rng.uniform(0.26, 0.41), rng.uniform(-0.10, 0.10), rng.uniform(0.14, 0.235)])
+            t, az = rng.uniform(0, HANG_TILT * 0.8), rng.uniform(0, 2 * math.pi)
+            a = np.array([math.sin(t) * math.cos(az), math.sin(t) * math.sin(az), -math.cos(t)])
+            q = kin.ik(p, a, yaw=rng.uniform(-0.6, 0.6))
+            if q is None or abs(q[4]) > math.radians(35.0):     # the roll small: the loop doesn't twist on the finger
+                continue
+            q[5] = jq
+            if np.any(q[:5] < box[:, 0]) or np.any(q[:5] > box[:, 1]) or \
+                    not ok_pose(q, w_kg, out_front=True, z_min=HANG_Z - 0.01, hang_z=HANG_Z):
+                continue
+            P = kin.joint_frames(q)[1]["arm_gripper"]
+            if hangs_free(q, P[:3, :3] @ hang_point(12.0) + P[:3, 3]):
+                cands.append(q)
+            if len(cands) >= 20 * n:
+                break
+        if len(cands) < n:
+            raise RuntimeError(f"only {len(cands)} clear hanging poses for {n} ({w_kg} kg)")
+        C = np.array(cands)
+        feat = np.c_[np.array([kin.gravity(q, G0, nom.links)[:N5] for q in C]) * 2.0, C[:, :5]]
+        pick = [int(rng.integers(len(C)))]
+        d = np.linalg.norm(feat - feat[pick[0]], axis=1)
+        while len(pick) < n:
+            k = int(np.argmax(d))
+            pick.append(k)
+            d = np.minimum(d, np.linalg.norm(feat - feat[k], axis=1))
+        out, rest = [C[pick[0]]], [C[k] for k in pick[1:]]
+        while rest:                                       # nearest first, in the joints
+            k = int(np.argmin([np.abs(r[:5] - out[-1][:5]).max() for r in rest]))
+            out.append(rest.pop(k))
+        return out
+
     n_free, n_w, n_ruler = (8, 5, 6) if quick else (24, 10, 8)
-    steps = [dict(op="prompt", kind="confirm", key="start", text=(
+    steps = [] if free else [dict(op="prompt", kind="confirm", key="start", text=(
         "Put the robot on a flat floor, 60 cm clear in front of the arm and nothing round it. The arm moves by itself "
         f"for about {4 if quick else 9} minutes and stops for you a few times: two weights to weigh and hang, heights "
         "to read with a ruler, one pull with the luggage scale. Have ready two weights of about 150 g and 300 g on a "
         "string loop, the kitchen scale, the calipers, a ruler and the luggage scale. Continue when ready."))]
-    free = draw(n_free)
+    # skip_free: the free holds and sweeps come from an earlier run's saved records (Dec 6: arm_brain "resume")
+    poses = [] if skip_free else draw(n_free)
     held_out = set(range(0, n_free, 3))               # every third pose is kept for the check
-    for k, q in enumerate(free):
+    for k, q in enumerate(poses):
         for d in (1, -1):
             steps.append(dict(op="hold", q=q, dir=d, weight=None, holdout=k in held_out))
     # constant-speed sweeps: every joint both ways at two speeds, from a pose in the middle of its free range
-    mid = np.array([0.0, -0.4, 0.6, 0.3, 0.0, CLOSED])
-    spans = {0: (-0.6, 0.6), 1: (-0.9, 0.2), 2: (-0.2, 1.2), 3: (-0.9, 0.9), 4: (-1.2, 1.2)}
+    mid = np.array([0.0, -0.4, 0.6, 0.3, 0.0, jq])
+    spans = {} if skip_free else {0: (-0.6, 0.6), 1: (-0.9, 0.2), 2: (-0.2, 1.2), 3: (-0.9, 0.9), 4: (-1.2, 1.2)}
     for j, (a, b) in spans.items():
+        a, b = max(a, box[j, 0]), min(b, box[j, 1])
+        if b - a < 0.3:
+            continue
         q0, q1 = mid.copy(), mid.copy()
         q0[j], q1[j] = a, b
         if not (kin.path_clear(q0, q1)[0] and kin.clear(q0)[0]):
@@ -246,36 +315,49 @@ def plan(kin, seed: int = 0, quick: bool = False) -> list:
         for v in SWEEP_SPEEDS[:1] if quick else SWEEP_SPEEDS:
             steps.append(dict(op="sweep", joint=j, q0=q0, q1=q1, speed=v))
             steps.append(dict(op="sweep", joint=j, q0=q1, q1=q0, speed=v))
+    if free:
+        return steps
     for key, label, kg in (("A", "the lighter weight (about 150 g)", 0.15), ("B", "the heavier weight (about 300 g)", 0.32)):
+        if key in done_weights:              # its holds from an earlier run (resume): only B's ruler heights again
+            if key == "B":
+                steps += [dict(op="present"),
+                          dict(op="prompt", kind="rehang", key=key, text=(
+                              "Hang the heavier weight on the fixed finger as in the earlier run (same place), then "
+                              "continue."))]
+                steps += [dict(op="ruler", q=q, weight="B")
+                          for q in _ruler_poses(kin, rng, 3 if quick else 4, (HANG_Z, 0.22), max_tilt=RULER_TILT)]
+                steps.append(dict(op="prompt", kind="unhang", key=key,
+                                  text="Take the weight off the finger, then continue."))
+            continue
         steps += [dict(op="present"),
                   dict(op="prompt", kind="weigh", key=key, unit="g", text=f"Weigh {label} with its string on the kitchen "
                                                                        "scale and enter its mass."),
                   dict(op="prompt", kind="hang", key=key, unit="mm", text=(
                       "Loop its string over the fixed finger (the jaw that doesn't move) and let it hang. With the "
                       "calipers, measure from the very end of that finger to the middle of the string, and enter it."))]
-        wposes = draw(n_w, w_kg=kg, out_front=True)
+        wposes = draw_hanging(n_w, kg)
         for k, q in enumerate(wposes):
             for d in (1, -1):
                 steps.append(dict(op="hold", q=q, dir=d, weight=key, holdout=k % 4 == 1))
         if key == "B":                                # the heavier weight's sag on the ruler
             steps += [dict(op="ruler", q=q, weight="B")
-                      for q in _ruler_poses(kin, rng, 3 if quick else 4, (0.20, 0.30))]
+                      for q in _ruler_poses(kin, rng, 3 if quick else 4, (HANG_Z, 0.22), max_tilt=RULER_TILT)]
         steps.append(dict(op="prompt", kind="unhang", key=key, text="Take the weight off the finger, then continue."))
-    steps += [dict(op="ruler", q=q, weight=None) for q in _ruler_poses(kin, rng, n_ruler)]
+    steps += [dict(op="ruler", q=q, weight=None) for q in _ruler_poses(kin, rng, n_ruler, max_tilt=RULER_TILT)]
     pq = _pull_pose(kin)
     if pq is not None:
         steps += [dict(op="pull", q=pq)]
     return steps
 
 
-def _ruler_poses(kin, rng, n, heights=(0.015, 0.11)) -> list:
-    """Fingertip poses over the floor in front of the bumper, fingers down or tilted, heights (m) up; with a weight
-    hanging, high enough that it clears the floor."""
+def _ruler_poses(kin, rng, n, heights=(0.015, 0.11), max_tilt: float = 35.0) -> list:
+    """Fingertip poses over the floor in front of the bumper, fingers down or tilted up to max_tilt (deg), heights (m)
+    up; with a weight hanging, high enough that it clears the floor (and tilted little: its string hangs free)."""
     out, tries = [], 0
     while len(out) < n and tries < 600:
         tries += 1
         x, y, h = rng.uniform(0.30, 0.42), rng.uniform(-0.12, 0.12), rng.uniform(*heights)
-        tilt, az = math.radians(rng.uniform(0, 35)), rng.uniform(0, 2 * math.pi)
+        tilt, az = math.radians(rng.uniform(0, max_tilt)), rng.uniform(0, 2 * math.pi)
         a = np.array([math.sin(tilt) * math.cos(az), math.sin(tilt) * math.sin(az), -math.cos(tilt)])
         # the tool point is 6 mm above the fingertip's end along the fingers
         p = np.array([x, y, h + TIP_R]) - 0.006 * a
@@ -326,15 +408,23 @@ class ArmLoadCal:
     obs: t, q_enc (6), duty, volts, temp, current, w (6 each), goal_vel, goal_acc (6), g (3, base_link), moving,
     ok (the servos healthy). refused(why) when a move couldn't be planned: that step is skipped."""
 
-    def __init__(self, kin, seed: int = 0, quick: bool = False, steps: list | None = None, log=None):
+    def __init__(self, kin, seed: int = 0, quick: bool = False, steps: list | None = None, log=None,
+                 free: bool = False, box_deg=None, jaw: float | None = None, prior_records: list | None = None,
+                 prior_weights: dict | None = None):
         self.kin = kin
-        self.steps = steps if steps is not None else plan(kin, seed, quick)
+        self.free = free
+        # prior_records / prior_weights: an earlier run's (load_records): this run skips the free holds and sweeps,
+        # and each weight whose holds are there
+        done = {w for w in (prior_weights or {})
+                if any(r.weight == w and r.kind == "hold" for r in (prior_records or []))}
+        self.steps = steps if steps is not None else plan(kin, seed, quick, free=free, box_deg=box_deg, jaw=jaw,
+                                                          skip_free=bool(prior_records), done_weights=done)
         self.k = -1
         self.phase = "idle"
         self.t_phase = 0.0
         self.buf: list = []
-        self.records: list = []
-        self.weights: dict = {}            # key -> {"kg", "point"}
+        self.records: list = list(prior_records or [])
+        self.weights: dict = dict(prior_weights or {})     # key -> {"kg", "point"}
         self.hung = None
         self.prompt = None
         self.answer_value = None
@@ -449,6 +539,8 @@ class ArmLoadCal:
         elif kind == "hang":
             self.weights.setdefault(key, {})["point"] = hang_point(v)
             self.hung = key
+        elif kind == "rehang":                    # a weight of an earlier run (resume): its mass and point known
+            self.hung = key
         elif kind == "unhang":
             self.hung = None
         self._event(f"{kind} {key or ''}: {v}")
@@ -457,7 +549,8 @@ class ArmLoadCal:
 
     def _present(self, t, obs) -> list:
         if self.phase == "start":
-            q = self.kin.ik(np.array([0.34, 0.0, 0.30]), np.array([0.0, 0.0, -1.0]), yaw=0.0)
+            # fingers down as high as the SO-101 reaches them (0.30 was out of reach: the step was skipped, Dec 6)
+            q = self.kin.ik(np.array([0.34, 0.0, 0.22]), np.array([0.0, 0.0, -1.0]), yaw=0.0)
             if q is None:
                 self._next(t)
                 return []
@@ -469,15 +562,18 @@ class ArmLoadCal:
         return []
 
     def _hold_step(self, t, obs, st) -> list:
-        q = np.asarray(st["q"], float)
+        q = np.asarray(st["q"], float).copy()
+        if self.hung:                        # the jaw shut on the string the whole time a weight hangs (Dec 6: at the
+            q[5] = CLOSED                    # plan's +1.3 deg it gave way and the loop slid)
+        frac = WEIGHT_FRAC if self.hung else 0.3
         if self.phase == "start":
             if st["op"] in ("hold",):
                 qa = q.copy()
                 qa[:N5] -= st["dir"] * DELTA
                 self._set("approach", t)
-                return [dict(op="move", q=qa, frac=0.3)]
+                return [dict(op="move", q=qa, frac=frac)]
             self._set("final", t)
-            return [dict(op="move", q=q, frac=0.3)]
+            return [dict(op="move", q=q, frac=frac)]
         if self.phase == "approach" and not obs["moving"]:
             self._set("final", t)
             return [dict(op="move", q=q, frac=0.08)]
@@ -542,6 +638,24 @@ class ArmLoadCal:
                         self.records.append(_average([o], "sweep", d, self.hung, False, None))
                 self._next(t)
         return []
+
+
+def load_records(path, weighted: bool = False) -> tuple:
+    """An earlier run's saved records (arm_brain, <state>/arm_load_runs/*.json): (records, weights). The free holds,
+    sweeps and moves; weighted: also the holds with a weight hung, and the weights they used (their mass and hang
+    point). Never the ruler's or the pull's (a person's readings: taken again)."""
+    raw = json.loads(open(path).read())
+    weights = {k: {kk: (np.asarray(vv, float) if isinstance(vv, list) else vv) for kk, vv in w.items()}
+               for k, w in raw.get("weights", {}).items()} if weighted else {}
+    out = []
+    for r in raw["records"]:
+        if r["kind"] not in ("hold", "sweep", "move"):
+            continue
+        w = r.get("weight")
+        if w is not None and not (weighted and w in weights and "kg" in weights[w] and "point" in weights[w]):
+            continue
+        out.append(Record(**{k: (np.asarray(v, float) if isinstance(v, list) else v) for k, v in r.items()}))
+    return out, weights
 
 
 def _average(buf, kind, d, weight, holdout, value) -> Record:

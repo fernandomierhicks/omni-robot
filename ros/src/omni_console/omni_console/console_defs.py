@@ -33,6 +33,7 @@ WHEEL_PROFILE_MAX_S = 60.0         # s: the longest motor-test profile (motors_r
 ARM_POSES = ("stow", "ready", "high", "drop", "look")   # look: the wrist camera ahead, 24 deg up (omni_arm pick.py)
 ARM_JOG_MAX = 30.0                 # deg: one jog of one joint (omni_arm's motion.JOG_MAX)
 ARM_STALE = 2.0                    # s without /arm/state: the arm node isn't running
+SCENE_FRESH = 2.0                  # s: the Arm page's scene (omni_arm /arm/scene) older than this is asked again
 NAV_MISSIONS = ("GOTO", "EXPLORE", "PATROL")
 JAM_MOVE = 0.5          # m: getting this far from where it was is headway (Nav2's backup recovery moves 0.3 m)
 EXPLORE_NEAR = 0.3      # m from a frontier goal for EXPLORE_NEAR_S (robot time): there (the lidar sees all round).
@@ -236,7 +237,7 @@ FEATURES = (
     _feature("tidy", "Tidy", "home", ("arm",), mission="TIDY", moves=True, base=True,
              card="Picks up small things from the floor and drops them in its bin.", start=dict(verb="tidy")),
     _feature("follow", "Follow", "home", mission="FOLLOW", moves=True, base=True,
-             card="Follows the nearest person, or plays tag at kid speed.",
+             card="Follows the nearest person, or plays tag at a gentle speed.",
              start=dict(verb="follow", args=dict(mode="follow"))),
     _feature("fetch", "Fetch", "home", ("arm",), mission="FETCH", moves=True, base=True,
              card="\"Bring me the red block\": finds it, picks it up and brings it to you."),
@@ -358,6 +359,11 @@ SETTINGS = (
                  "it brakes to stop ~10 cm short of what the lidar sees and lets you creep the rest; never limits "
                  "driving away. Needs only the lidar. Off: nothing stops the robot. Hold it off for a moment with the "
                  "RC's channel 6 or the flight stick's button 3."),
+    # the localization's speed cap (Dec 7, omni_slam loc_monitor locspeed.py: /localization/speed_cap/enable, latched)
+    Setting("nav.slam_speed", ("settings",), "SLAM speed guard", True,
+            hint="The robot drives itself slower while SLAM is late or correcting it a lot (navigation, tasks, the AI; "
+                 "never the sticks or the RC): 0.6 m of odometry alone over SLAM's lateness, lower for big corrections, "
+                 "never under 0.3 m/s. Off: it still shows what it would cap, without capping."),
     # traction control (Dec 1, omni_cpp traction.hpp in mcu_link: these set its traction_* parameters, all driving). Tab
     # 'settings': Robot > Settings' Driving aids, with the guard, the D435's obstacles and the mood's pace (Dec 2)
     Setting("traction.on", ("settings",), "Traction control", True,
@@ -371,13 +377,15 @@ SETTINGS = (
             "How far the wheels may run ahead of the body (by the IMU) while speeding up before it counts as all four "
             "spinning alike, which the wheels can't see. 0 = don't use the IMU."),
     Setting("traction.a_min", ("settings",), "Lowest acceleration", 0.8, "m/s²", 0.3, 3.0, 0.1,
-            "The gentlest it ever makes a start, however much it slips (the firmware's own: 2.8-4.3 adult, 1.5 kid)."),
+            "The gentlest it ever makes a start, however much it slips (the firmware's own: 2.8-4.3, 1.5 in Slow)."),
     Setting("traction.recover", ("settings",), "Recovery", 2.0, "m/s² per s", 0.5, 10.0, 0.5,
             "How fast the acceleration comes back after a slip (it holds 0.3 s first)."),
-    Setting("rec.profile", ("settings",), "Flight recorder", "auto", options=("auto", "mcu", "medium", "lean", "full"),
+    Setting("rec.profile", ("settings",), "Flight recorder", "auto", options=("auto", "mcu", "pose", "medium", "lean", "full"),
             hint="What ● Rec records beside the MCU's black box (every byte to and from the MCU, always). mcu: nothing "
-                 "more (free); medium: navigation, driving and the console without /tf, /odom and the raw scan; lean: "
-                 "with them; full: every topic but pictures (too much for a Pi 4). auto: mcu on a Pi (a bag beside driving makes a Pi 4 drop Go Tos), full elsewhere."),
+                 "more (free); pose: SLAM's pose and what localization, the guard and the limits said (light: the "
+                 "odometry calibration needs it); medium: navigation, driving and the console without /tf, /odom and "
+                 "the raw scan; lean: with them; full: every topic but pictures (too much for a Pi 4). auto: pose on a "
+                 "Pi, full elsewhere."),
     Setting("motors.max_speed", ("motors",), "Top wheel speed", WHEEL_TEST_MAX, "rad/s", 0.5, WHEEL_TEST_MAX, 0.5,
             "Wheel speed at full stick (1 rad/s is about 10 rpm). The top is the firmware's cap, 0.95 of the motor's "
             "own no-load speed (the arm robot's AK40-10: 37.2 rad/s, 355 rpm; it tops out at ~38.5 on 24 V); lower "
@@ -390,9 +398,7 @@ SETTINGS = (
             "rate). Letting go, STOP or leaving the test always ramps to rest at 20."),
     # (goto.speed, explore.speed, patrol.speed and nav.fast went Dec 1: navigation always drives as Fast mode did, at
     # its own speed for the task under the speed mode's cap)
-    Setting("goto.max_speed", ("goto",), "Top speed", 0.0, "m/s", 0.0, 2.0, 0.1,
-            "Go To's top speed. 0: automatic (as fast as it can stop, up to the speed mode). Above 0: at most this "
-            "speed; the speed mode (the one limit for every driver) still caps it."),
+    # (goto.max_speed went Dec 5: the speed mode is the one limit)
     Setting("goto.turn", ("goto",), "Turn rate", 90.0, "deg/s", 20.0, 180.0, 5.0,
             "Nav2's top turn rate, and how fast it turns to face the way it's going."),
     Setting("goto.facing", ("goto", "patrol", "explore"), "Driving", "forward",
@@ -403,7 +409,7 @@ SETTINGS = (
                  "floor camera often looks sideways or back. agnostic: Nav2 picks the heading (it often drives sideways). spinning: "
                  "it spins all the way there (Explore drives forward instead: spinning maps worse)."),
     Setting("goto.spin", ("goto", "patrol"), "Spin rate", 120.0, "deg/s", 45.0, 220.0, 5.0,
-            "How fast it spins when driving is 'spinning' (the kid profile caps turning at 115 deg/s)."),
+            "How fast it spins when driving is 'spinning' (the speed mode still caps turning: 115 / 143 / 172 deg/s)."),
     Setting("goto.stuck_time", ("goto", "patrol", "explore"), "Stuck after", 40.0, "s", 10.0, 180.0, 5.0,
             "On the way to a goal, this long without getting 0.5 m from where it was means it's stuck: it gives up "
             "the goal, says so and drives home (the place 'home', else where the task started). Stuck on the way home "
@@ -439,9 +445,9 @@ SETTINGS = (
     Setting("follow.distance", ("follow",), "Distance", 1.0, "m", 0.6, 2.5, 0.1,
             "How far behind the person the robot keeps."),
     Setting("follow.speed", ("follow",), "Top speed", 0.6, "m/s", 0.2, 1.2, 0.05,
-            "Follow's top speed. Tag always chases at kid speed or less."),
+            "Follow's top speed (the speed mode still caps it)."),
     Setting("tag.speed", ("follow",), "Tag speed", 0.5, "m/s", 0.2, 0.8, 0.05,
-            "How fast the robot chases in Tag (the kid profile caps everything at 0.8 m/s anyway)."),
+            "How fast the robot chases in Tag (never above 0.8 m/s)."),
     Setting("program.speed", ("program",), "Speed", 0.3, "m/s", 0.1, 0.6, 0.05,
             "How fast programs drive their moves."),
     Setting("program.turn", ("program",), "Turn rate", 60.0, "deg/s", 20.0, 120.0, 5.0,
@@ -478,20 +484,13 @@ SETTINGS = (
             hint="How funny it tries to be: 0 is plain and businesslike, 100 is a wisecrack whenever it can. Also "
                  "by voice: \"Omni, humor sixty percent\". Faults are always said plainly."),
     Setting("face.preset", ("face",), "Voice", "cbt_vocoder",
-            options=("cbt_vocoder", "cbt_voc1", "cbt_voc2", "cbt_voc3", "cbt_voc4", "cbt_voc5", "cbt_voc6", "cbt_voc7",
-                     "cbt_voc8", "cbt_robot", "cbt_emotion", "cbt_metal", "cbt_dry", "dry_synth", "aiden_vocoder",
-                     "aiden_synth", "ryan_vocoder", "ryan_metal", "ryan_digital", "ryan_synth_strong", "ryan_synth",
-                     "ryan_synth_light", "michael_synth", "qwen_natural", "qwen_dry", "kokoro_dry", "cb_bright",
-                     "pocket_alba", "qwen_bright", "qwen_small", "kokoro_bright", "droid", "deadpan", "bright",
-                     "cute"),
+            options=("cbt_vocoder", "cbt_voc1", "cbt_voc2", "cbt_voc3", "cbt_voc4", "cbt_emotion", "cbt_dry", "deadpan"),
             hint="Who it sounds like (Fernando's pick, Nov 23: cbt_vocoder, Chatterbox Turbo's designed dry voice with "
-                 "a reference clip per feeling through a soft vocoder; cbt_voc1-8 the same voice, the same emotion, "
-                 "steps more robotic, metallic and synthesized). The others, kept to choose from: cbt_robot / "
-                 "cbt_emotion / cbt_metal the same voice as android, emotion only or light machine; cbt_dry the round-2 original; then his "
-                 "other favourites (dry_synth, aiden_vocoder, ryan_vocoder / metal / digital) and every voice "
-                 "auditioned. All are made on the main PC with each line's feeling (omni_face voice_server); "
-                 "deadpan / bright / cute are the robot's own older Kokoro voices. If the PC's voice service doesn't "
-                 "answer, it falls back to its own voice."),
+                 "a reference clip per feeling through a soft vocoder; cbt_voc1-4 the same voice, steps more robotic; "
+                 "cbt_emotion more feeling, cbt_dry the round-2 original). Made on the main PC with each line's "
+                 "feeling (omni_face voice_server); deadpan is the robot's own Kokoro voice, the fallback when the PC's "
+                 "voice service doesn't answer. (Dec 5: the other auditioned voices left the list; the PC still has "
+                 "them, voice_engines.VOICES.)"),
     Setting("face.voice", ("face",), "Voice commands", "on", options=("off", "chat only", "on"),
             hint="Talk to the robot: its name first (\"Omni, follow me\"). Chat only: it answers and stops but "
                  "nothing else drives it. On: also follow, play catch, go to a saved place, explore. Off: the "
@@ -540,7 +539,7 @@ SETTINGS = (
     Setting("goalie.width", ("goalie",), "Goal width", 1.2, "m", 0.6, 2.0, 0.1,
             "The goal it keeps, centred where it stood when the game started (mark the posts)."),
     Setting("goalie.speed", ("goalie",), "Dive speed", 1.2, "m/s", 0.3, 2.0, 0.1,
-            "How fast it slides to block (the firmware's profile caps it: kid 0.8 m/s)."),
+            "How fast it slides to block (the speed mode still caps it: Slow 0.8 m/s)."),
     # (ai.max_speed and ai.max_turn went Dec 5: the speed mode is the one limit; the AI asks slow / medium / fast)
 )
 SETTING = {s.key: s for s in SETTINGS}

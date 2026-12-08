@@ -17,10 +17,13 @@
 // Its parameters: a_acc, line_clear_min,
 // line_max_shift, line_budget_ms, guard_radius / guard_buffer / guard_decel / guard_latency (the lidar guard's law
 // as the line budgets it: mode_manager's guard_* plus a margin), line_speed_mask_topic / line_speed_scale (the
-// console's speed zones, Nav2's SpeedFilter mask: data x scale m/s, 0 none: the line brakes before them).
+// console's speed zones, Nav2's SpeedFilter mask: data x scale m/s, 0 none: the line brakes before them), loc_cap_topic
+// (Dec 7: omni_slam loc_monitor's /localization/speed_cap, Float32 m/s, 0 none: SLAM late or correcting a lot; the lower
+// of it and Nav2's /speed_limit is the follower's limit while it is fresh, loc_cap_timeout; mode_manager enforces it too).
 // <name>/line (nav_msgs/Path, latched): the line; <name>/state (std_msgs/String JSON, each cycle): x, y, s, off, v,
 // vlim, why.
 // Everything runs in the plan's frame (map); the robot's pose comes through TF.
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -34,6 +37,7 @@
 #include "nav2_costmap_2d/costmap_2d_ros.hpp"
 #include "nav2_util/node_utils.hpp"
 #include "nav_msgs/msg/occupancy_grid.hpp"
+#include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "omni_cpp/omni_follow.hpp"
 #include "omni_cpp/racing_line.hpp"
@@ -116,6 +120,13 @@ public:
             ztopic, rclcpp::QoS(1).transient_local().reliable(), [this](nav_msgs::msg::OccupancyGrid::ConstSharedPtr m) {
                 std::lock_guard<std::mutex> lk(grid_mx_);
                 zone_msg_ = m;
+            });
+        std::string ltopic = text("loc_cap_topic", "/localization/speed_cap");
+        loc_timeout_ = num("loc_cap_timeout", loc_timeout_);
+        if (!ltopic.empty())
+            s_loc_ = n->create_subscription<std_msgs::msg::Float32>(ltopic, 5, [this](std_msgs::msg::Float32::ConstSharedPtr m) {
+                loc_cap_ = m->data;
+                t_loc_ = clock_->now().seconds();
             });
         logger_ = n->get_logger();
         params_ = n->add_on_set_parameters_callback([this](const std::vector<rclcpp::Parameter>& ps) {
@@ -208,14 +219,18 @@ public:
                 use_plan(pts, tf2::getYaw(plan_.poses.back().pose.orientation), x, y, v0, pf);
             }
         }
-        FollowCmd f = core_.step(x, y, yaw, speed_limit_, cap);
+        double limit = speed_limit_;                   // Nav2's, and the localization's while fresh (0: none)
+        float lc = loc_cap_;
+        if (lc > 0.0f && clock_->now().seconds() - t_loc_ < loc_timeout_ && (limit <= 0.0 || lc < limit))
+            limit = lc;
+        FollowCmd f = core_.step(x, y, yaw, limit, cap);
         if (p_state_->is_activated()) {
             std_msgs::msg::String st;
             char buf[256];
             std::snprintf(buf, sizeof buf,
                           "{\"x\": %.3f, \"y\": %.3f, \"s\": %.2f, \"off\": %.3f, \"v\": %.3f, \"vlim\": %.3f, "
                           "\"left\": %.2f, \"limit\": %.2f, \"why\": \"%s\"}",
-                          x, y, f.s, f.off, f.speed, f.vlim, f.goal_dist, speed_limit_, f.why.c_str());
+                          x, y, f.s, f.off, f.speed, f.vlim, f.goal_dist, limit, f.why.c_str());
             st.data = buf;
             p_state_->publish(st);
         }
@@ -394,6 +409,10 @@ private:
     rclcpp::Logger logger_ = rclcpp::get_logger("omni_follower");
     rclcpp::Clock::SharedPtr clock_ = std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME);
     double speed_limit_ = 0.0, v_max_ = 3.5;
+    rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr s_loc_;
+    std::atomic<float> loc_cap_{0.0f};            // written by the subscription, read by the controller
+    std::atomic<double> t_loc_{-1e9};
+    double loc_timeout_ = 1.0;
     std::vector<double> clear_costs_, clear_speeds_;
 };
 

@@ -172,7 +172,7 @@ def test_every_mode_says_how_it_is_going():
                    for s in moments.all_lines(lines))
 
     G = moments.MISSION_SAY["GOTO"]
-    b = Brain(QUIET)
+    b = Brain(BrainConfig(antics="off", goto_start=1.0, goto_half=1.0, goto_near=1.0, goto_arrived=1.0))
     b.update(0.0, status())
     goal = dict(x=3.0, y=1.0, yaw=0.0, name="kitchen")
     out = run(b, 1.0, mission="GOTO", goal=goal, progress=0.0, task="Going to kitchen: 6.0 m left")
@@ -538,7 +538,7 @@ def test_the_display_draws_every_mood_antic_card_and_the_demo_at_800x480():
     from omni_face.display import DEMO_S, MOODS, Audio, FaceView, W, H, demo_status
     from omni_face.voice import Backend, Voice
     assert (W, H) == (800, 480)
-    view, s = FaceView(), pygame.Surface((W, H))
+    view, s = FaceView("classic"), pygame.Surface((W, H))
     for mood in MOODS:
         view.draw(s, FaceState(mood=mood, gaze=[0.5, -0.2], prompt="Throw it to me!", battery=50,
                                score=dict(player="Ana", caught=3, throws=4, streak=3)), 1 / 30, 0.6, "Got it!")
@@ -554,7 +554,7 @@ def test_the_display_draws_every_mood_antic_card_and_the_demo_at_800x480():
     from omni_face.display import PALETTES
     for name, (eye, bg, _) in PALETTES.items():
         look = next(p["look"] for p in moments.PERSONAS.values() if p["name"] == name)
-        pv = FaceView()
+        pv = FaceView("classic")
         for i, act in enumerate(("", "scan", "whistle", "look")):
             kw = dict(mood=look, persona=name, act=act, act_id=i + 1, act_s=2.8, gaze=[0.5, 0.0])
             pv.draw(s, FaceState(label="x", **kw), 1.0, 0.0)
@@ -564,7 +564,7 @@ def test_the_display_draws_every_mood_antic_card_and_the_demo_at_800x480():
         got = s.get_at((W // 2 - 225, 215))[:3]                         # the left eye (beside its pupil): its
         assert all(abs(g - e) <= 14 for g, e in zip(got, eye)), (name, got)   # colour, breathing a little (+-5 %)
     # the eyes sit in the panel's middle: an open idle eye's centre is lit, the space between the eyes is not
-    view2 = FaceView()
+    view2 = FaceView("classic")
     view2.draw(s, FaceState(mood="idle", gaze=[0.0, 0.0]), 1.0)
     assert s.get_at((W // 2 - 165, 240))[:3] != (8, 12, 24) and s.get_at((W // 2, 240))[:3] == (8, 12, 24)
     b = Brain(BrainConfig(antics="lively", antic_first=3.0))
@@ -584,6 +584,34 @@ def test_the_display_draws_every_mood_antic_card_and_the_demo_at_800x480():
     while a.caption_now() != "Emergency stop." and time.monotonic() - t0 < 2:
         a.tick()
     assert a.caption_now() == "Emergency stop."
+
+
+def test_the_led_matrix_face_lights_dots_in_the_moods_colour():
+    """Dec 6 (Fernando picked concept 7): the default look is a 40 x 24 matrix of dots; every mood and antic draws, the
+    eyes light dots in the face's colour with the gap between them dark, and a closed mouth / speech changes the dots."""
+    pygame = pytest.importorskip("pygame")
+    pygame.init()
+    pygame.display.set_mode((1, 1))
+    from omni_face.display import LED_BG, LED_CELL, MOODS, FaceView, W, H
+    view, s = FaceView(), pygame.Surface((W, H))
+    assert view.style == "led"
+    for mood in MOODS:
+        view.draw(s, FaceState(mood=mood, gaze=[0.5, -0.2]), 1 / 30, 0.6)
+    for k, act in enumerate(ANTICS):
+        st = FaceState(act=act, act_id=k + 1, act_s=ANTICS[act][0])
+        view.draw(s, st, 1 / 30)
+        view.t_act -= ANTICS[act][0] / 2
+        view.draw(s, st, 1 / 30, 0.5)
+    v = FaceView()
+    v.draw(s, FaceState(mood="idle", gaze=[0.0, 0.0]), 1.0)
+    dot = lambda i, j: s.get_at((i * LED_CELL + LED_CELL // 2, j * LED_CELL + LED_CELL // 2))[:3]   # noqa: E731
+    eye, gap = dot(8, 10), dot(W // 2 // LED_CELL, 10)
+    assert max(eye) > 150 and eye[2] > eye[0], eye                      # the idle cyan, lit
+    assert gap[0] < 40 and gap[2] < 40, gap                            # between the eyes: only the faint glow
+    assert s.get_at((2, 2))[:3] != (8, 12, 24) and LED_BG != (8, 12, 24)    # not the classic panel
+    quiet = [dot(i, 17) for i in range(16, 24)]
+    v.draw(s, FaceState(mood="idle", gaze=[0.0, 0.0]), 1 / 30, 1.0)
+    assert [dot(i, 17) for i in range(16, 24)] != quiet or max(max(c) for c in quiet) > 100   # speech lights the mouth
 
 
 def test_the_launchers_face_buttons_change_only_what_they_name():
@@ -622,3 +650,71 @@ def test_voice_starts_the_fun_missions():
     assert parse("omni dance party").verb == "dance" and parse("omni dance").verb is None   # the jig stays the face's
     assert parse("omni build a tower").verb == "tower" and parse("omni play goalie").verb == "goalie"
     assert "bring me the purple block" in phrases()
+
+
+def test_goto_lines_vary_and_short_goals_skip_almost_there():
+    """Dec 5 (Fernando): not the same three lines every goal; no "almost there" or "halfway" on a short goal; arriving
+    is one acknowledgement (a line, or only the little sound), never a line and the sound together."""
+    G = moments.MISSION_SAY["GOTO"]
+    near_half = set(moments.all_lines(G["near"])) | set(moments.all_lines(G["half"]))
+    starts = arrivals = 0
+    for seed in range(40):
+        b = Brain(BrainConfig(antics="off", goto_half=1.0, goto_near=1.0), seed=seed)
+        b.update(0.0, status())
+        goal = dict(x=1.0, y=0.5, yaw=0.0, name="kitchen")
+        t, outs = 1.0, []
+        for left, prog in ((2.5, 0.0), (1.8, 0.3), (1.2, 0.55), (0.4, 0.85)):     # a 2.5 m goal
+            outs += b.update(t, status(mission="GOTO", goal=goal, progress=prog, task=f"Going to kitchen: {left} m left"))[1]
+            t += 1.0
+        said = says(outs)
+        assert not any(s.replace("{place}", "kitchen") in said for s in near_half)
+        starts += bool(said)
+        _, end = b.update(t + 1.0, status(mission="MANUAL", task="Arrived at kitchen"))
+        line, snd = says(end), "tada" in plays(end)
+        assert line or snd
+        assert not (line and snd)
+        arrivals += bool(line)
+    assert 10 < starts < 40 and 10 < arrivals < 40          # sometimes, not always
+
+
+def test_the_robot_finds_the_pc_voice_service_by_its_beacon():
+    """Dec 5 (Fernando: the robot said it couldn't find the server the Launcher started): the display's own address
+    for the voice service doesn't answer (the Pi's default is itself), the PC's beacon names where it is: the display
+    switches to it, and keeps retrying every 3 s while nothing answers. The beacon really goes out over UDP."""
+    import http.server
+    import json as _json
+    import socket
+    import threading
+    import time
+    from omni_face import voice, voice_server
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            body = _json.dumps(dict(ok=True, voices=["cbt_vocoder"])).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        s = voice.Server("http://127.0.0.1:9", listen=False)          # nothing there
+        assert not s.up() and s.error
+        s.heard = (f"http://127.0.0.1:{srv.server_address[1]}", time.monotonic())
+        assert not s.up()                                               # (asked 0 s ago: waits its 3 s)
+        s.t_check -= 3.1
+        assert s.up() and s.source == "found" and s.url.endswith(str(srv.server_address[1]))
+    finally:
+        srv.shutdown()
+    # the beacon: one datagram, read back on the loopback
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    u.bind(("127.0.0.1", 0))
+    u.settimeout(2.0)
+    msg = _json.dumps(dict(omni_voice=1, port=9884)).encode()
+    socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(msg, u.getsockname())
+    assert _json.loads(u.recv(256))["omni_voice"] == 1
+    assert voice_server.BEACON_PORT == voice.Server.BEACON_PORT

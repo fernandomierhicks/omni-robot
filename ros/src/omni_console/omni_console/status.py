@@ -163,6 +163,21 @@ def mcu_summary(m: dict, age: float) -> dict:
                 **{k: round(m[k], 3) if isinstance(m[k], float) else m[k] for k in EXTRA if k in m})
 
 
+def power_summary(mcu: dict | None, info: dict | None) -> dict | None:
+    """The status band's Power (Dec 5, Fernando: voltages, currents and temperatures together): the pack's volts and
+    current (McuInfo i_bus, protocol 12: None when the firmware doesn't measure it, 0 A exactly), each drive motor's
+    current (STATE wheel_cur, A, signed) and its winding and driver temperatures (McuInfo, deg C)."""
+    if mcu is None and info is None:
+        return None
+    i_bus = (info or {}).get("i_bus")
+    cur = list((mcu or {}).get("wheel_cur") or [])
+    return clean(dict(v=round(mcu["v_bus"], 2) if mcu else None, i_bus=i_bus if i_bus else None,
+                      w=round(mcu["v_bus"] * i_bus, 1) if mcu and i_bus else None,
+                      motor_a=[round(float(c), 2) for c in cur], motor_a_sum=round(sum(abs(c) for c in cur), 2) if cur else None,
+                      motor_temp=list((info or {}).get("motor_temp") or []),
+                      driver_temp=list((info or {}).get("driver_temp") or [])))
+
+
 # McuState fields the Base, Thrower and Motors tabs show, passed through as they are
 EXTRA = ("fly_target_rpm", "fly_ready", "tilt_cmd", "feed_state", "feed_exit_beam", "fire_seq_done", "fire_rejected",
          "vx", "vy", "wz", "slip", "roll", "pitch", "sync_rtt_ms", "wheel_cmd", "wheel_vel", "wheel_cur")

@@ -133,6 +133,12 @@ MOODS = {             # lid top, lid bottom, slant deg (+ = outer corner down), 
 }
 SMILE_EYES = ("happy", "affection")                                 # drawn as "^ ^" arcs
 CHEEK_EYES = ("cheerful", "proud")                                  # a round cheek pushes up from below
+# the LED matrix look (Dec 6, Fernando picked concept 7 of characterization/face): the same face drawn in white on
+# black, sampled onto a 40 x 24 grid of dots in the face's colour, three brightness levels
+LED_COLS, LED_ROWS, LED_CELL = 40, 24, 20
+LED_BG = (10, 7, 5)
+LED_GAIN = 1.8                     # thin strokes (an arc, the mouth's line) still light a whole dot, as in the sketch
+STYLES = ("led", "classic")
 SPRING_W, SPRING_Z = 13.0, 0.52    # the eyes' spring (rad/s, damping): quick, with a little overshoot that settles
 # the personas' colours: the eyes (in the calm moods: sad, worried, alert and sleepy keep their own), the background,
 # and an accent (the top line, the scanner, sparkles)
@@ -288,8 +294,16 @@ def jpeg_of(surface) -> bytes:
 # -- the voice and the sounds ---------------------------------------------------------------------------------------
 
 class Audio:
-    """Effects at once; speech by priority (a higher one interrupts, chatter older than 8 s is dropped), made by a
-    worker thread so a new phrase never stalls the drawing. level() is the speech's loudness now (the mouth)."""
+    """Effects at once; speech by priority (a higher one interrupts), made by a worker thread so a new phrase never
+    stalls the drawing. level() is the speech's loudness now (the mouth).
+
+    No pile-ups (Dec 5, Fernando): at most MAX_AT_ONCE things sound together (speech counts as one): a new sound past
+    that is dropped, not queued (an alert, prio 3, cuts the oldest instead), and the same sound never doubles. Chatter
+    (prio 1) waits at most CHATTER_S, the task's lines (prio 2) TASK_S; only the newest chatter waits at all, so a busy
+    moment never leaves a string of lines playing one after another long after."""
+    MAX_AT_ONCE = 2
+    CHATTER_S = 3.0
+    TASK_S = 6.0
 
     def __init__(self, voice: Voice | None, mute: bool = False, volume: float = 0.8):
         self.ok = False
@@ -319,10 +333,27 @@ class Audio:
         self.seq = itertools.count()
         self.lock = threading.Lock()
         self.cur = None                               # (prio, text, t_start, envelope)
+        self.fx_on: list = []                         # [(channel, name, t_start)] of the sounds playing now
         self.caption = ("", 0.0)
         threading.Thread(target=self._worker, daemon=True).start()
 
-    def play(self, name, gain=1.0):
+    def _speaking(self) -> bool:
+        return self.cur is not None and self.ok and self.speaker and self.chan.get_busy()
+
+    def _room(self, prio: int, name: str) -> bool:
+        """Whether a sound may start now: fewer than MAX_AT_ONCE playing (speech counts), else an alert makes room by
+        stopping the oldest sound."""
+        self.fx_on = [x for x in self.fx_on if x[0] is not None and x[0].get_busy()]
+        base = name.split("#")[0]
+        if any(n.split("#")[0] == base for _, n, _ in self.fx_on):
+            return False                                           # already playing: never doubled
+        while len(self.fx_on) + self._speaking() >= self.MAX_AT_ONCE:
+            if prio < 3 or not self.fx_on:
+                return False                                       # dropped, not queued: no backlog
+            self.fx_on.pop(0)[0].stop()
+        return True
+
+    def play(self, name, gain=1.0, prio=1):
         if name.startswith("chirp_") and "#" not in name:          # a chirp: its next variant
             e = name[6:]
             v = self.n_chirp.get(e, random.randrange(sounds.VARIANTS))
@@ -330,9 +361,11 @@ class Audio:
             name = f"chirp_{e}#{v}"
         if self.ok and name in self.fx:
             vol = self.volume * 0.7 * max(0.0, min(1.0, gain))
+            if not self._room(prio, name):
+                return
             if self.speaker and not self.mute:
                 self.fx[name].set_volume(vol)
-                self.fx[name].play()
+                self.fx_on.append((self.fx[name].play(), name, time.monotonic()))
             if self.capture is not None:
                 self.capture("sound", name, wav_bytes(pygame.sndarray.array(self.fx[name]), pygame.mixer.get_init()[0],
                                                       vol / 0.8))
@@ -361,11 +394,28 @@ class Audio:
 
     def _worker(self):
         while True:
-            prio, seq, text, style, t_req, emotion, caption = self.todo.get()
+            item = self.todo.get()
+            waiting = [item]
+            while True:                                   # what else is waiting: only the newest chatter is kept
+                try:
+                    waiting.append(self.todo.get_nowait())
+                except queue.Empty:
+                    break
+            chatter = [x for x in waiting if x[0] <= 1]
+            keep = [x for x in waiting if x[0] >= 2] + chatter[-1:]
+            keep.sort(key=lambda x: (-x[0], x[1]))
+            for x in keep[1:]:
+                self.todo.put(x)
+            prio, seq, text, style, t_req, emotion, caption = keep[0]
+            if time.monotonic() - t_req > (self.CHATTER_S if prio <= 1 else self.TASK_S if prio == 2 else 60.0):
+                continue                                  # its moment has passed: not worth making
             # no speaker and no mirror: nothing to make (the voice is the costly part on a small computer)
             path = (self.voice.wav(text, style, emotion)
                     if self.voice is not None and (self.speaker or self.capture is not None) else None)
             with self.lock:
+                if prio <= 1:                             # the newest chatter replaces any still waiting
+                    self.ready = [x for x in self.ready if -x[0] >= 2]
+                    heapq.heapify(self.ready)
                 heapq.heappush(self.ready, (-prio, seq, text, path, t_req, caption))
 
     def tick(self):
@@ -378,8 +428,9 @@ class Audio:
                 self.cur = None
             while self.ready:
                 p, seq, text, path, t_req, caption = self.ready[0]
-                if -p <= 1 and now - t_req > 8.0:                # stale chatter
-                    heapq.heappop(self.ready)
+                stale = self.CHATTER_S + 2.0 if -p <= 1 else self.TASK_S + 4.0 if -p == 2 else 1e9
+                if now - t_req > stale:                          # its moment has passed (the voice took long, or
+                    heapq.heappop(self.ready)                    # others spoke first): dropped, not played late
                     continue
                 if busy and -p <= self.cur[0]:
                     break
@@ -410,6 +461,9 @@ class Audio:
                         pass
                 s.set_volume(self.volume)
                 self.chan.stop()
+                self.fx_on = [x for x in self.fx_on if x[0] is not None and x[0].get_busy()]
+                while len(self.fx_on) >= self.MAX_AT_ONCE:      # speech counts as one: room for it
+                    self.fx_on.pop(0)[0].stop()
                 self.chan.play(s)
                 a = pygame.sndarray.array(s).astype(float)
                 a = a.mean(axis=1) if a.ndim > 1 else a
@@ -447,7 +501,10 @@ class FaceView:
     expressions go (e: 0.3 at 0, as designed at 5, a little more at 10) and how much everything moves (m: 0 at 0, 1 at
     5, 2 at 10)."""
 
-    def __init__(self):
+    def __init__(self, style: str = "led"):
+        self.style = style if style in STYLES else "led"
+        self.mono = False                           # drawing the LED mask: white on black, no pupils' glints or blush
+        self._mask = pygame.Surface((W, H)) if self.style == "led" else None
         self.gaze = np.zeros(2)
         self.gv = np.zeros(2)                       # the gaze's spring velocity
         self.sacc, self.t_sacc = np.zeros(2), 0.0   # a micro-saccade's offset, the next one's time
@@ -645,23 +702,25 @@ class FaceView:
         if closed:
             self._closed(s, cx, cy, w, col, a, side)
             return
-        pygame.draw.rect(s, col, r, border_radius=int(w * 0.42))
+        pygame.draw.rect(s, col, r, border_radius=int(w * (0.25 if self.mono else 0.42)))
         # pupil and its glint
         px, py = cx + self.gaze[0] * w * 0.26, cy - self.gaze[1] * h * 0.22
         pr = 42 * self.pupil * scale
         if st.mood not in SMILE_EYES:               # smiling eyes are plain arcs
-            pygame.draw.circle(s, (10, 18, 36), (px, py), pr)
-            pygame.draw.circle(s, (240, 250, 255), (px + pr * 0.35, py - pr * 0.4), pr * 0.28)    # two catchlights
-            pygame.draw.circle(s, (200, 220, 240), (px - pr * 0.3, py + pr * 0.35), pr * 0.12)
-            if st.mood == "excited":                # a sparkle in each eye
+            pygame.draw.circle(s, self.bg if self.mono else (10, 18, 36), (px, py), pr)
+            if not self.mono:
+                pygame.draw.circle(s, (240, 250, 255), (px + pr * 0.35, py - pr * 0.4), pr * 0.28)    # two catchlights
+                pygame.draw.circle(s, (200, 220, 240), (px - pr * 0.3, py + pr * 0.35), pr * 0.12)
+            if st.mood == "excited" and not self.mono:                # a sparkle in each eye
                 self._sparkle(s, px + pr * 0.35, py - pr * 0.4, pr * 0.42, (255, 255, 255))
         if st.mood in SMILE_EYES:                   # "^ ^": the lower half covered by the cheek
             pygame.draw.ellipse(s, self.bg, pygame.Rect(cx - w * 0.75, cy - h * 0.05, w * 1.5, h * 1.1))
-            if st.mood == "affection":
+            if st.mood == "affection" and not self.mono:
                 pygame.draw.ellipse(s, (215, 95, 150), pygame.Rect(cx - 42 + side * 34, cy + h * 0.3, 84, 28))
         elif st.mood in CHEEK_EYES:                 # smiling eyes: a round cheek pushes up from below, blushing
             pygame.draw.ellipse(s, self.bg, pygame.Rect(cx - w * 0.62, cy + h * 0.14, w * 1.24, h * 0.8))
-            pygame.draw.ellipse(s, (215, 95, 130), pygame.Rect(cx - 42 + side * 34, cy + h * 0.44, 84, 28))
+            if not self.mono:
+                pygame.draw.ellipse(s, (215, 95, 130), pygame.Rect(cx - 42 + side * 34, cy + h * 0.44, 84, 28))
         # lids: the top one slanted (outer corner = away from the face's centre line), the bottom one flat
         extra = 0.0
         if a == "yawn":
@@ -906,14 +965,43 @@ class FaceView:
         pygame.draw.polygon(s, col, pts)
 
     # -- the whole face -----------------------------------------------------------------------------------------
-    def draw(self, s, st: FaceState, dt, speech_level=0.0, caption="", note="", mic=None):
-        self._anim(st, dt)
-        s.fill(self.bg)
-        ox, oy = self._offset()
+    def _face(self, s, st, ox, oy, speech_level):
         self._eye(s, W / 2 - EYE_DX + ox, EYE_Y + oy, -1, st)
         self._eye(s, W / 2 + EYE_DX + ox, EYE_Y + oy, 1, st)
         self._mouth(s, W / 2 + ox, MOUTH_Y + oy, speech_level, st.mood)
         self._extras(s, ox, oy, st)
+
+    def _led(self, s, st, ox, oy, speech_level):
+        """The face as a matrix of LEDs: the eyes, mouth and extras drawn in white on black (self.col and self.bg
+        swapped for it), averaged onto LED_COLS x LED_ROWS cells, each a dot in the face's colour at 0, 1/3, 2/3 or
+        full brightness (an unlit dot still glows 7%). The top line, text and cards are drawn over it as ever."""
+        col, bg, m = self.col, self.bg, self.mono
+        self.col, self.bg, self.mono = np.array([255.0, 255.0, 255.0]), (0, 0, 0), True
+        try:
+            self._mask.fill((0, 0, 0))
+            self._face(self._mask, st, ox, oy, speech_level)
+        finally:
+            self.col, self.bg, self.mono = col, bg, m
+        small = pygame.transform.smoothscale(self._mask, (LED_COLS, LED_ROWS))
+        v = pygame.surfarray.array3d(small).max(axis=2).T / 255.0              # rows x cols
+        q = np.rint(np.clip(v * LED_GAIN, 0.0, 1.0) * 3).astype(int)
+        s.fill(LED_BG)
+        base = np.array(LED_BG, float)
+        lit = np.array(self.col, float)
+        shades = [tuple(int(c) for c in base + (lit - base) * a) for a in (0.07, 0.35, 0.68, 1.0)]
+        rad = int(LED_CELL * 0.375)
+        for j in range(LED_ROWS):
+            for i in range(LED_COLS):
+                pygame.draw.circle(s, shades[q[j, i]], (i * LED_CELL + LED_CELL // 2, j * LED_CELL + LED_CELL // 2), rad)
+
+    def draw(self, s, st: FaceState, dt, speech_level=0.0, caption="", note="", mic=None):
+        self._anim(st, dt)
+        ox, oy = self._offset()
+        if self.style == "led":
+            self._led(s, st, ox, oy, speech_level)
+        else:
+            s.fill(self.bg)
+            self._face(s, st, ox, oy, speech_level)
         # the top line: what it's doing (in the persona's accent), the score, the battery
         f = self.f
         if st.label:
@@ -1202,6 +1290,8 @@ def main():
                     help="the Face tab's mirror (picture and sound over HTTP); 0 = none")
     ap.add_argument("--mirror-bind", default=os.environ.get("OMNI_FACE_MIRROR_BIND", "127.0.0.1"),
                     help="its address (0.0.0.0 on the robot, so the page on another computer can reach it)")
+    ap.add_argument("--style", default=os.environ.get("OMNI_FACE_STYLE", "led"), choices=STYLES,
+                    help="the look: led (the LED matrix, Fernando's pick of Dec 6) or classic (the smooth eyes)")
     ap.add_argument("--demo", action="store_true", help="a scripted session, no robot needed")
     ap.add_argument("--shot", default=None, help="save a screenshot here every 2 s (tests, docs)")
     a = ap.parse_args()
@@ -1238,10 +1328,12 @@ def main():
             while True:
                 server.up()
                 mirror.info = dict(voice_server=bool(server.ok), voice_url=server.url, voice=voice.name,
-                                   preset=voice.preset, server_voice=bool(PRESET_SERVER(voice.preset)))
-                time.sleep(10.0)
+                                   preset=voice.preset, server_voice=bool(PRESET_SERVER(voice.preset)),
+                                   voice_source=server.source, voice_error=server.error,
+                                   voice_beacon=server.heard[0] if server.heard else None)
+                time.sleep(3.0)                         # (up() asks every 3 s while away, 10 s while it answers)
         threading.Thread(target=watch_voice, daemon=True).start()
-    view = FaceView()
+    view = FaceView(a.style)
     link = None if a.demo else Link(a.host, a.port)
     sup = None if a.demo else Supervisor(a.supervisor or f"http://{a.host}:8080/api/state")
     brain = Brain(BrainConfig(antics="lively", antic_first=6.0)) if a.demo else None
@@ -1312,7 +1404,7 @@ def main():
                 chat_relay(server, link, link.chats.get())
         for o in outs:
             if o.get("kind") == "sound":
-                audio.play(o["value"], float(o.get("gain", 1.0)))
+                audio.play(o["value"], float(o.get("gain", 1.0)), int(o.get("prio", 1)))
             elif o.get("kind") == "say":
                 audio.say(o["value"], int(o.get("prio", 1)), str(o.get("style") or ""), str(o.get("emotion") or ""))
             elif o.get("kind") == "vocal":                  # a feeling's voiced "whoa!": no caption

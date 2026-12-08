@@ -6,12 +6,12 @@
    gripper opens to a gap; a pose put there by hand (torque off) can be saved. Nothing here works while the tidy runs:
    it owns the arm. ArmPad is the short version Drive shows beside the base. */
 import { html, useEffect, useRef, useState } from "../../vendor/htm-preact-standalone.mjs";
-import { ArmView, samplePath, trailOf } from "../armview.js";
+import { ArmView, NUDGE_MAX, samplePath, trailOf } from "../armview.js";
 import { useGate } from "../features.js";
 import { act, useStore } from "../ros.js";
 import { saveStepArgs, startStep, stepArgs } from "../system.js";
 import { Banner, Gate, HelpBox } from "../ui.js";
-import { streamUrl } from "./vision.js";
+import { ArmCamera, ArmObjects, ArmSelection, selectionAt, useScene } from "./armsee.js";
 
 /** No arm state: say why and offer to start it. On the robot computer the robot step's arm option (hardware.launch.py
  *  arm:=true: the servo bus's driver and arm_node join the step, which restarts); in the sim the arm robot's step. */
@@ -54,6 +54,10 @@ function ArmStart() {
 
 export const WRIST = "/arm_cam/image_raw";
 const POSES = [["stow", "Fold (stow)"], ["ready", "Ready"], ["high", "High"], ["look", "Look ahead"], ["drop", "Over the bin"]];
+/** The Goto page's named poses: the arm's own and the show poses (omni_arm manual.SHOW_POSES; arm_node offers each
+ *  only where it is clear, and says so if one isn't). */
+const NAMED = [...POSES, ["look_left", "Look left"], ["look_right", "Look right"], ["look_up", "Look up"],
+  ["look_down", "Look down"], ["zero", "Zero pose (calibration)"]];
 
 /** @param {object} args */
 const arm = (args) => act("arm", args);
@@ -121,8 +125,10 @@ export function ArmTab() {
   const pv = man.preview;
   const model = useModel(!!a);
   const v = st?.vision;
-  const host = location.hostname || "localhost";
-  const wrist = v?.video_port && (v?.images || []).includes(WRIST);
+  const [live, setLive] = useKept("arm.live", true);              // the depth's points and the objects in the drawing
+  const [showFloor, setShowFloor] = useKept("arm.floor", true);
+  const scene = useScene(!!a && live);
+  const [sel, setSel] = useState(/** @type {any} */ (null));     // the point selected (3D view, picture or list)
 
   const [speed, setSpeed] = useKept("arm.speed", 20);              // % of the servos' no-load speed
   const [mode, setMode] = useKept("arm.goal_mode", "pose");        // pose | joints | named
@@ -180,10 +186,20 @@ export function ArmTab() {
   const saved = Object.entries(man.saved || {});
   const nudge = (/** @type {Record<string, number>} */ d) => arm({ do: "nudge", frame, speed: sp, ...d });
   const off = !a || busy;
+  /** the 3D view's handle let go: a straight nudge up to NUDGE_MAX, a planned move to the point beyond (the fingers'
+   *  pitch and roll kept) */
+  const jog = (/** @type {number[]} */ d) => {
+    if (Math.hypot(d[0], d[1], d[2]) <= NUDGE_MAX + 1e-9) {
+      arm({ do: "nudge", frame: "base", dx: d[0], dy: d[1], dz: d[2], speed: sp });
+    } else if (here) {
+      arm({ do: "goto", speed: sp, pose: { x: here.x / 1000 + d[0], y: here.y / 1000 + d[1], z: here.z / 1000 + d[2],
+        pitch: here.pitch, roll: here.roll } });
+    }
+  };
 
   return html`<div class="cols">
     <div class="side">
-      <${HelpBox} tab="arm">
+      <${HelpBox} tab="arm" defaultOpen=${false}>
         <ol><li>Set the speed low for a first try (20%).</li>
           <li>Give a goal (a tool pose, joint angles or a saved pose), <b>Preview</b> it: the path shows on the drawing.
             <b>Go</b> plays exactly that path.</li>
@@ -194,14 +210,38 @@ export function ArmTab() {
       ${!a && html`<${ArmStart} />`}
       ${a && !g.ok && html`<${Gate} a=${g} />`}
       ${estop && html`<${Banner} red title="The e-stop is pressed.">The arm holds where it is and refuses every move until it's released.<//>`}
-      ${tidy && html`<${Banner} title="The tidy has the arm.">Stop the tidy (Home › Tidy) to move it by hand.<//>`}
+      ${tidy && html`<${Banner} title="A pick or the tidy has the arm.">Hold (Torque) stops it and holds the arm where it is.<//>`}
 
       <h3>Speed</h3>
       <div class="row" style="gap: 8px; align-items: center">
         <input type="range" min="5" max="100" step="5" value=${speed} style="flex: 1"
           onInput=${(/** @type {any} */ e) => setSpeed(Number(e.currentTarget.value))} />
         <span class="mono" style="min-width: 3.5em">${speed}%</span></div>
-      <p class="dim" style="margin: 2px 0 0">of the servos' top speed; the tidy uses 50%</p>
+      <p class="dim" style="margin: 2px 0 0">of the servos' top speed: every move from this page, picks and put-downs too (the Tidy tab's runs at 50%)</p>
+
+      <h3>Torque</h3>
+      <div class="row" style="gap: 6px">
+        <button class="btn small" disabled=${!a} onClick=${() => arm({ do: "hold" })} title="Torque on, hold where it is">Hold</button>
+        <button class="btn small danger" disabled=${!a || tidy} onClick=${() => {
+          if (confirm("Torque off? The arm drops: hold it first (it has no brakes).")) arm({ do: "relax" });
+        }}>Torque off</button></div>
+
+      <h3>Gripper</h3>
+      <div class="row" style="gap: 6px; align-items: center">
+        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 70, speed: sp })}>Open</button>
+        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 0, speed: sp })}>Close</button>
+        <span class="dim">now ${f1(here?.gap_mm)} mm</span></div>
+      <div class="row" style="gap: 8px; align-items: center; margin-top: 4px">
+        <input type="range" min="0" max="85" step="1" value=${gripMm} style="flex: 1"
+          onInput=${(/** @type {any} */ e) => setGripMm(Number(e.currentTarget.value))} />
+        <span class="mono" style="min-width: 3.5em">${gripMm} mm</span>
+        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: gripMm, speed: sp })}>Set</button></div>
+
+      <h3>Dance</h3>
+      <div class="row" style="gap: 6px; align-items: center">
+        <button class="btn small go" disabled=${off} title="To its start pose at the speed set, then a 10 s routine: sway, reach up and snap, bow, twirl (all checked first)"
+          onClick=${() => arm({ do: "dance", speed: sp })}>Dance</button>
+        <span class="dim">sway, snap, bow, twirl: ~10 s</span></div>
 
       <h3>Go to</h3>
       <div class="seg">
@@ -229,7 +269,7 @@ export function ArmTab() {
           <button class="btn small go" disabled=${off} onClick=${() => arm({ do: "goto", ...goal() })}>Go</button>
         </div></div>`}
       ${mode === "named" && html`<div style="display: flex; flex-direction: column; gap: 6px">
-        ${[...POSES.map(([n, l]) => [n, l, false]), ...saved.map(([n]) => [n, n, true])].map(([n, l, mine]) => html`
+        ${[...NAMED.map(([n, l]) => [n, l, false]), ...saved.map(([n]) => [n, n, true])].map(([n, l, mine]) => html`
           <div class="row" style="gap: 6px; align-items: center">
             <span style="flex: 1">${l}${mine ? "" : html` <span class="dim">(the arm's)</span>`}</span>
             <button class="btn small" disabled=${off} onClick=${() => preview({ name: n, speed: sp })}>Preview</button>
@@ -262,80 +302,62 @@ export function ArmTab() {
           ${[2, 5, 10, 20, 45].map((x) => html`<option value=${x}>${x}°</option>`)}</select>
       </div>
 
-      <h3>Gripper</h3>
-      <div class="row" style="gap: 8px; align-items: center">
-        <input type="range" min="0" max="85" step="1" value=${gripMm} style="flex: 1"
-          onInput=${(/** @type {any} */ e) => setGripMm(Number(e.currentTarget.value))} />
-        <span class="mono" style="min-width: 3.5em">${gripMm} mm</span>
-        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: gripMm, speed: sp })}>Set</button></div>
-      <div class="row" style="gap: 6px; margin-top: 4px">
-        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 70, speed: sp })}>Open</button>
-        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 0, speed: sp })}>Close</button>
-        <span class="dim">now ${f1(here?.gap_mm)} mm</span></div>
 
       <h3>One joint at a time</h3>
       ${a?.names && a?.joints ? html`<div class="kv">
         ${a.names.map((/** @type {string} */ n, /** @type {number} */ k) => html`<span class="k">${n.replace("_", " ")}</span>
           <span class="row" style="gap: 4px">
-            <button class="btn small" disabled=${busy} onClick=${() => arm({ do: "jog", joint: n, deg: -step })}>−</button>
+            <button class="btn small" disabled=${busy} onClick=${() => arm({ do: "jog", joint: n, deg: -step, speed: sp })}>−</button>
             <span class="mono" style="min-width: 4.5em; text-align: center">${a.joints[k].toFixed(1)}°</span>
-            <button class="btn small" disabled=${busy} onClick=${() => arm({ do: "jog", joint: n, deg: step })}>+</button>
+            <button class="btn small" disabled=${busy} onClick=${() => arm({ do: "jog", joint: n, deg: step, speed: sp })}>+</button>
           </span>`)}
         <span class="k">step</span>
         <select value=${step} onChange=${(/** @type {any} */ e) => setStep(Number(e.currentTarget.value))}>
           ${[1, 5, 15].map((x) => html`<option value=${x}>${x}°</option>`)}</select>
       </div>` : html`<p class="dim">No arm state.</p>`}
 
-      <h3>Torque</h3>
-      <div class="row" style="gap: 6px">
-        <button class="btn small" disabled=${!a} onClick=${() => arm({ do: "hold" })} title="Torque on, hold where it is">Hold</button>
-        <button class="btn small danger" disabled=${!a || tidy} onClick=${() => {
-          if (confirm("Torque off? The arm drops: hold it first (it has no brakes).")) arm({ do: "relax" });
-        }}>Torque off</button></div>
     </div>
 
     <div class="main full">
-      <div class="card">
-        <h2>Arm ${a && html`<span class=${a.torque ? "badge green" : "badge"} style="margin-left: 6px">${a.torque ? "torque on" : "limp"}</span>`}
-          ${a?.out && html`<span class="badge orange" style="margin-left: 4px" title="The base is capped at 1 m/s">out</span>`}
-          ${a && a.ok === false && html`<span class="badge red" style="margin-left: 4px">servo fault</span>`}
-          ${estop && html`<span class="badge red" style="margin-left: 4px">e-stop</span>`}</h2>
-        ${model ? html`<${ArmView} model=${model} q=${q} ghost=${ghost} target=${target} bad=${pv && !pv.ok} trail=${trail} />`
-          : html`<p class="dim">${a ? "Waiting for the arm's model..." : "No arm."}</p>`}
-        ${pv && html`<div class="row" style="gap: 8px; margin-top: 6px; align-items: center; flex-wrap: wrap">
-          <span class=${pv.ok ? "badge green" : "badge red"}>${pv.ok ? "clear path" : "refused"}</span>
-          <span>${pv.label}${pv.ok ? ` · ${pv.how} · ${pv.duration} s at the speed asked` : `: ${pv.why}`}</span>
-          ${pv.ok && pv.why && html`<span class="dim">${pv.why}</span>`}
-          ${pv.ok && html`<button class="btn small" onClick=${() => setPlay(performance.now())}>Replay</button>`}
-          ${pv.ok && lastReq && html`<button class="btn small go" disabled=${off} title="Play the path shown"
-            onClick=${() => arm({ do: "goto", ...lastReq, speed: sp })}>Go</button>`}
-        </div>`}
-        ${here && html`<div class="kv" style="margin-top: 8px">
-          <span class="k">tool</span><span class="mono">x ${f1(here.x)}  y ${f1(here.y)}  z ${f1(here.z)} mm   pitch ${f1(here.pitch)}°  roll ${f1(here.roll)}°</span>
-          <span class="k">gripper</span><span class="mono">${f1(here.gap_mm)} mm</span>
-          <span class="k" title="The closest two of the arm's own links come (capsules, which are fatter than the links; down to -8 mm is allowed)">self clearance</span>
-          <span class="mono">${f1(here.self_mm)} mm (${here.self_pair})${here.clear ? "" : `  touching the ${here.hits}`}</span>
-        </div>`}
-      </div>
-      <div class="card">
-        <h2>Servos</h2>
-        ${a?.joints ? html`<div class="kv">
-          ${a.names.map((/** @type {string} */ n, /** @type {number} */ k) => html`<span class="k">${n.replace("_", " ")}</span>
-            <span class="mono">${a.joints[k].toFixed(1)}°  load ${Math.round(a.loads[k] * 100)}%  ${a.temps[k]} °C${
-              a.external && k < 5 ? `  push ${a.external[k] >= 0 ? "+" : ""}${a.external[k].toFixed(2)} N m` : ""}${
-              a.strained?.[k] ? "  STRAINED" : ""}</span>`)}
-          <span class="k">supply</span><span class="mono">${a.volts} V</span>
-          ${a.force && html`<span class="k" title="The outside torques as one force at the fingertip (design.md 4.5)">outside force</span>
-            <span class="mono">${Math.hypot(...a.force).toFixed(1)} N (${a.force.map((/** @type {number} */ f) => f.toFixed(1)).join(", ")})</span>`}
-          ${a.load_model && html`<span class="k">load model</span><span>${a.load_model}${a.reflexes ? `, ${a.reflexes} reflexes${a.reflex ? ` (last: ${a.reflex})` : ""}` : ""}</span>`}
-          <span class="k">moved by</span><span>${a.source}</span>
-        </div>` : html`<p class="dim">No arm state.</p>`}
-      </div>
-      <div class="card" style="max-width: 680px">
-        <h2>Wrist camera</h2>
-        ${wrist ? html`<img style="width: 100%; border-radius: 6px; background: var(--map-bg)" alt="wrist camera"
-            src=${streamUrl(host, v.video_port, WRIST)} />`
-          : html`<p class="dim">No wrist camera picture (${v?.video_port ? "no /arm_cam/image_raw" : "web_video_server isn't running"}).</p>`}
+      <div style="display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap">
+        <div class="card" style="flex: 1 1 520px; min-width: 0">
+          <h2 style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">Arm
+            ${a && html`<span class=${a.torque ? "badge green" : "badge"}>${a.torque ? "torque on" : "limp"}</span>`}
+            ${a?.out && html`<span class="badge orange" title="The base is capped at 1 m/s">out</span>`}
+            ${a && a.ok === false && html`<span class="badge red">servo fault</span>`}
+            ${estop && html`<span class="badge red">e-stop</span>`}
+            ${pv && html`<span class=${pv.ok ? "badge green" : "badge red"} style="margin-left: 8px">${pv.ok ? "clear path" : "refused"}</span>
+              <span style="font-size: 13px; font-weight: normal">${pv.label}${pv.ok ? ` · ${pv.duration} s` : `: ${pv.why}`}</span>
+              ${pv.ok && html`<button class="btn small" onClick=${() => setPlay(performance.now())}>Replay</button>`}
+              ${pv.ok && lastReq && html`<button class="btn small go" disabled=${off} title="Play the path shown"
+                onClick=${() => arm({ do: "goto", ...lastReq, speed: sp })}>Go</button>`}`}</h2>
+          <div class="row" style="gap: 12px; align-items: center; margin-bottom: 4px">
+            <label class="row" style="gap: 4px"><input type="checkbox" checked=${live}
+              onChange=${(/** @type {any} */ e) => setLive(e.currentTarget.checked)} />What the depth camera sees</label>
+            <label class="row" style="gap: 4px"><input type="checkbox" checked=${showFloor} disabled=${!live}
+              onChange=${(/** @type {any} */ e) => setShowFloor(e.currentTarget.checked)} />the floor's points</label>
+            ${live && html`<span class="dim">${scene ? `${scene.n_valid} points` : "waiting for the scene..."}</span>`}
+            ${sel && html`<button class="btn small" onClick=${() => setSel(null)}>Clear the point</button>`}
+          </div>
+          ${model ? html`<${ArmView} model=${model} q=${q} ghost=${ghost} target=${target} bad=${pv && !pv.ok} trail=${trail}
+              height="max(420px, calc(100vh - 180px))" scene=${live ? scene : null} floor=${showFloor}
+              marker=${sel ? sel.p : null} onJog=${off || !a?.torque ? null : jog}
+              onPick=${(/** @type {number[]} */ p, /** @type {number} */ i) => setSel(selectionAt(scene, p, i, "3d"))} />`
+            : html`<p class="dim">${a ? "Waiting for the arm's model..." : "No arm."}</p>`}
+        </div>
+        <div style="flex: 0 1 440px; min-width: 300px; display: flex; flex-direction: column; gap: 12px">
+          <div class="card">
+            <h2>Camera</h2>
+            <${ArmCamera} v=${v} scene=${scene} sel=${sel} select=${setSel} />
+          </div>
+          <div class="card">
+            <h2>The point</h2>
+            <${ArmSelection} a=${a} scene=${scene} sel=${sel} off=${off} preview=${preview} speed=${sp} />
+          </div>
+          <div class="card">
+            <${ArmObjects} a=${a} scene=${scene} off=${off} select=${setSel} sel=${sel} speed=${sp} />
+          </div>
+        </div>
       </div>
     </div>
   </div>`;

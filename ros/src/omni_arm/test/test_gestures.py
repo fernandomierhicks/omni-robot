@@ -76,3 +76,36 @@ def test_the_motion_keeps_the_keys_times_and_eases_between_them(task):
     assert np.allclose(m.sample(m.t_end + 1.0), q0)
     k = list(kin.cfg.joints).index("wrist_roll")
     assert m.sample(100.45)[k] - q0[k] == pytest.approx(math.radians(22.0), abs=1e-6)    # at its key
+
+
+def _kin(config: str, floor_z: float = 0.0):
+    from omni_arm.kinematics import ArmConfig, config_path
+    cfg = ArmConfig(config_path(config))
+    for k in cfg.keep_out:
+        if k["kind"] == "floor" and floor_z > 0.0:
+            k["z"] = floor_z + 0.002                     # arm_brain's floor_z: the arm on a bench
+    return ArmKinematics(cfg)
+
+
+@pytest.mark.parametrize("config,floor_z", [("", 0.0), ("d435", 0.0), ("d435", 0.22)])
+def test_the_dance_is_clear_on_the_robot_and_on_a_bench(config, floor_z):
+    kin = _kin(config, floor_z)
+    for name in gestures.DANCES:
+        times, wps = gestures.dance_track(kin, name)
+        assert times is not None, f"{name} ({config or 'robot_arm'}, floor {floor_z}): {wps}"
+        q0 = gestures.dance_start(kin, name)
+        assert np.allclose(wps[0], q0) and np.allclose(wps[-1], q0)            # it starts and ends at its pose
+        assert kin.clear(q0)[0]
+        held, _ = gestures.dance_track(kin, name, holding=True)               # holding: the hand stays shut
+        assert held is not None
+    assert gestures.dance_track(kin, "nope")[0] is None
+
+
+@pytest.mark.parametrize("floor_z", [0.0, 0.22])
+def test_the_show_poses_are_all_clear_on_the_d435_arm(floor_z):
+    from omni_arm.manual import SHOW_POSES, show_poses
+    kin = _kin("d435", floor_z)
+    poses = show_poses(kin, -0.17)
+    assert set(poses) == set(SHOW_POSES)
+    tool_y = {n: kin.tool(q)[1, 3] for n, q in poses.items()}
+    assert tool_y["look_left"] > 0.05 > -0.05 > tool_y["look_right"]          # y is left: the names match the model

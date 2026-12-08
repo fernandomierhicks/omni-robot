@@ -190,8 +190,9 @@ controller_server:
                                            # 253 = inscribed only, as before
       guard_radius: 0.24                   # mode_manager's guard_radius
       guard_buffer: 0.15                   # mode_manager's guard_buffer 0.10 + 5 cm for the map's error
-      guard_decel: 2.5
-      guard_latency: 0.10
+      guard_decel: 2.0                     # Dec 7: mode_manager's law forward (table 4.26 x guard_brake_scale 0.5 = 2.1);
+                                           # was 2.5, over the live guard's, so the line planned speeds it then clipped
+      guard_latency: 0.15                  # mode_manager's guard_latency
       line_costmap_topic: /global_costmap/costmap
 
 local_costmap:

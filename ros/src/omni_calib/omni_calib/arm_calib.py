@@ -38,7 +38,8 @@ from omni_calib.targets import tag_corners
 N_J = 5                                    # pan, lift, elbow, wrist flex, wrist roll (the gripper's jaw is not used)
 SAG_JOINTS = (1, 2, 3)                     # lift, elbow, wrist flex: the ones gravity loads
 PRIOR = dict(zero=math.radians(5.0), link_t=0.002, link_r=math.radians(1.0), sag=math.radians(2.0),
-             cam_t=0.02, cam_r=math.radians(3.0), block_t=0.01, block_r=math.radians(10.0))
+             cam_t=0.02, cam_r=math.radians(3.0), block_t=0.01, block_r=math.radians(10.0),
+             tag_t=0.001, tag_r=math.radians(2.0), intr=0.01)
 MJ_TO_OPTICAL = np.diag([1.0, -1.0, -1.0])
 
 
@@ -112,7 +113,7 @@ class ArmChain:
 class Layout:
     """Where each correction lives in the solver's vector, and its prior."""
 
-    def __init__(self, sag: bool, prior: dict | None = None):
+    def __init__(self, sag: bool, prior: dict | None = None, n_tags: int = 0, intr: bool = False):
         PRIOR = {**globals()["PRIOR"], **(prior or {})}
         self.names, sig = [], []
 
@@ -125,6 +126,10 @@ class Layout:
         add("sag", len(SAG_JOINTS) if sag else 0, PRIOR["sag"])
         add("cam", 6, [PRIOR["cam_r"]] * 3 + [PRIOR["cam_t"]] * 3)
         add("block", 6, [PRIOR["block_r"]] * 3 + [PRIOR["block_t"]] * 3)
+        # each tag as pasted on its face: a shift along its x and y and a turn about its normal (sorted ids)
+        add("tag", 3 * n_tags, [PRIOR["tag_t"], PRIOR["tag_t"], PRIOR["tag_r"]] * n_tags)
+        # the colour intrinsics: fx, fy, cx, cy as fractions of the given ones
+        add("intr", 4 if intr else 0, PRIOR["intr"])
         self.sigma = np.array(sig)
         self.n = len(self.names)
 
@@ -178,11 +183,34 @@ def calibrate_arm(obs, chain, cam: Camera, T_base_cam0, block0, tags: dict, grav
     block_r tight, and roll in zero_joints: its zero is then seen) pins the fingers' place past the wrist too
     (synthetic: tool sigma ~0.3 mm); a block only gripped leaves that at the drawing (~link_t, ~2 mm).
 
+    Two more groups, off unless named in fit: "tag", each tag's place on its face as pasted (a shift in its plane and
+    a turn about its normal, prior tag_t / tag_r: only their differences are seen, the block takes what they share), and
+    "intr", the colour camera's fx, fy, cx, cy (fractions, prior intr; the distortion stays the given one).
+
     Returns the corrections (zeros deg, links mm / deg, sag deg per N m, the camera and block poses and how far they
     moved), rms_px, per-parameter 1-sigma from the fit's information, and x for model()."""
     arm = ArmChain(chain)
-    lay = Layout(sag=gravity is not None, prior=prior)
-    corners ={i: np.c_[tag_corners(s), np.ones(4)] @ Tt.T for i, (Tt, s) in tags.items()}     # in the block's frame
+    tid = sorted(tags)
+    lay = Layout(sag=gravity is not None, prior=prior, n_tags=len(tid) if "tag" in fit else 0, intr="intr" in fit)
+    base = {i: np.c_[tag_corners(s), np.ones(4)] for i, (Tt, s) in tags.items()}               # in each tag's frame
+    corners = {i: base[i] @ Tt.T for i, (Tt, s) in tags.items()}                               # in the block's frame
+
+    def tag_frames_x(x):
+        if lay.tag.stop == lay.tag.start:
+            return {i: tags[i][0] for i in tid}
+        d = x[lay.tag].reshape(len(tid), 3)
+        return {i: tags[i][0] @ T(rodrigues([0.0, 0.0, d[k, 2]]), [d[k, 0], d[k, 1], 0.0]) for k, i in enumerate(tid)}
+
+    def tag_corners_x(x):
+        if lay.tag.stop == lay.tag.start:
+            return corners
+        return {i: base[i] @ Tt.T for i, Tt in tag_frames_x(x).items()}
+
+    def cam_x(x):
+        if lay.intr.stop == lay.intr.start:
+            return cam
+        f = 1.0 + x[lay.intr]
+        return Camera(cam.fx * f[0], cam.fy * f[1], cam.cx * f[2], cam.cy * f[3], cam.dist, cam.width, cam.height)
     G = [np.asarray(gravity(o["q"]), float) if gravity is not None else None for o in obs]
     uv = [{i: np.asarray(p, float) for i, p in o["tags"].items() if i in tags} for o in obs]
     n_res = 2 * 4 * sum(len(u) for u in uv)
@@ -203,12 +231,13 @@ def calibrate_arm(obs, chain, cam: Camera, T_base_cam0, block0, tags: dict, grav
         corr = lay.link_corr(x)
         Tc_inv = inv(_pose(x[lay.cam], T_base_cam0))
         Tb = _pose(x[lay.block], block0)
+        cx_, cm = tag_corners_x(x), cam_x(x)
         res = []
         for o, u, g in zip(obs, uv, G):
             M = Tc_inv @ arm.fk(lay.true_q(x, o["q"], g), corr) @ Tb
             for i, p in u.items():
-                P = corners[i] @ M.T
-                res.append(((cam.project(P[:, :3]) - p) / sigma_px).ravel())
+                P = cx_[i] @ M.T
+                res.append(((cm.project(P[:, :3]) - p) / sigma_px).ravel())
         res.append(x[free] / lay.sigma[free])
         return np.concatenate(res)
 
@@ -236,7 +265,15 @@ def calibrate_arm(obs, chain, cam: Camera, T_base_cam0, block0, tags: dict, grav
         cam_moved_mm=1000 * float(np.linalg.norm(Tc[:3, 3] - T_base_cam0[:3, 3])),
         cam_turned_deg=rot_deg(T_base_cam0[:3, :3], Tc[:3, :3]),
         rms_px=float(np.sqrt(np.mean(r ** 2))) if len(r) else math.nan, n_obs=len(obs), n_corners=n_res // 2,
+        tags_pasted={int(i): dict(shift_mm=[1000 * float(v) for v in x[lay.tag][3 * k:3 * k + 2]],
+                                  turn_deg=math.degrees(float(x[lay.tag][3 * k + 2])))
+                     for k, i in enumerate(tid)} if lay.tag.stop > lay.tag.start else {},
+        cam_fitted=cam_x(x).as_dict() if lay.intr.stop > lay.intr.start else None,
+        cam_eff=cam_x(x), tags_eff={i: (Tt, tags[i][1]) for i, Tt in tag_frames_x(x).items()},
+        intr_pct=[100 * float(v) for v in x[lay.intr]],
         sigma={"zero_deg": [math.degrees(v) for v in sig[lay.zero]],
+               "intr_pct": [100 * float(v) for v in sig[lay.intr]],
+               "tag_mm": [1000 * float(v) for v in sig[lay.tag]],
                "cam_rot_deg": [math.degrees(v) for v in sig[lay.cam][:3]],
                "cam_mm": [1000 * v for v in sig[lay.cam][3:]]},
         cost=float(sol.cost), status=int(sol.status))

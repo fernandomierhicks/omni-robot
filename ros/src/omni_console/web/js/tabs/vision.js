@@ -6,8 +6,9 @@ import { HelpBox } from "../ui.js";
 /** The camera picture's URL. A preview topic (omni_perception image_preview: small, a few frames a second, already
  *  JPEG) goes through web_video_server as it is (ros_compressed: nothing is encoded per viewer); any other image
  *  topic is encoded by web_video_server for this viewer, so it's asked small.
- *  @param {string} host @param {number} port @param {string} topic */
-export function streamUrl(host, port, topic) {
+ *  @param {string} host @param {number} port @param {string} topic @param {string} [size] the query's size ("" for
+ *  the topic's own: the Arm page's view) */
+export function streamUrl(host, port, topic, size = "&width=320&height=200") {
   // on the supervisor's https port, its /video tunnel: a secure page may not load http:// images
   const base = location.protocol === "https:" ? `${location.origin}/video` : `http://${host}:${port}`;
   // web_video_server takes the topic as it is (an encoded "/" is an invalid name to it)
@@ -15,7 +16,7 @@ export function streamUrl(host, port, topic) {
     const base_t = topic.slice(0, -"/compressed".length);
     return `${base}/stream?topic=${encodeURI(base_t)}&type=ros_compressed`;
   }
-  return `${base}/stream?topic=${encodeURI(topic)}&type=mjpeg&quality=50&width=320&height=200`;
+  return `${base}/stream?topic=${encodeURI(topic)}&type=mjpeg&quality=50${size}`;
 }
 
 export function VisionTab() {

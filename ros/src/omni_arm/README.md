@@ -10,7 +10,7 @@ The arm robot is the v7 base with an SO-101 on a low nose bracket where the catc
 | `motion.py` | Quintic joint moves timed by the slowest joint, planned through `high` / `ready` when a straight move isn't clear (the driver plays them); else a free search (`plan_free`: RRT-Connect on the five joints, then shortcuts; seeded, so the same request gives the same path); straight tool lines (`pose_line`, `timed_line`: one smooth profile over the whole line) |
 | `manual.py` | Moving the arm by hand from a computer (the console's Arm page, then the AI and the robot): goals as joints, a tool pose or a named / saved pose, a preview that is then what plays, straight nudges, the gripper, saved poses (`~/.omni/arm_poses.json`), the model the page draws. ROS-free |
 | `brain_core.py` | The brain's ROS-free half, shared with the v11 sim's tidy harness: `ArmState` from the joint states, `MotionSync` (what the task wants, as the driver's commands), `HEALTH_GRACE` |
-| `floor_vision.py` | Floor objects from the stereo depth: floor plane plus rug levels, a top-down grid, the ring of floor round each thing, `FloorMap` in odom. A rug level must hold at least half the points round each of its cells (since Nov 6: on a bare floor seen by the riser D435, the depth noise's high tail made "rugs" that flattened a crayon or a brick on some seeds) |
+| `floor_vision.py` | Floor objects from the stereo depth: floor plane plus rug levels, a top-down grid, the ring of floor round each thing, `FloorMap` in odom. A rug level must hold at least half the points round each of its cells (since Nov 6: on a bare floor seen by the riser D435, the depth noise's high tail made "rugs" that flattened a crayon or a brick on some seeds). An object's centre along the view is the middle of its top cap (`_along_top`), not of its footprint: the camera sees only the near side, so the footprint's middle sat 5–11 mm short for a 40 mm cube or ball (Dec 8, the bench's short picks) |
 | `coverage.py` | Where the tidy has looked: its region (a circle round the start) on 5 cm cells, checked where a look saw the floor within 1.2 m of the camera, blocked by anything over 3 cm (toys too: the base doesn't push them); the next look from the reachable spot that checks the most unchecked floor in sight per second, the path only through floor seen free with the bumper 5 cm clear |
 | `height_map.py`, `height_map_node.py` | What the D435 adds to the lidar for Nav2 (`depth_layer:=height`, the default since Nov 25; design.md 4.5): a 2.5D height map fused over the frames on the map's cells. Classes floor, step (rug, sill, a raised floor up a ramp: drivable), low (slowed for), obstacle (3 cm up to the robot's top; overhangs only if the camera can see them, and it sees nothing higher than itself, 0.19 m; while the arm is out every frame is skipped and `/floor_obstacles/state` says `blind`, which the console's Explore waits on), drop (stairs, a sunken room; its shadow too), unknown. A floor at another height joined to the robot's by a walkable surface (a ramp) is floor. A lower floor past a hidden edge is only a suspected drop (unknown; the robot slows to 0.2 m/s) until the camera has seen the edge from within 0.4 m, near enough that a ramp up to ~20° would show. Frames whose floor fit isn't the robot's own floor (near a ramp's top, pitched on it) are skipped. Obstacles and drops go to Nav2's StaticLayer; `/speed_limit` slows the robot by how sure it is of the way ahead (unknown floor, a low thing, a silent camera), merged with the console's floor-edge zones. A catalog of small things with colour crops for an AI to name (`omni_mcp` `robot_floor_unknowns` / `robot_floor_label`). **Memory (Dec 4):** the map starts empty at every start and remembers what it saw; a mark goes only on evidence: the camera sees the floor there, the lidar's plane passes through a mark the camera saw reach that plane (5 scans, none returning near it, while the camera isn't looking: a person's legs, a moved chair; never a shoe under the plane or an overhang over it), or the robot drives over it. An obstacle away from the lidar map's walls and furniture (`wall_keep` 0.3 m) not seen for `fade_time` (300 s) fades: a cost Nav2 may cross (99 down to `fade_cost` 40), the speed limit slows to 0.25 m/s before it so the camera looks again; still there, it is an obstacle again. **Faster reaction:** a tall thing within 1.5 m is an obstacle from one frame (lapses in 2 s unless seen again), an obstacle on the way ahead brakes the robot, and a pass over the cells round the robot (`near_rate` 5 Hz, `near_radius` 4 m) sends `/floor_obstacles/grid_updates` between full grids. **Nav2's grid** (`occupancy`) leaves out the camera's obstacles within `wall_skip` (0.15 m) of the lidar map's walls and those within `wall_keep` seen only from farther than `wall_trust` (1.2 m): depth error smears a wall's foot and a door's jambs onto the floor in front of them, and remembered they shut a 0.7 m hall in the sim; the rest grow `obs_grow` (5 cm). The braking ignores the same cells. Measured on the robot's Pi 4 beside navigation: a 424 x 240 frame 457 ms (every 2nd pixel 137), the full pass 147 ms, the near pass 20 ms, a scan's clearing 4 ms; `nav_profile:=pi` runs it at 2 Hz on every 2nd pixel (`stack.PI_HEIGHT_MAP`, ~0.4 of a core). Proof on the full stack: `simulation/v11 sil/studies/robustness/memory.sh` |
 | `floor_obstacles.py`, `floor_obstacles_node.py` | Nav2's view of the floor (design.md 4.5): each D435 frame measured against the floor it sees (floor_vision), things 8 mm and up within 1.5 m (marked after 2 sightings) and anything over 25 mm, kept on the map's cells until the camera plainly sees floor there; `/floor_obstacles/grid` for the costmaps' StaticLayer (`depth_layer:=floor`, proposed, not the default: false marks where the floor's level steps still block goals in the sim). Skips frames while the arm is out, forgets a picked thing's spot, clears under the robot. ~60 ms a frame on the PC (Python, 5 Hz) |
@@ -19,6 +19,8 @@ The arm robot is the v7 base with an SO-101 on a low nose bracket where the catc
 | `door.py` | `DoorTask` (Nov 21, proposal; sim only, no node yet): open a hinged door by a vertical bar pull. The arm grips and holds one level pose, the base pulls the grip round the hinge turning with the door, steered by the arm's give and slowed by the pull it reads (the larger of the arm's load model at the friction band's middle and the drive currents through the wheels' Jacobian: the arm alone can't see a steady pull). Stand off, reach out, creep in with the bar centred in the open jaws, PROBE the door's face with the fingertips (the arm's give along the fingers, or the reflex: the grasp's depth), SEAT, CLOSE (the base follows the arm across as the one moving jaw drags it onto the bar; where the fixed pad ends up says where the bar is along the door), PULL to `open_to` (stops: LOST when the jaws close past their grip, STALLED at `f_max` or no progress), RELEASE (across off the bar, back off, stow). The door is given in odom (`Door`), or found by its AprilTag (`DoorTag`: the door map's entry, the hinge and the pull measured from the tag; `DoorCamera`: the D435's depth/left-infrared camera from the arm config): FIND turns on the spot until the tag is seen (the inputs carry tag_detector's detections and the frame's depth), LOOK averages 5 sightings far and again from the standoff. The tag's place from an upright fit of its corners (`upright_tag_pose`: its normal level; 5 unknowns with its roll), the door's heading and face from the depth beside it (`face_plane`): a small tag's own heading is 3–5° off. `simulation/v11 sil/studies/door_open.py`, design.md 4.5 |
 | `ball_track.py`, `ball_track_node.py` | The console's Goalie: a play ball from the D435's colour registered to its depth (colour pixels, their points within the ball's radius of their median, as wide as a ball and touching the floor), a constant-velocity Kalman filter in odom; `/goalie/ball` (JSON) while `/goalie/enable` is true, asleep (no camera subscription) otherwise. Thresholds est, VERIFY with a real ball |
 | `color_vision.py` | The AI's `find` (ai_robot_architecture.md 5.2): floor_vision's candidates labelled with colour from a registered colour image, and with shape (square, round, long, or a guess when far). Also image-only blobs and an annotated image. `Finder` runs one find at a time for `arm_brain` |
+| `arm_view.py` | What the Arm page shows of the depth camera (Dec 7), ROS-free: `scene()` the depth as points in base_link on a grid of at most 7000 (the floor found marked, the colour per point, int16 mm in base64), the last find's objects as boxes with their pixel boxes, the camera's intrinsics and pose; `view_image()` the picture annotated (the floor tinted green, the objects boxed with their ids, the task's target in magenta, the tool point and a line to the target, the stage), over the colour or the depth coloured by height |
+| `grip_fit.py` | The arm as the depth camera sees it (Dec 7): point-to-plane ICP of the depth's points onto the arm's model (the console's `so101.json` parts, or the tag cube in the jaw: `cube_points`), only the model's side the camera sees and only inside its picture, over many poses: the depth camera's pose that puts what it sees of the arm where the encoders put it (`apply_camera` writes it into a robot_arm json). On the bench: `arm-pen gripcal` (the hand itself: the D435 sees the white fingers and wrist) or `--cube` |
 | `arm_brain.py` | The ROS node (node name `arm_node`, topics in its docstring): planning and the tidy; it sends whole motions to `omni_cpp`'s `arm_driver` and sleeps between requests |
 
 **How it runs.** The arm is split in two processes (design.md 4.10). A one-process Python `arm_node` did both until Nov 7,
@@ -33,7 +35,16 @@ of C++ nodes:
 
 The brain is the only writer of `/arm/motion`. A motion goes out whole and the driver plays it (quintic segments, or straight
 lines for a trajectory goal); the first waypoint is replaced by the driver's own goal so a motion that starts while another
-plays has no jump. A MOVE switches the torque on. A brain that dies mid-move leaves the arm finishing it and holding. Same
+plays has no jump. A MOVE switches the torque on. A brain that dies mid-move leaves the arm finishing it and holding.
+**Power on means hold where it is.** At connect the driver reads the arm and holds there. The same holds when the servo power
+comes back while the driver runs:
+- **A servo silent for 5 reads** (~0.1 s: its 12 V off, or its lead) gets no goals, and the motion stops. MOVEs are refused
+  ("servo power?") until it answers.
+- **When it answers again**, its goal is the angle just read and its torque settings are rewritten.
+- **Why:** an STS3215 obeys the first goal it gets after power-up. Dec 7, the bench arm was moved by hand while unpowered;
+  the old goal would have thrown it back to where it was before.
+
+Same
 parameters as before: the driver takes `port`, `calibration`, `rate`, `tf_hz`, `config`; the brain `odom_topic`, `config`, `depth_topic`.
 Its cores are `omni_cpp`'s `ArmDriverCore` (the bus, calibration, motion player: `arm_driver_core.hpp`), `feetech`, `arm_kin`
 (forward kinematics, `tool_out`) and `arm_motion`; `arm_kin` and `arm_motion` are checked against `kinematics.py` and `motion.py`, the
@@ -68,11 +79,29 @@ it. **Preview** plans and shows the path (a ghost plays it); **Go** plays exactl
 from the same pose reuses it, retimed to the speed asked). Planning: the straight move, the vias (`high`, `ready`,
 `predrop`), else the free search (`plan_time`, 5 s); a goal that hits anything, or has no clear way, is refused with why,
 never clipped. **Nudges** move the tool in straight lines (robot or tool axes, 1-50 mm, 2-45°), refused rather than
-bent at a singularity. A **speed** slider (the page keeps it; 20% to start, the tidy's 50%). **Teach by hand**: Torque
+bent at a singularity. **Show poses** (Dec 5, `manual.SHOW_POSES`, offered where clear): zero (the calibration's),
+look left / right / up / down. **Dance** (`gestures.DANCES`, verb `dance`): planned to its start pose, then a 10 s
+routine checked whole like a gesture (clear on the robot and on a bench). The page draws the arm from cad/v17's real
+parts (`ros/tools/arm_web_mesh.py` -> the console's `web/models/so101.json`). A **speed** slider (the page keeps it; 20% to start, the tidy's 50%). **Teach by hand**: Torque
 off (hold the arm), put it there, Hold, Save current. Verbs: `/arm/request` `goto`, `preview`, `nudge`, `save_pose`,
 `delete_pose`, `model` (arm_brain's docstring). **The e-stop** (Dec 4: a signal to the Teensy only, the arm's 12 V
 stays on): `arm_driver` sees the MCU's mode ESTOP on `/mcu/state`, stops the motion, holds where it is and refuses MOVEs
 until it clears (`/arm/hw` `estop`); arm_brain ends a tidy or calibration and refuses moves; the page shows it.
+
+**What the arm sees, and picking from the page (Dec 7, on the bench pen).** `/arm/request` `view {mode: color|depth,
+ttl ≤ 30 s}` and `scene`: while asked (the page renews them), arm_node takes the depth camera's frames at 3 Hz
+(`VIEW_HZ`), publishes the annotated picture on `/arm/view_image` (web_video_server serves it; only with a subscriber)
+and, once per `scene` request, `/arm/scene` (JSON, `arm_view.scene()`; the console keeps the last for `SCENE_FRESH`
+2 s and hands it to the page in a command reply, never over rosbridge). Nothing runs when nobody asks. The page
+(Arm: the 3D view, a Camera card of Vision / Depth / Colour / Wrist, The point, Objects) draws the points and objects
+under the arm; a click on a point (3D view or picture) selects it: the gripper over it at a hover and pitch (Preview,
+Go), pick the object it is on, put what the arm holds down there. A **handle at the tool point** (arrows along x, y, z;
+a ring for the floor's plane) moves it by a drag: let go, a straight `nudge` up to 10 cm, a planned `goto` beyond (the
+fingers' pitch and roll kept); Esc cancels. Previews draw as the arm's own parts, tinted and see-through. Objects: Find (colour, shape), then per object
+**Pick + hold** (`tidy` `only`, `keep`, `carry: here`: grasp, lift, hold it where the lift ended, ending CARRY) or
+**Pick + bin**; holding, **Put down ahead / at the point** (`place`, `frame: base` x, y) or **Into the bin**. **Hold**
+during a pick ends it and holds the arm where it is, keeping what it holds (`carry` "ready" is the AI's fetch: carry
+at ready).
 
 **On the real arm (VERIFY each):**
 
@@ -100,8 +129,17 @@ the find's floor map, so the ids agree.
   - D435: 47 right, 23 "move closer", 0 wrong
 - **"Move closer":** a shape seen from too far (under 300 px, roughly 0.85 m for a 40 mm cube with the D435) is reported
   as a guess, and its match scores under 0.5.
-- **On hardware:** align the D435's depth to its colour stream (`d435.yaml`) and VERIFY the colour ranges under the
-  house's lighting.
+- **On hardware:** since Dec 6 the `realsense` node (`color:=true`, `hardware.launch.py depth_color:=true`) registers
+  the colour to the depth (librealsense's align: the depth's size, intrinsics and frame), as every reader wants it.
+  VERIFY the colour ranges under the house's lighting.
+
+**The arm pen (Dec 6; `characterization/arm/README.md`).** The arm on its riser with no robot under it: `arm_node`'s
+`fixed_base` (`hardware.launch.py arm_fixed:=true`) makes `TidyTask` pick only what a grasp (a clear hover and a straight
+way down) reaches from where it stands, straight from LOOK to CHECK, never sending a twist; nothing in reach ends the
+task naming where things are (an `only` pick: outcome `out_of_reach`); a place goes over the spot from there. `realsense`
+can take the D435's frames from another computer (`source:=tcp:host:port`, `d435_link.py`'s format, served by
+`characterization/arm/d435_bridge.py` on Windows). REFINE no longer waits for ever for a wrist frame: after
+`wrist_wait` (1.5 s) it goes down on the depth's spot (the real SO-101 has no wrist camera, robot or pen).
 
 **Carry, put down, stack and the Goalie's ball (implemented, simulated Nov 7; no hardware).** `/arm/request` `tidy
 {keep: true, only: id}` picks and keeps (Fetch), `place {ahead | x, y, z}` puts it down, `tidy {tower: true,

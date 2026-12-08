@@ -1,0 +1,12 @@
+{
+  "_comment": "The arm bench on the main PC (Dec 5): omni_console's supervisor with this one step (ros/omni.sh arm-bench). The robot's own arm stack (omni_bringup hardware.launch.py without an MCU, lidar or navigation: omni_cpp's arm_driver, omni_arm's arm_brain, the console's nodes) driving the bench SO-101 through the ESP8266 bridge on COM14, which tcp_bridge.py relays on Windows as tcp:127.0.0.1:5770. The page is http://localhost:8090 (Arm page: #arm). detect / stop_all match only this bench's launch (mcu:=none), never the sim's steps.",
+  "sim": false,
+  "detect": ["pgrep", "-af", "hardware.launch.py mcu:=none"],
+  "stop_all": ["pkill", "-INT", "-f", "hardware.launch.py mcu:=none"],
+  "steps": [
+    {"id": "robot", "label": "Arm bench", "group": "robot", "keep_running": true,
+     "cmd": ["bash", "{omni_sh}", "arm-bench-step"],
+     "hint": "The robot's arm stack on the bench SO-101: arm_driver on the ESP8266 bridge (tcp_bridge.py on Windows must be running, the arm's 12 V on) with characterization/arm/so101_calibration.json, arm_brain and the console's nodes. No MCU, lidar or navigation.",
+     "args": [{"key": "arm", "label": "Arm (SO-101)", "kind": "bool", "default": "true"}]}
+  ]
+}

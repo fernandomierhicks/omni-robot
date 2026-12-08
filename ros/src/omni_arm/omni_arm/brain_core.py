@@ -28,6 +28,7 @@ class ArmState:
     ok: bool = False                   # every servo answered, none with an error (overload, heat, voltage, ...)
     missing: tuple = ()                # the ids that didn't answer: their joints keep the last values read
     errors: tuple = ()                 # the ids that answered with an error
+    current: np.ndarray | None = None  # A, each servo (the driver's /arm/servo, Dec 6: the jaw's grip); None: not read
 
 
 def state_from_joints(t: float, q, dq, load) -> ArmState:

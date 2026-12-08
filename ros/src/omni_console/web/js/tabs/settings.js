@@ -34,7 +34,9 @@ function DrivingAids() {
       <div class="card" style="flex: 1 1 300px">
         <h2>Traction control</h2>
         ${tractionCard(st?.traction)}
-        <${SettingsForm} tab="settings" title="" only=${TRACTION} />
+        <${SettingsForm} tab="settings" title="" only=${["traction.on"]} />
+        <details class="group"><summary class="dim" style="font-weight: 400">Tuning</summary>
+          <${SettingsForm} tab="settings" title="" only=${TRACTION.slice(1)} /></details>
         <p class="dim" style="font-size: 12px; margin: 6px 0 0">Its chart: <a href="#base">Sensors › Base</a>.</p>
       </div>
       <${DepthObstacles} st=${st} sup=${s.supervisor} />

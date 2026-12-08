@@ -1,0 +1,9 @@
+{
+ "lead_lidar": "V18_lead_lidar-1",
+ "pedestal": "V18_pedestal-1",
+ "support_front_L": "V18_support_front_L-1",
+ "support_front_R": "V18_support_front_R-1",
+ "support_side_L": "V18_support_side_L-1",
+ "support_side_R": "V18_support_side_R-1",
+ "support_spine": "V18_support_spine-1"
+}

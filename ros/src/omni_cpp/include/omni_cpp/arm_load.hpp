@@ -75,7 +75,11 @@ Joints encoder_goals(const LoadModel& m, const ArmFk& fk, const Joints& q_true, 
 struct StrainDetector {
     double tau = 0.04;       // s: the outside torque's low-pass
     int n = 4;               // cycles over the threshold in a row
+    // s after the arm stops moving (every joint still, none accelerating): still the moving threshold. The servo catches up with its goal after it stops (the
+    // bench SO-101, Dec 6: 14 deg behind, the outside torque up to 0.8 N m in the first 0.2 s, ~0 from 0.2 s on)
+    double settle = 0.3;
     Joints filt{};
+    Joints since_move{1e9, 1e9, 1e9, 1e9, 1e9, 1e9};
     std::array<int, 6> count{};
     std::array<bool, 6> strained{};
     void reset();

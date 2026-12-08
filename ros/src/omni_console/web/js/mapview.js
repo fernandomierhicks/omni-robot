@@ -4,11 +4,48 @@
 
    Mouse: wheel zooms; right-drag (or Shift-drag, or any drag when the map isn't for goals) pans.
    Goal mode: press where the robot should go, drag to set its heading, release. Right-click clears.
-   Touch: one finger as the left button, two fingers pan and pinch-zoom. */
+   Touch: one finger as the left button, two fingers pan and pinch-zoom.
+   Rotation (Dec 5, Fernando: orient "north" any way to fit the screen): ⟲ / ⟳ turn the view 15° (Shift: 90°), the
+   angle's button puts north back up; one rotation for every map on the page, kept in this browser. */
 import { html, useEffect, useRef, useState } from "../vendor/htm-preact-standalone.mjs";
 import { store, useStore } from "./ros.js";
 
 const ROBOT_R = 0.217;              // m: the bumper ring (cad/v7)
+const ROT_KEY = "console.map.rot";
+
+/** The view's rotation (rad, counter-clockwise: the map's +x drawn that much up from the screen's right), shared by
+ *  every map on the page and kept in this browser. */
+const rot = { a: (() => { try { return parseFloat(localStorage.getItem(ROT_KEY) || "0") || 0; } catch { return 0; } })(), seq: 0 };
+
+/** @param {number} a rad */
+function setRot(a) {
+  const k = 2 * Math.PI;
+  rot.a = Math.round((((a % k) + k) % k) * 1e6) / 1e6;
+  if (rot.a > Math.PI) rot.a -= k;
+  rot.seq++;
+  try { localStorage.setItem(ROT_KEY, String(rot.a)); } catch { /* */ }
+}
+
+/** World -> screen (CSS px) for a view. @param {any} v @param {number} x @param {number} y @returns {number[]} */
+function w2s(v, x, y) {
+  const c = Math.cos(rot.a), s = Math.sin(rot.a);
+  const dx = x - v.cx, dy = y - v.cy;
+  return [v.w / 2 + (dx * c - dy * s) * v.scale, v.h / 2 - (dx * s + dy * c) * v.scale];
+}
+
+/** Screen (CSS px) -> world. @param {any} v @param {number} sx @param {number} sy */
+function s2w(v, sx, sy) {
+  const c = Math.cos(rot.a), s = Math.sin(rot.a);
+  const rx = (sx - v.w / 2) / v.scale, ry = -(sy - v.h / 2) / v.scale;
+  return { x: v.cx + rx * c + ry * s, y: v.cy - rx * s + ry * c };
+}
+
+/** Move the view so world point w sits at screen point (sx, sy). @param {any} v @param {{x: number, y: number}} w
+ *  @param {number} sx @param {number} sy */
+function anchor(v, w, sx, sy) {
+  const p = s2w(v, sx, sy);
+  v.cx += w.x - p.x; v.cy += w.y - p.y;
+}
 
 /** @typedef {{x: number, y: number, yaw: number}} Pose */
 
@@ -48,10 +85,11 @@ export function MapView(p) {
     refitUntil: 0, fitSeq: -1, setFollow: /** @type {any} */ (null),
     img: /** @type {HTMLCanvasElement | null} */ (null), floorImg: /** @type {HTMLCanvasElement | null} */ (null),
     floorSeq: -1, w: 0, h: 0, drag: /** @type {any} */ (null),
-    pointers: new Map(), colors: /** @type {Record<string, string>} */ ({}) });
+    pointers: new Map(), colors: /** @type {Record<string, string>} */ ({}), rotSeq: rot.seq });
   view.current.follow = follow;
   view.current.setFollow = setFollow;
   const s = useStore("map", "status");
+  const [, setRotShown] = useState(rot.a);
 
   useEffect(() => {
     const v = view.current;
@@ -74,6 +112,7 @@ export function MapView(p) {
     let raf = 0;
     let last = { map: null, scan: null, plan: null, status: null, floor: null };
     const loop = () => {
+      if (v.rotSeq !== rot.seq) { v.rotSeq = rot.seq; v.dirty = true; }     // another map on the page turned
       if (last.map !== store.map || last.scan !== store.scan || last.plan !== store.plan || last.status !== store.status
           || last.floor !== store.floor) {
         last = { map: store.map, scan: store.scan, plan: store.plan, status: store.status, floor: store.floor };
@@ -90,10 +129,7 @@ export function MapView(p) {
 
   // -- input ---------------------------------------------------------------------------------------------------
   /** @param {number} sx @param {number} sy */
-  const toWorld = (sx, sy) => {
-    const v = view.current;
-    return { x: v.cx + (sx - v.w / 2) / v.scale, y: v.cy - (sy - v.h / 2) / v.scale };
-  };
+  const toWorld = (sx, sy) => s2w(view.current, sx, sy);
   /** @param {PointerEvent} e */
   const local = (e) => {
     const r = /** @type {HTMLCanvasElement} */ (canvas.current).getBoundingClientRect();
@@ -131,13 +167,11 @@ export function MapView(p) {
     if (d.kind === "pinch" && v.pointers.size >= 2) {
       const now = pinchState(v);
       v.scale = clampScale(d.scale * now.dist / Math.max(1, d.dist));
-      const w = d.world;
-      v.cx = w.x - (now.mx - v.w / 2) / v.scale;
-      v.cy = w.y + (now.my - v.h / 2) / v.scale;
+      anchor(v, d.world, now.mx, now.my);
       stopFollow();
     } else if (d.kind === "pan") {
       if (Math.hypot(sx - d.sx, sy - d.sy) > 3) d.moved = true;
-      v.cx -= (sx - d.sx) / v.scale; v.cy += (sy - d.sy) / v.scale;
+      anchor(v, s2w(v, d.sx, d.sy), sx, sy);
       d.sx = sx; d.sy = sy;
       if (d.moved) stopFollow();
     } else if (d.kind === "goal") {
@@ -176,8 +210,7 @@ export function MapView(p) {
     const { sx, sy } = local(e);
     const w = toWorld(sx, sy);
     v.scale = clampScale(v.scale * Math.exp(-e.deltaY * 0.0015));
-    v.cx = w.x - (sx - v.w / 2) / v.scale;
-    v.cy = w.y + (sy - v.h / 2) / v.scale;
+    anchor(v, w, sx, sy);
     stopFollow();
     v.dirty = true;
   };
@@ -185,6 +218,13 @@ export function MapView(p) {
   const fit = () => { view.current.fitted = false; view.current.dirty = true; setFollow(false); view.current.follow = false; fitMap(view.current); };
   /** @param {number} k */
   const zoom = (k) => { const v = view.current; v.scale = clampScale(v.scale * k); v.dirty = true; };
+  /** @param {number} deg counter-clockwise @param {any} e */
+  const turn = (deg, e) => {
+    setRot(rot.a + (e?.shiftKey ? Math.sign(deg) * 90 : deg) * Math.PI / 180);
+    setRotShown(rot.a);
+    view.current.dirty = true;
+  };
+  const rotDeg = Math.round(rot.a * 180 / Math.PI);
 
   const hasPose = !!s.status?.pose || ((s.status?.slam?.mode === "localization" || s.status?.slam?.busy) && Array.isArray(s.status?.slam?.start));
   return html`<div class="map" ref=${wrap}>
@@ -198,6 +238,9 @@ export function MapView(p) {
       <button class="btn" title="Show the whole map" onClick=${fit} disabled=${!s.map}>Fit</button>
       <button class="btn" title="Zoom in" onClick=${() => zoom(1.4)}>+</button>
       <button class="btn" title="Zoom out" onClick=${() => zoom(1 / 1.4)}>−</button>
+      <button class="btn" title="Turn the map left 15° (Shift: 90°)" onClick=${(/** @type {any} */ e) => turn(15, e)}>⟲</button>
+      <button class="btn" title="Turn the map right 15° (Shift: 90°)" onClick=${(/** @type {any} */ e) => turn(-15, e)}>⟳</button>
+      ${rotDeg !== 0 && html`<button class="btn on" title="Turned ${rotDeg}°: click for north up again" onClick=${() => turn(-rotDeg, null)}>${rotDeg > 0 ? "+" : ""}${rotDeg}°</button>`}
     </div>
     ${p.children}
   </div>`;
@@ -210,8 +253,7 @@ const clampScale = (s) => Math.min(600, Math.max(5, s));
 function pinchState(v) {
   const [a, b] = [...v.pointers.values()];
   const mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
-  return { dist: Math.hypot(a.sx - b.sx, a.sy - b.sy), scale: v.scale, mx, my,
-    world: { x: v.cx + (mx - v.w / 2) / v.scale, y: v.cy - (my - v.h / 2) / v.scale } };
+  return { dist: Math.hypot(a.sx - b.sx, a.sy - b.sy), scale: v.scale, mx, my, world: s2w(v, mx, my) };
 }
 
 /** @param {any} v */
@@ -222,7 +264,8 @@ function fitMap(v) {
   const W = i.width * i.resolution, H = i.height * i.resolution;
   v.cx = i.origin.position.x + W / 2;
   v.cy = i.origin.position.y + H / 2;
-  v.scale = clampScale(0.92 * Math.min(v.w / W, v.h / H));
+  const c = Math.abs(Math.cos(rot.a)), s = Math.abs(Math.sin(rot.a));     // the turned map's bounding box
+  v.scale = clampScale(0.92 * Math.min(v.w / (W * c + H * s), v.h / (W * s + H * c)));
   v.fitted = true;
   return true;
 }
@@ -309,33 +352,40 @@ function draw(cv, v, p) {
   ctx.fillStyle = c["map-bg"];
   ctx.fillRect(0, 0, v.w, v.h);
   /** @param {number} x @param {number} y */
-  const S = (x, y) => [v.w / 2 + (x - v.cx) * v.scale, v.h / 2 - (y - v.cy) * v.scale];
+  const S = (x, y) => w2s(v, x, y);
+  const ra = rot.a;                        // a world heading is drawn this much more counter-clockwise
+  /** An image whose top-left corner is world (x0, y1), w x h m, drawn turned with the view. @param {any} img */
+  const worldImage = (img, x0, y1, w, h) => {
+    ctx.save();
+    ctx.translate(v.w / 2, v.h / 2); ctx.rotate(-ra);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, (x0 - v.cx) * v.scale, -(y1 - v.cy) * v.scale, w * v.scale, h * v.scale);
+    ctx.restore();
+  };
 
   // 1 m grid (always: the catch field has no map)
   const step = v.scale < 12 ? 5 : 1;
   ctx.strokeStyle = c["map-grid"]; ctx.lineWidth = 1;
   ctx.beginPath();
-  const x0 = Math.floor((v.cx - v.w / 2 / v.scale) / step) * step, x1 = v.cx + v.w / 2 / v.scale;
-  const y0 = Math.floor((v.cy - v.h / 2 / v.scale) / step) * step, y1 = v.cy + v.h / 2 / v.scale;
-  for (let x = x0; x <= x1; x += step) { const [sx] = S(x, 0); ctx.moveTo(sx, 0); ctx.lineTo(sx, v.h); }
-  for (let y = y0; y <= y1; y += step) { const [, sy] = S(0, y); ctx.moveTo(0, sy); ctx.lineTo(v.w, sy); }
+  const rr = Math.hypot(v.w, v.h) / 2 / v.scale;            // the view's reach in any direction (it may be turned)
+  const x0 = Math.floor((v.cx - rr) / step) * step, x1 = v.cx + rr;
+  const y0 = Math.floor((v.cy - rr) / step) * step, y1 = v.cy + rr;
+  for (let x = x0; x <= x1; x += step) { ctx.moveTo(...S(x, y0)); ctx.lineTo(...S(x, y1)); }
+  for (let y = y0; y <= y1; y += step) { ctx.moveTo(...S(x0, y)); ctx.lineTo(...S(x1, y)); }
   ctx.stroke();
 
   if (v.img && frame === "map") {
     const i = store.map.info;
-    const [sx, sy] = S(i.origin.position.x, i.origin.position.y + i.height * i.resolution);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(v.img, sx, sy, i.width * i.resolution * v.scale, i.height * i.resolution * v.scale);
+    worldImage(v.img, i.origin.position.x, i.origin.position.y + i.height * i.resolution, i.width * i.resolution,
+      i.height * i.resolution);
   }
   // the D435's obstacles over it (only while the height map runs: its classes came in the last 10 s)
   const fl = store.floor;
   if (fl && frame === "map" && performance.now() - store.tFloor < 10000) {
     if (v.floorSeq !== store.floorSeq) { v.floorImg = floorImage(fl, c); v.floorSeq = store.floorSeq; }
     const i = fl.info;
-    const [sx, sy] = S(i.origin.position.x, i.origin.position.y + i.height * i.resolution);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(/** @type {HTMLCanvasElement} */ (v.floorImg), sx, sy, i.width * i.resolution * v.scale,
-      i.height * i.resolution * v.scale);
+    worldImage(v.floorImg, i.origin.position.x, i.origin.position.y + i.height * i.resolution, i.width * i.resolution,
+      i.height * i.resolution);
   }
 
   const plan = store.plan;
@@ -454,7 +504,7 @@ function draw(cv, v, p) {
       const [sx, sy] = S(q[0], q[1]);
       ctx.fillStyle = c["map-place"]; ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 2 * Math.PI); ctx.fill();
       ctx.strokeStyle = c["map-place"]; ctx.beginPath(); ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + Math.cos(q[2] || 0) * 18, sy - Math.sin(q[2] || 0) * 18); ctx.stroke();
+      ctx.lineTo(sx + Math.cos((q[2] || 0) + ra) * 18, sy - Math.sin((q[2] || 0) + ra) * 18); ctx.stroke();
       ctx.fillStyle = c["map-bg"]; ctx.fillText(String(k + 1), sx, sy + 0.5);
     });
     ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
@@ -502,7 +552,7 @@ function draw(cv, v, p) {
     }
     ctx.fillStyle = "rgba(0, 230, 118, 0.18)";
     ctx.beginPath(); ctx.arc(sx, sy, r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(pose.yaw) * r * 1.5, sy - Math.sin(pose.yaw) * r * 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(pose.yaw + ra) * r * 1.5, sy - Math.sin(pose.yaw + ra) * r * 1.5); ctx.stroke();
     ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
 
@@ -512,6 +562,15 @@ function draw(cv, v, p) {
   ctx.beginPath(); ctx.moveTo(12, v.h - 14); ctx.lineTo(12 + m * v.scale, v.h - 14); ctx.stroke();
   ctx.font = "11px Segoe UI, system-ui, sans-serif";
   ctx.fillText(`${m < 1 ? m * 100 + " cm" : m + " m"}  (${frame})`, 12, v.h - 20);
+  if (Math.abs(ra) > 1e-3) {               // turned: where the map's north (+y) points
+    const cx = v.w - 22, cy = v.h - 26, ux = -Math.sin(ra), uy = -Math.cos(ra);
+    ctx.strokeStyle = c["dim"]; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx - ux * 10, cy - uy * 10); ctx.lineTo(cx + ux * 10, cy + uy * 10); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + ux * 10, cy + uy * 10, 2.5, 0, 2 * Math.PI); ctx.fill();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("N", cx + ux * 19, cy + uy * 19);
+    ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+  }
 }
 
 /** @param {number} x */
@@ -530,7 +589,7 @@ function arrow(ctx, S, g, col, scale, dashed, noHead = false) {
   ctx.beginPath(); ctx.arc(sx, sy, Math.max(5, ROBOT_R * scale), 0, 2 * Math.PI); ctx.stroke();
   ctx.setLineDash([]);
   if (noHead) return;
-  const ex = sx + Math.cos(g.yaw) * L, ey = sy - Math.sin(g.yaw) * L;
+  const ex = sx + Math.cos(g.yaw + rot.a) * L, ey = sy - Math.sin(g.yaw + rot.a) * L;
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
   const a = Math.atan2(ey - sy, ex - sx);
   ctx.beginPath(); ctx.moveTo(ex, ey);

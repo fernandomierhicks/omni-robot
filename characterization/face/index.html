@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni face concepts</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a binder of four pin-up walls, one tab each.
+   IDEA: the four review rounds of Omni's face, kept together.
+   PICTURE: each round is its own page, shown full height under the tabs.
+   COLOUR and TYPE: the rounds' graphite ground and amber accent; IBM Plex Sans.
+   LAYOUT: one bar of tabs plus "all my picks", the round below it. */
+:root{color-scheme:dark;--bg:#121315;--line:#2c2f34;--ink:#ecebe6;--dim:#a3a6ab;--acc:#ffc566}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px max(2vw,10px);border-bottom:1px solid var(--line)}
+.bar b{font-weight:600;margin-right:8px}
+.bar a,.bar button{font:inherit;font-size:14px;color:var(--dim);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:36px;background:none;cursor:pointer;display:inline-flex;align-items:center}
+.bar a[aria-current=page]{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.bar a:focus-visible,.bar button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar .sp{flex:1}
+iframe{flex:1;width:100%;border:0;display:block}
+dialog{background:#1b1d20;color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(640px,92vw)}
+dialog textarea{width:100%;min-height:240px;font:14px/1.5 "IBM Plex Sans",sans-serif;color:var(--ink);background:#121315;border:1px solid #3a3e44;border-radius:8px;padding:8px}
+dialog button{font:inherit;min-height:40px;padding:4px 14px;border-radius:8px;border:0;background:var(--acc);color:#1a1405;cursor:pointer;margin-top:8px}
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Rounds">
+<b>Omni face concepts</b>
+<a href="#round-1" data-r="1">1 · Eleven animated (0-10)</a>
+<a href="#round-2" data-r="2">2 · Ten animated (11-20)</a>
+<a href="#round-3" data-r="3">3 · Fifty sketches (21-70)</a>
+<a href="#round-4" data-r="4">4 · Thirty non-faces (71-100)</a>
+<span class="sp"></span>
+<button id="all">All my picks</button>
+</nav>
+<iframe id="view" title="Face concepts round"></iframe>
+<dialog id="dlg"><p>Your ratings and notes from all four rounds (kept in this browser):</p><textarea id="txt" readonly aria-label="All picks"></textarea><div><button id="cp">Copy</button> <button id="cl">Close</button> <span id="msg" aria-live="polite"></span></div></dialog>
+<script>
+{
+const view=document.getElementById('view'),tabs=[...document.querySelectorAll('[data-r]')];
+function show(){const m=/^#round-([1-4])$/.exec(location.hash),r=m?m[1]:'1';if(view.dataset.r!==r){view.dataset.r=r;view.src='round'+r+'.html'}tabs.forEach(a=>a.setAttribute('aria-current',a.dataset.r===r?'page':'false'))}
+addEventListener('hashchange',show);show();
+// the rounds keep stars and notes under these localStorage prefixes
+const P=[['omniFace.','Round 1'],['omniFace3.','Round 2'],['omniFace4.','Round 3'],['omniFace5.','Round 4']];
+function all(){const out=[];let ls;try{ls=localStorage}catch(e){return'(this browser keeps no storage here)'}
+for(const[p,name]of P){const rows={};for(let i=0;i<ls.length;i++){const k=ls.key(i);if(!k||!k.startsWith(p))continue;const rest=k.slice(p.length),m=/^(rating|note|r|n)\.(.+)$/.exec(rest);if(!m)continue;const id=m[2];rows[id]=rows[id]||{};const v=ls.getItem(k);if(m[1]==='rating'||m[1]==='r')rows[id].r=+v;else rows[id].n=(v||'').trim()}
+const lines=Object.entries(rows).filter(([,o])=>o.r||o.n).map(([id,o])=>`  ${id}: ${o.r?'★'.repeat(o.r)+' ('+o.r+'/5)':'-'}${o.n?' | '+o.n.replace(/\s+/g,' '):''}`);if(lines.length)out.push(name+'\n'+lines.join('\n'))}
+return out.join('\n\n')||'(nothing rated yet)'}
+const dlg=document.getElementById('dlg'),txt=document.getElementById('txt');
+document.getElementById('all').addEventListener('click',()=>{txt.value=all();document.getElementById('msg').textContent='';dlg.showModal()});
+document.getElementById('cl').addEventListener('click',()=>dlg.close());
+document.getElementById('cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(txt.value);document.getElementById('msg').textContent='Copied.'}catch(e){txt.select();document.getElementById('msg').textContent='Select the text and copy it.'}});
+}
+</script>
+</body>
+</html>

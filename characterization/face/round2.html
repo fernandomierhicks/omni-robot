@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni faces, round two</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet bench review: the faces are the loud part, the page stays out of their way.
+   IDEA: a row of panel samples on a workbench, each with its spec card and a scorecard.
+   PICTURE: ten live 800x480 panels, all driven by one shared control strip.
+   COLOUR and TYPE: graphite ground (screens read best on dark), warm white ink, one amber accent; IBM Plex Sans.
+   LAYOUT: sticky controls, then one band per concept: panel left, card right, six close-ups under. */
+:root{color-scheme:dark;--bg:#121315;--panel:#1b1d20;--line:#2c2f34;--ink:#ecebe6;--dim:#a3a6ab;--acc:#ffc566}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:600}
+h2{font-size:26px;line-height:1.1;margin:0 0 6px;font-weight:600}
+h3{font-size:15px;margin:14px 0 2px;color:var(--acc);font-weight:600}
+p{margin:0 0 8px}
+a{color:var(--acc)}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1300px;margin:0 auto}
+.intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+.intro small,.note{color:var(--dim);font-size:14px}
+.assume{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:14px;color:var(--dim)}
+.assume b{color:var(--ink)}
+.assume ul{margin:6px 0 0;padding-left:18px}
+.ctl{position:sticky;top:0;z-index:5;background:rgba(18,19,21,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+.ctl .wrap{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp>span{font-size:13px;color:var(--dim);margin-right:2px}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:#25282c;border:1px solid #3a3e44;border-radius:8px;min-height:36px;padding:4px 11px;cursor:pointer}
+button:hover,select:hover{border-color:#5b6068}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.antics{display:flex;flex-wrap:wrap;gap:5px}
+.antics button{min-height:32px;padding:2px 9px;font-size:13px}
+.jump{display:flex;gap:6px;overflow-x:auto;padding:8px max(4vw,16px);border-bottom:1px solid var(--line)}
+.jump a{flex:none;font-size:14px;text-decoration:none;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+.jump a:hover{color:var(--ink)}
+.concept{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}
+.screen{position:relative;aspect-ratio:5/3;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 0 10px #0b0c0d,0 0 0 11px #33363b}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.num{color:var(--acc);font-weight:600;margin-right:8px}
+.sw{display:flex;gap:6px;margin:4px 0 6px}
+.sw i{width:26px;height:26px;border-radius:6px;border:1px solid #ffffff22;display:block}
+.card p{font-size:15px}
+.stars{display:flex;gap:2px;align-items:center;margin-top:12px}
+.stars button{background:none;border:0;min-height:44px;min-width:40px;padding:0;font-size:28px;line-height:1;color:#4a4e55}
+.stars button.on{color:var(--acc)}
+.stars span{font-size:13px;color:var(--dim);margin-left:8px}
+textarea{width:100%;min-height:70px;font:inherit;font-size:16px;color:var(--ink);background:#16181a;border:1px solid #3a3e44;border-radius:8px;padding:8px 10px;resize:vertical}
+label.lb{font-size:13px;color:var(--dim);display:block;margin:6px 0 4px}
+.close{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:22px}
+.close figure{margin:0}
+.close .screen{border-radius:8px;box-shadow:0 0 0 4px #0b0c0d,0 0 0 5px #33363b}
+.close figcaption{font-size:13px;color:var(--dim);text-align:center;margin-top:8px}
+details{margin-top:10px;font-size:14px;color:var(--dim)}
+details summary{cursor:pointer;color:var(--ink);font-size:14px}
+code{font-family:"IBM Plex Mono",monospace;font-size:.92em;overflow-wrap:anywhere;color:#e3d5b4}
+.end{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.copyrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+@media(max-width:900px){.row,.intro,.end{grid-template-columns:minmax(0,1fr)}.close{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.ctl{position:static}}
+@media(prefers-reduced-motion:reduce){.screen{box-shadow:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap intro">
+<div>
+<h1>Omni's face, round two: ten more styles, further out</h1>
+<p>Ten new faces, none like round one's: a constellation, low-poly facets, a jelly creature, a particle swarm, brass gauges, kaomoji, ink brush, a neon sign, a turning wireframe globe and NeoPixel rings. Each is drawn live on the head's 800 × 480 panel with 2D shapes only. The strip below drives every panel at once.</p>
+<p>Rate each one (stars and notes stay in this browser), then press <b>Copy my picks</b> at the bottom and paste the text back to Claude. Round one (concepts 0-10, with the LED matrix): <b>Omni face concepts</b> (tab 1 above).</p>
+<p class="note">Same inputs as <code>display.py</code>'s <code>FaceState</code>: the 23 moods, the antics, gaze, blinks, the speech level, the personas and the overlays. The animation is the same engine ported from <code>FaceView</code>; only the drawing differs.</p>
+</div>
+<div class="assume"><b>Assumptions</b>
+<ul>
+<li>Numbered 11-20 so they don't collide with round one's 0-10.</li>
+<li>"Out there" means a different idea of what a face is made of (stars, particles, text, brush strokes, dials, a 3D globe), still cheap 2D drawing.</li>
+<li>Mood colours are display.py's <code>MOODS</code> colours, except where a style has its own (ink is black with a mood-coloured seal; neon mixes toward cyan and pink).</li>
+<li>Kaomoji needs a font with ╥ ≧ ⊙ Д on the robot; your browser's fonts may draw a few glyphs differently.</li>
+<li>The overlay text is sample text; the caption cycles three lines from <code>CHARACTER.md</code>.</li>
+<li>Cost notes are estimates for pygame on a Pi 4, not measurements.</li>
+</ul></div>
+</div></div></header>
+
+<div class="ctl" id="ctl"><div class="wrap">
+<div class="grp"><span>Mood</span><select id="mood" aria-label="Mood"></select></div>
+<div class="grp"><span>Persona</span><select id="persona" aria-label="Persona">
+<option value="">none</option><option value="patrol">patrol (stern)</option><option value="explore">explore (eager)</option><option value="tidy">tidy (cheerful)</option></select></div>
+<div class="grp"><span>Gaze</span><button data-gaze="left">Left</button><button data-gaze="auto" aria-pressed="true">Wander</button><button data-gaze="right">Right</button><button data-gaze="drive">Driving turn</button></div>
+<div class="grp"><button id="speak" aria-pressed="false">Speaking</button><button id="ov" aria-pressed="true">Overlays</button><button id="listen" aria-pressed="false">Listening</button><button id="score" aria-pressed="false">Catch score</button><button id="lowb" aria-pressed="false">Low battery</button></div>
+<div class="grp"><span>Antic</span><div class="antics" id="antics"></div></div>
+</div></div>
+
+<nav class="jump" id="jump" aria-label="Concepts"></nav>
+<main id="list"></main>
+
+<section class="band"><div class="wrap end">
+<div>
+<h2>Mixing features</h2>
+<p>Every style is the same engine plus one draw function, so parts combine freely, including with round one. Some pairs worth trying: <b>the swarm forming the LED matrix's dots</b>, <b>NeoPixel rings with the jelly's bounce</b>, <b>kaomoji as an antic</b> (it switches to text for a joke, then back), <b>the globe's turning head with round one's floating eyes</b>, or <b>a style per persona</b> (gauges for patrol, constellation at night).</p>
+<p class="note">Spring damping is per style (0.40 for the jelly, 0.52 for the rest, as today), so motion can be swapped independently of the look.</p>
+</div>
+<div>
+<h2>Copy my picks</h2>
+<p>Stars and notes are kept only in this browser. This collects them as text to paste back.</p>
+<div class="copyrow"><button id="copy">Copy my picks</button><span class="note" id="copied" aria-live="polite"></span></div>
+<textarea id="picks" aria-label="Your picks as text" readonly></textarea>
+</div>
+</div></section>
+
+<script>
+{
+// ---------------------------------------------------------------- the inputs, from display.py / moments.py
+const MOODS={idle:[.06,0,0,1,[110,225,255],1],happy:[0,0,0,1,[120,255,190],1],sad:[.34,0,16,.95,[110,150,255],1],
+focused:[.28,.18,-8,1,[140,235,255],.85],surprised:[0,0,0,1.12,[150,235,255],.7],sleepy:[.58,.05,4,1,[90,170,210],1],
+worried:[.22,0,12,1,[255,196,90],1],alert:[.08,0,-6,1.05,[255,110,100],.9],stern:[.3,.1,-18,.96,[255,85,45],.75],
+eager:[0,0,-4,1.1,[120,240,110],1.1],cheerful:[0,0,0,1,[255,215,80],.95],neutral:[.06,0,0,1,[110,225,255],1],
+content:[.16,.1,2,1,[130,230,225],1],excited:[0,0,-3,1.12,[130,255,200],1.18],proud:[.2,0,-6,1.03,[255,220,120],.95],
+affection:[0,0,0,1.02,[255,160,205],1.1],relieved:[.3,0,9,1,[140,220,255],1],curious:[0,0,0,1.06,[150,235,255],1.12],
+startled:[0,0,0,1.22,[225,242,255],.5],effort:[.34,.26,-12,.95,[255,170,90],.8],frustrated:[.3,.06,-16,.98,[255,125,85],.85],
+tired:[.5,.06,6,.98,[100,170,210],1],bored:[.42,.14,0,1,[120,170,200],.9]};
+const SMILE=['happy','affection'],CHEEK=['cheerful','proud'];
+const MOUTH={happy:'smile',content:'soft',affection:'smile',proud:'smile',excited:'grin',relieved:'soft',sad:'frown',
+frustrated:'frown',worried:'wavy',surprised:'o',startled:'o',curious:'small_o',bored:'flat',tired:'flat',effort:'clench',
+stern:'line',cheerful:'smile',eager:'grin'};
+const ANT={blink:[.15,null],wink:[1.2,null],yawn:[2.6,'sleepy'],look:[3.2,'surprised'],nap:[6,'sleepy'],sing:[5,'happy'],
+sneeze:[2.4,null],dizzy:[3.2,null],listen:[4,'surprised'],think:[2.4,'focused'],love:[3,'happy'],startle:[1.3,'startled'],
+tilt:[1.8,'curious'],huff:[1.4,'frustrated'],bounce:[1.4,'excited'],droop:[2.2,'sad'],proud:[2,'proud'],giggle:[1.6,'happy'],
+hiccup:[3.2,'surprised'],scan:[2.8,'stern']};
+const PERSONA={patrol:['stern','Patrolling the hallway'],explore:['eager','Exploring: 62% mapped'],tidy:['cheerful','Tidying: 3 in the bin']};
+const LINES=['Five in the bin.','That one fought back.',"I'll be insufferable for at least a minute."];
+const W=800,H=480,EYE_Y=205,EYE_DX=165,MOUTH_Y=350,PINK=[255,120,170];
+
+// ---------------------------------------------------------------- helpers
+const css=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+const bump=(t,t0,len)=>(t<t0||t>t0+len)?0:Math.sin(Math.PI*(t-t0)/len);
+const hex=c=>'#'+c.map(v=>(v|0).toString(16).padStart(2,'0')).join('');
+function rr(c,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function ell(c,x,y,rx,ry,rot=0){c.beginPath();c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),rot,0,Math.PI*2)}
+function circ(c,x,y,r){c.beginPath();c.arc(x,y,Math.max(.1,r),0,Math.PI*2)}
+function heart(c,cx,cy,size,col){c.beginPath();for(let i=0;i<40;i++){const u=2*Math.PI*i/40,x=16*Math.sin(u)**3,y=13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u);c.lineTo(cx+x*size/17,cy-y*size/17)}c.closePath();c.fillStyle=css(col);c.fill()}
+function spiral(c,cx,cy,r,rot,col,lw){c.beginPath();for(let i=0;i<80;i++){const u=i/79*3.2*Math.PI,q=r*u/(3.2*Math.PI);c.lineTo(cx+q*Math.cos(u+rot),cy+q*Math.sin(u+rot))}c.strokeStyle=css(col);c.lineWidth=lw;c.lineCap='round';c.stroke()}
+function sparkle(c,x,y,r,col){c.beginPath();for(let i=0;i<8;i++){const u=Math.PI/4*i,q=i%2?r*.3:r;c.lineTo(x+q*Math.cos(u),y+q*Math.sin(u))}c.closePath();c.fillStyle=css(col);c.fill()}
+function arcUp(c,cx,cy,rx,ry){c.beginPath();c.ellipse(cx,cy,rx,ry,0,Math.PI*1.08,Math.PI*1.92)}
+function arcDown(c,cx,cy,rx,ry){c.beginPath();c.ellipse(cx,cy,rx,ry,0,Math.PI*.08,Math.PI*.92)}
+// a lid line's y at x (slant: + = outer corner down)
+const lidY=(E,cx,rx,yEdge,x,side)=>yEdge+Math.tan(E.slant*Math.PI/180)*rx*side*(x-cx)/rx;
+// the mouth's centre line for a kind, u in -1..1 (px offset from the mouth's y)
+function curveY(kind,u,k){switch(kind){case'smile':case'grin':return 16*(1-u*u)-8;case'soft':return 9*(1-u*u)-4;
+case'frown':return-14*(1-u*u)+7;case'wavy':return 7*Math.sin(u*9);case'dizzy':return 8*Math.sin(u*8+k*8);default:return 0}}
+const ROUND=['o','small_o','osolid','dot','sing','yawn','whistle'];
+
+// ---------------------------------------------------------------- the engine (FaceView._anim, ported)
+class Engine{
+constructor(z=.52){this.z=z;this.t=0;this.p=MOODS.idle.slice(0,4);this.pv=[0,0,0,0];this.col=MOODS.idle[4].slice();this.pupil=1;
+this.g=[0,0];this.gv=[0,0];this.sacc=[0,0];this.tS=0;this.wander=[0,0];this.tW=0;this.last=[0,0];
+this.bT=0;this.bLen=.15;this.tB=1+Math.random()*3;this.act='';this.tA=0;this.actS=0;}
+trigger(a){if(a==='blink'){this.blinkNow();return}if(!ANT[a])return;this.act=a;this.tA=this.t;this.actS=ANT[a][0];
+if(a==='startle'){this.pv[3]+=2.4;this.pv[0]-=1.2}}
+blinkNow(){const tired=['sleepy','tired','bored'].includes(this.mood);this.bLen=tired?.28:.15;this.bT=this.bLen;
+this.tB=this.t+(2+Math.random()*4)*(tired?2:['worried','startled'].includes(this.mood)?.6:1)}
+actGaze(a,t){switch(a){case'look':return[[-.9,.1],[.9,.1],[.2,.8],[0,0]][Math.min(3,t/.8|0)];case'think':return[.6,.7];
+case'nap':return[0,-.4];case'scan':return[.95*Math.sin(2*Math.PI*t/2.8),-.1];case'droop':return[0,-.7];case'proud':return[0,.35];
+case'tilt':return[.25,.25];default:return null}}
+offset(a,t,S){switch(a){case'bounce':return[0,-16*Math.abs(Math.sin(2*Math.PI*2.2*t))];
+case'proud':return[0,-12*ease(t/.35)*(t<S-.4?1:ease((S-t)/.4))];
+case'startle':{const d=Math.exp(-t*4);return[9*Math.sin(t*70)*d,-22*bump(t,0,.35)]}
+case'huff':return[0,12*bump(t,0,.25)-6*bump(t,.25,.4)];case'droop':return[0,16*ease(t/.8)*(t<S-.6?1:ease((S-t)/.6))];
+case'sing':return[0,-10*Math.abs(Math.sin(Math.PI*2*t))];case'giggle':return[0,-8*Math.abs(Math.sin(Math.PI*7*t))];
+case'hiccup':return[0,-22*Math.max(bump(t,0,.25),bump(t,1.4,.25),bump(t,2.5,.25))];
+case'sneeze':if(t>=.85&&t<1.4)return[10*Math.sin(t*90),18*bump(t,.85,.55)];return[0,t<.85?-8*ease(t/.8):0];
+case'dizzy':return[14*Math.cos(t*5),8*Math.sin(t*5)];default:return[0,0]}}
+step(dt,inp){
+dt=clamp(dt,0,.1);this.t+=dt;const now=this.t;
+if(this.act&&now-this.tA>this.actS)this.act='';
+const a=this.act,at=now-this.tA;
+let mood=inp.mood;if(a&&ANT[a][1])mood=ANT[a][1];this.mood=mood;
+const m=MOODS[mood]||MOODS.idle,W2=13*13,steps=Math.max(1,Math.ceil(dt/.02)),h=dt/steps;
+for(let s=0;s<steps;s++)for(let i=0;i<4;i++){const acc=W2*(m[i]-this.p[i])-2*this.z*13*this.pv[i];this.pv[i]+=acc*h;this.p[i]+=this.pv[i]*h}
+const k=Math.min(1,dt*6);for(let i=0;i<3;i++)this.col[i]+=(m[4][i]-this.col[i])*k;
+this.pupil+=(m[5]-this.pupil)*Math.min(1,dt*8);
+const breath=Math.sin(2*Math.PI*.22*now);
+let tg=this.actGaze(a,at);
+if(!tg){if(inp.gaze)tg=inp.gaze;else{if(now>this.tW){this.tW=now+1.5+Math.random()*2.5;this.wander=[(Math.random()*1.2-.6),(Math.random()*.6-.3)]}tg=this.wander}}
+if(Math.hypot(tg[0]-this.last[0],tg[1]-this.last[1])>.55&&Math.random()<.5&&this.bT<=0)this.blinkNow();
+this.last=tg.slice();
+if(now>this.tS){this.tS=now+.25+Math.random()*.85;this.sacc=[clamp((Math.random()-.5)*.1,-.12,.12),clamp((Math.random()-.5)*.1,-.12,.12)]}
+for(let s=0;s<steps;s++)for(let i=0;i<2;i++){this.gv[i]+=(400*(tg[i]+this.sacc[i]-this.g[i])-30*this.gv[i])*h;this.g[i]+=this.gv[i]*h}
+if(now>this.tB)this.blinkNow();
+this.bT=Math.max(0,this.bT-dt);
+const closing=this.bT>0?Math.sin(Math.PI*(1-this.bT/this.bLen)):0;
+const [top,bot,slant,scale]=this.p;
+const [ox,oy]=this.offset(a,at,this.actS);
+const eye=side=>{let w=scale,hh=scale*(1+.018*breath),dy=0;
+if(a==='listen'){w*=1.08;hh*=1.08}
+if(closing>0&&a!=='listen'){w*=1+.07*closing;hh*=1-.06*closing}
+if(a==='tilt'||mood==='curious'){const kk=a==='tilt'?ease(at/.3):.6;dy=-side*12*kk;if(side>0){w*=1+.07*kk;hh*=1+.1*kk}}
+let extra=0;if(a==='yawn')extra=.55*bump(at,.2,2.2);else if(a==='sneeze'&&at<.85)extra=.45*ease(at/.8);else if(a==='nap')extra=at<.4?ease(at/.4):0;
+let lid=Math.min(1,Math.max(0,top)+extra);if(a==='nap'&&at>=this.actS-.6)lid=0;
+let cover=Math.min(1,lid+(a!=='listen'?closing:0));if(a==='nap'&&at>=this.actS-.6)cover=0;
+let closed=null;
+if(a==='nap'&&at>.4&&at<this.actS-.6)closed='sleep';else if(a==='sing'||a==='giggle')closed='arc';
+else if(a==='wink'&&side>0&&at>.15&&at<.75)closed='arc';else if((a==='sneeze'&&at>=.85&&at<1.5)||(a==='yawn'&&at>.6&&at<2))closed='squeeze';
+return{w,h:hh,dy,cover,lid,bot:Math.max(0,bot),slant,closed,replace:a==='love'?'heart':a==='dizzy'?'spiral':null,
+smile:SMILE.includes(mood),cheek:CHEEK.includes(mood)}};
+let M;const sp=inp.speech;
+if(sp>.02&&a!=='yawn'&&a!=='sneeze')M={kind:'talk',open:sp,wide:!a||['smile','love','giggle'].includes(a)};
+else if(a==='yawn'){const kk=bump(at,.2,2.2);M={kind:kk>.02?'yawn':'none',k:kk}}
+else if(a==='sing')M={kind:'sing',k:Math.abs(Math.sin(Math.PI*2*at))};
+else if(['smile','love','wink'].includes(a))M={kind:'smile'};
+else if(a==='giggle')M={kind:'grin'};
+else if(a==='sneeze'&&at>=.85&&at<1.4)M={kind:'osolid'};
+else if(a==='dizzy')M={kind:'dizzy',k:at};
+else if(a==='listen')M={kind:'dot'};
+else{const ak={bounce:'grin',proud:'smile',huff:'frown',droop:'frown',startle:'o',tilt:'small_o'}[a];M={kind:ak||MOUTH[mood]||'none'}}
+return{t:now,mood,col:this.col.slice(),top,bot,slant,scale,pupil:this.pupil,gaze:this.g.slice(),closing,breath,act:a,at,actS:this.actS,
+ox,oy,speech:sp,eyes:[eye(-1),eye(1)],mouth:M,persona:inp.persona};}
+}
+
+// ---------------------------------------------------------------- shared drawing: today's eye, the vector mouth, extras, overlays
+function closedEye(c,cx,cy,w,col,style,side,th){c.strokeStyle=css(col);c.lineWidth=th;c.lineCap='round';c.lineJoin='round';
+if(style==='squeeze'){const d=w*.32*(-side);c.beginPath();c.moveTo(cx-d,cy-w*.28);c.lineTo(cx+d,cy);c.lineTo(cx-d,cy+w*.28);c.stroke();return}
+if(style==='sleep')arcDown(c,cx,cy-w*.15,w*.42,w*.3);else arcUp(c,cx,cy,w*.42,w*.3);c.stroke()}
+function lidCut(c,E,cx,y,w,h,side,bg,cover){const outer=side<0?cx-w/2:cx+w/2,inner=side<0?cx+w/2:cx-w/2;
+const dy=Math.tan(E.slant*Math.PI/180)*w/2,ye=y+cover*h;c.fillStyle=css(bg);c.beginPath();c.moveTo(outer-side*6,y-60);c.lineTo(inner+side*6,y-60);
+c.lineTo(inner+side*6,ye-dy);c.lineTo(outer-side*6,ye+dy);c.closePath();c.fill();
+if(E.bot>0){c.fillRect(cx-w/2-6,y+h-E.bot*h,w+12,E.bot*h+12)}}
+function todayEye(c,F,E,cx,cy,side,o){const col=o.col,bg=o.bg;const w=(o.W||172)*E.w,h=(o.H||196)*E.h;cy+=E.dy;
+if(E.replace==='heart'){heart(c,cx,cy+6,.55*w*(1+.08*Math.sin(F.at*9)),o.heart||PINK);return}
+if(E.replace==='spiral'){spiral(c,cx,cy,.48*w,F.at*(side<0?6:-6),col,o.th||9);return}
+if(E.closed){closedEye(c,cx,cy,w,col,E.closed,side,Math.max(o.th||8,w*.09));return}
+const x=cx-w/2,y=cy-h/2;c.fillStyle=css(col);rr(c,x,y,w,h,w*(o.r??.42));c.fill();
+if(!E.smile&&o.pupils!==false){const px=cx+F.gaze[0]*w*.26,py=cy-F.gaze[1]*h*.22,pr=42*F.pupil*F.scale*(w/172/E.w);
+c.fillStyle=css(o.pupilCol||[10,18,36]);circ(c,px,py,pr);c.fill();
+if(o.glints!==false){c.fillStyle='#f0faff';circ(c,px+pr*.35,py-pr*.4,pr*.28);c.fill();c.fillStyle='#c8dcf0';circ(c,px-pr*.3,py+pr*.35,pr*.12);c.fill()}}
+if(E.smile){c.fillStyle=css(bg);ell(c,cx,cy-h*.05+h*.55,w*.75,h*.55);c.fill()}
+else if(E.cheek){c.fillStyle=css(bg);ell(c,cx,cy+h*.14+h*.4,w*.62,h*.4);c.fill();if(o.blush!==false){c.fillStyle='rgba(215,95,130,.9)';ell(c,cx+side*34,cy+h*.44+14,42,14);c.fill()}}
+lidCut(c,E,cx,y,w,h,side,bg,E.cover);
+if(F.mood==='stern'&&o.brow!==false){const outer=side<0?x:x+w,inner=side<0?x+w:x,dy=Math.tan(E.slant*Math.PI/180)*w/2,yb=y+E.lid*h;
+c.strokeStyle=css(col);c.lineWidth=14;c.lineCap='round';c.beginPath();c.moveTo(outer,yb+dy-48);c.lineTo(inner,yb-dy-18);c.stroke()}}
+function mouthVec(c,cx,cy,M,col,bg,s=1,lw=9){const k=M.kind;c.strokeStyle=css(col);c.fillStyle=css(col);c.lineWidth=lw;c.lineCap='round';c.lineJoin='round';
+const wd=120*s;
+switch(k){
+case'talk':{const mh=(8+30*M.open)*s;if(M.wide){rr(c,cx-62*s,cy-mh/2,124*s,mh,mh/2);c.fill()}else{ell(c,cx,cy,30*s,mh/2);c.fill()}break}
+case'yawn':{const q=M.k;ell(c,cx,cy,(32+14*q)*s,(46*q+3)*s);c.fill();c.fillStyle=css(bg);ell(c,cx,cy,(22+10*q)*s,(36*q+1)*s);c.fill();break}
+case'sing':{const o=(12+12*M.k)*s;ell(c,cx,cy,o*.8,o);c.fill();break}
+case'smile':case'soft':{const d=(k==='smile'?60:36)*s;c.beginPath();c.ellipse(cx,cy-d*.16,wd/2,d/2,0,Math.PI*.1,Math.PI*.9);c.stroke();break}
+case'grin':{c.beginPath();c.ellipse(cx,cy,wd*.42,27*s,0,0,Math.PI);c.closePath();c.fill();break}
+case'frown':{c.beginPath();c.ellipse(cx,cy+22*s,wd*.4,22*s,0,Math.PI*1.12,Math.PI*1.88);c.stroke();break}
+case'wavy':case'dizzy':{c.beginPath();for(let i=0;i<=20;i++){const u=i/10-1;c.lineTo(cx+u*wd*.42,cy+curveY(k,u,M.k||0)*s)}c.stroke();break}
+case'o':{c.lineWidth=lw*.8;ell(c,cx,cy,19*s,24*s);c.stroke();break}
+case'osolid':{ell(c,cx,cy,26*s,18*s);c.fill();break}
+case'small_o':{c.lineWidth=lw*.7;circ(c,cx+14*s,cy,13*s);c.stroke();break}
+case'flat':c.beginPath();c.moveTo(cx-wd*.28,cy+4*s);c.lineTo(cx+wd*.28,cy+4*s);c.stroke();break;
+case'line':c.beginPath();c.moveTo(cx-46*s,cy+6*s);c.lineTo(cx+46*s,cy+6*s);c.stroke();break;
+case'dot':circ(c,cx,cy,9*s);c.fill();break;
+case'clench':{rr(c,cx-wd*.36,cy-12*s,wd*.72,26*s,8*s);c.fill();c.strokeStyle=css(bg);c.lineWidth=3;c.beginPath();c.moveTo(cx-wd*.36+6,cy+1);c.lineTo(cx+wd*.36-6,cy+1);c.stroke();break}
+}}
+function note(c,x,y,col,a){c.fillStyle=css(col,a);c.strokeStyle=css(col,a);c.lineWidth=4;ell(c,x-10,y+20,11,8);c.fill();c.beginPath();c.moveTo(x,y+20);c.lineTo(x,y-26);c.stroke();
+c.beginPath();c.moveTo(x,y-28);c.lineTo(x+18,y-18);c.lineTo(x+18,y-8);c.lineTo(x,y-18);c.closePath();c.fill()}
+function extras(c,F,P){const a=F.act,t=F.at,ox=F.ox,oy=F.oy,acc=P.accent,ink=P.ink,ex=P.ex||{};const R=W/2+(ex.dx||EYE_DX),Y=(ex.y||EYE_Y);
+c.textAlign='left';c.textBaseline='alphabetic';
+if(a==='scan'&&F.persona==='patrol'){const y=Y+oy+80*Math.sin(2*Math.PI*t/1.4);c.fillStyle=css(acc);c.fillRect(W/2-EYE_DX-110+ox,y-2,2*EYE_DX+220,5);c.fillStyle=css(acc,.4);c.fillRect(W/2-EYE_DX-110+ox,y-9,2*EYE_DX+220,3)}
+else if(!a&&F.persona==='tidy'){for(let i=0;i<3;i++){const pt=[[W/2-EYE_DX-125,Y-95],[R+120,Y-70],[R+95,Y+105]][i];const k=Math.max(0,Math.sin(F.t*1.7+i*2.1));if(k>.05)sparkle(c,pt[0]+ox,pt[1]+oy,6+14*k,acc)}}
+if(a==='nap'&&t>.6&&t<F.actS-.6){for(let i=0;i<3;i++){const k=((t-.6)*.5+i/3)%1;c.fillStyle=css(ink,Math.sin(Math.PI*k));c.font=`600 ${[22,30,40][i]}px ${P.font}`;c.fillText(i<2?'z':'Z',R+60+40*k+i*12+ox,Y-10-100*k+oy)}}
+else if(a==='sing'){for(let i=0;i<3;i++){const k=(t*.45+i/3)%1,s=i%2?-1:1;note(c,W/2+s*(EYE_DX+120)+25*Math.sin(k*6)+ox,MOUTH_Y-40-220*k+oy,acc,Math.sin(Math.PI*k))}}
+else if(a==='love'){for(let i=0;i<4;i++){const k=(t*.5+i/4)%1;heart(c,W/2+(i%2?-1:1)*(90+30*i)+ox,MOUTH_Y+10-260*k+oy,14+4*i,P.heart||PINK)}}
+else if(a==='wink'&&t>.15&&t<.95)sparkle(c,R+105+ox,Y-85+oy,18+10*bump(t,.15,.8),acc);
+else if((a==='look'&&t>.4)||(a==='tilt'&&t>.3)||(a==='startle'&&t<.9)){c.fillStyle=css(acc);c.font=`600 52px ${P.font}`;c.fillText(a==='startle'?'!':'?',R+95+ox,Y-100+oy)}
+else if(a==='think'){c.fillStyle=css(acc);for(let i=0;i<3;i++)if(t*3>i){circ(c,R+90+i*22+ox,Y-120-i*14+oy,5+2*i);c.fill()}}
+else if(a==='listen'){for(let i=0;i<3;i++){const k=(t*1.2+i/3)%1,q=28+70*(1-k);for(const s of[-1,1]){c.strokeStyle=css(P.heard||[150,220,255],.3+.7*Math.sin(Math.PI*k));c.lineWidth=5;c.beginPath();
+const a0=s>0?-.6:Math.PI-.6;c.arc(W/2+s*(EYE_DX+150),Y,q,a0,a0+1.2);c.stroke()}}}
+else if(a==='huff'){const k=Math.min(1,t);if(k<1)for(const s of[-1,1]){c.strokeStyle=css([200,200,210],1-k);c.lineWidth=4;circ(c,W/2+s*(EYE_DX+70+30*k)+ox,Y-120-60*k+oy,10+14*k);c.stroke()}}
+else if(a==='proud'){for(let i=0;i<2;i++){const k=bump(t,.15+.25*i,1);if(k>.05)sparkle(c,i?R+118+ox:W/2-EYE_DX-120+ox,(i?Y-100:Y-90)+oy,8+16*k,acc)}}}
+function wrapText(c,txt,w){const ws=txt.split(' '),out=[];let cur='';for(const x of ws){const t=cur?cur+' '+x:x;if(c.measureText(t).width>w&&cur){out.push(cur);cur=x}else cur=t}if(cur)out.push(cur);return out}
+function overlay(c,F,O,P){c.textBaseline='top';c.textAlign='left';const ink=P.ink,dim=P.dim;
+if(O.label){c.font=`500 22px ${P.font}`;c.fillStyle=css(P.label||dim);c.fillText(O.label,18,14)}
+if(O.score){c.font=`600 38px ${P.font}`;c.fillStyle=css(ink);c.textAlign='center';c.fillText('7 / 9',W/2,6);c.font=`500 18px ${P.font}`;c.fillStyle=css(dim);c.textAlign='right';c.fillText('Fernando',W/2-62,18);c.fillStyle=css(P.accent);c.textAlign='left';c.fillText('streak 3',W/2+62,18)}
+const pct=O.low?12:64,bc=O.low?[240,80,70]:[120,220,140],x=W-76,y=16;c.strokeStyle=css(dim);c.lineWidth=2;rr(c,x,y,52,24,5);c.stroke();c.fillStyle=css(dim);c.fillRect(x+52,y+7,4,10);
+c.fillStyle=css(bc);rr(c,x+4,y+4,44*pct/100,16,3);c.fill();c.font=`500 19px ${P.font}`;c.textAlign='right';c.fillText(pct+'%',x-6,y+2);
+c.textAlign='center';
+if(O.low){c.font=`500 19px ${P.font}`;c.fillStyle='rgb(255,220,150)';c.fillText('Battery low. Please charge me.',W/2,58)}
+let txt='',f=`500 32px ${P.font}`,tc=ink;if(O.caption)txt=O.caption;else if(O.listening||F.act==='listen'){txt='Listening...';tc=P.heard||[150,220,255]}
+if(txt){c.font=f;c.fillStyle=css(tc);const ls=wrapText(c,txt,W-60).slice(0,2);const y0=392-(ls.length>1?16:0);ls.forEach((l,i)=>c.fillText(l,W/2,y0+i*36))}}
+
+// ---------------------------------------------------------------- the concepts
+const FONT='"IBM Plex Sans",system-ui,sans-serif',MONO='"IBM Plex Mono",monospace';
+const LX=W/2-EYE_DX,RX=W/2+EYE_DX;
+const eyeX=(side,F)=>(side<0?LX:RX)+F.ox;
+
+// ---------------------------------------------------------------- shared bits for round two
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+const tick=(S,F)=>{const dt=S.tt==null?0:clamp(F.t-S.tt,0,.2);S.tt=F.t;return dt};
+// an eye's outline: an ellipse whose top is flattened by the lid line and bottom by the lower lid
+function outline(E,cx,cy,rx,ry,side,n,extraBot=0){const ye=cy-ry+E.cover*2*ry,yb=cy+ry-(E.bot+extraBot)*2*ry,p=[];
+for(let k=0;k<n;k++){const u=2*Math.PI*k/n;let x=cx+rx*Math.cos(u),y=cy+ry*Math.sin(u);const yl=lidY(E,cx,rx,ye,x,side);y=Math.min(Math.max(y,yl),yb);if(yl>yb)y=yb;p.push([x,y])}
+let t=1e9,b=-1e9;for(const q of p){t=Math.min(t,q[1]);b=Math.max(b,q[1])}return{p,closed:b-t<5,ye,yb}}
+const inside=(E,cx,rx,o,x,y,side)=>y>lidY(E,cx,rx,o.ye,x,side)&&y<o.yb;
+const heartPts=(n,s)=>{const p=[];for(let k=0;k<n;k++){const u=2*Math.PI*k/n;p.push([16*Math.sin(u)**3*s,-(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))*s])}return p};
+const VAL={smile:.8,grin:1,soft:.5,frown:-.8,flat:-.25,line:-.45,wavy:-.35,clench:-.6};
+const HOT=F=>['startled','frustrated','alert','effort'].includes(F.mood)||['startle','huff','sneeze','hiccup'].includes(F.act);
+
+// 1 constellation
+const SKY=(()=>{const r=rng(7);return[...Array(110)].map(()=>[r()*W,r()*H,.6+r()*1.6,r()*6.3])})();
+function star(c,x,y,r,col){c.fillStyle=css(col,.16);circ(c,x,y,r*2.8);c.fill();c.fillStyle=css(col);circ(c,x,y,r);c.fill()}
+function drawStars(c,F,S){c.fillStyle='#060918';c.fillRect(0,0,W,H);
+for(const[x,y,r,ph]of SKY){c.fillStyle=`rgba(200,215,255,${.22+.22*Math.sin(F.t*1.3+ph)})`;c.fillRect(x,y,r,r)}
+const col=mix(F.col,[255,255,255],.5);
+const link=(pts,closed)=>{c.strokeStyle=css(col,.35);c.lineWidth=1.5;c.beginPath();pts.forEach(q=>c.lineTo(q[0],q[1]));if(closed)c.closePath();c.stroke();pts.forEach((q,i)=>star(c,q[0],q[1],i%3?2.6:3.8,col))};
+F.eyes.forEach((E,i)=>{const side=i?1:-1,cx=eyeX(side,F),cy=EYE_Y+F.oy+E.dy,rx=70*E.w,ry=82*E.h;
+if(E.replace==='heart'){link(heartPts(12,4.2).map(q=>[cx+q[0],cy+q[1]]),true);return}
+if(E.replace==='spiral'){const p=[];for(let k=0;k<12;k++){const u=k/11*3*Math.PI,q=rx*.8*u/(3*Math.PI);p.push([cx+q*Math.cos(u+F.at*5*side),cy+q*Math.sin(u+F.at*5*side)])}link(p,false);return}
+if(E.closed||E.smile){const p=[];for(let k=0;k<5;k++){const u=k/4*2-1;p.push([cx+u*rx*.8,cy+(E.closed==='sleep'?14*(1-u*u):E.closed==='squeeze'?Math.abs(u)*24-8:-26*(1-u*u)+10)])}link(p,false);return}
+const o=outline(E,cx,cy,rx,ry,side,10,E.cheek?.3:0);if(o.closed){link(o.p.filter((q,k)=>k%2===0).sort((a,b)=>a[0]-b[0]),false);return}link(o.p,true);
+const px=cx+F.gaze[0]*rx*.35,py=cy-F.gaze[1]*ry*.3;if(inside(E,cx,rx,o,px,py,side)){star(c,px,py,6*F.pupil,[255,255,255]);sparkle(c,px,py,15*F.pupil*(1+.15*Math.sin(F.t*3)),[255,255,255])}});
+const M=F.mouth,mx=W/2+F.ox,my=MOUTH_Y+F.oy,p=[];
+if(M.kind==='talk'){const h=4+26*M.open;for(let k=0;k<8;k++){const u=2*Math.PI*k/8;p.push([mx+50*Math.cos(u),my+h*Math.sin(u)])}link(p,true)}
+else if(ROUND.includes(M.kind)){const r=M.kind==='yawn'?10+30*M.k:M.kind==='sing'?12+10*M.k:M.kind==='small_o'?12:20;if(M.kind==='dot')star(c,mx,my,4,col);else{for(let k=0;k<7;k++){const u=2*Math.PI*k/7;p.push([mx+r*.8*Math.cos(u),my+r*Math.sin(u)])}link(p,true)}}
+else if(M.kind!=='none'){const half=M.kind==='flat'?.5:1;for(let k=0;k<7;k++){const u=k/6*2-1;p.push([mx+u*70*half,my+curveY(M.kind,u,M.k||0)])}link(p,false)}
+extras(c,F,{accent:[255,230,170],ink:[220,230,255],font:FONT})}
+
+// 2 low-poly
+const BGT=(()=>{const r=rng(11),g=[];for(let j=0;j<=5;j++)for(let i=0;i<=8;i++)g.push([i*100+(i%8?(r()-.5)*60:0),j*96+(j%5?(r()-.5)*50:0)]);const t=[];
+for(let j=0;j<5;j++)for(let i=0;i<8;i++){const a=g[j*9+i],b=g[j*9+i+1],c2=g[(j+1)*9+i],d=g[(j+1)*9+i+1];t.push([a,b,d,14+r()*12],[a,d,c2,14+r()*12])}return t})();
+function tri(c,a,b,d,fill){c.fillStyle=fill;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(d[0],d[1]);c.closePath();c.fill()}
+const shade=(col,ax,ay)=>{const l=.6+.4*Math.max(-1,Math.min(1,(-ax-ay)/Math.SQRT2/(Math.hypot(ax,ay)||1)));return css(mix([0,0,0],col,l))};
+function strip(c,pts,th,col){for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=-dy/l*th/2,ny=dx/l*th/2;
+tri(c,[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],shade(col,-nx,-ny));tri(c,[a[0]+nx,a[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny],shade(col,nx,ny))}}
+function drawPoly(c,F,S){for(const[a,b,d,s]of BGT)tri(c,a,b,d,`rgb(${s|0},${(s+2)|0},${(s+10)|0})`);const col=F.col;
+F.eyes.forEach((E,i)=>{const side=i?1:-1,cx=eyeX(side,F),cy=EYE_Y+F.oy+E.dy,rx=84*E.w,ry=94*E.h;
+if(E.replace==='heart'){const p=heartPts(10,5),o=[cx,cy+8];p.forEach((q,k)=>{const r=p[(k+1)%p.length];tri(c,o,[cx+q[0],cy+q[1]],[cx+r[0],cy+r[1]],shade([255,90,140],(q[0]+r[0])/2,(q[1]+r[1])/2))});return}
+if(E.replace==='spiral'){const p=[];for(let k=0;k<14;k++){const u=k/13*3*Math.PI,q=rx*.8*u/(3*Math.PI);p.push([cx+q*Math.cos(u+F.at*5*side),cy+q*Math.sin(u+F.at*5*side)])}strip(c,p,14,col);return}
+if(E.closed||E.smile){const d=E.closed==='squeeze'?-side:0;strip(c,E.closed==='squeeze'?[[cx-d*30,cy-30],[cx+d*30,cy],[cx-d*30,cy+30]]:E.closed==='sleep'?[[cx-60,cy-6],[cx,cy+14],[cx+60,cy-6]]:[[cx-62,cy+16],[cx,cy-30],[cx+62,cy+16]],20,col);return}
+const o=outline(E,cx,cy,rx,ry,side,8,E.cheek?.3:0);if(o.closed){strip(c,[[cx-rx,o.yb-4],[cx+rx,o.yb-4]],10,col);return}
+const a0=[cx+F.gaze[0]*rx*.3,Math.max(cy-F.gaze[1]*ry*.3,o.ye+8)];
+o.p.forEach((q,k)=>{const r=o.p[(k+1)%o.p.length];tri(c,a0,q,r,shade(col,(q[0]+r[0])/2-a0[0],(q[1]+r[1])/2-a0[1]))});
+c.save();c.beginPath();o.p.forEach(q=>c.lineTo(q[0],q[1]));c.closePath();c.clip();const pr=30*F.pupil,hx=[];for(let k=0;k<6;k++){const u=k*Math.PI/3+.5;hx.push([a0[0]+pr*Math.cos(u),a0[1]+pr*Math.sin(u)])}
+hx.forEach((q,k)=>tri(c,a0,q,hx[(k+1)%6],k%2?'#141826':'#20263a'));tri(c,[a0[0]+6,a0[1]-pr*.7],[a0[0]+pr*.6,a0[1]-pr*.5],[a0[0]+pr*.3,a0[1]-pr*.1],'#f2f6ff');c.restore()});
+const M=F.mouth,mx=W/2+F.ox,my=MOUTH_Y+F.oy;
+if(M.kind==='talk'){const h=4+28*M.open,P=[[mx-50,my],[mx,my-h],[mx+50,my],[mx,my+h]],o=[mx,my];P.forEach((q,k)=>{const r=P[(k+1)%4];tri(c,o,q,r,shade(col,(q[0]+r[0])/2-mx,(q[1]+r[1])/2-my))})}
+else if(ROUND.includes(M.kind)){const r=M.kind==='yawn'?10+30*M.k:M.kind==='sing'?12+10*M.k:M.kind==='dot'?6:M.kind==='small_o'?12:20,P=[];for(let k=0;k<=6;k++){const u=k*Math.PI/3;P.push([mx+r*.85*Math.cos(u),my+r*Math.sin(u)])}strip(c,P,8,col)}
+else if(M.kind!=='none'){const half=M.kind==='flat'?.5:1,P=[];for(let k=0;k<6;k++){const u=k/5*2-1;P.push([mx+u*66*half,my+curveY(M.kind,u,M.k||0)])}strip(c,P,M.kind==='clench'?22:10,col)}
+extras(c,F,{accent:[255,214,120],ink:[230,235,245],font:FONT})}
+
+// 3 jelly blob
+function drawBlob(c,F,S){const dt=tick(S,F);if(S.sq==null){S.sq=0;S.sv=0;S.act=''}
+if(F.act!==S.act){S.act=F.act;if(['startle','hiccup','sneeze','bounce','huff'].includes(F.act))S.sv+=7}
+for(let k=0;k<4;k++){S.sv+=(-140*S.sq-5*S.sv)*dt/4;S.sq+=S.sv*dt/4}
+const bg=[14,26,31],body=mix(F.col,[255,255,255],.22),ink=[24,22,36],cx=W/2+F.ox,cy=246+F.oy*.6,R=196*(1+.015*F.breath),sx=1+.13*S.sq,sy=(1-.13*S.sq)*.84;
+c.fillStyle=css(bg);c.fillRect(0,0,W,H);c.fillStyle='rgba(0,0,0,.35)';ell(c,cx,H-26,R*.85*sx,18);c.fill();
+c.fillStyle=css(body);c.beginPath();for(let k=0;k<=72;k++){const u=2*Math.PI*k/72,r=R*(1+.025*Math.sin(3*u+F.t*1.7)+.018*Math.sin(5*u-F.t*2.3)+.05*F.speech*Math.sin(9*u+F.t*22));c.lineTo(cx+r*Math.cos(u)*sx,cy+r*Math.sin(u)*sy)}c.fill();
+c.fillStyle='rgba(255,255,255,.28)';ell(c,cx-R*.46,cy-R*.46,R*.2,R*.08,-.5);c.fill();
+const warm=['happy','affection','cheerful','excited','proud','content'].includes(F.mood)?.6:.18,gx=F.gaze[0]*26,gy=-F.gaze[1]*18;
+F.eyes.forEach((E,i)=>{const side=i?1:-1,ex=cx+side*80+gx,ey=cy-44+gy+E.dy,r=30*E.w,ry=38*E.h*(1-.9*F.closing);
+c.fillStyle=`rgba(255,110,140,${warm})`;ell(c,ex+side*26,ey+56,30,13);c.fill();
+if(E.replace==='heart'){heart(c,ex,ey,34,[230,60,110]);return}if(E.replace==='spiral'){spiral(c,ex,ey,30,F.at*(side<0?6:-6),ink,6);return}
+if(E.closed||E.smile){closedEye(c,ex,ey,r*2.2,ink,E.closed||'arc',side,9);return}
+c.fillStyle=css(ink);ell(c,ex,ey,r,Math.max(2,ry));c.fill();c.fillStyle='#fff';circ(c,ex+r*.35,ey-ry*.35,r*.28);c.fill();
+if(E.lid>0||E.bot>0)lidCut(c,E,ex,ey-ry,r*2+6,ry*2,side,body,E.lid);if(E.cheek){c.fillStyle=css(body);ell(c,ex,ey+ry*1.2,r*1.3,ry*.75);c.fill()}});
+mouthVec(c,cx+gx*.6,cy+44+gy*.5,F.mouth,ink,body,.55,7);
+extras(c,F,{accent:[255,214,120],ink:[230,240,245],font:FONT})}
+
+// 4 particle swarm
+const SWC=document.createElement('canvas');SWC.width=80;SWC.height=48;const swc=SWC.getContext('2d',{willReadFrequently:true});
+function facePts(F){swc.setTransform(1,0,0,1,0,0);swc.fillStyle='#000';swc.fillRect(0,0,80,48);swc.setTransform(.1,0,0,.1,0,0);const wh=[255,255,255],bk=[0,0,0];
+F.eyes.forEach((E,i)=>todayEye(swc,F,E,eyeX(i?1:-1,F),EYE_Y+F.oy,i?1:-1,{col:wh,bg:bk,glints:false,pupilCol:bk,th:20,blush:false,heart:wh}));mouthVec(swc,W/2+F.ox,MOUTH_Y+F.oy,F.mouth,wh,bk,1,18);
+const d=swc.getImageData(0,0,80,48).data,pts=[];for(let k=0;k<3840;k++)if(d[k*4]>110)pts.push([(k%80)*10+5,Math.floor(k/80)*10+5]);return pts}
+function drawSwarm(c,F,S){const N=420,dt=tick(S,F);if(!S.p){const r=rng(3);S.p=[...Array(N)].map(()=>({x:r()*W,y:r()*H,vx:0,vy:0,jx:(r()-.5)*9,jy:(r()-.5)*9,s:1.4+r()*2}));S.act=''}
+if(F.act!==S.act){S.act=F.act;if(['startle','sneeze','hiccup','huff'].includes(F.act))for(const p of S.p){p.vx+=(Math.random()-.5)*1100;p.vy+=(Math.random()-.5)*1100}}
+const pts=facePts(F),n=pts.length,steps=Math.max(1,Math.ceil(dt/.02)),h=dt/steps,dz=F.act==='dizzy';c.fillStyle='#07080c';c.fillRect(0,0,W,H);
+S.p.forEach((p,i)=>{let tx,ty;if(n){const q=pts[Math.floor(i*n/N)];tx=q[0]+p.jx;ty=q[1]+p.jy}else{const u=i/N*2*Math.PI+F.t*.3;tx=W/2+150*Math.cos(u);ty=230+90*Math.sin(u)}
+for(let s=0;s<steps;s++){let ax=90*(tx-p.x)-11*p.vx,ay=90*(ty-p.y)-11*p.vy;if(dz){ax-=(p.y-230)*70;ay+=(p.x-400)*70}p.vx+=ax*h;p.vy+=ay*h;p.x+=p.vx*h;p.y+=p.vy*h}});
+const col=F.col,a=new Path2D(),b=new Path2D();S.p.forEach((p,i)=>(i%3?a:b).rect(p.x-p.s,p.y-p.s,p.s*2,p.s*2));c.fillStyle=css(col,.85);c.fill(a);c.fillStyle=css(mix(col,[255,255,255],.6));c.fill(b);
+extras(c,F,{accent:[255,214,120],ink:[230,235,245],font:FONT})}
+
+// 5 brass gauges
+function drawGauge(c,F,S){c.fillStyle='#1d140e';c.fillRect(0,0,W,H);c.strokeStyle='rgba(255,220,170,.045)';c.lineWidth=2;c.beginPath();for(let y=10;y<H;y+=22){c.moveTo(0,y);c.bezierCurveTo(260,y+8,540,y-8,W,y+3)}c.stroke();
+const brass='#b8925a',plate='#8a6a3e',cream=[239,228,200],col=F.col,dk='#3a2c1c';
+F.eyes.forEach((E,i)=>{const side=i?1:-1,cx=eyeX(side,F),cy=EYE_Y+F.oy+E.dy,R=94*E.w;
+c.fillStyle='#5e472a';circ(c,cx,cy,R+18);c.fill();c.strokeStyle=brass;c.lineWidth=9;circ(c,cx,cy,R+9);c.stroke();
+c.fillStyle='#4a381f';for(let k=0;k<8;k++){const u=k*Math.PI/4+.4;circ(c,cx+(R+9)*Math.cos(u),cy+(R+9)*Math.sin(u),2.6);c.fill()}
+c.fillStyle=css(cream);circ(c,cx,cy,R);c.fill();c.strokeStyle=css(col);c.lineWidth=9;c.beginPath();c.arc(cx,cy,R-12,Math.PI*.75,Math.PI*2.25);c.stroke();
+c.strokeStyle=dk;for(let k=0;k<=10;k++){const u=Math.PI*.75+k/10*Math.PI*1.5;c.lineWidth=k%5?2:4;c.beginPath();c.moveTo(cx+(R-21)*Math.cos(u),cy+(R-21)*Math.sin(u));c.lineTo(cx+(R-31)*Math.cos(u),cy+(R-31)*Math.sin(u));c.stroke()}
+if(E.replace==='heart')heart(c,cx,cy+4,R*.5,[200,40,60]);else if(E.replace==='spiral')spiral(c,cx,cy,R*.7,F.at*(side<0?6:-6),[60,40,25],6);
+else{const ang=-Math.PI/2+F.gaze[0]*1.25+.03*Math.sin(F.t*11+side)+F.speech*.25*Math.sin(F.t*17),len=R*(.5+.25*F.pupil);
+c.strokeStyle='#b0201c';c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(cx-Math.cos(ang)*len*.18,cy-Math.sin(ang)*len*.18);c.lineTo(cx+Math.cos(ang)*len,cy+Math.sin(ang)*len);c.stroke();
+c.fillStyle=brass;circ(c,cx,cy,11);c.fill();c.fillStyle=dk;circ(c,cx,cy,4);c.fill()}
+c.save();circ(c,cx,cy,R);c.clip();const cover=E.closed?1:E.cover,ye=cy-R+cover*2*R,d=Math.tan(E.slant*Math.PI/180)*R*side;c.fillStyle=plate;
+c.beginPath();c.moveTo(cx-R,cy-R-2);c.lineTo(cx+R,cy-R-2);c.lineTo(cx+R,ye+d);c.lineTo(cx-R,ye-d);c.closePath();c.fill();c.strokeStyle='#d8b57c';c.lineWidth=3;c.beginPath();c.moveTo(cx-R,ye-d);c.lineTo(cx+R,ye+d);c.stroke();
+const b=E.bot+(E.cheek?.25:0);c.fillStyle=plate;if(E.smile&&!E.closed){ell(c,cx,cy+R*1.3,R*1.15,R*.85);c.fill()}else if(b>0)c.fillRect(cx-R,cy+R-b*2*R,2*R,b*2*R);c.restore();
+if(E.closed==='arc'){c.strokeStyle='#e8c88e';c.lineWidth=5;arcUp(c,cx,cy+12,R*.5,R*.35);c.stroke()}
+c.fillStyle='rgba(255,255,255,.13)';ell(c,cx-R*.35,cy-R*.45,R*.35,R*.13,-.5);c.fill()});
+const mx=W/2+F.ox,my=MOUTH_Y+40+F.oy,M=F.mouth;c.fillStyle='#5e472a';rr(c,mx-122,my-64,244,86,12);c.fill();c.strokeStyle=brass;c.lineWidth=5;c.stroke();
+c.fillStyle=css(cream);rr(c,mx-108,my-52,216,62,8);c.fill();c.strokeStyle=dk;c.lineWidth=2;c.beginPath();c.arc(mx,my+40,80,Math.PI*1.25,Math.PI*1.75);c.stroke();
+c.strokeStyle='#b0201c';c.lineWidth=4;c.beginPath();c.arc(mx,my+40,80,Math.PI*1.64,Math.PI*1.75);c.stroke();
+const v=M.kind==='talk'?-1+2*M.open:(VAL[M.kind]||0)+.03*Math.sin(F.t*9),a=-Math.PI/2+v*.72;
+c.save();rr(c,mx-108,my-52,216,62,8);c.clip();c.strokeStyle='#1d140e';c.lineWidth=3;c.beginPath();c.moveTo(mx,my+40);c.lineTo(mx+Math.cos(a)*86,my+40+Math.sin(a)*86);c.stroke();c.restore();
+extras(c,F,{accent:[232,200,140],ink:[239,228,200],font:FONT})}
+
+// 6 kaomoji
+const KAO={idle:['•','•','_'],neutral:['•','•','_'],happy:['^','^','‿'],content:['˘','˘','‿'],cheerful:['^','^','▽'],affection:['˘','˘','³'],proud:['¬','¬','‿'],
+excited:['≧','≦','▽'],eager:['ò','ó','▽'],relieved:['-','-','‿'],curious:['•','°','o'],surprised:['°','°','o'],startled:['⊙','⊙','□'],alert:['ò','ó','□'],
+stern:['ò','ó','_'],worried:['ó','ò','~'],frustrated:['ò','ó','Д'],effort:['>','<','Д'],sad:['╥','╥','_'],tired:['-','-','_'],sleepy:['¯','¯','o'],bored:['=','=','_'],focused:['◉','◉','_']};
+const KACT={sneeze:['>','<','Д'],dizzy:['@','@','~'],nap:['-','-','_'],love:['♥','♥','‿'],sing:['^','^','o'],giggle:['≧','≦','▽'],startle:['⊙','⊙','□'],think:['¬','¬','_'],listen:['•','•','_'],huff:['ò','ó','Д']};
+const ARMS=['happy','excited','eager','cheerful','proud'];
+function drawKao(c,F,S){c.fillStyle='#0d0e12';c.fillRect(0,0,W,H);const a=F.act,col=F.col;let[eL,eR,m]=(a&&KACT[a])||KAO[F.mood]||KAO.idle;
+if(a==='yawn'&&F.at>.6&&F.at<2){eL='>';eR='<';m='O'}
+if(F.closing>.5||F.eyes[0].cover>.62){eL='-'}if(F.closing>.5||F.eyes[1].cover>.62||F.eyes[1].closed){eR='-'}
+if(F.speech>.02){m=F.speech>.6?'O':F.speech>.25?'o':m}const arms=ARMS.includes(F.mood)&&!a;
+const parts=[[arms?'\\':'',120,0],['(',170,0],[eL,130,-1],[m,110,0],[eR,130,1],[')',170,0],[arms?'/':'',120,0]];
+c.textBaseline='middle';c.textAlign='left';let tot=0;const ws=parts.map(([t,sz])=>{c.font=`600 ${sz}px ${FONT}`;const w=c.measureText(t).width+(t?8:0);tot+=w;return w});
+const gx=F.gaze[0]*60+F.ox,gy=-F.gaze[1]*22+F.oy;let x=W/2-tot/2+gx;c.fillStyle=css(col);
+parts.forEach(([t,sz,side],k)=>{if(t){c.font=`600 ${sz}px ${FONT}`;let y=220+gy,dx=0;if(side){dx=F.gaze[0]*10;y+=2*Math.sin(F.t*2+side)}if(k===0||k===6)y-=30+6*Math.sin(F.t*6);
+c.save();c.translate(x+dx,y);if(t===m&&F.speech>.02)c.scale(1,.8+.5*F.speech);c.fillText(t,0,0);c.restore()}x+=ws[k]});
+extras(c,F,{accent:[255,214,120],ink:[230,235,245],font:FONT})}
+
+// 7 ink brush
+function brush(c,pts,wmax,seed,col,taper=.6){const n=pts.length,L=[],R=[],r=rng(seed);for(let k=0;k<n;k++){const o=pts[Math.max(0,k-1)],q=pts[Math.min(n-1,k+1)];let dx=q[0]-o[0],dy=q[1]-o[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+const u=k/(n-1),w=wmax*Math.pow(Math.sin(Math.PI*clamp(u,.03,.97)),taper)*(.85+.3*r());L.push([pts[k][0]-dy*w/2,pts[k][1]+dx*w/2]);R.push([pts[k][0]+dy*w/2,pts[k][1]-dx*w/2])}
+c.fillStyle=css(col);c.beginPath();L.forEach(p=>c.lineTo(p[0],p[1]));R.reverse().forEach(p=>c.lineTo(p[0],p[1]));c.closePath();c.fill()}
+const FIB=(()=>{const r=rng(5);return[...Array(26)].map(()=>[r()*W,r()*H,30+r()*80,r()*3])})();
+function drawInk(c,F,S){const paper=[239,231,214],ink=[25,21,18];c.fillStyle=css(paper);c.fillRect(0,0,W,H);c.strokeStyle='rgba(120,100,70,.08)';c.lineWidth=1;c.beginPath();for(const[x,y,l,a]of FIB){c.moveTo(x,y);c.lineTo(x+l*Math.cos(a),y+l*Math.sin(a))}c.stroke();
+F.eyes.forEach((E,i)=>{const side=i?1:-1,cx=eyeX(side,F),cy=EYE_Y+F.oy+E.dy,rx=80*E.w,ry=70*E.h,sd=i*100;
+if(E.replace==='heart'){brush(c,heartPts(30,3.6).map(q=>[cx+q[0],cy+q[1]]),9,sd+1,[170,30,40],.2);return}
+if(E.replace==='spiral'){const p=[];for(let k=0;k<40;k++){const u=k/39*3*Math.PI,q=rx*.7*u/(3*Math.PI);p.push([cx+q*Math.cos(u+F.at*5*side),cy+q*Math.sin(u+F.at*5*side)])}brush(c,p,10,sd+2,ink,.3);return}
+if(E.closed||E.smile){const p=[];if(E.closed==='squeeze'){const d=-side*28;p.push([cx-d,cy-30],[cx+d,cy],[cx-d,cy+30])}else for(let k=0;k<=16;k++){const u=k/16*2-1;p.push([cx+u*rx*.75,cy+(E.closed==='sleep'?18*(1-u*u)-6:-30*(1-u*u)+12)])}brush(c,p,18,sd+3,ink);return}
+const ye=cy-ry+E.cover*2*ry,arch=22*(1-E.cover),yb=cy+ry-E.bot*2*ry-(E.cheek?ry*.5:0),lid=[];
+for(let k=0;k<=18;k++){const u=k/18,x=cx+(u*2-1)*rx;lid.push([x,Math.min(yb,lidY(E,cx,rx,ye,x,side)-arch*(1-(2*u-1)**2))])}
+if(E.cover<.95){c.save();c.beginPath();lid.forEach(q=>c.lineTo(q[0],q[1]));c.lineTo(cx+rx,yb);c.lineTo(cx-rx,yb);c.closePath();c.clip();
+const px=cx+F.gaze[0]*rx*.35,py=cy+8-F.gaze[1]*ry*.3,pr=30*F.pupil;c.fillStyle=css(ink);circ(c,px,py,pr);c.fill();c.fillStyle=css(paper);circ(c,px+pr*.35,py-pr*.35,pr*.22);c.fill();c.restore()}
+brush(c,lid,16,sd+4,ink);brush(c,[[cx-rx*.55,yb-4],[cx,yb+4],[cx+rx*.55,yb-4]].map((q,k,arr)=>q),5,sd+5,ink);
+if(F.mood==='stern'||F.mood==='frustrated'||F.mood==='worried'||F.mood==='sad'){const d=Math.tan(E.slant*Math.PI/180)*rx*side;brush(c,[[cx-rx*.8,ye-40-d],[cx,ye-44],[cx+rx*.8,ye-40+d]],12,sd+6,ink)}});
+const M=F.mouth,mx=W/2+F.ox,my=MOUTH_Y+F.oy;
+if(M.kind==='talk'){const h=4+26*M.open,p=[];for(let k=0;k<=22;k++){const u=2*Math.PI*k/22;p.push([mx+40*Math.cos(u)*(1+.04*Math.sin(k*3)),my+h*Math.sin(u)])}c.fillStyle=css(ink,.9);c.beginPath();p.forEach(q=>c.lineTo(q[0],q[1]));c.fill()}
+else if(ROUND.includes(M.kind)){const r=M.kind==='yawn'?10+30*M.k:M.kind==='sing'?12+10*M.k:M.kind==='dot'?7:M.kind==='small_o'?12:20;c.strokeStyle=css(ink);c.lineWidth=M.kind==='dot'?14:8;ell(c,mx,my,r*.8,r);c.stroke()}
+else if(M.kind!=='none'){const half=M.kind==='flat'?.5:1,p=[];for(let k=0;k<=14;k++){const u=k/14*2-1;p.push([mx+u*68*half,my+curveY(M.kind,u,M.k||0)])}brush(c,p,M.kind==='clench'?20:12,7,ink)}
+if(F.act==='sneeze'&&F.at>.85){const r=rng(9);c.fillStyle=css(ink);for(let k=0;k<14;k++){circ(c,W/2+(r()-.5)*600,200+(r()-.5)*300,2+r()*7);c.fill()}}
+const sc=mix(F.col,[170,25,30],.55);c.fillStyle=css(sc);rr(c,W-96,H-104,58,58,6);c.fill();c.strokeStyle=css(paper);c.lineWidth=3;rr(c,W-88,H-96,42,42,3);c.stroke();c.beginPath();c.moveTo(W-80,H-84);c.lineTo(W-54,H-84);c.moveTo(W-67,H-90);c.lineTo(W-67,H-60);c.stroke();
+extras(c,F,{accent:[170,30,40],ink,font:FONT,heard:[40,90,140],heart:[170,30,40]})}
+
+// 8 neon sign
+function tube(c,path,col,on){c.lineCap='round';c.lineJoin='round';c.strokeStyle=css(col,.1*on);c.lineWidth=26;path();c.stroke();c.strokeStyle=css(col,.32*on);c.lineWidth=12;path();c.stroke();
+c.strokeStyle=on>.5?css(mix(col,[255,255,255],.55)):css(col,.3);c.lineWidth=4.5;path();c.stroke()}
+function drawNeon(c,F,S){c.fillStyle='#150c10';c.fillRect(0,0,W,H);c.strokeStyle='rgba(255,255,255,.035)';c.lineWidth=2;c.beginPath();for(let j=0;j<12;j++){const y=j*40;c.moveTo(0,y);c.lineTo(W,y);for(let x=(j%2)*45;x<W;x+=90){c.moveTo(x,y);c.lineTo(x,y+40)}}c.stroke();
+const p=HOT(F)?.06:.004,fl=()=>Math.random()<p?.15:1,eye=mix(F.col,[90,220,255],.2),lip=mix(F.col,[255,70,170],.65);
+const pathOf=(pts,closed)=>()=>{c.beginPath();pts.forEach(q=>c.lineTo(q[0],q[1]));if(closed)c.closePath()};
+F.eyes.forEach((E,i)=>{const side=i?1:-1,cx=eyeX(side,F),cy=EYE_Y+F.oy+E.dy,rx=78*E.w,ry=90*E.h,on=fl();
+c.fillStyle='#555a60';c.fillRect(cx-30,cy-ry-16,8,12);c.fillRect(cx+22,cy-ry-16,8,12);
+if(E.replace==='heart'){tube(c,pathOf(heartPts(40,4.2).map(q=>[cx+q[0],cy+q[1]]),true),[255,80,150],on);return}
+if(E.replace==='spiral'){const P=[];for(let k=0;k<60;k++){const u=k/59*3*Math.PI,q=rx*.8*u/(3*Math.PI);P.push([cx+q*Math.cos(u+F.at*5*side),cy+q*Math.sin(u+F.at*5*side)])}tube(c,pathOf(P,false),eye,on);return}
+if(E.closed||E.smile){c.beginPath();const P=[];if(E.closed==='squeeze'){const d=-side*28;P.push([cx-d,cy-30],[cx+d,cy],[cx-d,cy+30])}else for(let k=0;k<=20;k++){const u=k/20*2-1;P.push([cx+u*rx*.75,cy+(E.closed==='sleep'?16*(1-u*u):-28*(1-u*u)+12)])}tube(c,pathOf(P,false),eye,on);return}
+const o=outline(E,cx,cy,rx,ry,side,40,E.cheek?.3:0);if(o.closed){tube(c,pathOf([[cx-rx,o.yb],[cx+rx,o.yb]],false),eye,on);return}tube(c,pathOf(o.p,true),eye,on);
+const px=cx+F.gaze[0]*rx*.35,py=cy-F.gaze[1]*ry*.3,pr=16*F.pupil;if(inside(E,cx,rx,o,px,py-pr,side)&&py+pr<o.yb)tube(c,()=>{c.beginPath();c.arc(px,py,pr,0,Math.PI*2)},eye,on)});
+const M=F.mouth,mx=W/2+F.ox,my=MOUTH_Y+F.oy,on=fl();let P=[],closed=false,lit=1;
+if(M.kind==='talk'){const h=4+26*M.open;for(let k=0;k<24;k++){const u=2*Math.PI*k/24;P.push([mx+52*Math.cos(u),my+h*Math.sin(u)])}closed=true}
+else if(ROUND.includes(M.kind)){const r=M.kind==='yawn'?10+30*M.k:M.kind==='sing'?12+10*M.k:M.kind==='dot'?5:M.kind==='small_o'?12:20;for(let k=0;k<20;k++){const u=2*Math.PI*k/20;P.push([mx+r*.8*Math.cos(u),my+r*Math.sin(u)])}closed=true}
+else{const half=M.kind==='flat'?.5:1;for(let k=0;k<=20;k++){const u=k/20*2-1;P.push([mx+u*70*half,my+curveY(M.kind,u,M.k||0)])}if(M.kind==='none')lit=.12}
+tube(c,pathOf(P,closed),lip,on*lit);
+extras(c,F,{accent:[255,120,200],ink:[255,220,240],font:FONT,heard:[120,220,255]})}
+
+// 9 wireframe globe
+function drawGlobe(c,F,S){c.fillStyle='#05070b';c.fillRect(0,0,W,H);const cx=W/2+F.ox,cy=236+F.oy,R=196,col=F.col;
+const yaw=F.gaze[0]*.55+.06*Math.sin(F.t*.4),pitch=-F.gaze[1]*.35+.05*Math.sin(F.t*.3),cy_=Math.cos(yaw),sy_=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+const P=(lon,lat)=>{const x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon),x2=x*cy_+z*sy_,z2=-x*sy_+z*cy_;return[cx+R*x2,cy-R*(y*cp-z2*sp),y*sp+z2*cp]};
+const front=new Path2D(),back=new Path2D(),seg=(a,b)=>{const p=(a[2]+b[2])>0?front:back;p.moveTo(a[0],a[1]);p.lineTo(b[0],b[1])};
+for(let la=-60;la<=60;la+=20){let pr=null;for(let k=0;k<=36;k++){const q=P(k/36*2*Math.PI,la*Math.PI/180);if(pr)seg(pr,q);pr=q}}
+for(let lo=0;lo<360;lo+=30){let pr=null;for(let k=0;k<=24;k++){const q=P(lo*Math.PI/180,-Math.PI/2+k/24*Math.PI);if(pr)seg(pr,q);pr=q}}
+c.lineWidth=1.2;c.strokeStyle=css(col,.07);c.stroke(back);c.strokeStyle=css(col,.28);c.stroke(front);c.strokeStyle=css(col,.45);c.lineWidth=2;circ(c,cx,cy,R);c.stroke();
+const map=(lon0,lat0,pts)=>pts.map(q=>P(lon0+q[0]/Math.cos(lat0),lat0-q[1]));
+const poly=(pts,fill)=>{c.beginPath();pts.forEach(q=>c.lineTo(q[0],q[1]));c.closePath();c.fillStyle=fill;c.fill()},line=(pts,lw)=>{c.strokeStyle=css(col);c.lineWidth=lw;c.lineCap='round';c.beginPath();pts.forEach(q=>c.lineTo(q[0],q[1]));c.stroke()};
+F.eyes.forEach((E,i)=>{const side=i?1:-1,lon0=side*.42,lat0=.14-E.dy/400,a=.25*E.w,b=.29*E.h;if(P(lon0,lat0)[2]<0)return;
+if(E.replace==='heart'){poly(map(lon0,lat0,heartPts(24,.014)),css([255,90,150]));return}
+if(E.replace==='spiral'){const p=[];for(let k=0;k<40;k++){const u=k/39*3*Math.PI,q=a*.8*u/(3*Math.PI);p.push([q*Math.cos(u+F.at*5*side),q*Math.sin(u+F.at*5*side)])}line(map(lon0,lat0,p),6);return}
+if(E.closed||E.smile){const p=[];for(let k=0;k<=16;k++){const u=k/16*2-1;p.push([u*a*.8,E.closed==='sleep'?.06*(1-u*u):E.closed==='squeeze'?Math.abs(u)*.1-.04:-.1*(1-u*u)+.04])}line(map(lon0,lat0,p),8);return}
+const o=outline(E,0,0,a*100,b*100,side,28,E.cheek?.3:0);const pts=o.p.map(q=>[q[0]/100,q[1]/100]);if(o.closed){line(map(lon0,lat0,[[-a,o.yb/100],[a,o.yb/100]]),5);return}
+poly(map(lon0,lat0,pts),css(col,.92));const gx=F.gaze[0]*a*.3,gy=-F.gaze[1]*b*.25,pr=.085*F.pupil;
+if(inside(E,0,a*100,o,gx*100,gy*100,side)){const p=[];for(let k=0;k<14;k++){const u=2*Math.PI*k/14;p.push([gx+pr*Math.cos(u),gy+pr*Math.sin(u)])}poly(map(lon0,lat0,p),'#05070b')}});
+const M=F.mouth,lat0=-.36;let mp=[];
+if(M.kind==='talk'){for(let k=0;k<20;k++){const u=2*Math.PI*k/20;mp.push([.2*Math.cos(u),(.02+.12*M.open)*Math.sin(u)])}poly(map(0,lat0,mp),css(col))}
+else if(ROUND.includes(M.kind)){const r=(M.kind==='yawn'?10+30*M.k:M.kind==='sing'?12+10*M.k:M.kind==='dot'?6:M.kind==='small_o'?12:20)/240;for(let k=0;k<=20;k++){const u=2*Math.PI*k/20;mp.push([r*.8*Math.cos(u),r*Math.sin(u)])}line(map(0,lat0,mp),5)}
+else if(M.kind!=='none'){const half=M.kind==='flat'?.5:1;for(let k=0;k<=16;k++){const u=k/16*2-1;mp.push([u*.3*half,curveY(M.kind,u,M.k||0)/240])}line(map(0,lat0,mp),M.kind==='clench'?12:6)}
+extras(c,F,{accent:[255,214,120],ink:[230,235,245],font:FONT})}
+
+// 10 NeoPixel rings
+function led(c,x,y,b,col){c.fillStyle='#e6e6e0';c.fillRect(x-6.5,y-6.5,13,13);c.fillStyle='#c9c9c2';circ(c,x,y,4.5);c.fill();
+if(b>.04){c.fillStyle=css(col,.22*b);circ(c,x,y,15);c.fill();c.fillStyle=css(mix(col,[255,255,255],.35*b),Math.min(1,.35+b));circ(c,x,y,6.5);c.fill()}}
+function drawRings(c,F,S){c.fillStyle='#0a0b0d';c.fillRect(0,0,W,H);const col=F.act==='love'?[255,90,150]:F.col,pulse=F.act==='love'?.6+.4*Math.sin(F.at*9):1;
+F.eyes.forEach((E,i)=>{const side=i?1:-1,cx=eyeX(side,F),cy=EYE_Y+F.oy+E.dy,R=86*E.w;
+c.fillStyle='#102018';circ(c,cx,cy,R+17);c.fill();c.fillStyle='#0a0b0d';circ(c,cx,cy,R-17);c.fill();c.fillStyle='#102018';circ(c,cx,cy,R*.52+14);c.fill();
+const o=outline(E,cx,cy,R+8,R*E.h/E.w+8,side,8,E.cheek?.3:0),vis=(x,y)=>clamp((y-lidY(E,cx,R,o.ye,x,side))/14,0,1)*clamp((o.yb-y)/14,0,1);
+for(let k=0;k<24;k++){const u=k/24*2*Math.PI-Math.PI/2,x=cx+R*Math.cos(u),y=cy+R*Math.sin(u)*E.h/E.w;let b;
+if(E.replace==='spiral')b=Math.max(0,1-((k-F.at*30*side)%24+24)%24/5);else if(E.closed==='squeeze')b=Math.cos(u)*-side>.7?1:0;
+else if(E.closed==='sleep')b=Math.sin(u)>.55?.6:0;else if(E.closed||E.smile)b=Math.sin(u)<-.3?1:0;else b=vis(x,y);led(c,x,y,b*pulse,col)}
+const g=Math.hypot(F.gaze[0],F.gaze[1]),ag=Math.atan2(-F.gaze[1],F.gaze[0]),open=!(E.closed||E.smile||E.replace==='spiral');
+for(let k=0;k<12;k++){const u=k/12*2*Math.PI,x=cx+R*.52*Math.cos(u),y=cy+R*.52*Math.sin(u);const b=open?Math.pow(Math.max(0,Math.cos(u-ag)),4)*Math.min(1,g*1.4)*vis(x,y):0;led(c,x,y,b*pulse,mix(col,[255,255,255],.5))}
+led(c,cx,cy,open?(1-Math.min(1,g*1.4))*vis(cx,cy)*pulse*F.pupil:0,mix(col,[255,255,255],.5))});
+const M=F.mouth,mx=W/2+F.ox,my=MOUTH_Y+16+F.oy,r=44;c.fillStyle='#102018';circ(c,mx,my,r+14);c.fill();c.fillStyle='#0a0b0d';circ(c,mx,my,r-14);c.fill();
+for(let k=0;k<16;k++){const u=k/16*2*Math.PI,s=Math.sin(u),x=mx+r*Math.cos(u),y=my+r*s;let b=0;switch(M.kind){
+case'talk':b=Math.abs(Math.cos(u/2+Math.PI/4))<M.open*1.1?.4+.6*M.open:.05;break;case'smile':case'grin':b=s>.3?1:0;break;case'soft':b=s>.6?.8:0;break;case'frown':b=s<-.3?1:0;break;
+case'flat':case'line':b=s>.9?1:0;break;case'o':case'osolid':case'sing':b=1;break;case'yawn':b=M.k;break;case'small_o':b=k%2?0:.8;break;case'dot':b=k===4?1:0;break;
+case'wavy':case'dizzy':b=Math.max(0,1-((k-F.t*20)%16+16)%16/4);break;case'clench':b=k%2?1:.1;break}led(c,x,y,b*pulse,col)}
+extras(c,F,{accent:[255,214,120],ink:[230,235,245],font:FONT})}
+
+const PALS={stars:{ink:[225,232,255],dim:[120,130,170],accent:[255,230,170],font:FONT},poly:{ink:[235,240,250],dim:[130,140,160],accent:[255,214,120],font:FONT},
+blob:{ink:[230,240,245],dim:[120,150,160],accent:[255,214,120],font:FONT},swarm:{ink:[230,235,245],dim:[120,128,145],accent:[255,214,120],font:FONT},
+gauge:{ink:[239,228,200],dim:[180,150,110],accent:[232,200,140],font:FONT},kao:{ink:[235,240,250],dim:[120,128,145],accent:[255,214,120],font:FONT},
+ink:{ink:[25,21,18],dim:[100,90,80],accent:[170,30,40],font:FONT,heard:[40,90,140],label:[100,90,80]},neon:{ink:[255,220,240],dim:[170,120,150],accent:[255,120,200],font:FONT,heard:[120,220,255]},
+globe:{ink:[230,235,245],dim:[120,128,145],accent:[255,214,120],font:FONT},rings:{ink:[230,235,245],dim:[120,128,145],accent:[255,214,120],font:FONT}};
+
+const CONCEPTS=[
+{id:'stars',n:'11',name:'Constellation',draw:drawStars,z:.52,sw:['#060918','#c8d7ff','#ffffff','#ffe6aa'],
+logic:'The face as a star chart: a few points of light joined by faint lines, on a twinkling sky. Quiet and a bit poetic, it suits a robot that says little and works at night.',
+feel:'Each eye is a ring of stars that the lids flatten; the pupil is a bright guide star with a sparkle. Smiles, frowns and the voice reshape the mouth\'s small constellation.',
+cost:'~110 sky pixels + ~30 stars (2 circles each) + 3 polylines. ~1 ms.',map:'<code>_eye</code>: sample the lid-clamped ellipse at 10 points, draw lines then stars; <code>_mouth</code>: 7 stars on the mouth curve. A static sky surface blitted with a twinkle.'},
+{id:'poly',n:'12',name:'Low-poly facets',draw:drawPoly,z:.52,sw:['#141826','#6ee1ff','#2b6d80','#f2f6ff'],
+logic:'Cut-paper or game-art facets: eyes made of flat-shaded triangles with one light from the top left. The facets fan out from the pupil, so looking around makes the eye seem to turn in 3D.',
+feel:'Eight-sided eyes clamped by the lids, shaded per facet; a dark hexagon pupil with a triangular glint. The mouth is a faceted strip; speech opens it into a diamond.',
+cost:'~80 triangles a frame, background included. ~1 ms.',map:'<code>_eye</code>: an 8-point outline, a triangle fan from the gaze point, each shaded by its direction; background triangles pre-rendered once.'},
+{id:'blob',n:'13',name:'Jelly blob',draw:drawBlob,z:.4,sw:['#0e1a1f','#a8f0ff','#18162a','#ff6e8c'],
+logic:'The whole screen is one soft creature: a wobbling jelly with a small face on it. Startles and hiccups make it jiggle. The most "alive" and Disney-like, and the least like a machine.',
+feel:'The body wobbles slowly, ripples when it speaks and squashes on a startle; its colour is the mood. Small glossy eyes with lids in the body colour, blush, a small mouth.',
+cost:'One 72-point polygon + ~10 small shapes. ~1 ms.',map:'New body polygon in <code>draw</code> (wobble from time and <code>speech_level</code>, a squash spring); <code>_eye</code> at a third of the size; <code>_mouth</code> at 0.55 in a dark ink.'},
+{id:'swarm',n:'14',name:'Particle swarm',draw:drawSwarm,z:.52,sw:['#07080c','#6ee1ff','#d0f4ff','#ffd678'],
+logic:'420 specks that fly into the shape of a face, like a flock or a cloud of nanobots. Every change of expression is the swarm flowing to a new shape; a startle scatters it and it regroups.',
+feel:'Today\'s face is drawn invisibly at 80 × 48 and each speck springs to a lit point of it. Dizzy swirls the swarm; sneezes and hiccups blow it apart.',
+cost:'80 × 48 mask read + 420 spring updates + 420 rects. ~2 ms in Python with numpy.',map:'Keep <code>_eye</code>/<code>_mouth</code> drawing into a small surface; new <code>_swarm</code> holds particle arrays (numpy) and draws them.'},
+{id:'gauge',n:'15',name:'Brass gauges',draw:drawGauge,z:.52,sw:['#1d140e','#b8925a','#efe4c8','#b0201c'],
+logic:'Steampunk instruments in brass and walnut: the eyes are pressure dials, the mouth a VU meter. Its feelings are literally readings, with a needle that quivers. Warm and handmade, like a printed robot.',
+feel:'Brass shutters slide over the dials as lids and tilt with the slant; the needles point where it looks. A mood-coloured band on each dial. The meter\'s needle swings with the voice and rests by the mood: right when happy, left when sad.',
+cost:'~60 primitives a frame with 2 clips. ~1.5 ms; the dials\' static parts can be pre-rendered.',map:'<code>_eye</code>: a cached dial surface + needle + shutter polygons; <code>_mouth</code>: a VU meter whose needle angle comes from the mouth kind or <code>speech_level</code>.'},
+{id:'kao',n:'16',name:'Kaomoji',draw:drawKao,z:.52,sw:['#0d0e12','#6ee1ff','#78ffbe','#ffd678'],
+logic:'The face is typed: big text emoticons like (^‿^) and \\(≧▽≦)/. Funny, internet-native and unmistakably a machine joking about having a face. Discrete rather than smooth, which is part of the charm.',
+feel:'A kaomoji per mood and per antic: (ò_ó) stern, (╥_╥) sad, (@_@) dizzy, (>Д<) sneeze. Blinks swap the eyes for dashes, speech opens the mouth (o, O), arms appear when it\'s happy. Gaze slides the whole face.',
+cost:'7 glyph renders. Cheapest of all with a glyph cache; needs a font with ╥ ≧ ⊙ Д (DejaVu has them).',map:'Replaces <code>_eye</code> and <code>_mouth</code> with a table from mood/antic to glyphs and one <code>_kaomoji</code> drawer.'},
+{id:'ink',n:'17',name:'Ink brush',draw:drawInk,z:.52,sw:['#efe7d6','#191512','#aa1e28','#7a6a52'],
+logic:'Sumi-e on rice paper: a few tapered brush strokes for lids and mouth, an ink dot for each pupil, and a red seal in the corner that takes the mood colour. Calm, human and unusual for a robot.',
+feel:'The lid is one curved stroke that drops over the pupil; brows appear for stern, sad, worried and frustrated. Smiles are arched strokes, the voice a wet ink oval, a sneeze splatters ink.',
+cost:'~6 tapered polygons (40-80 points) + a clip per eye. ~1 ms.',map:'<code>_eye</code>: a lid stroke polygon from the lid line plus an arch, the pupil clipped below it; <code>_mouth</code>: a stroke on the mouth curve. Light background.'},
+{id:'neon',n:'18',name:'Neon sign',draw:drawNeon,z:.52,sw:['#150c10','#5adcff','#ff46aa','#555a60'],
+logic:'A bar sign on a brick wall: bent glass tubes in cyan and pink, with mounting clips, unlit tubes when the mouth rests, and a flicker that gets worse when it\'s startled or frustrated.',
+feel:'Eye outlines and pupils as tubes the lids flatten; the mouth tube bends with the mood, and opens and closes with the voice. Glow is three strokes per tube, no blur.',
+cost:'~6 paths stroked 3 times. ~1 ms.',map:'<code>_eye</code>/<code>_mouth</code>: polylines drawn by a <code>_tube</code> helper (3 widths); brick wall pre-rendered; a flicker chance by mood.'},
+{id:'globe',n:'19',name:'Wireframe globe',draw:drawGlobe,z:.52,sw:['#05070b','#6ee1ff','#123040','#ffd678'],
+logic:'The head is a wireframe sphere that actually turns to look: when it looks right, the whole globe rotates and the eyes slide across its surface. A 3D head out of 2D lines.',
+feel:'Eyes and mouth are drawn on the sphere, so they foreshorten as it turns. The lids flatten the eye shapes; the far side\'s lines stay faintly visible.',
+cost:'~400 projected points + ~10 polylines. ~2 ms in Python (numpy for the projection).',map:'New <code>_globe</code>: yaw/pitch from <code>gaze</code>, a sphere projection; eye and mouth outlines computed in a local flat frame as today, then projected.'},
+{id:'rings',n:'20',name:'NeoPixel rings',draw:drawRings,z:.52,sw:['#0a0b0d','#102018','#e6e6e0','#6ee1ff'],
+logic:'The face as if built from real addressable LED rings on black PCBs, like a maker project, close to the LED matrix you liked. Could even become real hardware instead of a screen.',
+feel:'Each eye is a 24-LED ring and a 12-LED inner ring: the lids switch off the LEDs above them, the lit inner LED follows the gaze, a smile lights only the top arc. Dizzy is a loading spinner. The mouth is a 16-LED ring that lights its bottom for a smile, its top for a frown, and fills with the voice.',
+cost:'~90 LEDs × up to 4 circles. ~1.5 ms with pre-rendered LED sprites.',map:'New <code>_rings</code>: per-LED brightness from the lid lines and the mouth kind, blitting on/off sprites. The same brightness table could drive real WS2812 rings.'}];
+// ---------------------------------------------------------------- page
+const CLOSE=['happy','sad','surprised','sleepy','focused','frustrated'];
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store={get(k,d){try{const v=localStorage.getItem('omniFace3.'+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem('omniFace3.'+k,v)}catch(e){}}};
+$('#list').innerHTML=CONCEPTS.map(C=>`<section class="concept band" id="c-${C.id}"><div class="wrap">
+<div class="row"><div class="screen"><canvas data-c="${C.id}" data-main="1" aria-label="${esc(C.name)} face, live"></canvas></div>
+<div class="card"><h2><span class="num">${C.n}</span>${esc(C.name)}</h2><div class="sw" aria-label="Palette">${C.sw.map(h=>`<i style="background:${h}" title="${h}"></i>`).join('')}</div>
+<p>${C.logic}</p><h3>How it shows feelings</h3><p>${C.feel}</p><h3>Cost to draw</h3><p>${C.cost}</p>
+<details><summary>Mapping onto display.py</summary><p>${C.map}</p></details>
+<div class="stars" role="group" aria-label="Rating for ${esc(C.name)}">${[1,2,3,4,5].map(k=>`<button data-star="${C.id}" data-v="${k}" aria-label="${k} star${k>1?'s':''}">★</button>`).join('')}<span id="sv-${C.id}"></span></div>
+<label class="lb" for="nt-${C.id}">Notes</label><textarea id="nt-${C.id}" data-note="${C.id}" placeholder="What works, what doesn't"></textarea></div></div>
+<div class="close">${CLOSE.map(m=>`<figure><div class="screen"><canvas data-c="${C.id}" data-mood="${m}" aria-label="${esc(C.name)}, ${m}"></canvas></div><figcaption>${m}</figcaption></figure>`).join('')}</div>
+</div></section>`).join('');
+$('#jump').innerHTML=CONCEPTS.map(C=>`<a href="#c-${C.id}">${C.n} ${esc(C.name.replace(/ \(.*\)/,''))}</a>`).join('');
+$('#mood').innerHTML=Object.keys(MOODS).map(m=>`<option${m==='idle'?' selected':''}>${m}</option>`).join('');
+$('#antics').innerHTML=Object.keys(ANT).map(a=>`<button data-ant="${a}">${a==='look'?'look around':a}</button>`).join('');
+
+// ratings and notes
+function paintStars(id){const v=+store.get('rating.'+id,0);document.querySelectorAll(`[data-star="${id}"]`).forEach(b=>{const on=+b.dataset.v<=v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(+b.dataset.v===v))});$('#sv-'+id).textContent=v?v+' of 5':'not rated'}
+function picksText(){return CONCEPTS.map(C=>{const v=+store.get('rating.'+C.id,0),n=store.get('note.'+C.id,'').trim();return`${C.n} ${C.name}: ${v?'★'.repeat(v)+' ('+v+'/5)':'not rated'}${n?' | '+n.replace(/\s+/g,' '):''}`}).join('\n')}
+CONCEPTS.forEach(C=>{paintStars(C.id);const t=$('#nt-'+C.id);t.value=store.get('note.'+C.id,'');t.addEventListener('input',()=>{store.set('note.'+C.id,t.value);$('#picks').value=picksText()})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-star]');if(!b)return;const id=b.dataset.star,v=+b.dataset.v;store.set('rating.'+id,String(+store.get('rating.'+id,0)===v?0:v));paintStars(id);$('#picks').value=picksText()});
+$('#picks').value=picksText();
+$('#copy').addEventListener('click',async()=>{const t=picksText();$('#picks').value=t;try{await navigator.clipboard.writeText(t);$('#copied').textContent='Copied.'}catch(e){$('#picks').select();$('#copied').textContent='Select the text below and copy it.'}});
+
+// controls
+const IN={mood:'idle',persona:'',gaze:'auto',speak:false,ov:true,listen:false,score:false,low:false};
+$('#mood').addEventListener('change',e=>{IN.mood=e.target.value});
+$('#persona').addEventListener('change',e=>{IN.persona=e.target.value;if(IN.persona){IN.mood=PERSONA[IN.persona][0];$('#mood').value=IN.mood}});
+document.querySelectorAll('[data-gaze]').forEach(b=>b.addEventListener('click',()=>{IN.gaze=b.dataset.gaze;document.querySelectorAll('[data-gaze]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
+for(const k of['speak','ov','listen','score','lowb'])$('#'+k).addEventListener('click',e=>{const key=k==='lowb'?'low':k;IN[key]=!IN[key];e.currentTarget.setAttribute('aria-pressed',String(IN[key]))});
+$('#antics').addEventListener('click',e=>{const b=e.target.closest('[data-ant]');if(b)VIEWS.forEach(v=>{if(v.main)v.eng.trigger(b.dataset.ant)})});
+
+// views
+const VIEWS=[];
+document.querySelectorAll('canvas[data-c]').forEach(cv=>{const C=CONCEPTS.find(x=>x.id===cv.dataset.c);VIEWS.push({cv,ctx:cv.getContext('2d'),C,main:!!cv.dataset.main,mood:cv.dataset.mood,eng:new Engine(C.z),S:{},vis:false,acc:0,scale:1})});
+const io=new IntersectionObserver(es=>es.forEach(e=>{const v=VIEWS.find(x=>x.cv===e.target);if(v)v.vis=e.isIntersecting}),{rootMargin:'100px'});
+const ro=new ResizeObserver(es=>es.forEach(e=>{const v=VIEWS.find(x=>x.cv===e.target);if(!v)return;const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.max(80,Math.round(e.contentRect.width*dpr));v.cv.width=w;v.cv.height=Math.round(w*.6);v.scale=w/W;v.S={}}));
+VIEWS.forEach(v=>{io.observe(v.cv);ro.observe(v.cv)});
+function speech(t){const ph=t%3.2;if(ph>2.5)return 0;const syl=Math.abs(Math.sin(t*10.5))*(.55+.45*Math.sin(t*3.3)),gap=Math.sin(t*2.1)>-.85?1:0;return clamp(syl*gap*Math.min(1,ph*4,(2.5-ph)*4),0,1)}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last=performance.now(),T=0;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;T+=dt;
+const sp=IN.speak?speech(T):0;let gz=null;if(IN.gaze==='left')gz=[-.85,0];else if(IN.gaze==='right')gz=[.85,0];else if(IN.gaze==='drive')gz=[.9*Math.sin(T*.7),0];
+const caption=IN.speak&&(T%3.2)<2.9?LINES[Math.floor(T/3.2)%LINES.length]:'';
+const O={label:IN.persona?PERSONA[IN.persona][1]:'Ready',caption,listening:IN.listen,score:IN.score,low:IN.low};
+for(const v of VIEWS){if(!v.vis)continue;v.acc+=dt;const step=v.main?(reduce?.1:0):(reduce?.5:1/12);if(v.acc<step)continue;const d=v.acc;v.acc=0;
+const F=v.eng.step(d,v.main?{mood:IN.mood,gaze:gz,speech:sp,persona:IN.persona}:{mood:v.mood,gaze:null,speech:0,persona:''});
+const c=v.ctx;c.setTransform(v.scale,0,0,v.scale,0,0);c.save();try{v.C.draw(c,F,v.S);if(v.main&&IN.ov)overlay(c,F,O,PALS[v.C.id])}catch(err){console.error(v.C.id,err)}c.restore()}
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

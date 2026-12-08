@@ -1,0 +1,34 @@
+{
+ "solids": 1,
+ "valid": true,
+ "volume_mm3": 159440,
+ "mass_g_est": [
+  89,
+  138
+ ],
+ "size_mm": [
+  170.0,
+  120.0,
+  50.0
+ ],
+ "fits_252": true,
+ "overhang_mm2": 0.0,
+ "seat": {
+  "S_G_mm": [
+   -10.215,
+   -0.212,
+   -106.242
+  ],
+  "tip_G_mm": [
+   -9.765,
+   -0.262,
+   -104.423
+  ],
+  "tip_above_apex_mm": 1.82,
+  "contact_ring_mm": [
+   2.03,
+   3.36
+  ],
+  "note": "the finger straight down (G's z vertical); a tilt of t deg moves the seat ~ 2 mm x sin(t)"
+ }
+}

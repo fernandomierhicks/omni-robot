@@ -10,7 +10,7 @@ This folder is the robot's software, the code that will run on the robot compute
 
 ```
 ros/
-├── omni.sh                ← one command per step, run in WSL (Launcher.cmd in the repo root calls it)
+├── omni.sh                ← one command per step, run in WSL (launcher/Launcher.cmd calls it)
 ├── setup/install_wsl.sh   ← one-time: ROS 2 Jazzy, slam_toolbox, robot_localization, Nav2, foxglove_bridge, MuJoCo venv
 ├── src/
 │   ├── omni_interfaces/   ← messages: McuState, McuCommand, McuInfo, BallTrack, SparseImage, CatchStatus,
@@ -81,7 +81,7 @@ Nothing is ever built on `/mnt/c`, so Dropbox needn't be paused. On the robot co
 
 ## Run it
 
-**Without a terminal:** double-click `Launcher.cmd` in the repo root, pick the options (MuJoCo 3D view, Foxglove,
+**Without a terminal:** double-click `launcher/Launcher.cmd`, pick the options (MuJoCo 3D view, Foxglove,
 Fast, Kid, map), then **Console (start here)**. The page opens at `http://localhost:8080` once its server is up, and
 the robot's software starts by itself (the *Arm robot* step, the default), as it will on the robot at boot.
 - **The page is arranged by what you want to do** (workspaces, each with its pages under the bar): **Home** (what
@@ -107,7 +107,7 @@ the robot's software starts by itself (the *Arm robot* step, the default), as it
   robot computer, main PC) with an icon per device or module where it runs, coloured by its preflight row (a device
   icon opens its test page; SLAM opens *Run on: Robot computer | Main PC*), each computer's CPU from `host_agent`
   (`/omni/hosts`: busy, slack, the busiest core), and the guards and protections with ON/OFF switches (lidar guard,
-  traction). Home lists the tasks by complexity beside the largest square map; the workspaces are a rail on the left.
+  traction). Home lists the tasks by complexity beside the map, which takes the middle and is Go To's too (tap, Go; turn it with ⟲ / ⟳: every map on the page, kept in the browser); the workspaces are a rail on the left.
 - **SLAM on the main PC** (Dec 5, experimental): run `ROS_DOMAIN_ID=<the robot's> OMNI_ROBOT_SSH=<robot ssh host> bash
   ros/tools/pc_agent.sh` in WSL on the PC, then SLAM › Run on: Main PC. The console restarts the robot's slam_toolbox
   in standby (no map -> odom, its map on `/slam_robot/map`) beside `omni_slam slam_arbiter`, and the PC's agent runs
@@ -201,6 +201,15 @@ passes (status `no_lidar`); scans stopped: 0.3 m/s. `/drive_guard/state` (JSON, 
 free distance. The sim's RC receiver is `/sim/rc` (`sensor_msgs/Joy`, axes = the 8 channels). Results:
 [guard_drive](../simulation/v11%20sil/studies/results/guard_drive/README.md); `tools/guard_drive.py` drives it.
 
+**The localization's speed cap (Dec 7).** `loc_monitor` (omni_slam `locspeed.py`) caps the robot's own driving by
+SLAM: `odom_only_m` (0.6 m) over the lateness of SLAM's poses (their arrival less their scan's stamp, the worst of
+the last 2 s; `/pose` or the PC's `/offload/pose`, whichever `slam_arbiter` uses), lower again when a correction moves
+the robot 5 / 15 / 30 cm (1.4 / 0.6 / 0.3 m/s) or SLAM stops correcting while the robot drives on; never below 0.3
+m/s; it falls at once and rises after 2 s at 1 m/s per s. `/localization/speed_cap` (Float32, 0 none) goes to
+`mode_manager`, which applies it to `/cmd_vel` only (Nav2's: the RC, the sticks and PICK don't drive by the map;
+`/drive_limits` says `localization`), and to `OmniFollower`, which plans under it. `/localization/speed` (JSON, 2 Hz)
+says why. The band's Guards and protections show it as **SLAM speed** (clear, caps, or slowing the robot now) with an ON/OFF switch (the console's `nav.slam_speed`, latched on `/localization/speed_cap/enable`): off, it still shows what it would cap. Also off: `loc_monitor`'s `speed_cap` or `mode_manager`'s `loc_cap`.
+
 Arguments are `name:=value` after the step:
 
 | Argument | What it does |
@@ -237,6 +246,7 @@ Arguments are `name:=value` after the step:
 | `/mcu/clock`, `/mcu/time_ref` | mcu_link | the clock map's state (JSON, 1 Hz); camera triggers and strobes (`TimeReference`) on the robot computer's clock (design.md 10) |
 | `/tags/detections`, `/tag_slam/*`, `/localization/health` | tag_detector (the bridge in the sim) → tag_slam → omni_console | AprilTags, the tag map and pose, the localization's level and speed scale |
 | `/localization/health`, `/doors/state`, `/localization/relocalize`, `/initialpose` | loc_monitor → omni_console (relocalize: anyone → loc_monitor; initialpose → slam_toolbox / AMCL) | without tags (Nov 28): the level from the scan against the saved map; each door's state; a search on request; an accepted relocalization |
+| `/localization/speed_cap`, `/localization/speed` | loc_monitor → mode_manager, OmniFollower (the band sees it in `/drive_limits`) | Dec 7: the self-driving speed cap from SLAM's lateness and corrections (m/s, 0 none); why (JSON) |
 | `/mcu/state_10hz`, `/mcu/samples` | mcu_link → omni_console, the page | the STATE every 20th; the 200 Hz samples batched (`Float32MultiArray`, only while someone listens; Dec 1: `tc_cap`, `tc_short` traction's cap and wheel lead) |
 | `/traction/state`, `/traction/config` | mcu_link ↔ omni_console | traction control (Dec 1, `omni_cpp traction.hpp`): what it sees, 10 Hz JSON; the Sensors › Base settings (latched JSON) that mcu_link sets as its `traction_*` parameters |
 | `/sim/catch_result`, `/sim/ball`, `/ground_truth/odom` | catch_bridge | the truth, for scoring and views |

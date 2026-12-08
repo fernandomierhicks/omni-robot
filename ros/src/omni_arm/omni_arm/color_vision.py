@@ -306,6 +306,7 @@ def find(frame: fv.DepthFrame, rgb: np.ndarray, pose, fmap: fv.FloorMap, t: floa
             id=tr.id, x=round(tr.det.x, 3), y=round(tr.det.y, 3), range_m=round(math.hypot(o.x, o.y), 3),
             bearing_deg=round(math.degrees(math.atan2(o.y, o.x)), 1),
             size_mm=[round(1000 * o.length), round(1000 * o.width), round(1000 * o.top)],
+            yaw_deg=round(math.degrees(tr.det.yaw), 1),          # the long side's, odom (the page's 3D box)
             color=col, shape=sh, score=round(score, 2), pixels=npx, seen=tr.seen, status=tr.status,
             box=None if not npx else [int(us.min()), int(vs.min()), int(us.max()), int(vs.max())]))
     cands.sort(key=lambda c: -c["score"])

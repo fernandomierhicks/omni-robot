@@ -13,6 +13,7 @@ namespace omni {
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
+constexpr int kOverloadBit = 0x20;              // Feetech status (65) bit 5: overload
 }
 
 ArmDriverCore::ArmDriverCore(const std::string& config_path, const std::string& calibration_path,
@@ -104,6 +105,10 @@ void ArmDriverCore::configure() {
     }
 }
 
+std::string ArmDriverCore::joint_name(int i) const {
+    return i < (int)fk_->joints.size() ? fk_->joints[i] : i == 5 ? "gripper" : "id " + std::to_string(cal[i].id);
+}
+
 void ArmDriverCore::enable(bool on) {
     for (int i = 0; i < 6; ++i) {
         int id = cal[i].id;
@@ -130,14 +135,24 @@ void ArmDriverCore::torque_limits(bool restore_soft) {
 void ArmDriverCore::read(double t) {
     auto st = bus_->sync_read_status(fk_->servo_ids);
     missing.clear(), errors.clear();
+    std::array<bool, 6> back{};
     for (int i = 0; i < 6; ++i) {
         auto it = st.find(cal[i].id);
         if (it == st.end()) {
             missing.push_back(cal[i].id);         // its joint keeps the last values read
+            if (++miss_count_[i] >= SILENT_READS && !silent[i]) {
+                silent[i] = true;                 // unpowered: no goals to it, and the arm stops
+                play_.reset(), moving = false;
+            }
             continue;
         }
+        miss_count_[i] = 0;
+        back[i] = silent[i];
         const sts::ServoStatus& r = it->second;
-        if (!r.ok) errors.push_back(cal[i].id);   // an error reply (overload, heat, voltage)
+        // an error reply (overload, heat, voltage). The jaw's overload alone is not one: a jaw closed on an object, or
+        // on itself, stalls by design and its servo flags it (Dec 6, the bench SO-101: status 32 at stow ended tidies)
+        bool jaw_stall = i == 5 && ((r.error | r.status) & ~kOverloadBit) == 0;
+        if (!r.ok && !jaw_stall) errors.push_back(cal[i].id);
         q_enc[i] = cal[i].to_rad(r.position);
         dq[i] = cal[i].sign() * r.speed * 2 * kPi / sts::TICKS;
         load[i] = cal[i].sign() * r.load;
@@ -149,6 +164,33 @@ void ArmDriverCore::read(double t) {
         volts = r.volts;
     }
     q = use_model_angles ? true_angles(model, *fk_, q_enc, gravity) : q_enc;
+    // a servo back from silence (its power restored): it holds where it is now, with its settings rewritten (a power
+    // cycle resets the servo's RAM: torque limit, acceleration, torque enable)
+    bool any_back = false;
+    for (int i = 0; i < 6; ++i) {
+        if (!back[i]) continue;
+        if (!any_back) revived.clear();
+        any_back = true;
+        silent[i] = false;
+        goal[i] = goal_prev_[i] = q[i];
+        if (i < N_ARM) trim[i] = 0.0;
+        int id = cal[i].id;
+        if (torque) {
+            bus_->sync_write_goals({{id, cal[i].to_ticks(q_enc[i])}});   // the goal first: the encoder's own reading
+            bus_->write(id, "torque_limit", i == 5 ? grip_torque : arm_torque, false);
+            bus_->write(id, "acceleration", 0, false);
+            softened_[i] = false;
+        }
+        bus_->write(id, "torque_enable", torque ? 1 : 0, false);
+        ++revivals;
+        revived += (revived.empty() ? "" : ", ") + joint_name(i);
+    }
+    if (any_back) {
+        reflex_active = false;
+        detector.reset();
+        deflected = {}, def_count_ = {}, def_ready_ = {};
+        t_still_ = -1;
+    }
     // the load on each joint (design.md 4.5)
     ServoSample s;
     s.q = q, s.w = dq, s.duty = load, s.volts = volts_j, s.current = current, s.goal_vel = goal_vel,
@@ -172,7 +214,11 @@ void ArmDriverCore::read(double t) {
             continue;
         }
         double dev = q[i] - goal[i];
-        bool over = deflect.on && guard && still && still_for >= deflect.settle && std::fabs(dev) > deflect.angle;
+        bool settled = still && still_for >= deflect.settle;
+        // a joint still catching up after a long move hasn't been pushed: it must reach its goal first (Dec 6, the
+        // bench SO-101's lift tripped the cue 1 s after a move it was still finishing)
+        def_ready_[i] = settled && (def_ready_[i] || std::fabs(dev) <= deflect.angle);
+        bool over = deflect.on && guard && settled && def_ready_[i] && std::fabs(dev) > deflect.angle;
         def_count_[i] = over ? def_count_[i] + 1 : 0;
         bool d = def_count_[i] >= deflect.n;
         if (d && !deflected[i]) fresh = true, push_sign_[i] = dev > 0 ? 1.0 : -1.0;
@@ -220,8 +266,10 @@ void ArmDriverCore::send(const Joints& g) {
     std::vector<std::pair<int, int>> goals;
     for (int i = 0; i < 6; ++i) c[i] = std::min(std::max(g[i], fk_->lo[i]), fk_->hi[i]);   // never outside a range
     Joints e = use_model_angles ? encoder_goals(model, *fk_, c, gravity) : c;
-    for (int i = 0; i < 6; ++i) goals.push_back({cal[i].id, cal[i].to_ticks(e[i] + (i < N_ARM ? trim[i] : 0.0))});
+    for (int i = 0; i < 6; ++i)                   // a silent servo gets nothing: it may come back with power
+        if (!silent[i]) goals.push_back({cal[i].id, cal[i].to_ticks(e[i] + (i < N_ARM ? trim[i] : 0.0))});
     goal = c;
+    if (goals.empty()) return;
     bus_->sync_write_goals(goals);
 }
 
@@ -240,6 +288,13 @@ bool ArmDriverCore::command(int cmd, bool linear, const std::vector<double>& tim
         if (!torque) enable(true);
         goal = q, have_goal = true;
     } else if (cmd == MOVE) {
+        std::string off;
+        for (int i = 0; i < 6; ++i)
+            if (silent[i]) off += (off.empty() ? "" : ", ") + joint_name(i);
+        if (!off.empty()) {
+            why = "no answer from " + off + " (servo power?)";
+            return false;
+        }
         size_t n = times.size();
         if (n == 0 || wp.size() != 6 * n) {
             why = std::to_string(n) + " times, " + std::to_string(wp.size()) + " waypoint values";
@@ -259,7 +314,7 @@ bool ArmDriverCore::command(int cmd, bool linear, const std::vector<double>& tim
     guard = guard_on;
     reflex_active = false;                        // a new command takes over from the reflex
     detector.reset();
-    deflected = {}, def_count_ = {};
+    deflected = {}, def_count_ = {}, def_ready_ = {};
     torque_limits(true);
     return true;
 }

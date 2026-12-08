@@ -20,6 +20,18 @@ Publishes  /localization/health           std_msgs/String JSON, 2 Hz: level OK /
                                           toolbox's localization and AMCL both take it)
 Doors are tracked only while the health is OK (a lost robot sees doors where there are none); their swings are left
 out of the health's share (an opened or shut door is a change, not an error).
+
+The self-driving speed cap (Dec 7, locspeed.py; mapping too, with or without a saved map):
+Subscribes /pose, /offload/pose            geometry_msgs/PoseWithCovarianceStamped: the robot's and the PC's
+                                          slam_toolbox, each pose stamped with its scan (the robot's clock)
+           /slam_arbiter/state            std_msgs/String JSON: which of them gives map -> odom (the robot's without it)
+           TF odom -> base_link           the way driven, and each pose's odometry at its stamp (its correction)
+Publishes  /localization/speed_cap        std_msgs/Float32, 10 Hz: m/s, 0 = none (mode_manager caps Nav2's /cmd_vel
+                                          with it; the racing line plans under it)
+           /localization/speed            std_msgs/String JSON, 2 Hz: cap (null: none), why, on, would (the cap it
+                                          works out, on or off), source, latency_s, correction_m
+Subscribes /localization/speed_cap/enable latched Bool: the console's "SLAM speed guard" switch (and the speed_cap
+                                          parameter): off, the cap is shown, not sent
 """
 
 from __future__ import annotations
@@ -39,13 +51,14 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
-from std_msgs.msg import String
+from std_msgs.msg import Bool, Float32, String
 from tf2_ros import Buffer, TransformListener
 
 from omni_params.spin import spin
 
 from omni_slam.doors import DoorTracker, doors_from_places
 from omni_slam.lochealth import Reloc, RelocConfig, ScanHealth, ScanHealthConfig
+from omni_slam.locspeed import LocSpeed, LocSpeedConfig
 from omni_slam.scanmatch import Fix, MapField, explain, relocalize
 
 
@@ -83,6 +96,25 @@ class LocMonitor(Node):
         self.door_range = p.number("door_range", 6.0, "m: doors further than this aren't judged", (1.0, 15.0))
         self.local_r = p.number("reloc_local_r", 2.0, "m: of two near-equal fits, the one this near the last good pose "
                                 "wins", (0.5, 10.0), live=self, attr="local_r")
+        sc = LocSpeedConfig()
+        self.speed_on = p.flag("speed_cap", True, "cap the robot's own driving by SLAM's lateness and corrections "
+                               "(/localization/speed_cap)", live=self, attr="speed_on")
+        sc.odom_only_m = p.number("odom_only_m", sc.odom_only_m, "m the robot may drive on odometry alone: the cap is "
+                                  "this over SLAM's lateness", (0.1, 5.0), live=sc, attr="odom_only_m")
+        sc.latency_window_s = p.number("latency_window_s", sc.latency_window_s, "s: the worst lateness over this counts",
+                                       (0.2, 30.0), live=sc, attr="latency_window_s")
+        sc.stale_m = p.number("stale_m", sc.stale_m, "m driven past the last correction's scan with no newer one: SLAM "
+                              "stalled (the time since that scan is the lateness)", (0.2, 10.0), live=sc, attr="stale_m")
+        sc.jump_window_s = p.number("correction_window_s", sc.jump_window_s, "s: the largest SLAM correction over this "
+                                    "counts", (0.5, 60.0), live=sc, attr="jump_window_s")
+        sc.v_min = p.number("speed_min", sc.v_min, "m/s: the cap's floor", (0.05, 2.0), live=sc, attr="v_min")
+        sc.hold_s = p.number("speed_hold_s", sc.hold_s, "s with nothing lower before the cap rises", (0.0, 30.0),
+                             live=sc, attr="hold_s")
+        sc.rise = p.number("speed_rise", sc.rise, "m/s per s: the cap's rise", (0.05, 10.0), live=sc, attr="rise")
+        jc = p.array("correction_caps", [v for pair in sc.jump_caps for v in pair],
+                     "pairs (correction m, cap m/s), rising: a correction this large caps the speed (read-only)")
+        sc.jump_caps = tuple((float(jc[i]), float(jc[i + 1])) for i in range(0, len(jc) - 1, 2))
+        self.speed = LocSpeed(sc)
         self.health = ScanHealth(hc)
         self.reloc = Reloc(rc)
         self.tf = Buffer()
@@ -111,8 +143,22 @@ class LocMonitor(Node):
         self.p_health = self.create_publisher(String, "/localization/health", 5)
         self.p_doors = self.create_publisher(String, "/doors/state", 2)
         self.p_init = self.create_publisher(PoseWithCovarianceStamped, "/initialpose", 2)
+        self.create_subscription(PoseWithCovarianceStamped, "/pose", lambda m: self.on_pose("robot", m), 10)
+        self.create_subscription(PoseWithCovarianceStamped, "/offload/pose", lambda m: self.on_pose("pc", m), 10)
+        self.create_subscription(String, "/slam_arbiter/state", self.on_arbiter, 2)
+        # a pose set on purpose (the console's operator, our own relocalization) moves the corrections: not drift
+        self.create_subscription(PoseWithCovarianceStamped, "/initialpose",
+                                 lambda m: self.speed.quiet(self.now_s() + 5.0), 2)
+        # the console's switch (its "SLAM speed guard" setting, latched): off, the cap is still worked out and shown
+        self.speed_enable = True
+        self.create_subscription(Bool, "/localization/speed_cap/enable",
+                                 lambda m: setattr(self, "speed_enable", bool(m.data)), latched)
+        self.p_cap = self.create_publisher(Float32, "/localization/speed_cap", 5)
+        self.p_speed = self.create_publisher(String, "/localization/speed", 2)
+        self.t_arbiter = None
         self.create_timer(0.5, self.on_health_tick)
         self.create_timer(1.0, self.on_doors_tick)
+        self.create_timer(0.1, self.on_speed_tick)
         self.get_logger().info(f"loc_monitor on {self.scan_topic}: health from the saved map, doors, relocalization")
 
     # -- inputs ---------------------------------------------------------------------------------------------------
@@ -158,6 +204,51 @@ class LocMonitor(Node):
             a = {}
         self.search_req = a if isinstance(a, dict) else {}
         self.reloc.reset()
+
+    def now_s(self) -> float:
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def odom_base(self, t: float | None):
+        """odom -> base_link (x, y, yaw) at t (None: the latest), or None."""
+        try:
+            stamp = Time() if t is None else Time(seconds=t, clock_type=self.get_clock().clock_type)
+            T = self.tf.lookup_transform("odom", "base_link", stamp)
+        except Exception:
+            return None
+        return (T.transform.translation.x, T.transform.translation.y, yaw_of(T.transform.rotation))
+
+    def on_pose(self, src: str, m: PoseWithCovarianceStamped):
+        ts = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+        q = m.pose.pose
+        self.speed.pose(src, self.now_s(), ts, (q.position.x, q.position.y, yaw_of(q.orientation)), self.odom_base(ts))
+
+    def on_arbiter(self, m: String):
+        try:
+            src = json.loads(m.data).get("source")
+        except (ValueError, AttributeError):
+            return
+        self.speed.set_source(src)
+        self.t_arbiter = self.now_s()
+
+    def on_speed_tick(self):
+        t = self.now_s()
+        if self.t_arbiter is not None and t - self.t_arbiter > 3.0:   # the arbiter gone: SLAM is the robot's again
+            self.speed.set_source("robot")
+            self.t_arbiter = None
+        o = self.odom_base(None)
+        if o is not None:
+            self.speed.odometry(t, o[0], o[1])
+        would = self.speed.cap(t)                          # worked out either way: the band shows it while off
+        on = self.speed_on and self.speed_enable
+        cap = would if on else math.inf
+        self.p_cap.publish(Float32(data=float(cap) if math.isfinite(cap) else 0.0))
+        self.n_speed = getattr(self, "n_speed", 0) + 1
+        if self.n_speed % 5 == 0:
+            st = self.speed.state()
+            st.update(on=on, would=st["cap"])
+            if not on:
+                st.update(cap=None)
+            self.p_speed.publish(String(data=json.dumps(st)))
 
     def laser_pose(self, frame):
         if frame not in self.laser:

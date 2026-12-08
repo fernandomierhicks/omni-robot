@@ -3,7 +3,7 @@
 #
 #   wsl -d Ubuntu-24.04 -- bash "/mnt/c/Dropbox/Personal Projects/Robotics/omni-robot/ros/omni.sh" map
 #
-# or click it in Launcher.cmd (repo root). The repo (a monorepo in Dropbox) is the source of truth; every command
+# or click it in launcher/Launcher.cmd. The repo (a monorepo in Dropbox) is the source of truth; every command
 # mirrors ros/src (the ROS packages) into ~/omni_ws/src and the sim version into ~/omni_ws/sim (ext4), builds there
 # when something changed, and copies maps and results back into the repo. Nothing is ever built on /mnt/c.
 #
@@ -96,6 +96,32 @@ case "$cmd" in
              exec python3 -m omni_console.supervisor --steps sim --omni-sh "$REPO/ros/omni.sh" \
                  --web "$WS/install/omni_console/share/omni_console/web" "$@" ;;
     stop-console) pkill -INT -f "omni_console.supervisor" 2>/dev/null && echo "console stopping (and its step)" || echo "no console running" ;;
+    # the arm bench (Dec 5): the robot's arm stack on the bench SO-101 through the ESP8266 bridge, which
+    # characterization/arm/tcp_bridge.py relays on Windows (tcp:127.0.0.1:5770). Its own console (page 8090, rosbridge
+    # 9092, ROS domain 42, state ~/.omni_armbench) so it never meets the sim's; its one step is arm-bench-step below
+    # --pen (Dec 6): the play pen (arm-bench-step's OMNI_BENCH_PEN: the D435 through d435_bridge.py, fixed base)
+    arm-bench) pen=false; rest=()
+               for a in "$@"; do [ "$a" = --pen ] && pen=true || rest+=("$a"); done
+               set -- "${rest[@]}"
+               export OMNI_BENCH_PEN="$pen"
+               build
+               if pgrep -f "bench_steps.json" >/dev/null; then echo "the arm bench already runs: http://localhost:8090/#arm (stop it to switch --pen)"; exit 0; fi
+               # Dec 5: arm_brain's commands never reached arm_driver (motion_id stayed 0) with ~130 stale Fast DDS
+               # shared-memory files from killed runs; this removes only those no live process uses
+               fastdds shm clean >/dev/null 2>&1 || true
+               # Dec 5-6: across WSL's mirrored network (two LAN interfaces) UDP discovery lost the bench's own nodes,
+               # one way (arm_brain's commands never reached arm_driver), even with discovery on localhost. Every bench
+               # node runs in this WSL, so Fast DDS uses shared memory only (fastdds_shm.xml). A ros2 CLI against the
+               # bench needs the same FASTRTPS_DEFAULT_PROFILES_FILE and ROS_DOMAIN_ID
+               export FASTRTPS_DEFAULT_PROFILES_FILE="$REPO/characterization/arm/fastdds_shm.xml"
+               export ROS_DOMAIN_ID="${OMNI_BENCH_DOMAIN:-42}" OMNI_STATE_DIR="$HOME/.omni_armbench" OMNI_ROSBRIDGE_PORT=9092 OMNI_VIDEO_PORT=8091
+               exec python3 -m omni_console.supervisor --steps "$REPO/characterization/arm/bench_steps.json" \
+                   --omni-sh "$REPO/ros/omni.sh" --web "$WS/install/omni_console/share/omni_console/web" \
+                   --port 8090 --rosbridge-port 9092 --video-port 8091 --state-dir "$OMNI_STATE_DIR" --autostart robot "$@" ;;
+    # the arm pen's terminal (Dec 6): find / pick / tidy / trials / stop against arm-bench --pen (its ROS domain)
+    arm-pen) source /opt/ros/jazzy/setup.bash; source "$WS/install/setup.bash"     # omni_interfaces (jaw: ArmServoState)
+             export FASTRTPS_DEFAULT_PROFILES_FILE="$REPO/characterization/arm/fastdds_shm.xml" ROS_DOMAIN_ID="${OMNI_BENCH_DOMAIN:-42}"
+             exec "$VENV/bin/python" -u "$REPO/characterization/arm/pen.py" "$@" ;;   # the venv: pupil_apriltags (tagcal)
     py)     sync; source /opt/ros/jazzy/setup.bash; cd "$OMNI_SIM_DIR"; "$VENV/bin/python" "$@"; copy_back ;;
     test)   sync; source /opt/ros/jazzy/setup.bash; cd "$OMNI_SIM_DIR"; "$VENV/bin/python" -m pytest -q "$@" ;;
     soak)   source /opt/ros/jazzy/setup.bash; source "$WS/install/setup.bash"     # against a running 'robot' step
@@ -108,6 +134,23 @@ case "$cmd" in
                 localize)  ros2 launch omni_bringup localization.launch.py "$@" ;;
                 nav)       ros2 launch omni_bringup navigation.launch.py "$@" ;;
                 robot)     ros2 launch omni_bringup robot.launch.py "$@" ;;
+                # the arm bench's step (started by arm-bench's console): the robot's hardware launch without an MCU,
+                # lidar or navigation, the arm on the relayed bus with the bench's calibration (servo_gui.py writes it)
+                # OMNI_BENCH_PEN=true (Dec 6, arm-bench --pen): the play pen, the arm on its riser over a surface at
+                # the robot's floor (no arm_floor_z), the D435 from characterization/arm/d435_bridge.py on Windows
+                # (tcp:127.0.0.1:5772, colour registered) and arm_node's fixed_base (picks only what it reaches)
+                arm-bench-step) if [ "${OMNI_BENCH_PEN:-false}" = true ]; then
+                                   extra=(arm_fixed:=true depth:=true depth_color:=true
+                                          depth_source:="tcp:127.0.0.1:${OMNI_D435_TCP:-5772}")
+                                   # a surface off the robot's floor: pen_config.py's copy lowered onto it
+                                   pen_cfg="$REPO/characterization/arm/robot_arm_pen.json"
+                                   [ -f "$pen_cfg" ] && extra+=(arm_config:="$pen_cfg")
+                               else
+                                   extra=(arm_floor_z:=0.22)
+                               fi
+                               ros2 launch omni_bringup hardware.launch.py mcu:=none lidar:=false nav:=false \
+                               arm_port:="tcp:127.0.0.1:${OMNI_ARM_TCP:-5770}" \
+                               arm_calibration:="$REPO/characterization/arm/so101_calibration.json" "${extra[@]}" "$@" ;;
                 # arm: two options of this script's own, not the launch's (Dec 5): robot:=final (default; the robot
                 # cad/v17 draws, simulation/v13 final through OMNI_SIM_STUDY) or v11 (the older model, earlier results);
                 # busy:=true (the dynamic house beside it: v13's dynamic.py, people walking, things set down and taken
@@ -137,6 +180,6 @@ case "$cmd" in
                 catch)     ros2 launch omni_bringup catch.launch.py "$@" ;;
                 catch-score) ros2 launch omni_bringup catch_score.launch.py "$@" ;;
                 help|*)    sed -n '2,13p' "$0"; echo
-                           echo "steps: sim map save-map localize nav robot arm catch catch-score | auto-map tour goals score-map catch-score | console stop-console | soak [--hours 2] (with robot running: patrol the house, watch it) | build test py stop status" ;;
+                           echo "steps: sim map save-map localize nav robot arm catch catch-score | auto-map tour goals score-map catch-score | console stop-console | arm-bench [--pen] (the bench SO-101 via characterization/arm) | arm-pen find|pick|tidy|trials|stop | soak [--hours 2] (with robot running: patrol the house, watch it) | build test py stop status" ;;
             esac ;;
 esac

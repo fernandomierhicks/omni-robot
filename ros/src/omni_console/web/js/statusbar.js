@@ -62,7 +62,7 @@ export function StatusBar() {
               ${clock(last.t)} ${last.text}` : "No messages yet"}</span>
         </div>
         ${st && html`<div class="racks">
-          ${teensyRack(st)}
+          ${teensyRack(st, toggle)}
           ${computerRacks(st, toggle)}
           ${protections(st, s.schema)}
         </div>`}
@@ -125,7 +125,7 @@ function battery(mcu) {
   if (!mcu) return null;
   const pct = mcu.battery_pct;
   const cls = mcu.battery_low || (pct != null && pct < 15) ? "err" : pct != null && pct < 35 ? "warn" : "ok";
-  return html`<a class=${`sb chip ${cls}`} href="#health" title=${`${mcu.v_bus.toFixed(1)} V. Estimated from the pack voltage (6S): reads low while the motors pull hard. The base stops below 21 V. Click: Health`}>
+  return html`<a class=${`sb chip ${cls}`} href="#health" title=${`${mcu.v_bus.toFixed(1)} V. Estimated from the pack voltage (6S): reads low while the motors pull hard. The base stops below 21 V. Currents and temperatures: Power in the Teensy's rack. Click: Health`}>
     <${Icon} name="batt" size=${18} /><b>${pct != null ? `${pct}%` : `${mcu.v_bus.toFixed(1)} V`}</b></a>`;
 }
 
@@ -170,7 +170,7 @@ function speedMode(st) {
   const radio = sp.source === "radio";
   const tip = (/** @type {string} */ m) => radio
     ? `The radio's switch C sets the speed while the radio is linked (up slow, middle medium, down fast)`
-    : `${m}: up to ${sp.caps?.[m] ?? "?"} m/s${sp.turns_deg?.[m] ? `, ${sp.turns_deg[m]}°/s` : ""}${m === "slow" ? ", gentle (the firmware's kid profile)" : ""}. Every driver obeys it: sticks, RC, navigation, the AI.`;
+    : `${m}: up to ${sp.caps?.[m] ?? "?"} m/s${sp.turns_deg?.[m] ? `, ${sp.turns_deg[m]}°/s` : ""}${m === "slow" ? ", gentle starts and stops" : ""}. Every driver obeys it: sticks, RC, navigation, the AI.`;
   return html`<span class="sb" title=${radio ? "Set by the radio's switch C" : "The speed mode: every way of driving obeys it"}>
     <${Icon} name="gauge" size=${18} />
     <span class="seg" style="margin: 0; flex: none">${SPEEDS.map(([m, label]) => html`<button
@@ -181,7 +181,7 @@ function speedMode(st) {
     ${!sp.known && html`<span class="dim" title="The mode manager hasn't reported yet">?</span>`}</span>`;
 }
 
-const BY = { mode: "speed mode", ceiling: "ceiling", arm_out: "arm out", guard: "guard", firmware: "firmware" };
+const BY = { mode: "speed mode", ceiling: "ceiling", arm_out: "arm out", guard: "guard", firmware: "firmware", localization: "localization" };
 const by = (/** @type {string} */ k) => BY[/** @type {keyof typeof BY} */ (k)] || k;
 
 /** What mode_manager enforces now (/drive_limits): the lowest of its layers, and which set it; else the console's own
@@ -250,8 +250,9 @@ function Ic({ name, label, state, tip, href, onClick, blue }) {
     : html`<button class=${cls} onClick=${onClick} title=${tip}><${Icon} name=${name} /><span>${label}</span></button>`;
 }
 
-/** The Teensy: the MCU link and firmware, the drive motors, the IMU, the RC, the e-stop, the pack. @param {any} st */
-function teensyRack(st) {
+/** The Teensy: the MCU link and firmware, the drive motors, the IMU, the RC, the e-stop, power (the pack's volts and
+ *  amps, each motor's amps and temperatures: a popover). @param {any} st @param {(id: string) => void} toggle */
+function teensyRack(st, toggle) {
   const mcu = st.mcu;
   const link = worst(st, ["mcu_link", "firmware", "faults"]);
   const estop = mcu?.mode === "ESTOP";
@@ -259,12 +260,12 @@ function teensyRack(st) {
   return html`<div class="rack"><div class="hd"><b>Teensy 4.1</b><span title=${mcu?.mode_hint || ""}>${hd}</span></div>
     <div class="icons">
       <${Ic} name="mcu" label="MCU" state=${link.state} tip=${`The MCU link, its firmware and faults${link.detail ? `\n${link.detail}` : ": ok"}\nClick: Preflight`} href="#preflight" />
-      <${Ic} name="motor" label="Drives" ...${rowIc(st, "drive", "The drive motors (CAN)")} href="#motors" />
+      <${Ic} name="motor" label="Motors" ...${rowIc(st, "drive", "The drive motors (CAN)")} href="#motors" />
       <${Ic} name="imu" label="IMU" ...${rowIc(st, "imu", "The IMU (BNO085)")} href="#imu" />
       <${Ic} name="rc" label="RC" ...${rowIc(st, "rc", "The RC receiver")} href="#rc" />
       <${Ic} name="estop" label="E-stop" state=${!mcu ? "na" : estop ? "fail" : "ok"}
         tip=${estop ? "E-STOP: a person has to clear it" : "Not pressed"} href="#preflight" />
-      <${Ic} name="batt" label="Pack" ...${rowIc(st, "battery", "The pack")} href="#health" />
+      <${Ic} name="batt" label="Power" state=${rowIc(st, "battery", "").state} tip=${powerTip(st)} onClick=${() => toggle("power")} />
     </div></div>`;
 }
 
@@ -393,9 +394,17 @@ function protections(st, schema) {
   const lim = st.limits;
   const tr = st.traction;
   const loc = row(st, "localization");
+  const ls = st.loc_speed;
+  const lsNow = lim?.speed_by === "localization" && lim?.limiting?.speed;      // slowing a drive this moment
+  const lsWhy = ls?.why && ls.why !== "off" ? ls.why : ls?.latency_s != null ? `SLAM ${ls.latency_s.toFixed(2)} s late` : "";
+  const lsText = !ls ? "not running (needs navigation)" : ls.on === false
+    ? `OFF${ls.would != null ? ` · would cap ${ls.would.toFixed(2)} m/s` : ""}${lsWhy ? ` · ${lsWhy}` : ""}`
+    : ls.cap == null ? `clear${lsWhy ? ` · ${lsWhy}` : ""}`
+      : `${lsNow ? "slowing to" : "caps"} ${ls.cap.toFixed(2)} m/s · ${lsWhy}`;
+  const lsCls = !ls ? "" : ls.on === false ? "err" : ls.cap == null ? "ok" : "warn";
   const mcuOk = st.mcu && st.mcu.age <= 1;
   const faults = (st.mcu?.faults || []).map((/** @type {any} */ f) => f.name);
-  const off = gr?.state === "warn" || tr?.enabled === false;
+  const off = gr?.state === "warn" || tr?.enabled === false || ls?.on === false;
   return html`<div class="rack prot-rack"><div class="hd"><b>Guards and protections</b>
       <span class=${off ? "warn" : ""}>${off ? "not all on" : "all on"}</span></div>
     <div class="prot">
@@ -408,6 +417,9 @@ function protections(st, schema) {
       <span title="mcu_link's traction control: caps acceleration when the wheels slip"><span class=${`dot ${!tr ? "" : !tr.enabled ? "err" : tr.active ? "warn" : "ok"}`}></span>Traction</span>
       <span class="dim">${!tr ? "no word" : !tr.enabled ? "OFF" : tr.active ? `slipping · ${tr.cap.toFixed(1)} m/s²` : "no slip"}</span>
       <${Switch} schema=${schema} k="traction.on" what="Traction control" />
+      <span title="loc_monitor: the robot drives itself slower while SLAM is late or correcting a lot (navigation, tasks, the AI; never the sticks or the RC)"><span class=${`dot ${lsCls}`}></span>SLAM speed</span>
+      <span class="dim" title=${ls ? `source ${ls.source}; lateness ${ls.latency_s ?? "–"} s; largest correction ${ls.correction_m != null ? Math.round(ls.correction_m * 100) : "–"} cm` : ""}>${lsText}</span>
+      <${Switch} schema=${schema} k="nav.slam_speed" what="The SLAM speed guard" />
       <span><span class=${`dot ${!loc || loc.state === "na" ? "" : loc.state === "ok" ? "ok" : loc.state === "warn" ? "warn" : "err"}`}></span>Localization</span>
       <span class="dim">${st.localization ? `${st.localization.level}${st.localization.sigma_xy != null ? ` · ±${Math.round(st.localization.sigma_xy * 100)} cm` : ""}` : "no word"}</span><span></span>
       <span title="The MCU stops the base by itself 0.5 s after its last command; the motors after their own timeout"><span class=${`dot ${mcuOk && !faults.length ? "ok" : "err"}`}></span>Watchdogs</span>
@@ -421,7 +433,7 @@ function protections(st, schema) {
 function Popover({ id, st, close }) {
   return html`<div class="popover" onMouseLeave=${close}>
     <button class="btn small x" onClick=${close} title="Close (Esc)">×</button>
-    ${id === "slam" ? html`<${SlamPop} st=${st} />` : id === "limits" ? limitsPop(st) : null}</div>`;
+    ${id === "slam" ? html`<${SlamPop} st=${st} />` : id === "limits" ? limitsPop(st) : id === "power" ? powerPop(st) : null}</div>`;
 }
 
 /** SLAM: where it runs and how it is doing; "Run on" moves it (Dec 5: the main PC's overrides the robot's, which
@@ -471,6 +483,40 @@ function SlamPop({ st }) {
     <p><a href="#slam">SLAM page</a></p>`;
 }
 
+/** @param {number | null | undefined} x @param {number} [d] */
+const fx = (x, d = 1) => (x == null ? "–" : x.toFixed(d));
+
+/** Power in one line for the icon's tooltip. @param {any} st */
+function powerTip(st) {
+  const p = st.power;
+  if (!p) return "Voltages, currents and temperatures: no word from the MCU";
+  const t = Math.max(0, ...(p.motor_temp || []));
+  return `Pack ${fx(p.v)} V${p.i_bus != null ? `, ${fx(p.i_bus)} A` : ""}; motors ${fx(p.motor_a_sum)} A in all` +
+    `${(p.motor_temp || []).length ? `, hottest ${t} °C` : ""}. Click: every reading`;
+}
+
+/** Voltages, currents and temperatures (Dec 5, Fernando: was "Pack"): the pack, each motor, live. @param {any} st */
+function powerPop(st) {
+  const p = st.power;
+  if (!p) return html`<h3>Power</h3><p class="dim">No word from the MCU.</p>`;
+  const hot = (/** @type {number} */ c) => (c >= 70 ? "err" : c >= 55 ? "warn" : "");
+  const bat = row(st, "battery");
+  return html`<h3>Power: voltages, currents, temperatures</h3>
+    <div class="kv">
+      <span class="k">pack</span><span class="mono">${fx(p.v, 2)} V${st.mcu?.battery_pct != null ? html` <span class="dim">(${st.mcu.battery_pct}%)</span>` : ""}</span>
+      <span class="k">pack current</span><span class="mono">${p.i_bus != null ? `${fx(p.i_bus, 2)} A · ${fx(p.w, 0)} W` : html`<span class="dim">not measured (the firmware's INA reports 0)</span>`}</span>
+      <span class="k">motors, in all</span><span class="mono">${fx(p.motor_a_sum, 2)} A</span>
+    </div>
+    <table class="params" style="margin-top: 8px"><thead><tr><td></td><td class="dim">current</td><td class="dim">winding</td><td class="dim">driver</td></tr></thead><tbody>
+      ${[0, 1, 2, 3].map((k) => html`<tr><td>Motor ${k + 1}</td>
+        <td class="mono">${fx(p.motor_a?.[k], 2)} A</td>
+        <td class=${`mono ${hot(p.motor_temp?.[k] ?? 0)}`}>${p.motor_temp?.[k] ?? "–"} °C</td>
+        <td class=${`mono ${hot(p.driver_temp?.[k] ?? 0)}`}>${p.driver_temp?.[k] ?? "–"} °C</td></tr>`)}
+    </tbody></table>
+    ${bat?.detail && html`<p class="dim">${bat.detail}</p>`}
+    <p><a href="#health">Health: the last 30 minutes</a> · <a href="#motors">Motors</a></p>`;
+}
+
 /** The limit stack mode_manager applies, top to bottom. @param {any} st */
 function limitsPop(st) {
   const l = st.limits;
@@ -481,11 +527,13 @@ function limitsPop(st) {
     <p class="dim">Every drive (RC, sticks, navigation, the AI) passes these in mode_manager; each can only lower them.
       A driver may always ask for less. The AI asks slow, medium or fast and never gets more than the mode.</p>
     <table class="params"><tbody>
-      <tr><td>1 · Firmware</td><td>kid profile in slow, adult otherwise; traction, watchdogs, e-stop (compiled in)</td></tr>
+      <tr><td>1 · Firmware</td><td>gentle profile in Slow, full otherwise; traction, watchdogs, e-stop (compiled in)</td></tr>
       <tr><td>2 · Speed mode</td><td><b>${m}</b> (${l.source}): ${sp.caps?.[m] ?? "?"} m/s, ${sp.turns_deg?.[m] ?? "?"}°/s</td></tr>
       <tr><td>3 · Ceiling</td><td>${l.ceiling} m/s for everything for now</td></tr>
       <tr><td>4 · Arm out</td><td>${l.arm_out ? html`<span class="warn">out: capping speed and turn</span>` : "stowed: no cap"}</td></tr>
-      <tr><td>5 · Lidar guard</td><td>${st.guard ? `${st.guard.status}${st.guard.status !== "clear" && st.guard.limit != null ? ` to ${(+st.guard.limit).toFixed(2)} m/s` : ""}: stops ~10 cm short of what the lidar sees; moving away is never limited` : "no word"}</td></tr>
+      <tr><td>5 · SLAM speed</td><td>${!st.loc_speed ? "not running (needs navigation)" : st.loc_speed.on === false ? "off"
+        : st.loc_speed.cap == null ? "clear" : html`<span class="warn">${st.loc_speed.cap.toFixed(2)} m/s: ${st.loc_speed.why}</span>`}: self-driving only (navigation, tasks, the AI), never the sticks or the RC</td></tr>
+      <tr><td>6 · Lidar guard</td><td>${st.guard ? `${st.guard.status}${st.guard.status !== "clear" && st.guard.limit != null ? ` to ${(+st.guard.limit).toFixed(2)} m/s` : ""}: stops ~10 cm short of what the lidar sees; moving away is never limited` : "no word"}</td></tr>
     </tbody></table>
     <p class="dim">Speed set by: ${by(l.speed_by)} · turn set by: ${by(l.turn_by)} · driving now: ${l.driver || "nobody"}</p>`;
 }

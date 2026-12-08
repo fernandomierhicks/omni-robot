@@ -1,27 +1,34 @@
-"""realsense_node: the real D435 as the sim's bridge publishes it (Dec 1; the robot's depth, nothing else yet).
+"""realsense_node: the real D435 as the sim's bridge publishes it (Dec 1: the robot's depth; Dec 6: colour registered to
+it, and the camera on another computer through a TCP bridge).
 
 Publishes  /d435/depth/image_rect_raw   sensor_msgs/Image 16UC1, millimetres (the D435's 1 mm depth unit), the
                                         frame d435_depth_optical_frame, stamped when the frame arrives (system clock)
            /d435/depth/camera_info      sensor_msgs/CameraInfo: the stream's own intrinsics (fx, fy, cx, cy)
-           /d435/color/image_raw        sensor_msgs/Image rgb8, only with color:=true (the height map's catalog crops;
-                                        the colour is NOT registered to the depth here)
-           /d435/status                 std_msgs/String JSON at 1 Hz: running, fps, frames, last error
+           /d435/color/image_raw        sensor_msgs/Image rgb8, only with color:=true: registered to the depth
+                                        (librealsense's align: the depth's size, intrinsics and frame, black where the
+                                        depth has no point), as every reader wants it (arm_brain's find, ball_track,
+                                        height_map's catalog crops); until Dec 6 it was the colour camera's own 640x480
+           /d435/status                 std_msgs/String JSON at 1 Hz: running, fps, frames, source, usb, last error
 
-What reads it: omni_arm's height_map (the fused height map, drops and speed limits for Nav2: design.md 4.5).
-
-pyrealsense2 (PyPI's aarch64 wheel, V4L backend: no librealsense build, no udev rules) isn't in ROS's Python: on the Pi it
-is in ~/.venvs/rs, and the launch file adds that venv's site-packages to PYTHONPATH (or pyrealsense2 is installed where
-ROS's Python can see it). One process can hold the camera: the console's See > Cameras page (camera_snap) lets go 20 s
+source "" (the camera on this computer): pyrealsense2 (PyPI's aarch64 wheel on the Pi, V4L backend: no librealsense
+build, no udev rules) isn't in ROS's Python: on the Pi it is in ~/.venvs/rs, and the launch file adds that venv's
+site-packages to PYTHONPATH. One process can hold the camera: the console's See > Cameras page (camera_snap) lets go 20 s
 after its last request, and the robot's step wants it back for good.
+
+source tcp:host:port (Dec 6, the arm bench): the frames of characterization/arm/d435_bridge.py, which reads the camera on
+the computer it is plugged into (Windows: WSL there has no USB passthrough) and sends them as d435_link.py packs them,
+already registered. Width, height, fps, serial and emitter are then the bridge's (its command line), not these.
 
 Parameters  width, height, fps (depth stream: the D435 does 424x240 and 640x480 at 6 / 15 / 30 fps; the Pi 4 keeps up
             at 6 Hz, which is the height map's rate), color (false), serial ("" = the first D435), emitter (true: the
-            IR dot pattern, which the depth wants indoors).
+            IR dot pattern, which the depth wants indoors), source ("" | tcp:host:port).
 """
 
 from __future__ import annotations
 
+import array
 import json
+import socket
 import threading
 import time
 
@@ -32,6 +39,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import String
 
+from omni_arm import d435_link
+
 
 class RealSenseNode(Node):
     def __init__(self):
@@ -40,94 +49,133 @@ class RealSenseNode(Node):
         self.w = int(p.number("width", 424, "depth width, px (424 | 640 | 848 | 1280)", (160, 1280)))
         self.h = int(p.number("height", 240, "depth height, px (240 for 424 wide, 480 for 640)", (90, 800)))
         self.fps = int(p.number("fps", 6, "depth frames per second (6 | 15 | 30)", (1, 90)))
-        self.color = p.flag("color", False, "also publish the colour image (rgb8, 640x480, not registered to depth)")
+        self.color = p.flag("color", False, "also publish the colour image (rgb8, registered to the depth)")
         self.serial = p.text("serial", "", "the camera's serial number (\"\": the first one found)")
         self.emitter = p.flag("emitter", True, "the IR dot projector (the depth needs it indoors)")
         self.frame = p.text("frame", "d435_depth_optical_frame", "the depth image's frame_id")
+        self.source = p.text("source", "", "\"\": the D435 on this computer, tcp:host:port: d435_bridge.py's frames "
+                             "(the camera on another computer)")
         self.p_depth = self.create_publisher(Image, "/d435/depth/image_rect_raw", 2)
         # latched, as the sim's bridge has it: the height map subscribes transient-local and would hear nothing otherwise
         self.p_info = self.create_publisher(CameraInfo, "/d435/depth/camera_info", QoSProfile(
             depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE))
         self.p_color = self.create_publisher(Image, "/d435/color/image_raw", 1) if self.color else None
         self.p_status = self.create_publisher(String, "/d435/status", 2)
-        self.state = dict(running=False, fps=0.0, frames=0, error="starting")
+        self.state = dict(running=False, fps=0.0, frames=0, source=self.source or "local", usb="", error="starting")
         self.alive = True
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
         self.create_timer(1.0, lambda: self.p_status.publish(String(data=json.dumps(self.state))))
 
+    # -- where the frames come from: each yields (meta, depth mm bytes, registered rgb8 bytes or None) ----------------
+    def local_frames(self):
+        import pyrealsense2 as rs                                    # ImportError: run() says why
+        pipe = rs.pipeline()
+        try:
+            cfg = rs.config()
+            if self.serial:
+                cfg.enable_device(self.serial)
+            cfg.enable_stream(rs.stream.depth, self.w, self.h, rs.format.z16, self.fps)
+            if self.color:
+                cfg.enable_stream(rs.stream.color, 640, 480, rs.format.rgb8, self.fps)
+            prof = pipe.start(cfg)
+            dev = prof.get_device()
+            try:
+                dev.first_depth_sensor().set_option(rs.option.emitter_enabled, 1.0 if self.emitter else 0.0)
+            except Exception as e:                                       # noqa: BLE001
+                self.get_logger().warn(f"emitter option: {e}")
+            align = rs.align(rs.stream.depth) if self.color else None
+            intr = prof.get_stream(rs.stream.depth).as_video_stream_profile().get_intrinsics()
+            try:
+                usb = dev.get_info(rs.camera_info.usb_type_descriptor)
+            except Exception:                                            # noqa: BLE001
+                usb = ""
+            meta = dict(w=intr.width, h=intr.height, fx=intr.fx, fy=intr.fy, cx=intr.ppx, cy=intr.ppy, fps=self.fps,
+                        serial=dev.get_info(rs.camera_info.serial_number), usb=usb, aligned=bool(self.color), n=0)
+            while self.alive:
+                fr = pipe.wait_for_frames(3000)
+                if align is not None:
+                    fr = align.process(fr)
+                d = fr.get_depth_frame()
+                if not d:
+                    continue
+                c = fr.get_color_frame() if self.color else None
+                meta["n"] += 1
+                yield meta, bytes(d.get_data()), (bytes(c.get_data()) if c else None)
+        finally:
+            try:
+                pipe.stop()
+            except Exception:                                            # noqa: BLE001
+                pass
+
+    def tcp_frames(self, host: str, port: int):
+        with socket.create_connection((host, port), timeout=5.0) as s:
+            s.settimeout(5.0)                                            # no frame in 5 s: the bridge or camera is gone
+            while self.alive:
+                yield d435_link.read_frame(s.recv)
+
+    def frames(self):
+        if self.source.startswith("tcp:"):
+            host, _, port = self.source[4:].rpartition(":")
+            return self.tcp_frames(host or "127.0.0.1", int(port))
+        if self.source:
+            raise ValueError(f"source {self.source!r}: \"\" or tcp:host:port")
+        return self.local_frames()
+
+    # -- publishing ----------------------------------------------------------------------------------------------------
     def run(self):
-        """Open the camera, publish its frames; on any failure say why and try again in 3 s (a cable pulled, the
-        camera in another process's hands)."""
+        """Open the source, publish its frames; on any failure say why and try again in 3 s (a cable pulled, the camera
+        in another process's hands, the bridge not started)."""
         while self.alive:
             try:
-                import pyrealsense2 as rs
-            except ImportError as e:
-                self.state.update(running=False, error=f"pyrealsense2 isn't importable ({e}): PYTHONPATH?")
-                self.get_logger().error(self.state["error"])
-                time.sleep(10.0)
-                continue
-            pipe = rs.pipeline()
-            try:
-                cfg = rs.config()
-                if self.serial:
-                    cfg.enable_device(self.serial)
-                cfg.enable_stream(rs.stream.depth, self.w, self.h, rs.format.z16, self.fps)
-                if self.color:
-                    cfg.enable_stream(rs.stream.color, 640, 480, rs.format.rgb8, self.fps)
-                prof = pipe.start(cfg)
-                dev = prof.get_device()
-                try:
-                    dev.first_depth_sensor().set_option(rs.option.emitter_enabled, 1.0 if self.emitter else 0.0)
-                except Exception as e:                                       # noqa: BLE001
-                    self.get_logger().warn(f"emitter option: {e}")
-                intr = prof.get_stream(rs.stream.depth).as_video_stream_profile().get_intrinsics()
-                info = CameraInfo()
-                info.header.frame_id = self.frame
-                info.width, info.height = intr.width, intr.height
-                info.k = [intr.fx, 0.0, intr.ppx, 0.0, intr.fy, intr.ppy, 0.0, 0.0, 1.0]
-                info.p = [intr.fx, 0.0, intr.ppx, 0.0, 0.0, intr.fy, intr.ppy, 0.0, 0.0, 0.0, 1.0, 0.0]
-                info.distortion_model = "plumb_bob"
-                info.d = [0.0] * 5
-                self.get_logger().info(f"D435 {dev.get_info(rs.camera_info.serial_number)} depth {intr.width}x"
-                                       f"{intr.height} at {self.fps} Hz, fx {intr.fx:.1f}")
-                self.state.update(running=True, error="")
-                n, t0 = 0, time.monotonic()
-                while self.alive:
-                    fr = pipe.wait_for_frames(3000)
-                    d = fr.get_depth_frame()
-                    if not d:
-                        continue
+                info, n, t0 = None, 0, time.monotonic()
+                for meta, depth, color in self.frames():
+                    if info is None:
+                        info = CameraInfo()
+                        info.header.frame_id = self.frame
+                        info.width, info.height = int(meta["w"]), int(meta["h"])
+                        fx, fy, cx, cy = (float(meta[k]) for k in ("fx", "fy", "cx", "cy"))
+                        info.k = [fx, 0.0, cx, 0.0, fy, cy, 0.0, 0.0, 1.0]
+                        info.p = [fx, 0.0, cx, 0.0, 0.0, fy, cy, 0.0, 0.0, 0.0, 1.0, 0.0]
+                        info.distortion_model = "plumb_bob"
+                        info.d = [0.0] * 5
+                        self.get_logger().info(f"D435 {meta.get('serial', '?')} ({self.state['source']}, USB "
+                                               f"{meta.get('usb') or '?'}): depth {info.width}x{info.height} at "
+                                               f"{meta.get('fps', '?')} Hz, fx {fx:.1f}"
+                                               + (", colour registered" if color is not None else ""))
+                        if str(meta.get("usb", "")).startswith("2"):
+                            self.get_logger().warn("the D435 is on USB 2: fewer modes and frames; a USB 3 port and "
+                                                   "cable give it all")
+                        if self.color and color is None:
+                            self.get_logger().warn("color:=true but the source sends no colour (the bridge's --no-color?)")
+                        self.state.update(running=True, error="", usb=str(meta.get("usb", "")))
                     stamp = self.get_clock().now().to_msg()
                     m = Image()
                     m.header.stamp, m.header.frame_id = stamp, self.frame
-                    m.height, m.width, m.encoding, m.step = d.get_height(), d.get_width(), "16UC1", d.get_width() * 2
-                    m.data = bytes(d.get_data())
+                    m.height, m.width, m.encoding, m.step = info.height, info.width, "16UC1", info.width * 2
+                    m.data = array.array("B", depth)          # rclpy's fast path: bytes are checked one by one
                     info.header.stamp = stamp
                     self.p_depth.publish(m)
                     self.p_info.publish(info)
-                    if self.p_color is not None:
-                        c = fr.get_color_frame()
-                        if c:
-                            cm = Image()
-                            cm.header.stamp, cm.header.frame_id = stamp, "d435_color_optical_frame"
-                            cm.height, cm.width, cm.encoding = c.get_height(), c.get_width(), "rgb8"
-                            cm.step = c.get_width() * 3
-                            cm.data = bytes(c.get_data())
-                            self.p_color.publish(cm)
+                    if self.p_color is not None and color is not None:
+                        cm = Image()
+                        cm.header.stamp, cm.header.frame_id = stamp, self.frame      # registered: the depth's frame
+                        cm.height, cm.width, cm.encoding, cm.step = info.height, info.width, "rgb8", info.width * 3
+                        cm.data = array.array("B", color)
+                        self.p_color.publish(cm)
                     n += 1
                     if n % 6 == 0:
                         now = time.monotonic()
                         self.state.update(fps=round(6 / max(now - t0, 1e-6), 2), frames=self.state["frames"] + 6)
                         t0 = now
-            except Exception as e:                                           # noqa: BLE001  (librealsense's RuntimeError)
+            except ImportError as e:
+                self.state.update(running=False, fps=0.0, error=f"pyrealsense2 isn't importable ({e}): PYTHONPATH?")
+                self.get_logger().error(self.state["error"])
+                time.sleep(7.0)
+            except Exception as e:                                       # noqa: BLE001  (librealsense's RuntimeError, sockets)
                 self.state.update(running=False, fps=0.0, error=str(e)[:160])
-                self.get_logger().warn(f"D435: {e}; trying again in 3 s")
-            finally:
-                try:
-                    pipe.stop()
-                except Exception:                                            # noqa: BLE001
-                    pass
+                self.get_logger().warn(f"D435 ({self.state['source']}): {e}; trying again in 3 s",
+                                       throttle_duration_sec=30.0)
             time.sleep(3.0)
 
     def destroy_node(self):
@@ -139,7 +187,8 @@ def main():
     rclpy.init()
     n = RealSenseNode()
     try:
-        rclpy.spin(n)
+        from omni_params.spin import spin
+        spin(n)                                            # rclpy's EventsExecutor (AGENTS.md)
     except KeyboardInterrupt:
         pass
     finally:

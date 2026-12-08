@@ -1,0 +1,129 @@
+{
+ "about": "the keyed tag cube on the SO-101's fixed finger (characterization/arm/tag_cube), held by the closed moving jaw: poses in m; T_gripper_block = arm_gripper -> the cube's centre; T_block_tag = the cube -> each tag (z out of the face, x right, y up as the official image reads), the tag plane 0.3 mm under the face (paper in a 0.4 mm recess). The config's tool point in the jaw part's frame, mm: -7.90, -0.00, 99.08",
+ "family": "tag36h11",
+ "T_gripper_block": [
+  [
+   1.0,
+   0.0,
+   0.0,
+   -0.02
+  ],
+  [
+   0.0,
+   -1.0,
+   0.0,
+   -0.000218214
+  ],
+  [
+   0.0,
+   0.0,
+   -1.0,
+   -0.087725294
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "tags": {
+  "101": {
+   "T_block_tag": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     1.0,
+     0.0197
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "size_m": 0.03,
+   "face": "+y side"
+  },
+  "102": {
+   "T_block_tag": [
+    [
+     -1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     -0.0,
+     0.0,
+     -1.0,
+     -0.0197
+    ],
+    [
+     -0.0,
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "size_m": 0.03,
+   "face": "-y side"
+  },
+  "103": {
+   "T_block_tag": [
+    [
+     0.0,
+     0.0,
+     -1.0,
+     -0.019700000000000002
+    ],
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "size_m": 0.03,
+   "face": "outer face (away from the moving jaw)"
+  }
+ },
+ "seat": {
+  "inner_clearance_mm": 0.0,
+  "side_clearance_mm": 0.15,
+  "outer_clearance_mm": 0.4,
+  "tip_clearance_mm": 0.0,
+  "clamp": "the moving jaw closed on the jaw-side face"
+ }
+}

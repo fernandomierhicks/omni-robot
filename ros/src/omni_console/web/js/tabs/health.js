@@ -1,5 +1,6 @@
 // @ts-check
-/* Health: the last 30 minutes (battery, the robot computer, each drive motor's temperatures), lifetime counters and
+/* Health: the last 30 minutes (the pack's volts and amps, each drive motor's amps and temperatures, the robot
+   computer), lifetime counters and
    the maintenance list (omni_console/health.py). The robot keeps a 1 Hz history; the page asks for it when the tab
    opens and every 10 s. */
 import { html, useEffect, useRef, useState } from "../../vendor/htm-preact-standalone.mjs";
@@ -12,8 +13,8 @@ const UNITS = { km: "km", hours: "h", throws: "", catches: "", fires: "balls" };
 
 export function HealthTab() {
   const [rep, setRep] = useState(/** @type {any} */ (null));
-  const b = useRef({ batt: makeBuffer(1, WIN), comp: makeBuffer(3, WIN), motor: makeBuffer(4, WIN), driver: makeBuffer(4, WIN),
-    last: -1 }).current;
+  const b = useRef({ batt: makeBuffer(1, WIN), amps: makeBuffer(1, WIN), comp: makeBuffer(3, WIN), motor: makeBuffer(4, WIN),
+    driver: makeBuffer(4, WIN), cur: makeBuffer(4, WIN), last: -1 }).current;
   useEffect(() => {
     const get = async () => {
       const r = await command("health", { step: b.last < 0 ? 2 : 1, since: b.last });   // then only what's new
@@ -23,6 +24,8 @@ export function HealthTab() {
         if (row.t <= b.last) continue;
         b.last = row.t;
         push(b.batt, row.t, [row.v]);
+        push(b.amps, row.t, [row.i ?? null]);
+        push(b.cur, row.t, [0, 1, 2, 3].map((i) => row.cur?.[i] ?? null));
         push(b.comp, row.t, [row.load, row.temp, row.gpu]);
         push(b.motor, row.t, [0, 1, 2, 3].map((i) => row.motor?.[i] ?? null));
         push(b.driver, row.t, [0, 1, 2, 3].map((i) => row.driver?.[i] ?? null));
@@ -37,7 +40,7 @@ export function HealthTab() {
   const c = rep?.counters || {};
   return html`<div class="full">
     <${HelpBox} tab="health">
-      <ul><li>The last half hour: battery, computer, motor temperatures.</li><li>Maintenance: <b>Done</b> resets an item.</li></ul>
+      <ul><li>The last half hour: the pack's volts and amps, each motor's amps and temperatures, the computer.</li><li>Maintenance: <b>Done</b> resets an item.</li></ul>
     <//>
     <div class="row" style="align-items: stretch; gap: 10px">
       <div class="card grow">
@@ -55,6 +58,8 @@ export function HealthTab() {
     </div>
     <div class="charts">
       <div class="card"><${Chart} title="Battery" unit="V" span=${2} buf=${b.batt} series=${[{ label: "pack", color: "green" }]} /></div>
+      <div class="card"><${Chart} title="Battery current" unit="A" span=${2} buf=${b.amps} series=${[{ label: "pack", color: "orange" }]} /></div>
+      <div class="card"><${Chart} title="Motor currents" unit="A" span=${2} buf=${b.cur} series=${wheels} /></div>
       <div class="card"><${Chart} title="Robot computer" unit="" span=${10} buf=${b.comp} series=${[
         { label: "load", color: "blue" }, { label: "°C", color: "orange" }, { label: "GPU %", color: "green" }]} /></div>
       <div class="card"><${Chart} title="Motor windings" unit="°C" span=${10} buf=${b.motor} series=${wheels} /></div>

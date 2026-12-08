@@ -127,6 +127,18 @@ def test_a_ball_is_round_and_a_crayon_long(T):
     assert res["candidates"][0]["shape"]["class"] == "long" and res["candidates"][0]["score"] > 0.9
 
 
+def test_a_balls_middle_is_its_crest_not_its_footprint(T):
+    """The camera sees a ball's front only: its footprint's middle was 7-11 mm short of the centre (Dec 8, the picks
+    landed short); along the view the middle is now its top's (floor_vision._along_top)."""
+    for x, y in ((0.45, -0.06), (0.55, 0.0), (0.65, 0.08)):
+        for things in (dict(balls=[(x, y, 0.022, ORANGE)]), dict(boxes=[box(x, y, 0.04, 0.04, 0.04, ORANGE)])):
+            z, _ = scene(T, **things)
+            d = min(fv.detect(fv.DepthFrame(0.0, z, K, T)), key=lambda d: math.hypot(d.x - x, d.y - y))
+            u = np.array([x - T[0, 3], y - T[1, 3]])
+            err = np.array([d.x - x, d.y - y]) @ (u / np.linalg.norm(u))
+            assert abs(err) < (0.005 if "balls" in things else 0.002), (x, y, things, err)
+
+
 def test_a_shadow_keeps_its_colour_but_grey_is_not_purple(T):
     z, rgb = scene(T, boxes=[box(0.55, 0.0, 0.04, 0.04, 0.04, PURPLE)], shade=(0.55, 0.45))
     res, _ = found(T, z, rgb, "purple", "square")

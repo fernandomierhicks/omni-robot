@@ -1,0 +1,1278 @@
+{
+  "generated_by": "characterization/arm/tagcal.py tagcal_20261208_081916: the pen's calibration at the robot's floor",
+  "robot": {
+    "payload": "arm",
+    "plate_gap": 0.1025,
+    "arm_mount": [
+      0.14,
+      0.0,
+      0.0
+    ],
+    "arm_riser": 0.037,
+    "arm_pick": true,
+    "arm_bin": [
+      -0.07,
+      0.0,
+      0.12,
+      0.12,
+      0.07
+    ],
+    "arm_display": "face",
+    "lidar_mount": "front",
+    "camera_mount": "head",
+    "camera_head_xz": [
+      0.18266,
+      0.17073
+    ],
+    "camera_tilt_deg": -40.0,
+    "wheel": "Printed-140-2x6-687-v13",
+    "drive_motor": "AK40-10",
+    "wheel_base_radius": 0.146,
+    "pod_travel": 0.018,
+    "pod_droop": 0.003,
+    "pod_pivot": [
+      0.0806,
+      0.0
+    ],
+    "deck_radius": 0.217,
+    "deck_cut_radius": 0.085,
+    "deck_slot_half_width": 0.079,
+    "bumper_radius": 0.211,
+    "lidar_x": 0.14,
+    "lidar_scan_z": 0.163,
+    "mass_model": "cad",
+    "roller_pin_mu": 0.0,
+    "roller_pin_radius": 0.0,
+    "roller_mesh": [
+      13,
+      64
+    ],
+    "wheel_mass": 0.37,
+    "m_pod": 0.065,
+    "m_pod_suspension": 0.05,
+    "d435_box": true,
+    "base_max_speed": 3.68,
+    "d435_pos": [
+      0.1908,
+      0.0,
+      0.193
+    ],
+    "d435_tilt_deg": -30.0,
+    "arm_riser_pocket": 0.01,
+    "depth_camera": "d435"
+  },
+  "base": {
+    "base_link_height": 0.0,
+    "robot_radius": 0.217,
+    "max_speed": 3.68,
+    "a_ahead": 4.263157895,
+    "J": [
+      [
+        -10.10152545,
+        10.10152545,
+        2.085714286
+      ],
+      [
+        -10.10152545,
+        -10.10152545,
+        2.085714286
+      ],
+      [
+        10.10152545,
+        -10.10152545,
+        2.085714286
+      ],
+      [
+        10.10152545,
+        10.10152545,
+        2.085714286
+      ]
+    ]
+  },
+  "arm_out": {
+    "speed_cap": 1.0,
+    "a_cap": 2.131578947,
+    "out_radius": 0.217,
+    "out_z": 0.4
+  },
+  "arm": {
+    "joints": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "chain": [
+      {
+        "body": "arm_mount",
+        "pos": [
+          0.14,
+          0.0,
+          0.2185
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "joint": null
+      },
+      {
+        "body": "arm_base",
+        "pos": [
+          0.0,
+          0.0,
+          0.006
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "joint": null
+      },
+      {
+        "body": "arm_shoulder",
+        "pos": [
+          0.03878357179867212,
+          -2.73798672761763e-05,
+          0.062381104066447875
+        ],
+        "quat": [
+          -0.0005519446635787407,
+          -1.0738974569993288e-07,
+          0.9999995972815611,
+          0.0007076678545786384
+        ],
+        "joint": {
+          "name": "shoulder_pan",
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "range": [
+            -1.919862177,
+            1.919862177
+          ]
+        }
+      },
+      {
+        "body": "arm_upper_arm",
+        "pos": [
+          -0.03469512642507844,
+          -0.018411786455843352,
+          -0.05418123480543571
+        ],
+        "quat": [
+          0.5019047788004561,
+          -0.5014299173712278,
+          -0.49883661567646087,
+          -0.49781689589928896
+        ],
+        "joint": {
+          "name": "shoulder_lift",
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "range": [
+            -1.745329252,
+            1.745329252
+          ]
+        }
+      },
+      {
+        "body": "arm_lower_arm",
+        "pos": [
+          -0.11067572637618944,
+          -0.027588308004205156,
+          -0.00012834144760977533
+        ],
+        "quat": [
+          0.7089137811904866,
+          0.0003614475928188255,
+          -0.002047006684341274,
+          0.7052920883984726
+        ],
+        "joint": {
+          "name": "elbow_flex",
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "range": [
+            -1.69,
+            1.69
+          ]
+        }
+      },
+      {
+        "body": "arm_wrist",
+        "pos": [
+          -0.1354095360415246,
+          0.005277410475940546,
+          -0.00013088923329615044
+        ],
+        "quat": [
+          0.7107458993202205,
+          0.003554676630088136,
+          -0.0002029364191096863,
+          -0.7034398266307904
+        ],
+        "joint": {
+          "name": "wrist_flex",
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "range": [
+            -1.658062849,
+            1.658062729
+          ]
+        }
+      },
+      {
+        "body": "arm_gripper",
+        "pos": [
+          0.000117439539491378,
+          -0.060310744024638895,
+          0.0179663704179025
+        ],
+        "quat": [
+          0.5031068300466468,
+          -0.503487350669472,
+          -0.4968304156242445,
+          -0.4965315129847162
+        ],
+        "joint": {
+          "name": "wrist_roll",
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "range": [
+            -2.743847297,
+            2.841206309
+          ]
+        }
+      }
+    ],
+    "tool": {
+      "body": "arm_gripper",
+      "pos": [
+        -0.0079,
+        -0.000218121,
+        -0.0981274
+      ],
+      "quat": [
+        0.7071067812,
+        0.0,
+        0.7071067812,
+        0.0
+      ],
+      "note": "the fixed finger's inner face, 6 mm above its tip; x = along the fingers, z = toward the moving jaw"
+    },
+    "jaw": {
+      "body": "arm_gripper",
+      "pos": [
+        0.0202,
+        0.0188,
+        -0.0234
+      ],
+      "quat": [
+        0.7071067812,
+        0.7071067812,
+        -1.853619426e-08,
+        1.853619426e-08
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "range": [
+        -0.1745329776,
+        1.7453292
+      ]
+    },
+    "pads": {
+      "fixed": [
+        [
+          -0.0135,
+          0.0,
+          -0.088
+        ],
+        [
+          0.0055,
+          0.0075,
+          0.016
+        ]
+      ],
+      "moving": [
+        [
+          -0.0085,
+          -0.075,
+          0.0188
+        ],
+        [
+          0.004,
+          0.016,
+          0.0075
+        ]
+      ],
+      "fingertip_below_tool": 0.006,
+      "gripper_closed": -0.17,
+      "gripper_open": 1.0
+    },
+    "wrist_cam": {
+      "body": "arm_gripper",
+      "pos": [
+        -0.03,
+        0.04,
+        -0.06
+      ],
+      "cam_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cam_quat": [
+        0.7067392003,
+        -0.1811287958,
+        0.02279517018,
+        0.6835147711
+      ],
+      "fovy_deg": 60.0,
+      "width": 640,
+      "height": 480,
+      "note": "MuJoCo camera convention: looks along its -z, image up = its +y",
+      "self_gripper": [
+        [
+          [
+            -0.0352,
+            -0.028,
+            -0.012
+          ],
+          [
+            0.03,
+            0.024,
+            0.002
+          ]
+        ],
+        [
+          [
+            -0.0352,
+            -0.024,
+            -0.03
+          ],
+          [
+            0.0304,
+            0.024,
+            -0.012
+          ]
+        ],
+        [
+          [
+            -0.0352,
+            -0.0235,
+            -0.045
+          ],
+          [
+            0.0304,
+            0.0235,
+            -0.03
+          ]
+        ],
+        [
+          [
+            -0.0345,
+            -0.0121,
+            -0.06
+          ],
+          [
+            -0.0133,
+            0.0117,
+            -0.045
+          ]
+        ],
+        [
+          [
+            -0.0291,
+            -0.0089,
+            -0.072
+          ],
+          [
+            -0.0116,
+            0.0084,
+            -0.06
+          ]
+        ],
+        [
+          [
+            -0.0239,
+            -0.0083,
+            -0.085
+          ],
+          [
+            -0.0099,
+            0.0078,
+            -0.072
+          ]
+        ],
+        [
+          [
+            -0.02,
+            -0.0072,
+            -0.1045
+          ],
+          [
+            -0.0079,
+            0.0068,
+            -0.085
+          ]
+        ]
+      ],
+      "self_jaw": [
+        [
+          [
+            -0.01,
+            -0.01,
+            -0.0051
+          ],
+          [
+            0.01,
+            0.011,
+            0.0429
+          ]
+        ],
+        [
+          [
+            -0.01,
+            -0.03,
+            -0.0039
+          ],
+          [
+            0.0089,
+            -0.01,
+            0.0417
+          ]
+        ],
+        [
+          [
+            -0.0083,
+            -0.05,
+            0.0095
+          ],
+          [
+            0.0065,
+            -0.03,
+            0.0285
+          ]
+        ],
+        [
+          [
+            -0.0103,
+            -0.065,
+            0.011
+          ],
+          [
+            0.0045,
+            -0.05,
+            0.0266
+          ]
+        ],
+        [
+          [
+            -0.0123,
+            -0.083,
+            0.0123
+          ],
+          [
+            0.0009,
+            -0.065,
+            0.0257
+          ]
+        ]
+      ]
+    },
+    "capsules": [
+      {
+        "name": "arm_shoulder_link0",
+        "body": "arm_shoulder",
+        "a": [
+          -0.0303992,
+          -0.0182778,
+          -0.0542
+        ],
+        "b": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r": 0.024
+      },
+      {
+        "name": "arm_upper_arm_link0",
+        "body": "arm_upper_arm",
+        "a": [
+          -0.11257,
+          -0.028,
+          0.0
+        ],
+        "b": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r": 0.02
+      },
+      {
+        "name": "arm_lower_arm_link0",
+        "body": "arm_lower_arm",
+        "a": [
+          -0.1349,
+          0.0052,
+          0.0
+        ],
+        "b": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r": 0.018
+      },
+      {
+        "name": "arm_wrist_link0",
+        "body": "arm_wrist",
+        "a": [
+          0.0,
+          -0.0611,
+          0.0181
+        ],
+        "b": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r": 0.018
+      },
+      {
+        "name": "arm_gripper_link0",
+        "body": "arm_gripper",
+        "a": [
+          -0.0079,
+          0.0,
+          -0.06
+        ],
+        "b": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r": 0.016
+      },
+      {
+        "name": "arm_tip0",
+        "body": "arm_gripper",
+        "a": [
+          -0.0135,
+          0.0,
+          -0.1
+        ],
+        "b": [
+          -0.0135,
+          0.0,
+          -0.1
+        ],
+        "r": 0.004
+      },
+      {
+        "name": "arm_jaw_link0",
+        "body": "arm_jaw",
+        "a": [
+          0.0,
+          -0.04,
+          0.019
+        ],
+        "b": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r": 0.008
+      },
+      {
+        "name": "arm_tip1",
+        "body": "arm_jaw",
+        "a": [
+          -0.0085,
+          -0.078,
+          0.0188
+        ],
+        "b": [
+          -0.0085,
+          -0.078,
+          0.0188
+        ],
+        "r": 0.004
+      }
+    ],
+    "base_capsules": [
+      {
+        "name": "arm_base_link0",
+        "body": "arm_base",
+        "a": [
+          0.0388353,
+          -8.97657e-09,
+          0.0624
+        ],
+        "b": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r": 0.03
+      }
+    ],
+    "inertials": [
+      {
+        "body": "arm_shoulder",
+        "mass": 0.100006,
+        "com": [
+          -0.0307604,
+          -1.66727e-05,
+          -0.0252713
+        ]
+      },
+      {
+        "body": "arm_upper_arm",
+        "mass": 0.103,
+        "com": [
+          -0.0898471,
+          -0.00838224,
+          0.0184089
+        ]
+      },
+      {
+        "body": "arm_lower_arm",
+        "mass": 0.104,
+        "com": [
+          -0.0980701,
+          0.00324376,
+          0.0182831
+        ]
+      },
+      {
+        "body": "arm_wrist",
+        "mass": 0.079,
+        "com": [
+          -0.000103312,
+          -0.0386143,
+          0.0281156
+        ]
+      },
+      {
+        "body": "arm_gripper",
+        "mass": 0.1291,
+        "com": [
+          -0.005102276004,
+          0.009415950379,
+          -0.03595797476
+        ]
+      }
+    ],
+    "servos": {
+      "model": "STS3215",
+      "ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "stall_torque": 2.942,
+      "speed": 4.717106086,
+      "ticks_per_turn": 4096,
+      "baud": 1000000,
+      "current_feedback": true
+    },
+    "compliance": {
+      "shoulder_lift": 0.022746511351526173,
+      "elbow_flex": 0.00276271840089938,
+      "wrist_flex": -0.011226444814266748
+    }
+  },
+  "bin": {
+    "centre": [
+      -0.07,
+      0.0,
+      0.1815
+    ],
+    "size": [
+      0.12,
+      0.12,
+      0.07
+    ]
+  },
+  "poses": {
+    "stow": [
+      1.571,
+      -1.745,
+      1.449,
+      1.421,
+      0.0,
+      -0.17
+    ],
+    "high": [
+      0.0,
+      -0.218,
+      -1.268,
+      -0.207,
+      0.0,
+      -0.17
+    ],
+    "predrop": [
+      0.0,
+      -1.745,
+      0.634,
+      -1.658,
+      0.0,
+      -0.17
+    ],
+    "drop": [
+      0.0,
+      -1.3265,
+      -1.5548,
+      -1.6581,
+      0.0,
+      -0.17
+    ]
+  },
+  "reach": {
+    "sweet": [
+      0.31,
+      0.0
+    ],
+    "look_back": 0.1,
+    "view_near": 0.361,
+    "note": "sweet: where the base brings a thing before the reach, the middle of the fingers-down reach (0.26-0.36 m ahead on the arm kit); look_back: the close look this far short of it (a depth camera that can't see it), then a creep in; view_near: the depth camera's floor + 5 cm"
+  },
+  "keep_out": [
+    {
+      "kind": "floor",
+      "z": 0.002,
+      "note": "every link's capsule stays this high (the fingertips' 4 mm spheres included)"
+    },
+    {
+      "kind": "ring",
+      "r0": 0.19,
+      "r1": 0.235,
+      "z1": 0.085,
+      "note": "the bumper ring and the wheel guards (r 0.205-0.217 in CAD)"
+    },
+    {
+      "kind": "cylinder",
+      "r": 0.2,
+      "z1": 0.1865,
+      "x_max": 0.07,
+      "note": "the plate and what is under it, behind the nose bracket"
+    },
+    {
+      "kind": "cylinder",
+      "r": 0.19,
+      "z1": 0.1865,
+      "x_min": 0.07,
+      "note": "the deck and the bracket under the arm's adapter"
+    },
+    {
+      "kind": "box",
+      "min": [
+        -0.13,
+        -0.06,
+        0.1815
+      ],
+      "max": [
+        -0.01,
+        0.06,
+        0.2565
+      ],
+      "note": "the bin: from above only"
+    },
+    {
+      "kind": "box",
+      "min": [
+        -0.1626,
+        -0.068,
+        0.3521
+      ],
+      "max": [
+        -0.1191,
+        0.068,
+        0.4498
+      ],
+      "note": "the face"
+    },
+    {
+      "kind": "box",
+      "min": [
+        -0.181,
+        0.055,
+        0.212
+      ],
+      "max": [
+        -0.091,
+        0.077,
+        0.455
+      ],
+      "note": "the upright L"
+    },
+    {
+      "kind": "box",
+      "min": [
+        -0.181,
+        -0.077,
+        0.212
+      ],
+      "max": [
+        -0.091,
+        -0.055,
+        0.455
+      ],
+      "note": "the upright R"
+    },
+    {
+      "kind": "box",
+      "min": [
+        -0.181,
+        -0.077,
+        0.45
+      ],
+      "max": [
+        -0.115,
+        0.077,
+        0.5015
+      ],
+      "note": "the audio"
+    },
+    {
+      "kind": "box",
+      "min": [
+        0.1409,
+        -0.114,
+        0.1859
+      ],
+      "max": [
+        0.1691,
+        0.114,
+        0.2141
+      ],
+      "note": "the camera bar"
+    },
+    {
+      "kind": "box",
+      "min": [
+        0.138,
+        0.0645,
+        0.1605
+      ],
+      "max": [
+        0.193,
+        0.117,
+        0.217
+      ],
+      "note": "the left camera and its holder"
+    },
+    {
+      "kind": "box",
+      "min": [
+        0.138,
+        -0.117,
+        0.1605
+      ],
+      "max": [
+        0.193,
+        -0.0645,
+        0.217
+      ],
+      "note": "the right camera and its holder"
+    },
+    {
+      "kind": "box",
+      "min": [
+        0.084,
+        0.064,
+        0.163
+      ],
+      "max": [
+        0.1957,
+        0.072,
+        0.2542
+      ],
+      "note": "the left cheek"
+    },
+    {
+      "kind": "box",
+      "min": [
+        0.084,
+        -0.072,
+        0.163
+      ],
+      "max": [
+        0.1957,
+        -0.064,
+        0.2542
+      ],
+      "note": "the right cheek"
+    },
+    {
+      "kind": "box",
+      "min": [
+        0.062,
+        -0.056,
+        0.1685
+      ],
+      "max": [
+        0.205,
+        0.056,
+        0.2221
+      ],
+      "note": "the arm's adapter"
+    },
+    {
+      "kind": "box",
+      "min": [
+        0.1687246839,
+        -0.05,
+        0.170925
+      ],
+      "max": [
+        0.2128753161,
+        0.05,
+        0.215076
+      ],
+      "note": "the D435"
+    }
+  ],
+  "cameras": [
+    {
+      "name": "d435",
+      "pos": [
+        0.19956690680748218,
+        0.016617950098719622,
+        0.189501
+      ],
+      "R": [
+        [
+          -0.04644896430871703,
+          0.5022631412152472,
+          -0.8634664038918617
+        ],
+        [
+          -0.9989183236613117,
+          -0.02522603148861528,
+          0.03906187385317743
+        ],
+        [
+          -0.0021624912307762626,
+          0.8643467962979565,
+          0.5028915780958645
+        ]
+      ],
+      "fovy_deg": 58.0,
+      "width": 480,
+      "height": 270,
+      "baseline": 0.04985,
+      "min_z": 0.1104,
+      "frame": "d435_depth_optical_frame",
+      "note": "RealSense D435 depth (design.md 4.11); min_z scaled from the datasheet's 848 px (VERIFY)"
+    },
+    {
+      "name": "left",
+      "pos": [
+        0.18266,
+        0.095,
+        0.17073
+      ],
+      "R": [
+        [
+          0.0,
+          0.6427912002,
+          -0.7660414303
+        ],
+        [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.7660414303,
+          0.6427912002
+        ]
+      ],
+      "fovy_deg": 70.0,
+      "width": 1280,
+      "height": 800,
+      "baseline": 0.19
+    },
+    {
+      "name": "right",
+      "pos": [
+        0.18266,
+        -0.095,
+        0.17073
+      ],
+      "R": [
+        [
+          0.0,
+          0.6427912002,
+          -0.7660414303
+        ],
+        [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.7660414303,
+          0.6427912002
+        ]
+      ],
+      "fovy_deg": 70.0,
+      "width": 1280,
+      "height": 800,
+      "baseline": 0.19
+    }
+  ],
+  "frames": [
+    {
+      "parent": "base_link",
+      "child": "laser",
+      "xyz": [
+        0.14,
+        0.0,
+        0.163
+      ],
+      "quat": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "note": "RPLIDAR A2M8: scan plane origin, x = its 0 deg"
+    },
+    {
+      "parent": "base_link",
+      "child": "imu_link",
+      "xyz": [
+        0.0,
+        0.0,
+        0.083
+      ],
+      "quat": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "note": "BNO085 on the MCU board, axes as mounted"
+    },
+    {
+      "parent": "base_link",
+      "child": "cam_left",
+      "xyz": [
+        0.18266,
+        0.095,
+        0.17073
+      ],
+      "quat": [
+        0.0,
+        0.3420223455,
+        0.0,
+        0.9396918192
+      ],
+      "note": "OV9782 left: camera body frame (x along the view, REP-103)"
+    },
+    {
+      "parent": "cam_left",
+      "child": "cam_left_optical",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "quat": [
+        -0.5,
+        0.5,
+        -0.5,
+        0.5
+      ],
+      "note": "optical frame (z forward, x right, y down): images and intrinsics"
+    },
+    {
+      "parent": "base_link",
+      "child": "cam_right",
+      "xyz": [
+        0.18266,
+        -0.095,
+        0.17073
+      ],
+      "quat": [
+        0.0,
+        0.3420223455,
+        0.0,
+        0.9396918192
+      ],
+      "note": "OV9782 right: camera body frame (x along the view, REP-103)"
+    },
+    {
+      "parent": "cam_right",
+      "child": "cam_right_optical",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "quat": [
+        -0.5,
+        0.5,
+        -0.5,
+        0.5
+      ],
+      "note": "optical frame (z forward, x right, y down): images and intrinsics"
+    },
+    {
+      "parent": "base_link",
+      "child": "d435_link",
+      "xyz": [
+        0.19956690680748218,
+        0.016617950098719626,
+        0.189501
+      ],
+      "quat": [
+        0.00709372843689517,
+        0.26033878091286766,
+        -0.022147622585910118,
+        0.965237214876974
+      ],
+      "note": "RealSense D435 (design.md 4.11): the depth origin (left imager), x along the view [calibrated: omni_calib.arm_calib] [calibrated: omni_calib.arm_calib] [calibrated: omni_calib.arm_calib]"
+    },
+    {
+      "parent": "d435_link",
+      "child": "d435_depth_optical_frame",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "quat": [
+        -0.5,
+        0.5,
+        -0.5,
+        0.5
+      ],
+      "note": "its depth image's optical frame (z forward, x right, y down)"
+    },
+    {
+      "parent": "d435_link",
+      "child": "d435_color_optical_frame",
+      "xyz": [
+        -0.00020665776865815534,
+        0.014999907800050116,
+        0.0003193074718951555
+      ],
+      "quat": [
+        0.5031658485161635,
+        -0.49599280941378654,
+        0.5036158383567403,
+        -0.49717841331626383
+      ],
+      "note": "its colour image's optical frame (the RGB imager, 15 mm left of the depth origin): the wall tags' camera [the D435's factory depth -> colour extrinsic] [the D435's factory depth -> colour extrinsic] [the D435's factory depth -> colour extrinsic]"
+    },
+    {
+      "parent": "base_link",
+      "child": "arm_mount",
+      "xyz": [
+        0.14,
+        0.0,
+        0.2185
+      ],
+      "quat": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "note": "the SO-101's adapter: its base frame hangs off it (omni_arm publishes the arm's links from here)"
+    }
+  ],
+  "calibration": {
+    "source": "characterization/arm/tagcal.py tagcal_20261208_081916",
+    "passed": true,
+    "rms_px": 1.2643646113634748,
+    "tool_sigma_mm": 0.7054117992277957,
+    "pen_drop_m": -0.0777,
+    "T_gripper_block": [
+      [
+        0.999947529512408,
+        0.0020297995686499705,
+        -0.010040823459412884,
+        -0.02078057037095867
+      ],
+      [
+        0.001979725769245185,
+        -0.9999855679775044,
+        -0.004994449177486306,
+        -0.00013848132080717182
+      ],
+      [
+        -0.01005081628080895,
+        0.004974309039355663,
+        -0.9999371166936801,
+        -0.08776206230018245
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  }
+}

@@ -49,7 +49,7 @@ def main():
     voice = PRESETS[a.preset].get("server")
     if not voice:
         raise SystemExit(f"preset {a.preset} has no PC voice (it is a local one): nothing to render ahead")
-    server = Server(a.url)
+    server = Server(a.url, listen=False)
     if not server.up():
         raise SystemExit(f"the voice service doesn't answer at {a.url}: start the face window, or voice_server.py")
     todo = fixed_lines()

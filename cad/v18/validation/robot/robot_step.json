@@ -1,0 +1,31 @@
+{
+ "written": 969,
+ "robot": {
+  "file": "step_export\\robot_assembly.step",
+  "solids": 1716,
+  "bbox_min": [
+   -229.0,
+   -229.0,
+   -11.4
+  ],
+  "bbox_max": [
+   229.0,
+   229.0,
+   419.5
+  ]
+ },
+ "base_assembly": {
+  "file": "step_export\\chassis_mid\\v18_mid_base_assembly.step",
+  "solids": 676,
+  "bbox_min": [
+   -229.0,
+   -229.0,
+   -11.4
+  ],
+  "bbox_max": [
+   229.0,
+   229.0,
+   176.5
+  ]
+ }
+}

@@ -3,12 +3,13 @@
 import { html, useEffect, useState } from "../vendor/htm-preact-standalone.mjs";
 import { act, useStore } from "./ros.js";
 
-/** Open the first time a tab is seen, then as the operator left it.
- *  @param {{tab: string, children: any}} p */
-export function HelpBox({ tab, children }) {
-  const key = `console.help.${tab}`;
-  let open = true;
-  try { open = localStorage.getItem(key) !== "closed"; } catch { /* */ }
+/** Collapsed until the operator opens it (Dec 5, Fernando: every help box), then as they left it. The key moved to
+ *  console.help2.* so boxes left open under the old open-by-default rule start collapsed too.
+ *  @param {{tab: string, children: any, defaultOpen?: boolean}} p */
+export function HelpBox({ tab, children, defaultOpen = false }) {
+  const key = `console.help2.${tab}`;
+  let open = defaultOpen;
+  try { const k = localStorage.getItem(key); if (k) open = k !== "closed"; } catch { /* */ }
   /** @param {any} e */
   const toggle = (e) => { try { localStorage.setItem(key, e.currentTarget.open ? "open" : "closed"); } catch { /* */ } };
   return html`<details class="help" open=${open} onToggle=${toggle}>

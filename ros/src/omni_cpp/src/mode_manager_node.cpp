@@ -35,6 +35,10 @@
 // top speed and a turn rate (turn_slow / turn_medium / turn_fast), applied here to every TELEOP and PICK twist from
 // every source (RC, sticks, Nav2, the console's tasks, the AI's) before the guard; speed_ceiling (read-only) caps the
 // three speeds; the arm out adds its speed cap and arm_out_turn. A driver may ask for less, never more.
+// The localization's cap (Dec 7, Fernando; omni_slam loc_monitor, locspeed.py): /localization/speed_cap (Float32 m/s,
+// 0 none; loc_cap_topic) caps the self-driving source (loc_cap_source: Nav2's /cmd_vel) while fresh (loc_cap_timeout):
+// SLAM late or correcting a lot, the robot drives itself slower; a person at the sticks, the RC and PICK are not
+// capped (they don't drive by the map). Stale or missing (no loc_monitor, no Nav2): no cap.
 // /drive_limits (String JSON, 10 Hz): the speed and turn in force and the layers that set them (the console's band).
 // Who sets it: the RC's speed switch (rc_speed_channel, SC on the TX15: up slow, middle medium, down fast) while the
 // radio is linked, else the console (/speed_mode/set, String "slow" | "medium" | "fast": the last one asked is kept
@@ -75,6 +79,7 @@
 #include "sensor_msgs/msg/joy.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "tf2/exceptions.h"
 #include "tf2_ros/buffer.h"
@@ -172,6 +177,16 @@ public:
                             {"turn_fast", &turns_[2]}, {"arm_out_turn", &arm_out_turn_}})
             live_->bind(k, v);
         p_limits_ = create_publisher<std_msgs::msg::String>("/drive_limits", 5);
+        loc_cap_on_ = P::flag(*this, "loc_cap", true, "cap the self-driving source by the localization (loc_cap_topic)");
+        loc_cap_timeout_ = P::number(*this, "loc_cap_timeout", 1.0, 0.1, 10.0, "s: a localization cap older than this is none");
+        loc_cap_source_ = P::text(*this, "loc_cap_source", "/cmd_vel", "the twist source the localization caps (Nav2's)", true);
+        std::string loc_topic = P::text(*this, "loc_cap_topic", "/localization/speed_cap",
+                                        "the localization's cap (Float32 m/s, 0 none; omni_slam loc_monitor)", true);
+        live_->bind("loc_cap", &loc_cap_on_);
+        live_->bind("loc_cap_timeout", &loc_cap_timeout_);
+        s_loc_ = create_subscription<std_msgs::msg::Float32>(loc_topic, 5, [this](std_msgs::msg::Float32::ConstSharedPtr m) {
+            loc_cap_ = m->data, t_loc_ = now_s();
+        });
         std::string start = P::text(*this, "speed_mode", "slow", "the speed mode at start (slow | medium | fast)", true);
         console_speed_ = speed_index(start);
         if (console_speed_ < 0) throw std::invalid_argument("speed_mode must be slow, medium or fast, not " + start);
@@ -243,7 +258,7 @@ public:
         // Dec 2 firmware), x a margin; guard_decel only when the table is off
         guard_table_ = P::flag(*this, "guard_brake_table", true,
                                "the law assumes the firmware's braking by direction (false: guard_decel everywhere)");
-        guard_brake_scale_ = P::number(*this, "guard_brake_scale", 0.8, 0.2, 1.0,
+        guard_brake_scale_ = P::number(*this, "guard_brake_scale", 0.65, 0.2, 1.0,
                                        "the share of the firmware's braking the law counts on (a margin)");
         guard_kid_brake_ = P::number(*this, "guard_kid_brake", 1.0, 0.2, 1.0,
                                      "slow (kid profile): its braking as a share of the table (1.0 since the Dec 2 "
@@ -496,6 +511,7 @@ private:
             if (t - src.t < src.timeout && (!best || src.priority > best->priority)) best = &src;
         announce_source(best ? best->topic : "none");
         teleop_world_ = best && best->topic == guard_world_topic_;
+        teleop_self_ = best && best->topic == loc_cap_source_;
         return best ? &best->twist : nullptr;
     }
 
@@ -549,17 +565,23 @@ private:
         double v, w;
         const char *v_by, *w_by;
     };
-    Caps caps() const {
+    // the localization's cap in force (0: none)
+    double loc_cap() const {
+        return loc_cap_on_ && loc_cap_ > 0.0f && now().seconds() - t_loc_ < loc_cap_timeout_ ? (double)loc_cap_ : 0.0;
+    }
+    Caps caps(bool self_driving = false) const {
         Caps c{speed_caps_[speed_], turns_[speed_], "mode", "mode"};
         if (speed_ceiling_ < c.v) c.v = speed_ceiling_, c.v_by = "ceiling";
         if (mux_.arm_out && mux_.arm_out_speed > 0.0 && mux_.arm_out_speed < c.v) c.v = mux_.arm_out_speed, c.v_by = "arm_out";
+        double lc = self_driving ? loc_cap() : 0.0;
+        if (lc > 0.0 && lc < c.v) c.v = lc, c.v_by = "localization";
         if (mux_.arm_out && arm_out_turn_ < c.w) c.w = arm_out_turn_, c.w_by = "arm_out";
         return c;
     }
 
     // a twist under the stack's caps: the translation scaled to the top speed, the turn clipped (before the guard)
-    Twist2 limited(const Twist2& tw) {
-        Caps c = caps();
+    Twist2 limited(const Twist2& tw, bool self_driving = false) {
+        Caps c = caps(self_driving);
         Twist2 o = tw;
         double v = std::hypot(tw.vx, tw.vy);
         if (v > c.v) o.vx *= c.v / v, o.vy *= c.v / v, limited_v_ = true;
@@ -568,14 +590,16 @@ private:
     }
 
     void publish_limits() {
-        Caps c = caps();
+        Caps c = caps(active_ == loc_cap_source_);
+        double lc = loc_cap();
         std::ostringstream o;
         o << "{\"speed\": " << num(c.v, 2) << ", \"turn\": " << num(c.w, 2) << ", \"turn_deg\": "
           << num(c.w * 180.0 / M_PI, 0) << ", \"speed_by\": \"" << c.v_by << "\", \"turn_by\": \"" << c.w_by
           << "\", \"mode\": \"" << SPEED_NAMES[speed_] << "\", \"source\": \"" << (speed_radio_ ? "radio" : "console")
           << "\", \"ceiling\": " << num(speed_ceiling_, 2) << ", \"arm_out\": " << (mux_.arm_out ? "true" : "false")
           << ", \"limiting\": {\"speed\": " << (limited_v_ ? "true" : "false") << ", \"turn\": "
-          << (limited_w_ ? "true" : "false") << "}, \"driver\": \"" << active_ << "\"}";
+          << (limited_w_ ? "true" : "false") << "}, \"localization\": " << (lc > 0.0 ? num(lc, 2) : "null")
+          << ", \"driver\": \"" << active_ << "\"}";
         limited_v_ = limited_w_ = false;
         std_msgs::msg::String m;
         m.data = o.str();
@@ -687,7 +711,8 @@ private:
         } else {
             const Twist2* src = teleop_twist(t);           // (IDLE: named, but the mux disarms)
             Twist2 tw{};
-            if (src) tw = mux_.mode == "TELEOP" ? guarded(limited(*src), t, teleop_world_) : limited(*src);
+            if (src) tw = mux_.mode == "TELEOP" ? guarded(limited(*src, teleop_self_), t, teleop_world_)
+                                                : limited(*src, teleop_self_);
             r = mux_.request(src ? &tw : nullptr);
         }
         double cap = speed_top();                          // the speed mode's, under the ceiling and the firmware's profile
@@ -729,7 +754,13 @@ private:
     DriveGuard guard_;
     bool guard_on_ = true, guard_enable_msg_ = true, bypass_msg_ = false, joy_bypass_ = false, have_scan_ = false;
     bool guarded_now_ = false;
-    bool guard_world_fan_ = false, teleop_world_ = false;
+    bool guard_world_fan_ = false, teleop_world_ = false, teleop_self_ = false;
+    // the localization's cap
+    bool loc_cap_on_ = true;
+    float loc_cap_ = 0.0f;
+    double loc_cap_timeout_ = 1.0, t_loc_ = -1e9;
+    std::string loc_cap_source_ = "/cmd_vel";
+    rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr s_loc_;
     std::string guard_world_topic_ = "/cmd_vel";
     double guard_max_gap_ = 30.0, guard_no_scan_speed_ = 0.3, guard_scan_timeout_ = 0.5, bypass_timeout_ = 0.3;
     double t_scan_ = -1e9, t_scan_rx_ = -1e9, t_bypass_ = -1e9, t_joy_ = -1e9, tf_age_ = 0.0;

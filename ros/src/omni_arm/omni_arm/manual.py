@@ -90,6 +90,29 @@ def _f(x, what: str) -> float:
     return v
 
 
+# Poses for the Arm page beside the tasks' own (Dec 5; rad, the gripper as it is): the zero pose (every joint 0: the
+# calibration's, upper arm up, forearm and gripper forward) and the "look" pose turned left, right, up and down. In
+# this model a positive pan turns the arm right. Each is offered only if clear on this arm (show_poses); all were clear
+# on the robot and on a bench (floor_z 0.22) on Dec 5.
+SHOW_POSES = {
+    "zero": [0.0, 0.0, 0.0, 0.0, 0.0],
+    "look_left": [-0.963, -0.609, -0.668, 1.102, 0.16],
+    "look_right": [0.957, -0.609, -0.668, 1.102, 0.16],
+    "look_up": [-0.3, -0.696, -0.668, 0.578, 0.16],
+    "look_down": [-0.3, -0.609, -0.668, 1.626, 0.16],
+}
+
+
+def show_poses(kin: ArmKinematics, closed: float) -> dict:
+    """SHOW_POSES that are clear on this arm (its keep-outs, the floor or a bench's table): name -> 6 joints."""
+    out = {}
+    for name, q5 in SHOW_POSES.items():
+        q = np.array(list(q5) + [closed], float)
+        if kin.clear(q)[0]:
+            out[name] = q
+    return out
+
+
 class ArmManual:
     def __init__(self, kin: ArmKinematics, named: dict, store: str | None = None, plan_time: float = PLAN_TIME):
         self.kin = kin

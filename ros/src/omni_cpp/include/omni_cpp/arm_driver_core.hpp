@@ -104,6 +104,14 @@ public:
     double volts = 0;
     bool has_current = false;
     std::vector<int> missing, errors;     // ids silent / answering with an error in the last read
+    // A servo silent for SILENT_READS reads in a row has lost its power (or its lead): it gets no goals and any motion
+    // stops. When it answers again it holds where it is read, never the goal it had: a servo obeys the first goal
+    // it gets after power-up, so the old one would throw the arm back to where it was before (Dec 7, the bench SO-101
+    // moved by hand while unpowered).
+    static constexpr int SILENT_READS = 5;
+    std::array<bool, 6> silent{};
+    int revivals = 0;                     // servos that came back and were set to hold where they were read
+    std::string revived;                  // the last ones' names
     bool torque = false, have_goal = false, moving = false;
     bool ok() const { return bus_ && missing.empty() && errors.empty(); }
     bool tool_out() const;                // the tool (measured or commanded) is out: the base's arm-out caps
@@ -129,6 +137,7 @@ public:
     std::vector<std::string> config_notes;   // what connect changed or couldn't check
 
     const ArmFk& fk() const { return *fk_; }
+    std::string joint_name(int i) const;
     const sts::Bus* bus() const { return bus_.get(); }
     std::array<sts::JointCal, 6> cal;
     int arm_torque = ARM_TORQUE, grip_torque = GRIP_TORQUE;   // torque limits (0..1000): written when they change
@@ -147,8 +156,10 @@ private:
     Joints goal_prev_{};
     double t_still_ = -1;
     std::array<int, 6> def_count_{};
+    std::array<bool, 6> def_ready_{};     // settled within the angle since the motion: only then can it be pushed off
     std::array<double, 6> push_sign_{};
     double t_drive_ = -1, t_read_ = -1;
+    std::array<int, 6> miss_count_{};
 };
 
 }  // namespace omni

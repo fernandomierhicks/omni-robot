@@ -59,3 +59,10 @@ cad/v17/step_export/chassis_mid/v17_mid_base_assembly.step
 # cad/v17 (Dec 5, 2026): over GitHub's 100 MB limit (117 MB and 241 MB); regenerated or saved from SolidWorks, they stay in the Dropbox folder
 cad/v17/solidworks/V17_robot.SLDASM
 cad/v17/step_export/electrical/electrical_review.step
+
+# cad/v18 (Dec 8, 2026): build cache and over-GitHub-limit files (the robot assembly and its SolidWorks assembly are 120-304 MB); regenerated or saved from SolidWorks, they stay in the Dropbox folder
+cad/v18/cache/
+cad/v18/solidworks/V18_robot.SLDASM
+cad/v18/step_export/robot_assembly.step
+cad/v18/step_export/electrical/electrical_review.step
+cad/v18/step_export/chassis_mid/v18_mid_base_assembly.step

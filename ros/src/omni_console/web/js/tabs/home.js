@@ -2,12 +2,14 @@
 /* Home, the console's mission control and the first page a person sees (the iPad too). Dec 5 overhaul
    (https://claude.ai/artifact/SfaHorgGpoLU9Ahyu11uWp): the tasks as one-line rows with icons, in the robot's fixed
    order by complexity (console_defs HOME_ORDER: Move, Errands, Play and talk), greyed in place with the robot's reason
-   when they can't start; a row opens its Start (or Stop, Cancel) and its page. The map is the largest square that
-   fits; the camera and the activity (what ran, whoever started it, and the latest messages) take the rest. The status
+   when they can't start; a row opens its Start (or Stop, Cancel) and its page. The map takes the middle (Dec 5,
+   Fernando: rectangular, as large as fits; turn it with ⟲ / ⟳) and is Go To's too: tap where to go (drag for the
+   heading), Go; a saved place from the list. The camera and the activity (what ran, whoever started it, and the
+   latest messages) take a narrow column on the right. The status
    band above has the health, the limits and STOP. When the robot's software isn't running, the supervisor starts it
    from here. */
 import { html, useEffect, useState } from "../../vendor/htm-preact-standalone.mjs";
-import { availability, features, start, visible } from "../features.js";
+import { availability, features, start, useGate, visible } from "../features.js";
 import { Icon } from "../icons.js";
 import { MapView } from "../mapview.js";
 import { act, command, useStore } from "../ros.js";
@@ -68,8 +70,7 @@ export function HomeTab() {
       ${up && list.some((x) => x.id === "catch" && availability(x, st).ok) && run?.step === "catch" && homeStep && html`<p class="dim small">
         <button class="btn small" onClick=${() => startSw(homeStep)} title="Back to the home, where the other modes are">Back to the home</button></p>`}
     </div>
-    <div class="card map-sq"><${MapView} zones=${s.schema?.zones} edges=${s.schema?.edges} slow=${s.schema?.slow} rooms=${s.schema?.rooms}
-      hint=${up ? (st.goal ? `Going to ${st.goal.name || "a point"}` : st.task || "") : ""} /></div>
+    <div class="card map-sq"><${HomeMap} st=${st} up=${up} schema=${s.schema} /></div>
     <div class="hside">
       <div class="card view-cam">
         ${cam ? html`<img alt=${cam} title=${cam} src=${streamUrl(location.hostname || "localhost", v.video_port, cam)} />`
@@ -81,12 +82,52 @@ export function HomeTab() {
   </div>`;
 }
 
+/** Home's map, Go To's too (Dec 5, Fernando: no trip to the Map workspace): tap where to go, drag for the heading,
+ *  then Go (or Enter); Clear (or Esc, or a right-click). A saved place goes from the list on the map. Cancel while it
+ *  drives. Greyed with the robot's reason, like Go To's page (features.js useGate).
+ *  @param {{st: any, up: boolean, schema: any}} p */
+function HomeMap({ st, up, schema }) {
+  const g = useGate("goto");
+  const places = schema?.places || {};
+  const [pending, setPending] = useState(/** @type {{x: number, y: number, yaw: number, name?: string} | null} */ (null));
+  const going = st?.mission === "GOTO";
+  const nav = !!st?.caps?.nav;
+  const go = () => { if (pending && g.ok) act("goto", pending).then((r) => { if (r.ok) setPending(null); }); };
+  useEffect(() => {
+    /** @param {KeyboardEvent} e */
+    const k = (e) => {
+      const t = /** @type {HTMLElement} */ (e.target);
+      if (t && ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName)) return;
+      if (e.key === "Enter") go();
+      if (e.key === "Escape") setPending(null);
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+  const names = Object.keys(places);
+  const hint = !up ? "" : pending ? "Go sends it; tap again to move it" : going ? `Going to ${st.goal?.name || "a point"}${st.task ? ` · ${st.task}` : ""}`
+    : nav ? "Tap where to go (drag for the heading)" : st.task || "";
+  return html`<${MapView} goalMode=${up && nav} pending=${pending} places=${places} zones=${schema?.zones} edges=${schema?.edges}
+    slow=${schema?.slow} rooms=${schema?.rooms} onGoal=${(/** @type {any} */ p) => setPending(p)} onClear=${() => setPending(null)}
+    hint=${hint}>
+    <div class="mapgo">
+      ${pending && !g.ok && html`<div class="why">${g.why}</div>`}
+      ${pending && html`<button class="btn go" onClick=${go} disabled=${!g.ok}>Go</button>
+        <button class="btn" onClick=${() => setPending(null)}>Clear</button>`}
+      ${going && !pending && html`<button class="btn danger" onClick=${() => act("cancel")} title="Stop going there; the motors stay on">Cancel</button>`}
+      ${!pending && !going && up && nav && names.length > 0 && html`<select class="places" value="" title="Go to a saved place"
+        onChange=${(/** @type {any} */ e) => { const n = e.currentTarget.value; const q = places[n]; if (q) setPending({ x: q[0], y: q[1], yaw: q[2], name: n }); }}>
+        <option value="">Go to a place…</option>${names.map((n) => html`<option value=${n}>${n}</option>`)}</select>`}
+    </div>
+  <//>`;
+}
+
 /** One task: its icon, name and state (or why it can't start); open: its Start / Stop / Cancel and its page.
  *  @param {{x: any, st: any, open: boolean, onSel: () => void}} p */
 function TaskRow({ x, st, open, onSel }) {
   const a = availability(x, st);
   const live = !!x.mission && st?.mission === x.mission;
-  // what it waits on ("Drive motors · IMU · Lidar"); the whole reason on hover and on its page
+  // what it waits on ("Motors · IMU · Lidar"); the whole reason on hover and on its page
   const short = a.why.split("; ").map((w) => (/^[A-Z][\w ]{1,24}: /.test(w) ? w.split(": ")[0] : w)).join(" · ");
   const cls = `tr${live ? " live" : ""}${open ? " sel" : ""}${a.ok || live ? "" : " off"}`;
   return html`<div class=${cls}>

@@ -5884,3 +5884,11 @@ Section 2 (Safety and limits), the speed-mode sentence before: "**Speed modes** 
 Section 2.1, the console before: "**Console** (`omni_console`): workspaces Home, Map, payload, See, Test, Robot; health-gated; served by the robot." The status bar was then two thin lines at the bottom (connection, control, mode, MCU mode, speed mode, Max, guard, Rec, battery in volts, localization, preflight chip, Wi-Fi in dBm, faults, CPU load average, consoles, ticker); Home had a health chip per preflight row, Stop and a preflight badge, a 360 px map beside the camera, and a card per task, ready ones first; Lidar, IMU, Base and Motors lived in Test. Proposal and agreed layout: https://claude.ai/artifact/SfaHorgGpoLU9Ahyu11uWp.
 
 Section 4.10, before: "An experimental takeover (`offload.sh takeover`: the PC's SLAM drives map -> odom, the Pi's standby takes over after 1.5 s of silence) works but stays a bench tool."
+
+## December 8, 2026 — design.md text replaced by the arm calibration scheme
+
+Section 4.5, the two bullets before (the first was wrong: the fingers are white, and the depth is sparse on them because they sit 130–210 mm from the D435, at its near limit):
+
+"**The fingers are invisible to the depth (Dec 7):** the D435 gets no depth off the SO-101's black PLA fingers (black holes where the model puts them; the plate around them measures). So the depth can't check the hand directly. Fitting the arm in the depth (`omni_arm.grip_fit`, `arm-pen gripcal`) needs the white tag cube in the jaw or light-coloured fingers. On the bare hand's edges x looked 5–8 mm short (the depth puts the hand nearer the robot than the encoders do), matching a pick that lands short of the object's middle: unconfirmed."
+
+"**Open:** the depth's own scale (`d435_optics.py depthcheck`), `gripcal --cube`, and a touch test for millimetre accuracy."
