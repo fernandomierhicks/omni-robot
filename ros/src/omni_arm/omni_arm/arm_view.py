@@ -1,10 +1,13 @@
 """What the arm sees, for the Arm page (Dec 7): ROS-free, arm_brain calls it on request.
 
-scene(): the depth camera's picture as points in base_link for the page's 3D view, on a regular pixel grid (every
-`stride`-th pixel, so a pixel of the camera picture maps to a point: row v // stride, column u // stride), each with its
-colour and whether it lies on the floor; the floor plane; and the last find's objects as boxes in base_link with their
-box in this picture. Packed for the console's command reply (one message on request, never a stream): int16 mm and
-uint8 arrays, base64.
+scene(): what the depth camera sees, for the page's 3D view, on a regular pixel grid (every `stride`-th pixel, so a
+pixel of the camera picture maps to a grid point: row v // stride, column u // stride). Dec 8 (format 2): the depth
+itself (uint16 mm per grid point, 0 none) with the camera's K and pose, so the page rebuilds the points (and joins
+neighbours into a surface); the colour picture as a JPEG (the page paints the surface with it at the colour's own
+resolution, and takes the grid's colours from it), else uint8 rgb per grid point; the floor plane; and the last find's
+objects as boxes in base_link with their box in this picture. Base64 in JSON for the console's command reply. At the
+half-resolution depth (320 x 240) every pixel: ~150 kB of depth and ~30-60 kB of JPEG, against the 4800 points
+(stride 4) of before. decode() is the page's arithmetic in numpy (the tests).
 
 view_image(): the camera picture annotated with what the vision and the task are doing: the floor it found (tinted
 green), each object of the last find (its box and id; the task's target in magenta), the tool point and a line to the
@@ -23,7 +26,8 @@ import numpy as np
 from omni_arm import floor_vision as fv
 from omni_arm.color_vision import FONT as DIGITS, _resize_nearest, draw_box, pixel_points
 
-MAX_POINTS = 7000                    # the scene's grid at most (the page draws every point each frame)
+MAX_POINTS = 80000                   # the scene's grid at most (the page draws it in WebGL: the half-res depth whole)
+JPEG_Q = 80
 FLOOR_TOL = 0.006                    # m: a point this close to the floor plane is floor
 _GLYPHS = {
     "A": "010101111101101", "B": "110101110101110", "C": "011100100100011", "D": "110101101101110",
@@ -123,28 +127,75 @@ def floor_heights(frame: fv.DepthFrame):
     return P, ok, P @ n + d, (n, d)
 
 
+def jpeg(img: np.ndarray, quality: int = JPEG_Q) -> bytes | None:
+    """An RGB picture as a JPEG: simplejpeg (libjpeg-turbo, the robot's), else OpenCV, else Pillow; None without."""
+    a = np.ascontiguousarray(img, np.uint8)
+    try:
+        import simplejpeg
+        return simplejpeg.encode_jpeg(a, quality=quality, colorspace="RGB")
+    except ImportError:
+        pass
+    try:
+        import cv2
+        ok, buf = cv2.imencode(".jpg", a[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, quality])
+        return buf.tobytes() if ok else None
+    except ImportError:
+        pass
+    try:
+        import io
+        from PIL import Image
+        b = io.BytesIO()
+        Image.fromarray(a).save(b, "JPEG", quality=quality)
+        return b.getvalue()
+    except ImportError:
+        return None
+
+
 def scene(frame: fv.DepthFrame, rgb: np.ndarray | None, found: dict | None, pose, t: float,
-          max_points: int = MAX_POINTS, target_id=None) -> dict:
+          max_points: int = MAX_POINTS, target_id=None, use_jpeg: bool = True) -> dict:
     """See the module notes. pose: the base's (x, y, yaw) in odom now (the find's objects are kept in odom)."""
     H, W = frame.depth.shape
     P, ok, hgt, (n, d) = floor_heights(frame)
-    s = max(1, int(math.ceil(math.sqrt(H * W / max_points))))
-    Ps, oks, hs = P[::s, ::s], ok[::s, ::s], hgt[::s, ::s]
+    s = max(1, int(math.ceil(math.sqrt(H * W / max(1000, max_points)))))
+    z, oks = np.asarray(frame.depth, float)[::s, ::s], ok[::s, ::s]
     rows, cols = oks.shape
-    mm = np.clip(np.round(Ps * 1000.0), -32767, 32767).astype("<i2")
-    mm[~oks] = 0
-    if rgb is not None:
-        col = _resize_nearest(np.asarray(rgb, np.uint8), (H, W))[::s, ::s]
-    else:                                                      # no colour: grey by height
-        g = np.clip(80 + 1500 * hs, 40, 230).astype(np.uint8)
-        col = np.stack([g, g, g], axis=-1)
-    flags = (oks.astype(np.uint8) | ((oks & (np.abs(hs) < FLOOR_TOL)).astype(np.uint8) << 1))
+    zmm = np.where(oks & np.isfinite(z), np.clip(np.round(z * 1000.0), 1, 65535), 0).astype("<u2")
     T = frame.T_base_cam
-    return dict(t=round(t, 2), w=W, h=H, stride=s, rows=rows, cols=cols,
-                pts=_b64(mm.reshape(-1, 3)), rgb=_b64(np.asarray(col, np.uint8).reshape(-1, 3)), flags=_b64(flags.ravel()),
-                plane=[round(float(v), 5) for v in n] + [round(float(d), 5)], K=[round(float(v), 2) for v in frame.K],
-                cam=[round(float(v), 4) for v in T[:3, 3]], T_base_cam=np.round(T, 5).tolist(),
-                objects=objects(found, pose, frame, target_id), n_valid=int(oks.sum()))
+    out = dict(fmt=2, t=round(t, 2), w=W, h=H, stride=s, rows=rows, cols=cols, depth=_b64(zmm),
+               plane=[round(float(v), 5) for v in n] + [round(float(d), 5)], floor_tol=FLOOR_TOL,
+               K=[round(float(v), 3) for v in frame.K], cam=[round(float(v), 4) for v in T[:3, 3]],
+               T_base_cam=np.round(T, 6).tolist(), objects=objects(found, pose, frame, target_id),
+               n_valid=int(oks.sum()))
+    if rgb is not None:
+        img = np.asarray(rgb, np.uint8)
+        if img.shape[:2] != (H, W) and (img.shape[0] * W != img.shape[1] * H):   # not the depth's picture: onto it
+            img = _resize_nearest(img, (H, W))
+        j = jpeg(img) if use_jpeg else None
+        if j is not None:                                      # the colour at its own resolution (the same view)
+            out.update(jpeg=base64.b64encode(j).decode("ascii"), jpeg_w=int(img.shape[1]), jpeg_h=int(img.shape[0]))
+        else:
+            out["rgb"] = _b64(_resize_nearest(img, (H, W))[::s, ::s].reshape(-1, 3))
+    else:                                                      # no colour: grey by height
+        g = np.clip(80 + 1500 * hgt[::s, ::s], 40, 230).astype(np.uint8)
+        out["rgb"] = _b64(np.stack([g, g, g], axis=-1).reshape(-1, 3))
+    return out
+
+
+def decode(s: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """A format-2 scene as the page rebuilds it: (points N x 3 base_link m, flags N: 1 valid, 2 floor, rgb N x 3 or
+    None when it came as a JPEG), N = rows x cols, grid point (r, c) at pixel (c * stride, r * stride)."""
+    rows, cols, st = s["rows"], s["cols"], s["stride"]
+    z = np.frombuffer(base64.b64decode(s["depth"]), "<u2").reshape(rows, cols).astype(float) / 1000.0
+    fx, fy, cx, cy = s["K"]
+    v, u = np.mgrid[0:rows, 0:cols] * st
+    pc = np.stack([(u - cx) / fx * z, (v - cy) / fy * z, z], axis=-1).reshape(-1, 3)
+    T = np.array(s["T_base_cam"], float)
+    P = pc @ T[:3, :3].T + T[:3, 3]
+    ok = z.ravel() > 0
+    n, d = np.array(s["plane"][:3]), s["plane"][3]
+    flags = ok.astype(np.uint8) | ((ok & (np.abs(P @ n + d) < s.get("floor_tol", FLOOR_TOL))).astype(np.uint8) << 1)
+    col = np.frombuffer(base64.b64decode(s["rgb"]), np.uint8).reshape(-1, 3) if "rgb" in s else None
+    return P, flags, col
 
 
 def _depth_colours(hgt: np.ndarray, ok: np.ndarray) -> np.ndarray:

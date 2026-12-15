@@ -17,7 +17,8 @@ import numpy as np
 
 from omni_arm.kinematics import ArmKinematics
 
-SPEED_FRAC = 0.5               # of the servos' no-load speed (4.7 rad/s): the motions' joint speed cap
+SPEED_FRAC = 0.25              # of the servos' no-load speed (4.7 rad/s): the motions' joint speed cap, tasks' and
+                               # manual moves' alike (Dec 8: the tidy's 0.5 swung up to the high pose too fast)
 MIN_SEGMENT = 0.25             # s
 JOG_MAX = math.radians(30.0)   # the largest jog of one joint at a time (the console's "by hand")
 
@@ -88,6 +89,32 @@ class Linear:
 
 def speeds(kin: ArmKinematics, frac: float = SPEED_FRAC) -> np.ndarray:
     return np.full(6, kin.cfg.servos["speed"] * frac)
+
+
+def cap_speed(m, vmax: float | None) -> float:
+    """Slow a motion (Motion or Linear) in place so no joint passes vmax (rad/s), and return how much longer it got
+    (1.0: unchanged). Dec 14 (Fernando: "tie arm speeds to speed limits", crawl = 20%): the speed mode's arm speed caps
+    every motion the brain sends, the task's own copy changed with it (as MotionSync's shift) so the task and the driver
+    keep one timeline. A quintic segment peaks at 1.875 x its mean: each too-fast one is stretched alone. A straight
+    line's points are spaced evenly in time: it is stretched whole, keeping its pace even."""
+    t, q = m.t, m.q
+    if vmax is None or vmax <= 0.0 or len(t) < 2:
+        return 1.0
+    peak = 1.0 if isinstance(m, Linear) else 1.875
+    need = [float(np.max(np.abs(np.asarray(b) - np.asarray(a)))) * peak / vmax for a, b in zip(q[:-1], q[1:])]
+    dts = [b - a for a, b in zip(t[:-1], t[1:])]
+    if all(n <= dt + 1e-9 for n, dt in zip(need, dts)):
+        return 1.0
+    total = t[-1] - t[0]
+    if peak == 1.0:
+        k = max(n / dt for n, dt in zip(need, dts) if dt > 0) if any(dt > 0 for dt in dts) else 1.0
+        m.t = [t[0] + k * (x - t[0]) for x in t]
+    else:
+        new = [t[0]]
+        for n, dt in zip(need, dts):
+            new.append(new[-1] + max(dt, n))
+        m.t = new
+    return (m.t[-1] - m.t[0]) / total if total > 0 else 1.0
 
 
 def line(kin: ArmKinematics, q0, p1, approach, yaw=None, step: float = 0.005):

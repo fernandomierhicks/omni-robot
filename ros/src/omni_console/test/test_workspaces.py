@@ -270,12 +270,13 @@ def test_the_motor_test_is_refused_only_by_what_makes_it_impossible():
 
 def test_the_robot_says_what_can_start_and_why_not():
     """checks.unavailable: {feature: why} from the caps and the failing rows; the status's "avail", what the page
-    greys. A healthy robot with navigation and the arm: everything but the optional catch and the sim's tools."""
+    greys. A healthy robot with navigation and the arm: everything but the optional catch (and its Vision page, Dec 14)
+    and the sim's tools."""
     c = ready(arm=True)
     c.on_arm_state(dict(connected=True), c.now)
     c.preflight = checks.preflight(good_status(), FW)
     av = c.unavailable()
-    assert set(av) == {"catch", "thrower", "faults"}, av
+    assert set(av) == {"catch", "thrower", "vision", "faults"}, av
     s = good_status(lidar=None)
     s["mcu"] = dict(s["mcu"], dm_err=[1, 255, 255, 255], faults=[dict(name="IMU_SILENT", hint="")])
     c.preflight = checks.preflight(s, FW)

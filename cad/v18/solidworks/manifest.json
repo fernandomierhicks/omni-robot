@@ -17,38 +17,30 @@
    "plug_switch_main_1"
   ],
   "harness_lead_CS_BLK": [
-   "harness_plug_blk_in",
    "harness_plug_cs_out"
   ],
   "harness_lead_BAL": [
    "harness_plug_battery"
   ],
   "harness_lead_M_FR": [
-   "harness_plug_blk_m2",
    "harness_plug_motor_FR"
   ],
   "harness_lead_M_FL": [
-   "harness_plug_blk_m1",
    "harness_plug_motor_FL"
   ],
   "harness_lead_M_RR": [
-   "harness_plug_blk_m4",
    "harness_plug_motor_RR"
   ],
   "harness_lead_M_RL": [
-   "harness_plug_blk_m3",
    "harness_plug_motor_RL"
   ],
   "harness_lead_BLK_12": [
-   "harness_plug_blk_12",
    "harness_plug_c12v_in"
   ],
   "harness_lead_BLK_19": [
-   "harness_plug_blk_19",
    "harness_plug_c19v_in"
   ],
   "harness_lead_SIG_DOWN": [
-   "harness_plug_blk_can",
    "harness_plug_carrier_J6"
   ],
   "harness_lead_I2C_226": [
@@ -1176,36 +1168,6 @@
     ]
    ],
    [
-    "bracket_xt30_block",
-    "bracket_xt30_block",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
     "deck_bin",
     "deck_bin",
     [
@@ -1478,6 +1440,396 @@
    [
     "housing_switch",
     "housing_switch",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_0",
+    "key_fin_0",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_1",
+    "key_fin_1",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_10",
+    "key_fin_10",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_11",
+    "key_fin_11",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_12",
+    "key_fin_12",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_2",
+    "key_fin_2",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_3",
+    "key_fin_3",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_4",
+    "key_fin_4",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_5",
+    "key_fin_5",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_6",
+    "key_fin_6",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_7",
+    "key_fin_7",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_8",
+    "key_fin_8",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "key_fin_9",
+    "key_fin_9",
     [
      [
       1.0,
@@ -1928,6 +2280,36 @@
     ]
    ],
    [
+    "led_power",
+    "led_power",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
     "lidar_adapter",
     "lidar_adapter",
     [
@@ -2348,6 +2730,66 @@
     ]
    ],
    [
+    "washer_conv_12v_0",
+    "washer_conv_12v_0",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "washer_conv_12v_1",
+    "washer_conv_12v_1",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
     "wire_black_conv_12v_1",
     "wire_black_conv_12v_1",
     [
@@ -2468,6 +2910,66 @@
     ]
    ],
    [
+    "wire_led_power_0",
+    "wire_led_power_0",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "wire_led_power_1",
+    "wire_led_power_1",
+    [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
     "wire_red_conv_12v_0",
     "wire_red_conv_12v_0",
     [
@@ -2560,36 +3062,6 @@
    [
     "wire_yellow_conv_19v_3",
     "wire_yellow_conv_19v_3",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "xt30_block",
-    "xt30_block",
     [
      [
       1.0,
@@ -2805,7 +3277,7 @@
       0.0,
       -1.0,
       0.0,
-      -190.9
+      -197.9
      ],
      [
       -1.0,
@@ -7129,19 +7601,19 @@
       0.0,
       1.0,
       -0.0,
-      -25.0
+      -57.0
      ],
      [
       1.0,
       0.0,
       -0.0,
-      -31.999999999999996
+      -32.5
      ],
      [
       0.0,
       0.0,
       -1.0,
-      69.5
+      69.0
      ],
      [
       0.0,
@@ -7159,19 +7631,19 @@
       0.0,
       1.0,
       -0.0,
-      -25.0
+      -57.0
      ],
      [
       1.0,
       0.0,
       -0.0,
-      32.0
+      32.5
      ],
      [
       0.0,
       0.0,
       -1.0,
-      69.5
+      69.0
      ],
      [
       0.0,
@@ -7182,67 +7654,7 @@
     ]
    ],
    [
-    "bolt_conv_12v_flange_126",
-    "fst_M3x10_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -89.0
-     ],
-     [
-      1.0,
-      0.0,
-      -0.0,
-      -32.0
-     ],
-     [
-      0.0,
-      0.0,
-      -1.0,
-      69.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_conv_12v_flange_127",
-    "fst_M3x10_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -89.0
-     ],
-     [
-      1.0,
-      0.0,
-      -0.0,
-      31.999999999999996
-     ],
-     [
-      0.0,
-      0.0,
-      -1.0,
-      69.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_conv_12v_deck_128",
+    "bolt_conv_12v_deck_126",
     "fst_M3x20_pan",
     [
      [
@@ -7272,7 +7684,7 @@
     ]
    ],
    [
-    "bolt_conv_12v_deck_129",
+    "bolt_conv_12v_deck_127",
     "fst_M3x20_pan",
     [
      [
@@ -7302,7 +7714,7 @@
     ]
    ],
    [
-    "bolt_conv_12v_deck_130",
+    "bolt_conv_12v_deck_128",
     "fst_M3x20_pan",
     [
      [
@@ -7332,6 +7744,66 @@
     ]
    ],
    [
+    "bolt_conv_19v_flange_129",
+    "fst_M3x10_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      89.0
+     ],
+     [
+      1.0,
+      0.0,
+      -0.0,
+      -31.999999999999996
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0,
+      69.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_conv_19v_flange_130",
+    "fst_M3x10_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      89.0
+     ],
+     [
+      1.0,
+      0.0,
+      -0.0,
+      32.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0,
+      69.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
     "bolt_conv_19v_flange_131",
     "fst_M3x10_pan",
     [
@@ -7339,13 +7811,13 @@
       0.0,
       1.0,
       -0.0,
-      57.0
+      25.0
      ],
      [
       1.0,
       0.0,
       -0.0,
-      -34.5
+      -32.0
      ],
      [
       0.0,
@@ -7369,13 +7841,13 @@
       0.0,
       1.0,
       -0.0,
-      57.0
+      25.0
      ],
      [
       1.0,
       0.0,
       -0.0,
-      34.5
+      31.999999999999996
      ],
      [
       0.0,
@@ -7542,67 +8014,7 @@
     ]
    ],
    [
-    "bolt_xt30_block_deck_138",
-    "fst_M3x12_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -10.0
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
-      -80.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      102.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_xt30_block_deck_139",
-    "fst_M3x12_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      0.0
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
-      -50.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      102.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_ina3221_floor_140",
+    "bolt_ina3221_floor_138",
     "fst_M3x10_pan",
     [
      [
@@ -7632,7 +8044,7 @@
     ]
    ],
    [
-    "bolt_ina3221_floor_141",
+    "bolt_ina3221_floor_139",
     "fst_M3x10_pan",
     [
      [
@@ -7662,7 +8074,7 @@
     ]
    ],
    [
-    "bolt_lidar_adapter_floor_142",
+    "bolt_lidar_adapter_floor_140",
     "fst_M3x10_pan",
     [
      [
@@ -7692,7 +8104,7 @@
     ]
    ],
    [
-    "bolt_lidar_adapter_floor_143",
+    "bolt_lidar_adapter_floor_141",
     "fst_M3x10_pan",
     [
      [
@@ -7722,7 +8134,7 @@
     ]
    ],
    [
-    "bolt_lidar_adapter_floor_144",
+    "bolt_lidar_adapter_floor_142",
     "fst_M3x10_pan",
     [
      [
@@ -7752,7 +8164,7 @@
     ]
    ],
    [
-    "bolt_rocker_deck_145",
+    "bolt_rocker_deck_143",
     "fst_M3x12_pan",
     [
      [
@@ -7771,7 +8183,7 @@
       0.0,
       0.0,
       1.0,
-      102.0
+      103.0
      ],
      [
       0.0,
@@ -7782,7 +8194,7 @@
     ]
    ],
    [
-    "bolt_rocker_deck_146",
+    "bolt_rocker_deck_144",
     "fst_M3x12_pan",
     [
      [
@@ -7801,7 +8213,7 @@
       0.0,
       0.0,
       1.0,
-      102.0
+      103.0
      ],
      [
       0.0,
@@ -7812,7 +8224,7 @@
     ]
    ],
    [
-    "bolt_rocker_deck_147",
+    "bolt_rocker_deck_145",
     "fst_M3x12_pan",
     [
      [
@@ -7831,7 +8243,67 @@
       0.0,
       0.0,
       1.0,
-      102.0
+      103.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_carrier_146",
+    "fst_M3x8_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      48.5
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      -83.5
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      194.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_carrier_147",
+    "fst_M3x8_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      143.5
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      -83.5
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      194.5
      ],
      [
       0.0,
@@ -7855,7 +8327,7 @@
       -1.0,
       0.0,
       -0.0,
-      -83.5
+      -138.5
      ],
      [
       0.0,
@@ -7885,36 +8357,6 @@
       -1.0,
       0.0,
       -0.0,
-      -83.5
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      194.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_carrier_150",
-    "fst_M3x8_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      48.5
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
       -138.5
      ],
      [
@@ -7932,37 +8374,7 @@
     ]
    ],
    [
-    "bolt_carrier_151",
-    "fst_M3x8_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      143.5
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
-      -138.5
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      194.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_carrier_floor_152",
+    "bolt_carrier_floor_150",
     "fst_M3x10_pan",
     [
      [
@@ -7992,7 +8404,7 @@
     ]
    ],
    [
-    "bolt_carrier_floor_153",
+    "bolt_carrier_floor_151",
     "fst_M3x10_pan",
     [
      [
@@ -8022,7 +8434,7 @@
     ]
    ],
    [
-    "bolt_carrier_floor_154",
+    "bolt_carrier_floor_152",
     "fst_M3x10_pan",
     [
      [
@@ -8052,7 +8464,7 @@
     ]
    ],
    [
-    "bolt_carrier_floor_155",
+    "bolt_carrier_floor_153",
     "fst_M3x10_pan",
     [
      [
@@ -8082,7 +8494,7 @@
     ]
    ],
    [
-    "bolt_imu_156",
+    "bolt_imu_154",
     "fst_M3x10_pan",
     [
      [
@@ -8112,7 +8524,7 @@
     ]
    ],
    [
-    "bolt_imu_157",
+    "bolt_imu_155",
     "fst_M3x10_pan",
     [
      [
@@ -8142,14 +8554,14 @@
     ]
    ],
    [
-    "bolt_imu_base_158",
+    "bolt_imu_base_156",
     "fst_M3x12_pan",
     [
      [
       0.0,
       1.0,
       -0.0,
-      50.0
+      70.0
      ],
      [
       -1.0,
@@ -8172,20 +8584,80 @@
     ]
    ],
    [
-    "bolt_imu_base_159",
+    "bolt_imu_base_157",
     "fst_M3x12_pan",
     [
      [
       0.0,
       1.0,
       -0.0,
-      90.0
+      80.0
      ],
      [
       -1.0,
       0.0,
       -0.0,
-      -50.0
+      -40.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      189.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_estop_housing_158",
+    "fst_M3x10_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      -90.0
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      -130.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      189.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_estop_housing_159",
+    "fst_M3x10_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      -150.0
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      -130.0
      ],
      [
       0.0,
@@ -8209,13 +8681,13 @@
       0.0,
       1.0,
       -0.0,
-      -90.0
+      -150.0
      ],
      [
       -1.0,
       0.0,
       -0.0,
-      -130.0
+      -150.0
      ],
      [
       0.0,
@@ -8239,66 +8711,6 @@
       0.0,
       1.0,
       -0.0,
-      -150.0
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
-      -130.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      189.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_estop_housing_162",
-    "fst_M3x10_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -150.0
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
-      -150.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      189.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_estop_housing_163",
-    "fst_M3x10_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
       -90.0
      ],
      [
@@ -8322,7 +8734,7 @@
     ]
    ],
    [
-    "bolt_post_floor_164",
+    "bolt_post_floor_162",
     "fst_M3x16_pan",
     [
      [
@@ -8336,6 +8748,66 @@
       0.0,
       -0.0,
       84.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0,
+      176.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_post_deck_163",
+    "fst_M3x12_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      12.0
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      84.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      245.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_post_floor_164",
+    "fst_M3x16_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      12.0
+     ],
+     [
+      1.0,
+      0.0,
+      -0.0,
+      -84.0
      ],
      [
       0.0,
@@ -8365,7 +8837,7 @@
       -1.0,
       0.0,
       -0.0,
-      84.0
+      -84.0
      ],
      [
       0.0,
@@ -8389,13 +8861,13 @@
       0.0,
       1.0,
       -0.0,
-      12.0
+      -150.0
      ],
      [
       1.0,
       0.0,
       -0.0,
-      -84.0
+      97.0
      ],
      [
       0.0,
@@ -8419,13 +8891,13 @@
       0.0,
       1.0,
       -0.0,
-      12.0
+      -150.0
      ],
      [
       -1.0,
       0.0,
       -0.0,
-      -84.0
+      97.0
      ],
      [
       0.0,
@@ -8455,7 +8927,7 @@
       1.0,
       0.0,
       -0.0,
-      97.0
+      -97.0
      ],
      [
       0.0,
@@ -8485,66 +8957,6 @@
       -1.0,
       0.0,
       -0.0,
-      97.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      245.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_post_floor_170",
-    "fst_M3x16_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -150.0
-     ],
-     [
-      1.0,
-      0.0,
-      -0.0,
-      -97.0
-     ],
-     [
-      0.0,
-      0.0,
-      -1.0,
-      176.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_post_deck_171",
-    "fst_M3x12_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -150.0
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
       -97.0
      ],
      [
@@ -8562,7 +8974,7 @@
     ]
    ],
    [
-    "bolt_bin_172",
+    "bolt_bin_170",
     "fst_M3x10_pan",
     [
      [
@@ -8592,7 +9004,7 @@
     ]
    ],
    [
-    "bolt_bin_173",
+    "bolt_bin_171",
     "fst_M3x10_pan",
     [
      [
@@ -8622,7 +9034,7 @@
     ]
    ],
    [
-    "bolt_bin_174",
+    "bolt_bin_172",
     "fst_M3x10_pan",
     [
      [
@@ -8652,7 +9064,7 @@
     ]
    ],
    [
-    "bolt_bin_175",
+    "bolt_bin_173",
     "fst_M3x10_pan",
     [
      [
@@ -8682,7 +9094,7 @@
     ]
    ],
    [
-    "bolt_face_deck_176",
+    "bolt_face_deck_174",
     "fst_M3x10_pan",
     [
      [
@@ -8696,6 +9108,66 @@
       0.0,
       -0.0,
       64.2
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      249.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_face_deck_175",
+    "fst_M3x10_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      -137.0
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      64.2
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      249.5
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_face_deck_176",
+    "fst_M3x10_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      -145.0
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      -64.2
      ],
      [
       0.0,
@@ -8725,36 +9197,6 @@
       -1.0,
       0.0,
       -0.0,
-      64.2
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      249.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_face_deck_178",
-    "fst_M3x10_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -145.0
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
       -64.2
      ],
      [
@@ -8772,37 +9214,7 @@
     ]
    ],
    [
-    "bolt_face_deck_179",
-    "fst_M3x10_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -137.0
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
-      -64.2
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      249.5
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_face_crown_180",
+    "bolt_face_crown_178",
     "fst_M3x10_pan",
     [
      [
@@ -8832,7 +9244,7 @@
     ]
    ],
    [
-    "bolt_face_crown_181",
+    "bolt_face_crown_179",
     "fst_M3x10_pan",
     [
      [
@@ -8852,6 +9264,66 @@
       0.0,
       1.0,
       403.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_mic_180",
+    "fst_M3x8_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      -178.6
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      -61.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      407.6
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   [
+    "bolt_mic_181",
+    "fst_M3x8_pan",
+    [
+     [
+      0.0,
+      1.0,
+      -0.0,
+      -151.6
+     ],
+     [
+      -1.0,
+      0.0,
+      -0.0,
+      -61.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      407.6
      ],
      [
       0.0,
@@ -8875,7 +9347,7 @@
       -1.0,
       0.0,
       -0.0,
-      -61.0
+      19.0
      ],
      [
       0.0,
@@ -8905,36 +9377,6 @@
       -1.0,
       0.0,
       -0.0,
-      -61.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      407.6
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_mic_184",
-    "fst_M3x8_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -178.6
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
       19.0
      ],
      [
@@ -8952,37 +9394,7 @@
     ]
    ],
    [
-    "bolt_mic_185",
-    "fst_M3x8_pan",
-    [
-     [
-      0.0,
-      1.0,
-      -0.0,
-      -151.6
-     ],
-     [
-      -1.0,
-      0.0,
-      -0.0,
-      19.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      407.6
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "bolt_speaker_cover_186",
+    "bolt_speaker_cover_184",
     "fst_M3x10_pan",
     [
      [
@@ -9012,7 +9424,7 @@
     ]
    ],
    [
-    "bolt_speaker_cover_187",
+    "bolt_speaker_cover_185",
     "fst_M3x10_pan",
     [
      [
@@ -9042,7 +9454,7 @@
     ]
    ],
    [
-    "bolt_d435_camera_188",
+    "bolt_d435_camera_186",
     "fst_M3x8_pan",
     [
      [
@@ -9072,7 +9484,7 @@
     ]
    ],
    [
-    "bolt_d435_camera_189",
+    "bolt_d435_camera_187",
     "fst_M3x8_pan",
     [
      [
@@ -9102,7 +9514,7 @@
     ]
    ],
    [
-    "bolt_d435_seat_190",
+    "bolt_d435_seat_188",
     "fst_M3x14_flat",
     [
      [
@@ -9132,7 +9544,7 @@
     ]
    ],
    [
-    "bolt_d435_seat_191",
+    "bolt_d435_seat_189",
     "fst_M3x14_flat",
     [
      [
@@ -9162,7 +9574,7 @@
     ]
    ],
    [
-    "bolt_d435_seat_192",
+    "bolt_d435_seat_190",
     "fst_M3x14_flat",
     [
      [
@@ -9192,7 +9604,7 @@
     ]
    ],
    [
-    "bolt_d435_seat_193",
+    "bolt_d435_seat_191",
     "fst_M3x14_flat",
     [
      [
@@ -9284,126 +9696,6 @@
     ]
    ],
    [
-    "harness_inline_M_FL_0",
-    "harness_inline_M_FL_0",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_inline_M_FR_0",
-    "harness_inline_M_FR_0",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_inline_M_RL_0",
-    "harness_inline_M_RL_0",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_inline_M_RR_0",
-    "harness_inline_M_RR_0",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
     "harness_inline_SW_CS_0",
     "harness_inline_SW_CS_0",
     [
@@ -9464,66 +9756,6 @@
     ]
    ],
    [
-    "harness_lead_BLK_12",
-    "harness_lead_BLK_12",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_lead_BLK_19",
-    "harness_lead_BLK_19",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
     "harness_lead_C12_OUT",
     "harness_lead_C12_OUT",
     [
@@ -9556,36 +9788,6 @@
    [
     "harness_lead_C19_OUT",
     "harness_lead_C19_OUT",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_lead_CS_BLK",
-    "harness_lead_CS_BLK",
     [
      [
       1.0,
@@ -9914,126 +10116,6 @@
     ]
    ],
    [
-    "harness_lead_M_FL",
-    "harness_lead_M_FL",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_lead_M_FR",
-    "harness_lead_M_FR",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_lead_M_RL",
-    "harness_lead_M_RL",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_lead_M_RR",
-    "harness_lead_M_RR",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
     "harness_lead_R12",
     "harness_lead_R12",
     [
@@ -10126,36 +10208,6 @@
    [
     "harness_lead_R5_HUB",
     "harness_lead_R5_HUB",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_lead_SIG_DOWN",
-    "harness_lead_SIG_DOWN",
     [
      [
       1.0,
@@ -10364,246 +10416,6 @@
     ]
    ],
    [
-    "harness_plug_blk_12",
-    "harness_plug_blk_12",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_blk_19",
-    "harness_plug_blk_19",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_blk_can",
-    "harness_plug_blk_can",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_blk_in",
-    "harness_plug_blk_in",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_blk_m1",
-    "harness_plug_blk_m1",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_blk_m2",
-    "harness_plug_blk_m2",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_blk_m3",
-    "harness_plug_blk_m3",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_blk_m4",
-    "harness_plug_blk_m4",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
     "harness_plug_carrier_J12",
     "harness_plug_carrier_J12",
     [
@@ -10696,36 +10508,6 @@
    [
     "harness_plug_carrier_J3",
     "harness_plug_carrier_J3",
-    [
-     [
-      1.0,
-      0.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      1.0,
-      0.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ],
-     [
-      0.0,
-      0.0,
-      0.0,
-      1.0
-     ]
-    ]
-   ],
-   [
-    "harness_plug_carrier_J6",
-    "harness_plug_carrier_J6",
     [
      [
       1.0,
@@ -11837,31 +11619,122 @@
   ],
   "floor2_FL": [
    2,
-   -1,
-   186.5,
-   "none",
-   "top face down: the lips and bosses on its underside grow up from the plate"
+   1,
+   176.5,
+   "none (the lap sockets' 3.5 mm covers bridge 8-11 mm; hole and pocket roofs)",
+   "Dec 9 (Fernando): top up, as the deck, so the top is not the bed face (was top down for the fin keys under it: now pockets, the keys are glued into the fins, key_fin_*); the laps' tabs lie on the bed"
   ],
   "floor2_RL": [
    2,
-   -1,
-   186.5,
-   "none",
-   "top face down: the lips and bosses on its underside grow up from the plate"
+   1,
+   176.5,
+   "none (the lap sockets' 3.5 mm covers bridge 8-11 mm; hole and pocket roofs)",
+   "Dec 9 (Fernando): top up, as the deck, so the top is not the bed face (was top down for the fin keys under it: now pockets, the keys are glued into the fins, key_fin_*); the laps' tabs lie on the bed"
   ],
   "floor2_RR": [
    2,
-   -1,
-   186.5,
-   "none",
-   "top face down: the lips and bosses on its underside grow up from the plate"
+   1,
+   176.5,
+   "none (the lap sockets' 3.5 mm covers bridge 8-11 mm; hole and pocket roofs)",
+   "Dec 9 (Fernando): top up, as the deck, so the top is not the bed face (was top down for the fin keys under it: now pockets, the keys are glued into the fins, key_fin_*); the laps' tabs lie on the bed"
   ],
   "floor2_FR": [
    2,
-   -1,
-   186.5,
+   1,
+   176.5,
+   "none (the lap sockets' 3.5 mm covers bridge 8-11 mm; hole and pocket roofs)",
+   "Dec 9 (Fernando): top up, as the deck, so the top is not the bed face (was top down for the fin keys under it: now pockets, the keys are glued into the fins, key_fin_*); the laps' tabs lie on the bed"
+  ],
+  "key_fin_0": [
+   2,
+   1,
+   174.3,
    "none",
-   "top face down: the lips and bosses on its underside grow up from the plate"
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_1": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_2": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_3": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_4": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_5": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_6": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_7": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_8": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_9": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_10": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_11": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
+  ],
+  "key_fin_12": [
+   2,
+   1,
+   174.3,
+   "none",
+   "Dec 9: the glue-in fin key on its base (the face that goes into the fin's pocket), the bosses up: 2 mm, a 0.4 lead-in step"
   ],
   "riser_arm": [
    2,
@@ -11919,13 +11792,6 @@
    "none",
    "Dec 4: the INA226 board cradle on floor 1, on its plate (as bracket_conv_)"
   ],
-  "bracket_xt30_block": [
-   2,
-   1,
-   100.0,
-   "none",
-   "Nov 18: a cradle, on its plate (as bracket_conv_)"
-  ],
   "bracket_ina3221": [
    2,
    1,
@@ -11943,9 +11809,9 @@
   "housing_switch": [
    0,
    1,
-   -214.0,
+   -221.0,
    "the base counterbores (horizontal, 7 mm roofs)",
-   "Dec 4: the floor-1 rocker stand on its outer face (panel and base front flush): the \u00d820.2 hole along the print axis, the snap recess opening upward, the gussets and base in the layer planes"
+   "Dec 4: the floor-1 rocker stand on its outer face (panel and base front flush): the \u00d820.2 hole along the print axis, the snap recess opening upward, the gussets and base in the layer planes. Dec 8: a push on the rocker bends the 6 mm panel in its layer planes; the gussets and root wedge shrink as the layers rise (no overhang)"
   ],
   "tray_carrier": [
    2,
@@ -11959,7 +11825,7 @@
    1,
    186.5,
    "none",
-   "on its base: the two standoffs grow up from it, their pilots vertical"
+   "on its base: the two standoffs grow up from it, their pilots vertical (Dec 8: the base is the hull of the standoffs and the two screw tabs)"
   ],
   "housing_estop": [
    2,
@@ -15197,7 +15063,7 @@
   "M3x10_flat": 32,
   "M3x10_pan": 55,
   "M3x12_flat": 12,
-  "M3x12_pan": 17,
+  "M3x12_pan": 15,
   "M3x14_flat": 4,
   "M3x14_pan": 4,
   "M3x16_pan": 46,

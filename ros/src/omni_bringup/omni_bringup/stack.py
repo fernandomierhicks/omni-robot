@@ -201,6 +201,22 @@ def describe(kind: str) -> LaunchDescription:
             DeclareLaunchArgument("d435_hz", default_value="10.0"),
             # design.md 4.12 (proposal): none | imx662, the forward camera on the nose, and the people node with it
             DeclareLaunchArgument("front_cam", default_value="none"),
+            # design.md 4.16 (proposal, Dec 14): object detection (omni_perception objects) on these cameras, comma-
+            # separated (DETECT_CAMS: d435, front, usb, vio) | none | auto (the arm step: the D435, and the forward
+            # camera with front_cam; none on a Pi). detect_backend: auto (the PC's GPU when its detect_server is
+            # connected, else the robot's CPU) | pc | robot; detect_rate: frames searched a second
+            DeclareLaunchArgument("detect", default_value="auto"),
+            DeclareLaunchArgument("detect_backend", default_value="auto"),
+            DeclareLaunchArgument("detect_rate", default_value="5.0"),
+            # design.md 4.15 (proposal, Dec 10): vio:=true (arm step) gives the robot the forward stereo pair and its
+            # 400 Hz IMU (simulation/v11 sil/vio_cam.py) and runs OpenVINS under omni_vio's vio_monitor, its velocity
+            # fused into the EKF while healthy. Off by default: no cameras or robot computer for it yet. vio_hz: the
+            # pair's frame rate; vio_imu: camera (the pair's own IMU) | bno085 (/imu); textures: auto (on with vio) |
+            # true | false, the home world's procedural textures (VIO needs texture; untextured walls starve it)
+            DeclareLaunchArgument("vio", default_value="false"),
+            DeclareLaunchArgument("vio_hz", default_value="20.0"),
+            DeclareLaunchArgument("vio_imu", default_value="camera"),
+            DeclareLaunchArgument("textures", default_value="auto"),
             DeclareLaunchArgument("robot", default_value="v7" if kind in ("tour", "auto_map", "goals") else "drawn"),
             DeclareLaunchArgument("catch", default_value="true" if kind == "robot" else "false"),
             # the Launcher's live world (simulation/v11 sil/sim_world.py) in the robot and arm steps: clutter off |
@@ -258,6 +274,13 @@ def describe(kind: str) -> LaunchDescription:
     return LaunchDescription(args + [OpaqueFunction(function=lambda ctx: build(ctx, kind))])
 
 
+# design.md 4.15 (proposal): VIO's velocity in the EKF, vx and vy (the yaw rate stays the wheels' and the IMU's), as
+# vio_monitor's /vio/twist: published only while its health is OK, so the input times out when VIO isn't trusted
+VIO_EKF = {"twist0": "/vio/twist",
+           "twist0_config": [False, False, False, False, False, False, True, True, False,
+                             False, False, False, False, False, False],
+           "twist0_queue_size": 10, "twist0_rejection_threshold": 5.0}
+
 # the robot's always-on nodes and the catch nodes are omni_cpp's (their Python twins were deleted Nov 7, 2026)
 CPP = "omni_cpp"
 
@@ -314,6 +337,48 @@ def clock_period(a: dict, default: float) -> float:
     """The /clock period: the launch argument, or the step's default (1 ms with the firmware, 4 ms without; the arm
     step 4 ms since Nov 26)."""
     return float(a["clock_period"]) or default
+
+
+# design.md 4.16 (proposal, Dec 14): the cameras the objects node can read: its topics (the image, depth registered to
+# it or "", the image's camera_info) and its port's offset from OMNI_DETECT_PORT (9886) for the PC's detect_server
+DETECT_CAMS = {
+    "d435": ("/d435/color/image_raw", "/d435/depth/image_rect_raw", "/d435/depth/camera_info", 0),
+    "front": ("/front_cam/image_raw", "", "/front_cam/camera_info", 1),
+    "usb": ("/usb_cam/image_raw/compressed", "", "/usb_cam/camera_info", 2),        # the forward USB camera (later)
+    "vio": ("/vio_cam/left/image_raw", "", "/vio_cam/left/camera_info", 3),          # the VIO pair's left (mono)
+}
+
+
+def detect_cams(spec: str, arm: bool, d435: bool, front: bool, vio: bool, profile: str) -> list:
+    """detect:= -> the cameras to run the objects node on. auto: the arm step's D435 (and the forward camera with
+    front_cam), nothing on a Pi (its stack saturates it, design.md 4.10) or outside the arm step."""
+    spec = (spec or "none").strip().lower()
+    if spec in ("none", "false", "off", ""):
+        return []
+    if spec == "auto":
+        if not arm or profile == "pi":
+            return []
+        return [c for c, on in (("d435", d435), ("front", front)) if on]
+    cams = [c.strip() for c in spec.split(",") if c.strip()]
+    bad = [c for c in cams if c not in DETECT_CAMS]
+    if bad:
+        raise RuntimeError(f"detect: none, auto or cameras of {', '.join(DETECT_CAMS)}, not {', '.join(bad)}")
+    return cams
+
+
+def objects_nodes(cams: list, backend: str = "auto", rate: float = 5.0, extra: dict | None = None) -> list:
+    """One omni_perception objects node per camera (objects_<camera>), each with its own port for the PC's GPU."""
+    if backend not in ("auto", "pc", "robot"):
+        raise RuntimeError(f"detect_backend: auto, pc or robot, not {backend!r}")
+    base = int(os.environ.get("OMNI_DETECT_PORT", 9886))
+    out = []
+    for c in cams:
+        img, depth, info, k = DETECT_CAMS[c]
+        out.append(Node(package="omni_perception", executable="objects", name=f"objects_{c}", output="screen",
+                        parameters=[robot_params(), {"camera": c, "image_topic": img, "depth_topic": depth,
+                                                     "info_topic": info, "backend": backend, "rate": float(rate),
+                                                     "port": base + k, **(extra or {})}]))
+    return out
 
 
 def split_sides(a: dict, acts: list, sim_side: list) -> list:
@@ -390,7 +455,8 @@ def build(ctx, kind: str):
                                                    "face", "ekf_hz", "arm_hz", "nav", "depth_layer", "d435_noise", "front_cam",
                                                    "lidar", "lidar_mode", "lidar_stamp", "lidar_bins", "lidar_hz", "scan_refine",
                                                    "scan_latency", "world", "doors", "d435_hz",
-                                                   "furniture")}
+                                                   "furniture", "vio", "vio_hz", "vio_imu", "textures", "detect",
+                                                   "detect_backend", "detect_rate")}
     on = lambda k: a[k].lower() in ("1", "true", "yes")          # noqa: E731
     if a["world"] not in ("house", "home", "course"):
         raise RuntimeError(f"world: house, home or course, not {a['world']!r}")
@@ -423,9 +489,22 @@ def build(ctx, kind: str):
     if a["front_cam"] not in ("none", "imx662"):
         raise RuntimeError(f"front_cam: none or imx662, not {a['front_cam']!r}")
     front = arm and a["front_cam"] == "imx662"
+    vio = arm and on("vio")
+    if on("vio") and not arm:
+        raise RuntimeError("vio:=true needs the arm step (the pair is the arm robot's, next to its D435)")
+    if a["vio_imu"] not in ("camera", "bno085"):
+        raise RuntimeError(f"vio_imu: camera or bno085, not {a['vio_imu']!r}")
+    if a["textures"] not in ("auto", "true", "false"):
+        raise RuntimeError(f"textures: auto, true or false, not {a['textures']!r}")
+    detect = detect_cams(a["detect"], arm, d435, front, vio, a["nav_profile"])
     arm_kw = dict(payload="arm", objects=a["objects"], n_objects=int(a["n_objects"]),
                   servo_port=int(a["servo_port"]), arm_camera=a["arm_camera"], arm_model=a["arm_model"],
-                  front_cam=a["front_cam"] if arm else "none", d435_hz=float(a["d435_hz"])) if arm else {}
+                  front_cam=a["front_cam"] if arm else "none", d435_hz=float(a["d435_hz"]),
+                  vio=vio, vio_hz=float(a["vio_hz"]), textures=a["textures"]) if arm else {}
+    if "d435" in detect:                   # the D435's colour while the objects node reads it (2 Hz: an AI's snapshot)
+        arm_kw["color_hz"] = max(2.0, float(a["detect_rate"]))
+    if "front" in detect:
+        arm_kw["front_hz"] = max(5.0, float(a["detect_rate"]))
     acts.append(Node(package=SIM, executable="bridge", name="mujoco_bridge", output="screen",
                      additional_env={"MUJOCO_GL": "egl"} if arm else None,       # the arm's cameras render in WSL
                      parameters=[{"mode": "tour" if tour else "cmd_vel", "seed": int(a["seed"]),
@@ -509,7 +588,18 @@ def build(ctx, kind: str):
     if ekf:
         acts.append(Node(package="robot_localization", executable="ekf_node", name="ekf_filter_node", output="log",
                          parameters=[cfg("ekf.yaml"), sim_t,
-                                     *([{"frequency": ekf_hz}] if ekf_hz > 0 else [])]))
+                                     *([{"frequency": ekf_hz}] if ekf_hz > 0 else []),
+                                     *([VIO_EKF] if vio else [])]))
+    if vio:
+        # design.md 4.15: OpenVINS on the pair + IMU, started, watched and gated by vio_monitor (/vio/status,
+        # /vio/twist into the EKF above while healthy, /vio/path for the Map); the track image's preview for the page
+        acts.append(Node(package="omni_vio", executable="vio_monitor", name="vio_monitor", output="screen",
+                         parameters=[robot_params(), {"imu": a["vio_imu"], **sim_t}]))
+        acts.append(Node(package="omni_perception", executable="image_preview", name="vio_preview", output="log",
+                         parameters=[robot_params(), {"inputs": ["/ov_msckf/trackhist"], "width": 640}]))
+        # the VIO page's frames and annotations (/vio/view/*), working only while the page watches
+        acts.append(Node(package="omni_vio", executable="vio_view", name="vio_view", output="log",
+                         parameters=[robot_params(), {"imu": a["vio_imu"], **sim_t}]))
     slam_launch = os.path.join(get_package_share_directory("slam_toolbox"), "launch")
     prep = (on("floor_filter") or on("deskew")) and kind != "sim"
     scan = "/scan_filtered" if prep else "/scan"
@@ -523,6 +613,8 @@ def build(ctx, kind: str):
             refine["time_order"] = 1
         glue_node("scan_prep", "omni::ScanPrep",
                   {"floor": on("floor_filter"), "deskew": on("deskew"), **refine, **sim_t})
+    # design.md 4.16 (proposal): what each camera sees by name (/objects/<camera>; the console's Objects page, the AI)
+    acts += objects_nodes(detect, a["detect_backend"], float(a["detect_rate"]), sim_t)
     if front:
         # design.md 4.12: people from the lidar and the forward camera (/people; the console's Follow uses it)
         acts.append(Node(package="omni_perception", executable="people", name="people", output="screen",

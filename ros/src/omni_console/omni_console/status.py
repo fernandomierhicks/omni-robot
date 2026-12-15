@@ -166,12 +166,17 @@ def mcu_summary(m: dict, age: float) -> dict:
 def power_summary(mcu: dict | None, info: dict | None) -> dict | None:
     """The status band's Power (Dec 5, Fernando: voltages, currents and temperatures together): the pack's volts and
     current (McuInfo i_bus, protocol 12: None when the firmware doesn't measure it, 0 A exactly), each drive motor's
-    current (STATE wheel_cur, A, signed) and its winding and driver temperatures (McuInfo, deg C)."""
+    current (STATE wheel_cur, A, signed) and its winding and driver temperatures (McuInfo, deg C). Dec 14 (protocol
+    13): the 12 V and 19 V rails, the INA3221's CH2 and CH3 (rail_12 / rail_19: v, i; None without INFO)."""
     if mcu is None and info is None:
         return None
     i_bus = (info or {}).get("i_bus")
     cur = list((mcu or {}).get("wheel_cur") or [])
+
+    def rail(n):
+        return dict(v=info.get(f"v_{n}", 0.0), i=info.get(f"i_{n}", 0.0)) if info else None
     return clean(dict(v=round(mcu["v_bus"], 2) if mcu else None, i_bus=i_bus if i_bus else None,
+                      rail_12=rail(12), rail_19=rail(19),
                       w=round(mcu["v_bus"] * i_bus, 1) if mcu and i_bus else None,
                       motor_a=[round(float(c), 2) for c in cur], motor_a_sum=round(sum(abs(c) for c in cur), 2) if cur else None,
                       motor_temp=list((info or {}).get("motor_temp") or []),

@@ -306,6 +306,7 @@ def build_floor(holes_thru, pilots, flange, fin_pts, notch=None, ties=(), pilot_
     parts, hw, info = {}, [], {}
     fin_top = F.fin_top()                                                 # Dec 3: the fins' channels and key plans (chassis_mid writes them)
     info['fin_channels'] = [[round(x, 1), round(y, 1)] for x, y in fin_top['channels']]
+    pocket_cuts, bosses = [], {}                                          # Dec 9: floor pockets; key index -> its bosses' plans
     S = seam_layout(flange)
     tabs, sockets, screws, lip_all = S['tabs'], S['sockets'], S['screws'], S['lips']
     info['laps'] = S['laps']
@@ -324,12 +325,19 @@ def build_floor(holes_thru, pilots, flange, fin_pts, notch=None, ties=(), pilot_
         # inside this quadrant's own plate, off the seams' laps and the dovetails (the spine lies on the rear and front seams: it gets none)
         own = reg.buffer(-FLOOR_KEY_SEAM).difference(union_all([g for g in lip_all.values() if not g.is_empty] or [Polygon()]).buffer(FLOOR_KEY_SEAM))
         own = own.difference(keep.buffer(1.0))
-        for k in fin_top['keys']:
+        for ki, k in enumerate(fin_top['keys']):
             g = k.intersection(own)
             for q in getattr(g, 'geoms', [g]):
                 if q.geom_type == 'Polygon' and not q.is_empty and q.area >= F.FLANGE_KEY['min_len'] * 2.0:
-                    s = s + prism(q.buffer(-0.5, 8).buffer(0.5, 8), Z_UNDER - F.FLANGE_KEY['h'], Z_UNDER + 0.01)
+                    qr = q.buffer(-0.5, 8).buffer(0.5, 8)
+                    # Dec 9 (Fernando): no key under the plate, so the quadrant prints top up (its underside on the bed, its top matte).
+                    # A pocket instead, for the glue-in key's boss (GLUE_KEY)
+                    pocket_cuts.append(prism(qr.buffer(GLUE_KEY['clr'], 16), Z_UNDER - 1.0, Z_UNDER + GLUE_KEY['boss_h'] + GLUE_KEY['top_gap']))
+                    bosses.setdefault(ki, []).append(qr)
                     info.setdefault('fin_keys', {}).setdefault(nm, []).append(round(q.area, 1))
+        if pocket_cuts:
+            s = s.cut(*pocket_cuts)
+            pocket_cuts.clear()
         near = reg.buffer(FLOOR_PITCH)
         cuts = [cyl(pilot_d / 2, Z_TOP - Z_UNDER + 1.0, (x, y, (Z_TOP + Z_UNDER) / 2)) for x, y in pilots if near.contains(Point(x, y))]
         cuts += [cyl(M3_CLR / 2, Z_TOP - Z_UNDER + 1.0, (x, y, (Z_TOP + Z_UNDER) / 2)) for x, y in holes_thru if near.contains(Point(x, y))]
@@ -361,7 +369,60 @@ def build_floor(holes_thru, pilots, flange, fin_pts, notch=None, ties=(), pilot_
             hw.append(H.pan((x, y, Z_TOP), (0, 0, -1), LAP_SCREW['l'], f'bolt_seam_{up}'))
     for x, y in fin_pts:                                                  # down into the fins' flanges (chassis.py's floor pilots)
         hw.append(H.pan((x, y, Z_TOP), (0, 0, -1), FIN_SCREW_L, 'bolt_floor_fin'))
+    parts.update(glue_keys(fin_top['keys'], bosses, info))
     return parts, hw, info
+
+
+# Dec 9 (Fernando: "the top deck parts have protrusions that match the support fins. These protrusions force me to print the part upside
+# down ... shiny. I want to print the decks upside up. Create additional parts that act as those protrusions that I can glue to the already
+# printed fins. On the upper decks make those protrusions cavities instead"). One glue-in key per fin pocket that had a floor key over it
+# (key_fin_<n>): a base that fills the fin's printed pocket (the pocket's plan less F.FLANGE_KEY['clr'], i.e. the key's own plan: 0.15 a side
+# for the glue; base_h, 0.05 under the fin's top so floor 2 still bears on the fin) and on it the old floor key(s) as bosses, boss_h tall
+# (as the old keys), the last `lead` mm stepped in by `lead` a side (a lead-in). Floor 2 has a pocket over each boss: + clr a side, boss_h +
+# top_gap deep. The fins are printed and not changed. Print: on the base, bosses up (no support)
+GLUE_KEY = dict(base_h=F.FLANGE_KEY['depth'] - 0.05, boss_h=F.FLANGE_KEY['h'], lead=0.4, clr=0.15, top_gap=0.2)
+
+
+def glue_keys(keys, bosses, info):
+    """{key_fin_<n>: solid}: the glue-in keys (GLUE_KEY) for the fin pockets that have bosses, numbered along `keys` (fin_top's order)"""
+    G = GLUE_KEY
+    out = {}
+    for n, ki in enumerate(sorted(bosses)):
+        s = prism(keys[ki], Z_UNDER - G['base_h'] - 0.05, Z_UNDER - 0.05)
+        for q in bosses[ki]:
+            s = s + prism(q, Z_UNDER - 0.06, Z_UNDER + G['boss_h'] - G['lead'])
+            s = s + prism(q.buffer(-G['lead'], 8), Z_UNDER + G['boss_h'] - G['lead'] - 0.01, Z_UNDER + G['boss_h'])
+        s = s - key_label(n, keys[ki], bosses[ki])
+        out[f'key_fin_{n}'] = s
+        info.setdefault('glue_keys', {})[f'key_fin_{n}'] = dict(fin_key=ki, bosses=len(bosses[ki]),
+                                                                plan=[round(v, 1) for v in keys[ki].bounds])
+    return out
+
+
+KEY_LABEL = dict(size=3.5, depth=0.4, min_len=10.0)
+
+
+def key_label(n, k, qs):
+    """Dec 9: the key's number engraved on its top (the boss's, or the base's free top where the boss is short), reading toward the
+    robot's centre: it says which fin pocket the key goes in and which way round (three keys' bosses are off-centre: key_fin_0, 8, 11)"""
+    G, L = GLUE_KEY, KEY_LABEL
+    c = np.array(k.minimum_rotated_rectangle.exterior.coords)[:3]
+    e = [c[1] - c[0], c[2] - c[1]]
+    d = max(e, key=np.linalg.norm)
+    d = d / np.linalg.norm(d)
+    boss = max(qs, key=lambda q: q.area).buffer(-G['lead'] - 0.3, 8)
+    span = np.ptp([np.dot(np.array(p), d) for p in boss.exterior.coords]) if not boss.is_empty else 0.0
+    if span >= L['min_len']:
+        region, z_top = boss, Z_UNDER + G['boss_h']
+    else:
+        region = k.difference(union_all([q.buffer(0.5, 8) for q in qs])).buffer(-0.3, 8)
+        region = max(getattr(region, 'geoms', [region]), key=lambda g: g.area)
+        z_top = Z_UNDER - 0.05
+    cxy = np.array(region.centroid.coords[0])
+    if np.dot(d, -cxy) < 0:                                            # read toward the robot's centre
+        d = -d
+    t = b.Text(str(n), L['size'], align=(b.Align.CENTER, b.Align.CENTER)).rotate(b.Axis.Z, math.degrees(math.atan2(d[1], d[0])))
+    return b.extrude(t, L['depth'] + 0.1).moved(b.Location((float(cxy[0]), float(cxy[1]), z_top - L['depth'])))
 
 
 # Nov 11 (harness, Fernando: "slots behind the fins ... all cables climb via the fins' shadow"): the three round grommet holes G0 (-105, -150)
@@ -683,7 +744,7 @@ def electronics(grid, fin_heads=(), flange=None):
                                   *at['xy'])                           # clips, the riser and the switch (the grid pilots themselves are
         sw = estop_plan()                                               # already off seams, flanges, slots and the lidar), the IMU's holder
         bad = union_all([comp, sbox(*RISER_PLAN), riser_foot_plan().buffer(EL.TAB_R + 1.0),   # Dec 6: + the foot (its rear tab)
-                         sbox(IMU_BASE[0], IMU_BASE[2], IMU_BASE[1], IMU_BASE[3]).buffer(EL.TAB_R + 1.0),
+                         sbox(*IMU_TRAY_KEEP).buffer(EL.TAB_R + 1.0),   # Dec 8: the old plate's box, so no other tray moves
                          sw.buffer(EL.TAB_R + 1.0)])                   # and the e-stop's stand
         ok2 = lambda px, py: not bad.contains(Point(px, py))   # noqa: E731
     b3, p3, v3, h3, pl3 = EL.build(CM.built()[2]['accessory_pts'], fin_heads, ok2, grid)
@@ -775,10 +836,28 @@ IMU_AT = (39.78 + IMU_DX, -50.04)                                      # robot (
 IMU_HOLES = ((-3.1, -20.1), (-3.1, 0.1))                               # board frame (X, Z) of its two Ø3.3 holes
 IMU_PINS = (-14.2, (-18.8, -1.3))                                      # its header row: X, Z range
 IMU_STANDOFF, IMU_BASE_T = 6.0, 3.0
-IMU_BASE = (44.0, 95.0, -56.0, -26.5)                                  # holder base: x0, x1, y0, y1 (Dec 3, later: x 44..95, the riser's foot
-                                                                       # from 97, so the grid pilots at x 50 and 90 fall on it beside the board)
-IMU_BASE_SCREWS = ((50.0, -40.0), (90.0, -50.0))                       # Dec 3: wanted places; each takes the nearest floor grid pilot on the base,
+# (Dec 3: IMU_BASE was a plate x 44..95, y -56..-26.5; Dec 8 it is the hull below, imu_plan())
+IMU_BASE_SCREWS = ((70.0, -40.0), (80.0, -40.0))                       # Dec 3: wanted places; each takes the nearest floor grid pilot on the base,
                                                                        # 4 mm in from its edges and clear of the board (+3.5)
+# Dec 8 (Fernando: "make a smaller IMU mount"): the base was a 51 x 29.5 plate with its two screws outside the board (x 50 and 90). Now it is
+# the hull of the two standoffs (r IMU_RIM) and two screw tabs (r IMU_RIM) on the grid pilots between them, (70, -40) and (80, -40), under
+# the board: 20 x 30 (about a third of the plate). Order: holder screwed down first, then the board on its standoffs (the heads are under it,
+# 3.5 mm below its underside). The board itself does not move (its frame, IMU_AT, is the TF's)
+IMU_RIM = 5.0
+IMU_TRAY_KEEP = (44.0, -56.0, 95.0, -26.5)                             # the Dec 3 plate (x0, y0, x1, y1): the other floor-2 trays' tabs still keep
+                                                                       # off it, so the smaller holder moves none of them
+
+
+def imu_holes_xy():
+    return [(IMU_AT[0] + hx, IMU_AT[1] - hz) for hx, hz in IMU_HOLES]
+
+
+def imu_plan():
+    """Dec 8: the holder's base in plan: the hull of its standoffs and screw tabs"""
+    return union_all([Point(p).buffer(IMU_RIM, 32) for p in imu_holes_xy() + list(IMU_BASE_SCREWS)]).convex_hull
+
+
+IMU_BASE = tuple(np.array(imu_plan().bounds)[[0, 2, 1, 3]])             # x0, x1, y0, y1 of the hull (the floor's keep-outs use it)
 
 
 def imu(grid, fin_heads=()):
@@ -788,22 +867,23 @@ def imu(grid, fin_heads=()):
     T[:3, 3] = (IMU_AT[0], IMU_AT[1], z_board + 1.0)
     vendor = {'imu_bno085': (IMU_STEP, T)}
     x0, x1, y0, y1 = IMU_BASE
-    hold = box(x0, x1, y0, y1, Z_TOP, Z_TOP + IMU_BASE_T)
-    hold, _ = L_round(hold, 1.5)
+    hold = prism(imu_plan(), Z_TOP, Z_TOP + IMU_BASE_T)                 # Dec 8: the hull (imu_plan), was the 51 x 29.5 plate
+    try:
+        hold, _ = L_round(hold, 1.0)
+    except Exception:                                                   # a refused round keeps the plain hull (its plan corners are round)
+        pass
     for fx, fy in fin_heads:                                            # Dec 3, later: a fin's floor screw head under the base
         if x0 - 4.0 < fx < x1 + 4.0 and y0 - 4.0 < fy < y1 + 4.0:
             hold = hold - cyl(4.0, IMU_BASE_T + 0.2, (fx, fy, Z_TOP + IMU_BASE_T / 2))
     hw, pilots = [], []
-    for hx, hz in IMU_HOLES:
-        x, y = IMU_AT[0] + hx, IMU_AT[1] - hz
+    for x, y in imu_holes_xy():
         hold = hold + cyl(3.0, IMU_STANDOFF - 0.01, (x, y, Z_TOP + IMU_BASE_T + IMU_STANDOFF / 2 - 0.01))   # its top 0.02 under the board
         hold = hold - cyl(M3_PILOT / 2, 8.8, (x, y, z_board - 4.4 + 0.05))
         hw.append(H.pan((x, y, z_board + 2.0), (0, 0, -1), 10.0, 'bolt_imu'))
-    board = sbox(IMU_AT[0] - 15.6 - 3.5, IMU_AT[1] - 2.8 - 3.5, IMU_AT[0] + 3.5, IMU_AT[1] + 22.8 + 3.5)   # the board (x 24.2..39.8, y -52.8..-27.3) + 3.5
-    region = sbox(x0 + 4.0, y0 + 4.0, x1 - 4.0, y1 - 4.0).difference(board)
+    region = imu_plan().buffer(-(IMU_RIM - 0.5))                        # Dec 8: the screw tabs' centres (under the board, off the standoffs)
     left, picks = list(grid), []
     for want in IMU_BASE_SCREWS:
-        q = grid_pick(left, want, region, reach=15.0)
+        q = grid_pick(left, want, region, reach=1.0)
         left.remove(q)
         picks.append(q)
     for x, y in picks:
@@ -972,7 +1052,7 @@ def holder_marks():
     """Dec 3: [(plan, label)] of the floor-2 devices and their holders: no tie pair goes under them (Dec 3, later: unused), and their
     outlines and names are engraved in the floor's top (Fernando: "so we don't get lost in a sea of holes")"""
     import electrical as EL
-    out = [(riser_foot_plan(), 'ARM'), (sbox(IMU_BASE[0], IMU_BASE[2], IMU_BASE[1], IMU_BASE[3]), 'IMU')]
+    out = [(riser_foot_plan(), 'ARM'), (imu_plan(), 'IMU')]             # Dec 8: the smaller holder's outline
     out.append((estop_plan(), 'STOP'))
     devs = {d['name']: d for d in LS.devices()}
     l, w, _ = devs['computer']['size']
@@ -1007,6 +1087,7 @@ def build():
         kit['riser_arm'] = kit['riser_arm'] - c
     floor, fl_hw, fl_info = build_floor(fin_pts + long_pts, grid + dk_pilots + riser_pilots, flange, fin_pts, notch, ties,
                                         driver=layout['driver_holes'])   # v18: + the driver holes over the towers' screws
+    fin_glue = {k: floor.pop(k) for k in list(floor) if k.startswith('key_fin')}   # Dec 9: the glue-in keys are not floor quadrants
     import electrical as EL
     k_ = SEAM + 1.5                                                        # Dec 4: no groove on a seam (SolidWorks sliver faces)
     ox, oy = FLOOR_O
@@ -1048,7 +1129,7 @@ def build():
     for k in floor:
         floor[k] = floor[k] - pk
     arm, q = arm_parts_at()
-    printed = dict(floor, **kit, **el_printed, **dk_printed, **sc_printed, bracket_d435_riser=mount['cradle'])
+    printed = dict(floor, **fin_glue, **kit, **el_printed, **dk_printed, **sc_printed, bracket_d435_riser=mount['cradle'])
     bought = dict(el_bought, **dk_bought, d435=mount['camera'], plug_d435=mount['plug'])
     vendor = dict(kit_vendor, **dk_vendor, **sc_vendor, **el_vendor, **arm)
     hw = fl_hw + kit_hw + el_hw + dk_hw + sc_hw + mount['hw']
@@ -1060,7 +1141,8 @@ def build():
                                                        cradle_edges_rounded=mount['rounded']))
 
 
-INTENDED_FITS = {frozenset(('housing_switch', 'switch_main'))}       # Nov 18: snap fits (overlap by design), reported apart
+INTENDED_FITS = {frozenset(('housing_switch', 'switch_main')),        # Nov 18: snap fits (overlap by design), reported apart
+                 frozenset(('housing_switch', 'led_power'))}          # Dec 11: the 5 mm LED pressed into its Ø4.9 hole
 BOXED_IN_CHECK = ('carrier_pcb',)                                    # Nov 18: its detailed model (hundreds of faces) stalls the pairwise
                                                                        # overlap check (> 50 min): checked as their bounding boxes
 

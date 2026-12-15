@@ -12,7 +12,11 @@ config/robot_steps.json, started from the console's Robot > System page). No sim
                    LeRobot calibration (arm_calibration, default <state dir>/so101_calibration.json): the sim's nominal
                    one would aim every pose off on a real arm. Without it, or without the adapter, the step runs
                    without the arm and its log says why. The arm nodes don't end the step if they die: the base and
-                   the console stay up.
+                   the console stay up. The arm brings the D435 (realsense, colour registered to the depth) too.
+                   Asleep by default on the robot (Dec 14, the Pi's CPU): the driver's bus at 2 Hz holding, the D435
+                   closed (only its depth streams with depth:=true), until the Arm page's Wake arm (/arm/awake,
+                   latched; the console pauses driving, Nav2 and SLAM meanwhile) or a task that moves the arm (Tidy,
+                   Fetch, Tower wake it for their run). The bench (mcu:=none) keeps it awake.
 
     lidar:=true    the RPLIDAR A2M8 (Nov 16; on by default since Nov 30): omni_cpp's rplidar_node on its CP210x adapter,
                    /scan stamped from the device's sample clock, /lidar/status; robot_frames (/tf_static: base_link ->
@@ -94,8 +98,12 @@ def find_servo_bus(mcu: str | None) -> str | None:
     return None
 
 
-def arm_nodes(a: dict, mcu: str | None) -> list:
-    """The SO-101 on the robot (arm:=true): its driver and arm_node, or why not (LogInfo)."""
+ARM_AWAKE = "/arm/awake"            # Dec 14: the console's wake (latched Bool): the arm driver and the D435 sleep without it
+
+
+def arm_nodes(a: dict, mcu: str | None, sleeps: bool = False) -> list:
+    """The SO-101 on the robot (arm:=true): its driver and arm_node, or why not (LogInfo). sleeps: the driver sleeps
+    until the console wakes it (ARM_AWAKE)."""
     state = os.path.expanduser(os.environ.get("OMNI_STATE_DIR", "~/.omni"))
     cal = os.path.expanduser(a["arm_calibration"]) if a["arm_calibration"] else os.path.join(state, "so101_calibration.json")
     port = find_servo_bus(mcu) if a["arm_port"] == "auto" else a["arm_port"]
@@ -119,18 +127,20 @@ def arm_nodes(a: dict, mcu: str | None) -> list:
     if os.path.isfile(jaw_cal):
         brain["jaw_cal_path"] = jaw_cal
     return [
-        LogInfo(msg=f"hardware: the arm on {port}, calibration {cal}"),
+        LogInfo(msg=f"hardware: the arm on {port}, calibration {cal}"
+                    + (" (asleep until the console's Wake arm, or a task that moves it)" if sleeps else "")),
         Node(package="omni_cpp", executable="arm_driver", name="arm_driver", output="screen",
              parameters=[robot_params(), {"port": spec, "calibration": cal, "config": config,
-                                          "load_calibration": load_json}]),
+                                          "load_calibration": load_json, "awake_topic": ARM_AWAKE if sleeps else ""}]),
         Node(package="omni_arm", executable="arm_brain", name="arm_node", output="screen",
              parameters=[robot_params(), brain]),
     ]
 
 
 def mount_calibration() -> dict:
-    """robot_frames' calibration: the as-built estimates (config/sensor_mounts.json) with whatever the console's
-    Calibrate tab measured on top ("Use these" writes <state>/calibration/frames.json, each sensor only once a run of
+    """robot_frames' calibration: the as-built estimates (config/sensor_mounts.json: cad/v18's places since Dec 14),
+    the Calibrate tab's drawn poses over them (<state>/calibration/mount_priors.json: a tweak there is used at the next
+    start of the robot step, no rebuild), and whatever the Calibrate tab measured on top ("Use these" writes <state>/calibration/frames.json, each sensor only once a run of
     it passed). Merged per sensor: a measured IMU alone must not drop the lidar back to the sim's drawing (Dec 2)."""
     import json
     from ament_index_python.packages import get_package_share_directory
@@ -147,6 +157,18 @@ def mount_calibration() -> dict:
             return {}
 
     merged = load(os.path.join(get_package_share_directory("omni_bringup"), "config", "sensor_mounts.json"))
+    # Dec 14 (Fernando: tweakable without a rebuild): the Calibrate tab's drawn poses (its "Drawn poses", saved to
+    # <state>/calibration/mount_priors.json; the file can be edited on the robot too) replace the package's per sensor
+    for child, p in load(os.path.join(state, "mount_priors.json")).items():
+        try:
+            xyz, rpy = [float(v) for v in p["xyz"]], [float(v) for v in p["rpy_deg"]]
+        except (KeyError, TypeError, ValueError):
+            print(f"hardware: mount_priors.json's {child} isn't xyz + rpy_deg: the package's pose kept")
+            continue
+        if len(xyz) != 3 or len(rpy) != 3:
+            continue
+        merged[child] = dict(xyz=xyz, quat=[float(v) for v in _rpy_quat(*(math.radians(v) for v in rpy))],
+                             drawing=dict(xyz=xyz, rpy_deg=rpy))
     for child, c in load(os.path.join(state, "frames.json")).items():
         d = c.get("drawing")
         now = merged.get(child, {}).get("drawing")
@@ -233,13 +255,17 @@ SLAM_RANGE = 6.0                     # m: slam_toolbox's max_laser_range, the si
 RS_VENV_GLOBS = ("~/.venvs/rs/lib/python3*/site-packages",)   # pyrealsense2 on the Pi (rpi.md)
 
 
-def depth_nodes(a: dict) -> list:
-    """The D435's depth (depth:=true): omni_arm's realsense driver. pyrealsense2 isn't in ROS's Python, so the Pi's
-    venv ~/.venvs/rs is put on the node's PYTHONPATH (after ROS's own entries). The node doesn't end the step: it says
-    why it can't open the camera and tries again."""
+def depth_nodes(a: dict, arm: bool = False, sleeps: bool = False) -> list:
+    """The D435 (depth:=true, or the arm's camera): omni_arm's realsense driver. pyrealsense2 isn't in ROS's Python,
+    so the Pi's venv ~/.venvs/rs is put on the node's PYTHONPATH (after ROS's own entries). The node doesn't end the
+    step: it says why it can't open the camera and tries again. arm: the colour too (the arm's finds); sleeps: the
+    camera closed until the console wakes the arm, except the depth with depth:=true (the height map)."""
+    on = lambda k: a[k].lower() in ("1", "true", "yes")          # noqa: E731
     over = {}
-    if a["depth_color"].lower() in ("1", "true", "yes"):         # colour registered to the depth (the arm's finds)
+    if on("depth_color") or arm:                                  # colour registered to the depth (the arm's finds)
         over["color"] = True
+    if sleeps:
+        over.update(wake_topic=ARM_AWAKE, depth_always=on("depth"))
     if a["depth_source"]:                                         # tcp:host:port: d435_bridge.py's frames (the pen)
         over["source"] = a["depth_source"]
         return [LogInfo(msg=f"hardware: the D435 from {a['depth_source']} (characterization/arm/d435_bridge.py)"),
@@ -249,7 +275,10 @@ def depth_nodes(a: dict) -> list:
     env = {}
     if paths:
         env["PYTHONPATH"] = os.pathsep.join([p for p in (os.environ.get("PYTHONPATH"),) if p] + paths)
-    return [LogInfo(msg="hardware: the D435's depth on (realsense node)"
+    what = "the D435's depth on" if on("depth") else "the arm's D435"
+    if sleeps:
+        what += ", " + ("its colour" if on("depth") else "closed") + " until the arm is woken"
+    return [LogInfo(msg=f"hardware: {what} (realsense node)"
                         + ("" if paths else "; no ~/.venvs/rs: pyrealsense2 must be importable by ROS's Python")),
             Node(package="omni_arm", executable="realsense", name="realsense", output="screen",
                  parameters=[robot_params(), over], additional_env=env)]
@@ -325,8 +354,13 @@ def build(ctx):
     else:
         acts.append(LogInfo(msg="hardware: no MCU found (no Teensy or Arduino in /dev/serial/by-id, no /dev/ttyACM0): "
                                 "plug it in and start the robot again. The console runs without it."))
+    # Dec 14 (Fernando: the Pi's CPU; arm and SLAM never together): on the robot the arm and its D435 sleep until the
+    # Arm page's Wake arm (driving and Nav2 + SLAM paused meanwhile) or a task that uses them; the bench (no MCU) not
+    arm = arm_nodes(a, dev, sleeps=dev is not None) if on("arm") else []
+    arm_up = any(isinstance(x, Node) for x in arm)
+    sleeps = arm_up and dev is not None
     mission = {"map": a["map"], "places_dir": str(maps_dir()), "log_source": "robot", "cmd_vel_topic": "/cmd_vel/manual",
-               "face_cmd": "" if on("face") else face_cmd(), **nav_mission}
+               "face_cmd": "" if on("face") else face_cmd(), "arm_sleeps": sleeps, **nav_mission}
     if os.environ.get("OMNI_STATE_DIR"):
         mission["state_dir"] = os.environ["OMNI_STATE_DIR"]
     acts += [
@@ -341,14 +375,13 @@ def build(ctx):
         Node(package="omni_console", executable="host_agent", name="host_agent", output="log",
              parameters=[robot_params()]),
     ]
-    if on("arm"):
-        acts += arm_nodes(a, dev)
+    acts += arm
     if on("lidar"):
         acts += lidar_nodes(a)
     if on("face"):
         acts += face_nodes()
-    if on("depth"):
-        acts += depth_nodes(a)
+    if on("depth") or (arm_up and not a["depth_source"]):         # the bench's D435 comes with depth_source
+        acts += depth_nodes(a, arm=arm_up, sleeps=sleeps)
     if on("depth") or on("arm"):
         acts += video_nodes()
     return acts + nav

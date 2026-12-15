@@ -1,11 +1,45 @@
 {
- "bodies": 221,
- "leads": 28,
+ "bodies": 198,
+ "leads": 20,
  "blocks": {
   "conv_12v": {
    "floor": 0,
    "centre": [
     -57.0,
+    0.0
+   ],
+   "angle": -90.0,
+   "size": [
+    75.0,
+    75.0,
+    32.0
+   ],
+   "ears": {
+    "holes": [
+     [
+      32.5,
+      0.0
+     ],
+     [
+      -32.5,
+      0.0
+     ]
+    ],
+    "hole_d": 5.4,
+    "washer": [
+     7.0,
+     3.2,
+     0.5
+    ],
+    "plate_edge": 0.5,
+    "lead_l": 17.5
+   },
+   "what": "12 V 10 A buck, 16-58 V in (YIPIN HEXHA \"10A 120W ... DC 16-58V to 12V\"; 75 x 75 x 32 and two \u00d85.4 holes 65 apart at the middle of the flange's two sides along the fins MEASURED by Fernando Dec 11; leads (4: in +/-, out +/-) from the end the fins run to, through a grommet block)"
+  },
+  "conv_19v": {
+   "floor": 0,
+   "centre": [
+    57.0,
     0.0
    ],
    "angle": -90.0,
@@ -35,34 +69,7 @@
     ],
     "hole_d": 4.5
    },
-   "what": "12 V 10 A buck, 16-58 V in (YIPIN HEXHA \"10A 120W ... DC 16-58V to 12V\", 2.91 x 2.91 x 1.26 in = 74 x 74 x 32; four corner holes in its base flange, 5 in from the edges ASSUMED; leads (4: in +/-, out +/-) from one side through a grommet block)"
-  },
-  "conv_19v": {
-   "floor": 0,
-   "centre": [
-    57.0,
-    0.0
-   ],
-   "angle": -90.0,
-   "size": [
-    74.0,
-    74.0,
-    32.0
-   ],
-   "ears": {
-    "holes": [
-     [
-      34.5,
-      0.0
-     ],
-     [
-      -34.5,
-      0.0
-     ]
-    ],
-    "hole_d": 5.0
-   },
-   "what": "19 V 10 A buck-boost, 9-36 V in (YCWHRCXKUZ \"9-36V to 19V 10A\"; 74 x 74 over its flange, 65 over the fins, 32 tall; two 5 mm slots at the middle of the flange's two 74 sides ASSUMED 2.5 in from the edge; 4 leads from one end)"
+   "what": "19 V 10 A buck-boost, 9-36 V in (YCWHRCXKUZ \"9-36V to 19V 10A\"; Dec 11: drawn as the old 12 V model, which Fernando says it matches more closely: 74 x 74 x 32, four corner holes 5 in from the edges ASSUMED, VERIFY; 4 leads from one side)"
   },
   "current_sensor": {
    "floor": 1,
@@ -78,21 +85,6 @@
    ],
    "ears": null,
    "what": "INA226 current sensor board (Fernando's components/current sensor/CurrentSensor.STEP, copied to reference/electronics/current_sensor.step): 38 x 31.5 x 2.5 board, a 6-pin header (pins up, ASSUMED), \u00d84 current pads (the 12 AWG soldered or ring-lugged from above); in the pack's + line after the rocker and the fuse (pcb/v1: J21, 0x41, robot total current and the pack voltage); terminals VERIFY"
-  },
-  "xt30_block": {
-   "floor": 1,
-   "centre": [
-    0.0,
-    -62.0
-   ],
-   "angle": 45.0,
-   "size": [
-    70.0,
-    30.0,
-    16.0
-   ],
-   "ears": null,
-   "what": "printed distribution block: 7 x XT30 out on top (4 drives, 12 V, a spare, 19 V), the bus in (XT60) at its +L end from the INA226, the CAN junction on its +W side"
   },
   "ina3221": {
    "floor": 2,

@@ -18,13 +18,19 @@ One object, start to end:
              there (the stereo error shrinks with range) and once more if it moved more than 2 cm. A camera that can't
              see the sweet spot (the nose D435 tilted for the room, design.md 4.11) looks from look_back m short of it,
              then CREEP: the base slides that far in on odometry
-  HOVER      the arm from stow (through "ready" if the straight path isn't clear) to 8 cm over the object, fingers down,
-             open to its width + 3 cm, turned to close across its short side
+  HOVER      the arm from stow (through "ready" if the straight path isn't clear) to the grasp's hover, the jaw open.
+             The grasp (Dec 9, PickParams.planner): grasp.plan on the close look's own points round the thing (its
+             outline, its height map, its neighbours): the best closing line on its shape, straight down or tilted (a
+             farther reach), the jaw all the way open unless a neighbour is in the way, the hover 8 cm over it (tilted:
+             back along the fingers). No plan (no close-look points, nothing passes): the box grasp as before, fingers
+             down 8 cm over it, turned to close across its short side (a tower's blocks always: square grips)
   REFINE     a wrist frame -> wrist_vision.refine; the hover moves to the refined spot (twice at most)
-  DESCEND    the tool straight down until the fingertips are 5 mm off the floor
+  DESCEND    the tool in along the fingers (straight down, or the tilted grasp's line) until the fingertips are 5 mm off
+             the floor (a tall thing: held higher, the palm clear of its top)
   CLOSE      close against the object; held if the fingers stopped apart (the gap says so), else open, up, and back to
-             REFINE (two retries, then the object is marked failed)
-  LIFT       straight up 12 cm, still holding?
+             a fresh look (two retries, then the object is marked failed); a retry plans again with the grasps that
+             missed counted down (grasp.plan's tried): a different grasp, not the same one again
+  LIFT       straight up 12 cm (the fingers kept as they were), still holding?
   DROP       over the bin (through "ready"), open, back to stow
 After the last object: stow, done. stop() stows the arm wherever the task is (with a held object: into the bin first).
 
@@ -58,6 +64,7 @@ region. stop() while holding puts the object in the bin first, as a tidy does.
 from __future__ import annotations
 
 import math
+import time
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -65,6 +72,7 @@ import numpy as np
 
 from omni_arm import coverage as cv
 from omni_arm import floor_vision as fv
+from omni_arm import grasp as gp
 from omni_arm import motion as mo
 from omni_arm.kinematics import DOWN, ArmKinematics, gap_at, q_for_gap
 from omni_arm.wrist_vision import WristFrame, box_corners, held as held_block, refine, self_mask
@@ -126,12 +134,28 @@ class PickParams:
     sag_tol: float = 0.12               # rad
     still_s: float = 0.5                # s
     still_rad: float = 0.003            # rad: moving less than this per cycle is still
+    jaw_still_s: float = 0.2            # s: the jaw still this long after a close: judge the grip
+    close_wait: float = 2.5             # s: ... or this long after the close began
+    open_wait: float = 6.0              # s: letting go, the jaw opening judged done this long after it began at most
+    let_go: float = 0.4                 # s: opened, this long for the thing to fall before the arm moves
     look_turn: float = math.radians(60)
     hover_dz: float = 0.08              # m: tool over the object's top for the wrist's look
     tip_z: float = 0.005                # m: the fingertips over the floor at the grasp
     tip_z_low: float = 0.002            # m: ... for things under low_top tall (a bottle cap: every mm of pad counts)
     low_top: float = 0.02
-    open_margin: float = 0.03           # m: opened to the object's width + this
+    # Dec 14, the robot: three tidy grasps of a 47 mm rubber band ball (fingertips 5 mm over the floor) closed on it
+    # and lost it on the way up; his by hand (the Arm page's point: the fixed finger beside it with ~8 mm to spare, the
+    # tool point at its middle height, straight down from 10 cm over it) held first time. 0 keeps the low grasp
+    grip_mid: float = 0.0               # the tool point (6 mm over the fingertips) at least this fraction of the top up
+    # Dec 14, his rules for the robot: the jaw always closes along the robot's left-right (base_link y), fingers
+    # straight down, so the closing takes out the uncertainty across; and the object ~6.5 in (0.165 m) ahead of the
+    # depth camera, straight in front of it, for the close look and the grasp from the same spot: no creep after the
+    # look (driving closer or farther loses its place to the odometry's error)
+    close_across: bool = False          # the jaw closes along base_link y only
+    standoff: float = 0.0               # m: > 0, the sweet spot is this far ahead of the depth camera (y 0), no look_back
+    open_margin: float = 0.03           # m: opened to the object's width + this (open_full off)
+    open_full: bool = True              # Dec 8: the jaw opens all the way (gripper_open) to grasp and to let go, not
+                                        # just the object's width + open_margin (he asked for it wide each time)
     max_width: float = 0.065            # m: wider than this isn't tried
     side_clear: float = 0.008           # m: the fixed finger this far from the object's side as it comes down
     lift: float = 0.12
@@ -139,13 +163,26 @@ class PickParams:
     max_objects: int = 20
     area_radius: float = 2.0            # m: only things within this of where the tidy started (odom)
     max_range: float = 1.6              # m from the robot: farther detections wait for a closer look
+    # Dec 14, the robot's D435 (424 x 240): a tidy drove to 9 things 1.0-1.5 m off, 9-24 mm wide, and none was there
+    # on the close look; the floor's depth there is cm apart and its plane, fitted near the robot, a few mm off. A
+    # look's detection is followed only when its top is over H_MIN + far_top * r^2 (r from the camera) and it is
+    # far_px pixels wide (r / fx each); the rest wait for a nearer look (the coverage leaves floor past 1.2 m
+    # unchecked). 0 = every detection, as before
+    far_top: float = 0.0                # m per m^2
+    far_px: float = 0.0                 # px
     refine_moves: int = 1
     refine_tol: float = 0.004           # m: the refined spot this close to the hover's: go down
+    refine_planned_max: float = 0.008   # m: a planned grasp follows the wrist camera only this far (the close look's
+    #                                     depth is ~3 mm; the wrist's box fit put a 40 mm ball's middle 13 mm off and
+    #                                     the fixed finger pushed it away, the sim, Dec 9): farther, the depth's spot
     arm_speed: float = mo.SPEED_FRAC
     # carrying and putting down (Fetch, Block tower)
     place_dz: float = 0.04              # m: the held object's bottom this far over its place before going down
     place_gap: float = 0.004            # m: ... and this far over it when the gripper opens (it drops the rest)
     rise: float = 0.07                  # m: straight up after letting go
+    line_speed: float = 0.04            # m/s: the tool's peak speed on a straight line (down to a grasp, up, a place's
+                                        # descent and rise): the whole line on one smooth profile (Dec 8: a quintic
+                                        # per 5 mm waypoint stopped at each, move-stop-move); about the old pace
     release_slide: float = 0.012        # m: the fixed finger slid off the object's side before going up
     block_size: tuple = (0.025, 0.06)   # m: a block for the tower: its top and its short side within this
     block_long: float = 0.10            # m: its long side at most (the depth smears a 40 mm cube's footprint along
@@ -162,6 +199,12 @@ class PickParams:
     # driving, no creep: look_back 0, the close look from where it stands)
     fixed_base: bool = False
     wrist_wait: float = 1.5             # s: no wrist frame by then (the real arm has no wrist camera): grasp on the depth
+    # the grasp (Dec 9): planned on the close look's points (grasp.py), else the box grasp; tilted grasps allowed (a
+    # farther reach; not for a tower's blocks)
+    planner: bool = True
+    tilt: bool = True
+    plan_width: float = 0.10            # m: with the planner, a footprint box up to this wide is looked at (an L reads
+                                        #   wider than it grips across a bar); no grasp on it: skipped as too big
 
 
 @dataclass
@@ -194,6 +237,8 @@ class TidyTask:
         kw["look_turn"] = min(math.radians(60), 2 * wide - math.radians(10))
         self.kin, self.p = kin, params or PickParams(**kw)
         self.p.fixed_base = self.p.fixed_base or fixed_base
+        self.cam = kin.cfg.cameras[0]
+        self.set_standoff(self.p.standoff)
         if self.p.fixed_base:
             self.p.look_back = 0.0                       # nothing slides in: the close look is from where it stands
         self.log = log or (lambda m: None)
@@ -225,6 +270,7 @@ class TidyTask:
         self.looks = self.turned = 0
         self.tries = self.refines = 0
         self.picked = self.failed = 0
+        self.unreached = 0                                # the way there blocked: given up, not counted in max_objects
         self.skipped = 0                                  # too big for the gripper
         self.events: list = []
         self.done_reason = ""
@@ -251,6 +297,13 @@ class TidyTask:
         self.regrips: dict = {}                           # object id -> times put down to grip it square
         self.jaw = None                                   # jaw_grip.JawGrip: the grip from the jaw's own current (else
                                                           # the CAD jaw model's gap, HELD_GAP)
+        self.cloud = None                                 # the close look's points round the target (CHECK): dict(pose,
+                                                          # P (base_link there; z = height over the floor), cam)
+        self._jaw_q, self._jaw_t = None, None             # the jaw while it closes: where, since when
+        self._open_t = None                               # letting go: when the jaw got open
+        self.tried: list = []                             # the target's grasps that missed: (x, y from its middle as
+                                                          # seen then, heading, tilt), odom axes (a nudge moves both)
+        self.grasp_info = None                            # the grasp chosen, for the status
 
     # -- fixed poses -----------------------------------------------------------------------------------------------
     def _poses(self) -> dict:
@@ -310,7 +363,7 @@ class TidyTask:
     # -- helpers ---------------------------------------------------------------------------------------------------
     def set_speed(self, frac: float | None = None):
         """The joints' speed cap for the task's moves: frac of the servos' no-load speed (the Arm page's slider), or
-        PickParams.arm_speed (the Tidy's 50%)."""
+        PickParams.arm_speed (motion.SPEED_FRAC, 25%: the manual moves' too)."""
         self.speed_frac = float(frac) if frac else self.p.arm_speed
         self.speed = mo.speeds(self.kin, self.speed_frac)
 
@@ -333,6 +386,21 @@ class TidyTask:
                 w[5] = gripper
         self.motion = mo.Motion(wps, self.speed, t)
 
+    def _line(self, t: float, q_now, *lines, gripper=None):
+        """Straight tool lines (mo.line's waypoints) played smoothly: each line on one quintic along its length
+        (mo.timed_line, the driver's LINEAR), at line_speed and the joints' cap; lines one after another stop between
+        them (a corner)."""
+        times, pts = [t], [np.asarray(q_now, float)]
+        for wps in lines:
+            wps = [np.asarray(w, float).copy() for w in wps]
+            if gripper is not None:
+                for w in wps:
+                    w[5] = gripper
+            tt, qq = mo.timed_line(self.kin, pts[-1], wps, times[-1], self.p.line_speed, self.speed_frac)
+            times += tt[1:]
+            pts += qq[1:]
+        self.motion = mo.Linear(times, pts)
+
     def _go(self, t: float, q_now, q_goal, gripper=None, allow_bin=False) -> bool:
         via = [self.poses[n] for n in ("high", "ready", "predrop") if n in self.poses]
         q_now = np.asarray(q_now, float)
@@ -349,6 +417,13 @@ class TidyTask:
             self.log(f"{self.state}: {why}")
         self._move(t, q_now, path[1:], gripper)
         return True
+
+    def _open_q(self, width: float) -> float:
+        """The gripper's angle to go round an object width wide, or to let it go: all the way open (open_full), else
+        its width + open_margin."""
+        if self.p.open_full:
+            return float(self.q_open_full)
+        return q_for_gap(self.kin.cfg, min(gap_at(self.kin.cfg, 1.5), width + self.p.open_margin))
 
     def _halt(self, t: float, q, why: str):
         """No checked way on: the task ends with the arm held where it is commanded (nothing unchecked plays)."""
@@ -438,14 +513,34 @@ class TidyTask:
             self.target = None
             self._set("STOW", t, "stop: arm to stow")
 
+    def set_standoff(self, standoff: float):
+        """standoff > 0: the base brings a thing that far straight ahead of the depth camera (PickParams.standoff), and
+        the close look is from there (no look_back, no creep)."""
+        self.p.standoff = float(standoff)
+        if self.p.standoff > 0:
+            self.p.sweet = (round(float(self.cam["pos"][0]) + self.p.standoff, 4), 0.0)
+            self.p.look_back = 0.0
+
+    def grasp_pose(self) -> dict | None:
+        """The grasp the arm is sent to (base_link, as planned or refined): the tool point (the fixed finger's face, 6 mm
+        over its tip), the fingers' direction a, the opening o (fixed finger -> moving one), the hover; for the page."""
+        g = self.grasp
+        if g is None or self.state not in ("HOVER", "REFINE", "DESCEND", "CLOSE", "LIFT"):
+            return None
+        r = lambda v: [round(float(x), 4) for x in v]
+        return dict(tool=r(g["tool"]), a=r(g.get("a", DOWN)), o=r(g.get("o", (math.cos(g["yaw"]), math.sin(g["yaw"]), 0.0))),
+                    hover=r(g["hover"]), yaw=round(math.degrees(float(g["yaw"])), 1), opening=round(float(g["opening"]), 3))
+
     def status(self) -> dict:
         o = self.target
-        return dict(state=self.state, picked=self.picked, failed=self.failed, skipped=self.skipped,
+        return dict(state=self.state, picked=self.picked, failed=self.failed, unreached=self.unreached,
+                    skipped=self.skipped,
                     known=len(self.map.candidates()), target=None if o is None else dict(
                         id=o.id, x=round(o.det.x, 3), y=round(o.det.y, 3), size=[round(o.det.length, 3), round(o.det.width, 3)]),
                     tries=self.tries, reason=self.done_reason, only=self.only, outcome=self.outcome,
                     stages=dict(self.stages), coverage=None if self.cover is None else self.cover.coverage(),
-                    mode=self.mode, held=None if self.held is None else dict(self.held),
+                    mode=self.mode, held=None if self.held is None else {k: v for k, v in self.held.items() if k != "rel"},
+                    grasp=self.grasp_info, grasp_pose=self.grasp_pose(),
                     tower=None if self.tower is None else dict(n=self.tower["n"], top=round(self.tower["top"], 3),
                                                                x=round(self.tower["x"], 3), y=round(self.tower["y"], 3)))
 
@@ -551,7 +646,12 @@ class TidyTask:
         P = P[np.hypot(P[:, 0], P[:, 1]) > 0.23]                  # as fv.detect: the robot's own bumper out
         cam_xy = f.T_base_cam[:2, 3]
         all_dets, h, _ = fv.detect_points(P, cam_xy, np.random.default_rng(int(t * 1000) % 2 ** 31))
-        dets = [d for d in all_dets if math.hypot(d.x, d.y) < self.p.max_range]
+        fx = f.K[0]
+
+        def solid(d):                                     # far: over the floor's error there, a few pixels wide
+            r = math.hypot(d.x - cam_xy[0], d.y - cam_xy[1])
+            return d.top >= fv.H_MIN + self.p.far_top * r * r and d.width >= self.p.far_px * r / fx
+        dets = [d for d in all_dets if math.hypot(d.x, d.y) < self.p.max_range and solid(d)]
         ox, oy = self.origin[:2]
         if self.cover is None:
             self.cover = cv.Coverage((ox, oy), self.p.area_radius, self.cover_p)
@@ -559,7 +659,7 @@ class TidyTask:
         self.cover.update(pose, P, h, cam_xy, all_dets)
         self.map.update(t, fv.to_frame(dets, pose), in_view=lambda x, y: self._in_view(pose, x, y))
         self.t_req = math.inf
-        cands = [o for o in self.map.candidates() if o.det.width <= self.p.max_width
+        cands = [o for o in self.map.candidates() if o.det.width <= self._width_cap()
                  and math.hypot(o.det.x - ox, o.det.y - oy) < self.p.area_radius]
         if self.mode == "tower":
             cands = [o for o in cands if self.is_block(o.det)]
@@ -580,7 +680,7 @@ class TidyTask:
             if not cands:                                 # gone, too big, out of the area: no looking round for it
                 o = next((x for x in self.map.tracked if x.id == self.only), None)
                 why = self._only_outcome() or ("too_big" if o is not None and (o.det.big or o.det.width >
-                                                                              self.p.max_width) else "not_found")
+                                                                              self._width_cap()) else "not_found")
                 self._end_only(t, why)
                 return
         if self.p.fixed_base:
@@ -594,9 +694,12 @@ class TidyTask:
         px, py = inp.pose[0], inp.pose[1]
         self.target = min(cands, key=lambda o: math.hypot(o.det.x - px, o.det.y - py))
         self.tries = 0
+        self.tried, self.cloud = [], None
         self._approach_goal(inp.pose)
-        self._set("APPROACH", t, f"object {self.target.id} at ({self.target.det.x:.2f}, {self.target.det.y:.2f}), "
-                                 f"{1000 * self.target.det.length:.0f} x {1000 * self.target.det.width:.0f} mm")
+        d = self.target.det
+        self._set("APPROACH", t, f"object {self.target.id} at ({d.x:.2f}, {d.y:.2f}), {1000 * d.length:.0f} x "
+                                 f"{1000 * d.width:.0f} mm, {1000 * d.top:.0f} mm tall, "
+                                 f"{math.hypot(d.x - px, d.y - py):.2f} m off")
         self.close_looks = 0
 
     def _fixed_choose(self, t, inp, q, cands):
@@ -624,6 +727,7 @@ class TidyTask:
             return
         self.target = min(reach, key=lambda o: math.hypot(*self._base_from_odom(pose, o.det.x, o.det.y)))
         self.tries = 0
+        self.tried, self.cloud = [], None
         self.close_looks = 0
         self.t_req = t + self.p.settle
         o = self.target
@@ -634,17 +738,36 @@ class TidyTask:
         """A grasp of d from where the base stands: a clear hover and a straight way down from it (the hover alone
         reaches ~8 cm farther than the fingers-down descent: 0.445 against 0.36 m on the centreline, Dec 6)."""
         g = self._grasp_for(pose, d, q)
-        return g is not None and mo.line(self.kin, g[2], g[1], DOWN, g[3]) is not None
+        if g is not None and mo.line(self.kin, g[2], g[1], DOWN, g[3]) is not None:
+            return True
+        if not self.p.planner:
+            return False
+        # the planner's grasps on its box (no close look yet): tilted ones reach farther
+        bx, by = self._base_from_odom(pose, d.x, d.y)
+        P = gp.box_points(bx, by, d.top, d.length, d.width, math.remainder(d.yaw - pose[2], math.pi))
+        sc = gp.scene_from_points(P, (bx, by), self.T_base_cam[:2, 3], self._grasp_params(d))
+        return sc is not None and bool(gp.plan(self.kin, sc, q, self._grasp_params(d)))
 
     def reach_band(self, size: float = 0.03, y: float = 0.0):
         """(x min, x max) m ahead (base_link) where a size cube on the floor has a grasp (hover and descent) from the
-        stowed arm, at y; None if nowhere. Worked out once per arm (a coarse 5 mm scan)."""
-        key = (round(size, 3), round(y, 3))
+        stowed arm, at y; None if nowhere. Worked out once per arm (a coarse 5 mm scan; the planner's grasps on, 1 cm
+        steps on past the box grasp's end)."""
+        key = (round(size, 3), round(y, 3), bool(self.p.planner))
         cache = self.kin.__dict__.setdefault("_reach_bands", {})
         if key not in cache:
             q = self.poses["stow"]
-            xs = [x for x in np.arange(0.10, 0.60, 0.005)
-                  if self._reachable((0.0, 0.0, 0.0), fv.Detection(float(x), y, size, size, size, 0.0, 100), q)]
+            planner, self.p.planner = self.p.planner, False
+            try:                                          # the box grasp's band (a coarse 5 mm scan) ...
+                xs = [x for x in np.arange(0.10, 0.60, 0.005)
+                      if self._reachable((0.0, 0.0, 0.0), fv.Detection(float(x), y, size, size, size, 0.0, 100), q)]
+            finally:
+                self.p.planner = planner
+            if xs and planner:                            # ... then on out as far as a planned (tilted) grasp goes
+                x = max(xs)
+                while x < 0.65 and self._reachable((0.0, 0.0, 0.0), fv.Detection(float(x + 0.01), y, size, size, size,
+                                                                                    0.0, 100), q):
+                    x += 0.01
+                xs.append(x)
             cache[key] = None if not xs else (float(min(xs)), float(max(xs)))
         return cache[key]
 
@@ -803,7 +926,7 @@ class TidyTask:
             if self._stalled(t, inp.pose, self.pose_goal) and self.target is not None:
                 o = self.target
                 o.status = "failed"
-                self.failed += 1
+                self.unreached += 1                       # not a try at it: max_objects counts picks and grasps
                 out.twist = (0.0, 0.0, 0.0)
                 self._appr = None
                 self._set("STOW", t, f"object {o.id}: can't get to it (no headway for {self.p.approach_stall:.0f} s: "
@@ -822,9 +945,17 @@ class TidyTask:
             return
         self.t_req = math.inf
         pose = self._pose_at(f.t)
-        dets = fv.to_frame(fv.detect(f, rng=np.random.default_rng(7)), pose)
+        P = fv.points(f)
+        P = P[np.hypot(P[:, 0], P[:, 1]) > 0.23]                  # as fv.detect: the robot's own bumper out
+        dets_b, h, _ = fv.detect_points(P, f.T_base_cam[:2, 3], np.random.default_rng(7))
+        dets = fv.to_frame(dets_b, pose)
         o = self.target
-        near = [d for d in dets if math.hypot(d.x - o.det.x, d.y - o.det.y) < 0.08]
+        others = [x for x in self.map.tracked if x is not o and x.status not in ("picked", "gone")]
+
+        def mine(d):                                      # nearer the target than any other known thing (Dec 10, the
+            r = math.hypot(d.x - o.det.x, d.y - o.det.y)  # pen: a knocked-over piece's retry took the ball 6 cm away)
+            return r < 0.08 and all(math.hypot(d.x - x.det.x, d.y - x.det.y) > r for x in others)
+        near = [d for d in dets if mine(d)]
         if not near:
             o.status = "gone"
             self._set("STOW", t, f"object {o.id} not there on the close look")
@@ -833,7 +964,16 @@ class TidyTask:
         d = min(near, key=lambda d: math.hypot(d.x - o.det.x, d.y - o.det.y))
         moved = math.hypot(d.x - o.det.x, d.y - o.det.y)
         self.map.replace(o, d)
-        if d.width > self.p.max_width or d.big:
+        others = [x for x in dets if x is not d and not x.big]
+        if others:                                        # its neighbours, seen closer than the far look could (d
+            self.map.update(t, [d] + others)              # first: it holds the target, nearest pairs match first)
+        if h is not None:                                 # its points and its neighbours', for the grasp planner
+            db = dets_b[dets.index(d)]
+            near_pts = np.max(np.abs(P[:, :2] - (db.x, db.y)), axis=1) < 0.2
+            Ph = P[near_pts].copy()
+            Ph[:, 2] = h[near_pts]
+            self.cloud = dict(pose=tuple(pose), P=Ph, cam=f.T_base_cam[:2, 3].copy())
+        if d.width > self._width_cap() or d.big:
             o.status = "skipped"
             self.skipped += 1
             self._set("STOW", t, f"object {o.id}: {1000 * d.length:.0f} x {1000 * d.width:.0f} mm, too big for the gripper")
@@ -872,13 +1012,15 @@ class TidyTask:
         elif d.length - d.width < 0.006:                      # round or square: whichever turns the wrist least
             close_dir = math.atan2(by - self.kin.mount[1], bx - self.kin.mount[0]) + math.pi / 2
             dirs = (close_dir, close_dir + math.pi)
+        if self.p.close_across:                               # his rule: always along the robot's left-right
+            dirs = (math.pi / 2, -math.pi / 2)
         best = None
         for yaw in dirs:
             o = np.array([math.cos(yaw), math.sin(yaw), 0.0])
             ctr = np.array([bx, by, 0.0])
             tool = ctr - o * (d.width / 2 + self.p.side_clear)
-            tool[2] = (self.p.tip_z_low if d.top < self.p.low_top else self.p.tip_z) + \
-                self.kin.cfg.pads["fingertip_below_tool"]
+            tool[2] = max((self.p.tip_z_low if d.top < self.p.low_top else self.p.tip_z) +
+                          self.kin.cfg.pads["fingertip_below_tool"], self.p.grip_mid * d.top)
             hover = tool + np.array([0, 0, d.top + self.p.hover_dz])
             qh = self.kin.ik(hover, DOWN, yaw=yaw, seed=q_seed, flip_ok=False)
             if qh is None or not self.kin.clear(qh)[0]:
@@ -887,7 +1029,89 @@ class TidyTask:
                 best = (hover, tool, qh, yaw)
         return best
 
+    def _width_cap(self) -> float:
+        """The widest footprint box tried: the box grasp's max_width, or the planner's plan_width (it finds a narrower
+        way across, or says there is none)."""
+        return max(self.p.max_width, self.p.plan_width) if self.p.planner else self.p.max_width
+
+    def _grasp_params(self, d=None) -> gp.GraspParams:
+        p = self.p
+        tower_block = d is not None and self.mode == "tower" and self.is_block(d)
+        return gp.GraspParams(side_clear=p.side_clear, open_full=p.open_full, open_margin=p.open_margin,
+                              max_width=p.max_width, tip_z=p.tip_z, tip_z_low=p.tip_z_low, low_top=p.low_top,
+                              hover_dz=p.hover_dz, grip_mid=p.grip_mid,
+                              close_psi=math.pi / 2 if p.close_across else None, tilt_ok=p.tilt and not tower_block and self.mode != "tower")
+
+    def _cloud_now(self, pose):
+        """(the close look's points, the camera's x, y) in base_link where the base stands now (it may have crept in
+        since), or None."""
+        c = self.cloud
+        if c is None:
+            return None
+        (x0, y0, a0), P = c["pose"], c["P"]
+        ca, sa = math.cos(a0), math.sin(a0)
+        ox, oy = x0 + ca * P[:, 0] - sa * P[:, 1], y0 + sa * P[:, 0] + ca * P[:, 1]
+        bx, by = self._base_from_odom(pose, ox, oy)
+        cx, cy = c["cam"]
+        cam = self._base_from_odom(pose, x0 + ca * cx - sa * cy, y0 + sa * cx + ca * cy)
+        return np.stack([bx, by, P[:, 2]], axis=1), np.array(cam)
+
+    def _planned(self, t, pose, d, q):
+        """grasp.plan's best grasp on the close look's points, or None (no points, no grasp passes)."""
+        got = self._cloud_now(pose)
+        if got is None:
+            return None
+        P, cam = got
+        bx, by = self._base_from_odom(pose, d.x, d.y)
+        gpar = self._grasp_params(d)
+        sc = gp.scene_from_points(P, (bx, by), cam, gpar)
+        if sc is None:
+            self.log(f"{self.state}: the grasp planner found nothing raised at object {self.target.id}")
+            return None
+        tried = []
+        for dx, dy, hd, pitch in self.tried:             # from where it is seen now (a missed grasp nudges it)
+            tx, ty = self._base_from_odom(pose, d.x + dx, d.y + dy)
+            tried.append((tx, ty, math.remainder(hd - pose[2], 2 * math.pi), pitch))
+        w0 = time.perf_counter()
+        gs = gp.plan(self.kin, sc, q, gpar, tried=tried, log=self.log)
+        if not gs:
+            return None
+        g = gs[0]
+        # box-like (its cells fill its footprint's box): the wrist camera's box fit may move the grasp (REFINE); an L,
+        # a mug's handle: its box's middle isn't the grasp's, so not
+        g.terms["boxy"] = bool(sc.obj.sum() * sc.cell ** 2 > 0.8 * max(d.length * d.width, 1e-6))
+        self.log(f"grasp: {gp.describe(g)} ({1000 * (time.perf_counter() - w0):.0f} ms, "
+                 f"{len(gs)} passed)")
+        return g
+
     def _plan_grasp(self, t, inp, q, d):
+        if self.p.planner and not (self.mode == "tower" and self.is_block(d)):
+            pg = self._planned(t, inp.pose, d, q)
+            if pg is not None:
+                if not self._go(t, q, pg.q_hover, gripper=pg.opening):
+                    self.log(f"grasp: no clear path to the planned grasp's hover ({self.no_path}): the box grasp")
+                else:
+                    c, s_ = math.cos(inp.pose[2]), math.sin(inp.pose[2])
+                    cx, cy = pg.centre[0], pg.centre[1]
+                    self.grasp = dict(det=d, hover=pg.hover, tool=pg.tool, yaw=pg.yaw, q=pg.q_hover, opening=pg.opening,
+                                      seen=(d.x, d.y),
+                                      a=pg.a, o=pg.o, pitch=pg.pitch, line=pg.line, tip=pg.tip, centre=pg.centre,
+                                      planned=True, boxy=pg.terms.get("boxy", False),
+                                      width=pg.width, odom=(inp.pose[0] + c * cx - s_ * cy, inp.pose[1] + s_ * cx + c * cy,
+                                                            math.remainder(pg.yaw + inp.pose[2], 2 * math.pi), pg.pitch))
+                    self.grasp_info = dict(how="planned", pitch=round(pg.pitch), width_mm=round(1000 * pg.width),
+                                           jaw_mm=round(1000 * pg.gap), score=round(pg.score, 2), why=gp.describe(pg))
+                    self.refines = 0
+                    self._set("HOVER", t, f"over object {self.target.id}: {gp.describe(pg)}")
+                    return
+            else:
+                self.log(f"grasp: no planned grasp on object {self.target.id}: the box grasp")
+        if d.width > self.p.max_width:                    # wider than the box grasp takes, and no plan on it
+            self.target.status = "skipped"
+            self.skipped += 1
+            self._set("STOW", t, f"object {self.target.id}: {1000 * d.length:.0f} x {1000 * d.width:.0f} mm, no grasp "
+                                 "across it fits the gripper")
+            return
         g = self._grasp_for(inp.pose, d, q)
         if g is None:
             self.target.status = "failed"
@@ -897,14 +1121,19 @@ class TidyTask:
                                  f"robot, {1000 * d.length:.0f} x {1000 * d.width:.0f} mm)")
             return
         hover, tool, qh, yaw = g
-        gap = min(gap_at(self.kin.cfg, 1.5), d.width + self.p.open_margin)
-        qh[5] = q_for_gap(self.kin.cfg, gap)
+        qh[5] = self._open_q(d.width)
         if not self._go(t, q, qh, gripper=qh[5]):
             self.target.status = "failed"
             self.failed += 1
             self._set("STOW", t, f"object {self.target.id}: no clear path to the hover")
             return
-        self.grasp = dict(det=d, hover=hover, tool=tool, yaw=yaw, q=qh, opening=qh[5])
+        c, s_ = math.cos(inp.pose[2]), math.sin(inp.pose[2])
+        self.grasp = dict(det=d, hover=hover, tool=tool, yaw=yaw, q=qh, opening=qh[5], a=DOWN.copy(),
+                          o=np.array([math.cos(yaw), math.sin(yaw), 0.0]), pitch=90.0, line=None,
+                          tip=float(tool[2] - self.kin.cfg.pads["fingertip_below_tool"]),
+                          odom=(d.x, d.y, math.remainder(yaw + inp.pose[2], 2 * math.pi), 90.0))
+        self.grasp_info = dict(how="box", pitch=90, width_mm=round(1000 * d.width), score=None,
+                               why="fingers straight down across its footprint's short side")
         self.refines = 0
         self._set("HOVER", t, f"over object {self.target.id}")
 
@@ -937,14 +1166,29 @@ class TidyTask:
             shift = math.hypot(r.x - bx, r.y - by)
             turn = abs(math.remainder(r.yaw - guess.yaw, math.pi / 2))
             squaring = self.mode == "tower" and self.is_block(d) and turn > math.radians(4)
-            if (shift > self.p.refine_tol or squaring) and self.refines < self.p.refine_moves:
+            if g.get("planned"):
+                # a planned grasp: moved by the wrist camera's shift, its closing line and tilt kept; only on a box-like
+                # thing (the wrist's fit is a box: an L's box middle moved the grasp off its bar, the sim, Dec 9)
+                if shift > self.p.refine_planned_max:
+                    self.log(f"REFINE: the wrist camera puts it {1000 * shift:.0f} mm off the close look: "
+                             "grasping on the close look")
+                elif shift > self.p.refine_tol and self.refines < self.p.refine_moves and g.get("boxy"):
+                    self.refines += 1
+                    if self._shift_grasp(t, q, r.x - bx, r.y - by):
+                        self._set("HOVER", t, f"wrist camera: {1000 * shift:.0f} mm off, moving over it")
+                        return
+                self._descend(t, q)
+                return
+            elif (shift > self.p.refine_tol or squaring) and self.refines < self.p.refine_moves:
                 self.refines += 1
                 gg = self._grasp_for(inp.pose, d, q)
                 if gg is not None:
                     hover, tool, qh, yaw = gg
                     qh[5] = g["opening"]
                     self._move(t, q, [qh])
-                    self.grasp.update(det=d, hover=hover, tool=tool, yaw=yaw, q=qh)
+                    self.grasp.update(det=d, hover=hover, tool=tool, yaw=yaw, q=qh, a=DOWN.copy(), pitch=90.0,
+                                      o=np.array([math.cos(yaw), math.sin(yaw), 0.0]), line=None,
+                                      tip=float(tool[2] - self.kin.cfg.pads["fingertip_below_tool"]))
                     self._set("HOVER", t, f"wrist camera: {1000 * shift:.0f} mm off, moving over it")
                     return
             self.grasp["det"] = d
@@ -952,13 +1196,39 @@ class TidyTask:
             self.log("REFINE: the wrist camera didn't find it: grasping on the stereo estimate")
         self._descend(t, q)
 
+    def _fingers(self, g=None):
+        """(approach, yaw) for the grasp's lines: straight down the yaw turns the roll, tilted the roll is kept."""
+        g = g or self.grasp
+        return (DOWN, g["yaw"]) if g.get("pitch", 90.0) > 89.0 else (np.asarray(g["a"], float), None)
+
+    def _shift_grasp(self, t, q, dx: float, dy: float) -> bool:
+        """A planned grasp moved (dx, dy) m (base_link): its hover again (IK), the arm there; False if out of reach."""
+        g = self.grasp
+        d3 = np.array([dx, dy, 0.0])
+        appr, yaw = self._fingers(g)
+        hover = np.asarray(g["hover"], float) + d3
+        qh = (self.kin.ik(hover, appr, yaw=yaw, seed=self.goal, flip_ok=False) if yaw is not None
+              else self.kin.ik(hover, appr, None, seed=self.goal))
+        if qh is None or not self.kin.clear(qh)[0]:
+            return False
+        qh[5] = g["opening"]
+        self._move(t, q, [qh])
+        g.update(hover=hover, tool=np.asarray(g["tool"], float) + d3, q=qh, line=None)
+        if "centre" in g:
+            g["centre"] = np.asarray(g["centre"], float) + d3
+        return True
+
     def _descend(self, t, q):
-        """Straight down to the grasp (REFINE's end, with or without a wrist frame)."""
-        wps = mo.line(self.kin, q if self.refines == 0 else self.goal, self.grasp["tool"], DOWN, self.grasp["yaw"])
+        """In along the fingers to the grasp (REFINE's end, with or without a wrist frame): the planned line, or one
+        worked out from where the arm is."""
+        g = self.grasp
+        appr, yaw = self._fingers(g)
+        wps = g.get("line") if self.refines == 0 and g.get("line") else \
+            mo.line(self.kin, q if self.refines == 0 else self.goal, g["tool"], appr, yaw)
         if wps is None:
             self._fail(t, q, "no straight way down")
             return
-        self._move(t, self.goal, wps, gripper=self.grasp["opening"])
+        self._line(t, self.goal, wps, gripper=self.grasp["opening"])
         self.stages["attempted"] = True
         self._set("DESCEND", t)
 
@@ -970,6 +1240,7 @@ class TidyTask:
             self.motion.t[-1] = t + 0.6                      # close over 0.6 s
             if self.jaw is not None:
                 self.jaw.reset()
+            self._jaw_q, self._jaw_t = None, None
             self._set("CLOSE", t)
 
     def _jaw_current(self, inp):
@@ -991,17 +1262,24 @@ class TidyTask:
         cur = self._jaw_current(inp)
         if self.jaw is not None and cur is not None:
             self.jaw.update(q[5], cur)
-        if t - self.t_state < 1.0:
+        # judged once the jaw has stopped (still for jaw_still_s), at most close_wait after the close began: read while
+        # it still closed (Dec 14, the robot: 1 s in, ~20 deg open) a jaw shutting on nothing counted as holding
+        if self._jaw_t is None or abs(q[5] - self._jaw_q) > self.p.still_rad:
+            self._jaw_q, self._jaw_t = float(q[5]), t
+        waited = t - self.t_state
+        if waited < 1.0 or (t - self._jaw_t < self.p.jaw_still_s and waited < self.p.close_wait):
             return
         held = self._held(inp, q)
         up = self.grasp["tool"] + np.array([0, 0, self.p.lift])
-        wps = mo.line(self.kin, self.goal, up, DOWN, self.grasp["yaw"], step=0.01)
+        appr, yaw = self._fingers()
+        wps = mo.line(self.kin, self.goal, up, appr, yaw, step=0.01)
         if not held:
             self._fail(t, q, f"missed (gripper at {math.degrees(q[5]):.0f} deg)", wps)
             return
         if wps is None:
-            wps = [self.poses["ready"]]
-        self._move(t, self.goal, wps, gripper=self.q_closed)
+            self._move(t, self.goal, [self.poses["ready"]], gripper=self.q_closed)
+        else:
+            self._line(t, self.goal, wps, gripper=self.q_closed)
         how = (f"jaw {math.degrees(q[5]):.0f} deg, {1000 * cur:.0f} mA" if self.jaw is not None and cur is not None
                else f"{1000 * gap_at(self.kin.cfg, q[5]):.0f} mm")
         self._set("LIFT", t, f"holding object {self.target.id} ({how})")
@@ -1011,6 +1289,10 @@ class TidyTask:
         (the fingers may have nudged it), then the grasp again from there."""
         self.tries += 1
         o = self.target
+        if self.grasp is not None and self.grasp.get("odom") is not None:
+            gx, gy, gh, gpitch = self.grasp["odom"]       # the next plan counts this one down: a different grasp
+            sx, sy = self.grasp.get("seen", (gx, gy))
+            self.tried.append((gx - sx, gy - sy, gh, gpitch))
         if self.tries > self.p.retries:
             o.status = "failed"
             self.failed += 1
@@ -1038,8 +1320,19 @@ class TidyTask:
         # block 3 mm off; a block's side is its height (the depth reads that well)
         width = min(gap, self.grasp["det"].width, o.det.top if self.mode == "tower" else math.inf)
         self.held = dict(id=o.id, width=round(gap, 4), height=round(o.det.top, 4), yaw=self.grasp["yaw"],
-                         tip=float(self.grasp["tool"][2] - self.kin.cfg.pads["fingertip_below_tool"]),
-                         zc=width / 2, yc=0.0, skew=0.0, seen=False)
+                         tip=float(self.grasp.get("tip", self.grasp["tool"][2] - self.kin.cfg.pads["fingertip_below_tool"])),
+                         zc=width / 2, yc=0.0, skew=0.0, seen=False, pitch=float(self.grasp.get("pitch", 90.0)))
+        if self.held["pitch"] <= 89.0:
+            # a tilted grip: where the tool point is from the thing's middle on the floor, in the arm plane's terms (out
+            # from the arm, left across it, up), and which side the fixed finger is: a put-down keeps the grip as taken
+            g, m = self.grasp, self.kin.mount[:2]
+            ctr = np.asarray(g.get("centre", g["tool"]), float)
+            u = ctr[:2] - m
+            u /= max(float(np.linalg.norm(u)), 1e-9)
+            left = np.array([-u[1], u[0]])
+            side = 1.0 if float(np.asarray(g["o"])[:2] @ left) >= 0 else -1.0
+            dd = np.asarray(g["tool"], float) - np.array([ctr[0], ctr[1], 0.0])
+            self.held.update(rel=(float(dd[:2] @ u), -side * width / 2, float(g["tool"][2])), side=side)
         if self.keep and self.p.held_look:
             self.t_req = t + 0.25
             self._set("HELD_LOOK", t)
@@ -1127,8 +1420,25 @@ class TidyTask:
             self._move(t, self.goal, [g])
             self._set("RELEASE", t)
 
+    def _jaw_open(self, t, q) -> bool:
+        """The jaw's opening move has played and the jaw is there (or stopped: still for jaw_still_s), then let_go s for
+        the thing to fall. A fixed wait (0.8 s) ended it early at a slow speed (Dec 14, the robot at 20 %: the open,
+        played from the closed goal at -10 deg, hadn't reached the jaw's 28 deg on the object yet, and the stow closed
+        it again: the arm carried the object back)"""
+        if t - self.t_state < 0.2 or (self.motion is not None and not self.motion.done(t)):
+            self._jaw_q, self._jaw_t, self._open_t = None, None, None
+            return False
+        if self._open_t is None:
+            if self._jaw_t is None or abs(q[5] - self._jaw_q) > self.p.still_rad:
+                self._jaw_q, self._jaw_t = float(q[5]), t
+            there = abs(q[5] - self.goal[5]) < math.radians(5.0)
+            if not there and t - self._jaw_t < self.p.jaw_still_s and t - self.t_state < self.p.open_wait:
+                return False
+            self._open_t = t
+        return t - self._open_t >= self.p.let_go
+
     def _s_release(self, t, inp, out, q):
-        if t - self.t_state < 0.8:
+        if not self._jaw_open(t, q):
             return
         o = self.target
         if o is not None:
@@ -1249,7 +1559,37 @@ class TidyTask:
         tool[2] = z_bottom + h.get("bottom_x", h["tip"] + self.kin.cfg.pads["fingertip_below_tool"])
         return tool
 
+    def _place_tilted(self, pose, z_bottom: float):
+        """(tool, a, o) that put a thing held by a tilted grip down with its bottom at z_bottom over the place: the grip
+        as it was taken (its tilt; the tool point from the thing's middle on the floor: out from the arm, left across
+        its plane, up), turned to the arm's plane at the place."""
+        pl, h = self.place, self.held
+        bx, by = self._base_from_odom(pose, pl["x"], pl["y"])
+        u = np.array([bx, by]) - self.kin.mount[:2]
+        u /= max(float(np.linalg.norm(u)), 1e-9)
+        left = np.array([-u[1], u[0]])
+        r_out, r_left, r_up = h["rel"]
+        pr = math.radians(h["pitch"])
+        a = np.array([math.cos(pr) * u[0], math.cos(pr) * u[1], -math.sin(pr)])
+        o = np.array([h["side"] * left[0], h["side"] * left[1], 0.0])
+        xy = np.array([bx, by]) + r_out * u + r_left * left
+        return np.array([xy[0], xy[1], z_bottom + r_up]), a, o
+
     def _s_p_hover(self, t, inp, out, q):
+        if self.fresh and self.held.get("pitch", 90.0) <= 89.0 and not self.place["tower"]:
+            # held by a tilted grip: down as it was taken (the arm's plane at the place)
+            self.fresh = False
+            tool, a, o = self._place_tilted(inp.pose, self.place["z"] + self.p.place_dz)
+            qh = gp.ik_grasp(self.kin, tool, a, o, q)
+            if qh is None or not self.kin.clear(qh)[0]:
+                self._place_failed(t, q, "no reach over the spot (tilted grip)")
+                return
+            qh[5] = self.q_closed
+            if not self._go(t, q, qh, gripper=self.q_closed):
+                self._place_failed(t, q, f"no checked way over the spot ({self.no_path})")
+                return
+            self.place.update(grip_yaw=math.atan2(o[1], o[0]), a=a, o=o)
+            return
         if self.fresh:
             self.fresh = False
             pl, h = self.place, self.held
@@ -1287,18 +1627,22 @@ class TidyTask:
             return
         if self._arrived(t, q):
             pl = self.place
-            tool = self._place_tool(inp.pose, pl["z"] + self.p.place_gap, pl["grip_yaw"])
-            wps = mo.line(self.kin, self.goal, tool, DOWN, pl["grip_yaw"])
+            if "a" in pl:                                # a tilted grip: down with the fingers as they are
+                tool = self._place_tilted(inp.pose, pl["z"] + self.p.place_gap)[0]
+                wps = mo.line(self.kin, self.goal, tool, pl["a"], None)
+            else:
+                tool = self._place_tool(inp.pose, pl["z"] + self.p.place_gap, pl["grip_yaw"])
+                wps = mo.line(self.kin, self.goal, tool, DOWN, pl["grip_yaw"])
             if wps is None:
                 self._place_failed(t, q, "no straight way down")
                 return
-            self._move(t, self.goal, wps, gripper=self.q_closed)
+            self._line(t, self.goal, wps, gripper=self.q_closed)
             self._set("P_DESCEND", t)
 
     def _s_p_descend(self, t, inp, out, q):
         if self._arrived(t, q, 0.04):
             g = self.goal.copy()
-            g[5] = q_for_gap(self.kin.cfg, min(gap_at(self.kin.cfg, 1.5), self.held["width"] + self.p.open_margin))
+            g[5] = self._open_q(self.held["width"])
             self._move(t, self.goal, [g])
             self.motion.t[-1] = t + 0.6
             self._set("P_OPEN", t)
@@ -1307,20 +1651,24 @@ class TidyTask:
         """Opened: only the moving jaw let go; the object still leans on the fixed finger (the tool point), and straight
         up dragged a block off the tower in the sim. So first slide the fixed finger off its side (away from the
         object, release_slide), then up."""
-        if t - self.t_state < 0.9:
+        if not self._jaw_open(t, q):
             return
         yaw = self.place["grip_yaw"]
+        appr, ly = (self.place["a"], None) if "a" in self.place else (DOWN, yaw)
         p0 = self.kin.tool(self.goal)[:3, 3]
         side = p0 - self.p.release_slide * np.array([math.cos(yaw), math.sin(yaw), 0.0])
-        wps = mo.line(self.kin, self.goal, side, DOWN, yaw, step=0.004)
+        wps = mo.line(self.kin, self.goal, side, appr, ly, step=0.004)
         up = None
         if wps:
-            up = mo.line(self.kin, wps[-1], side + np.array([0.0, 0.0, self.p.rise]), DOWN, yaw, step=0.01)
+            up = mo.line(self.kin, wps[-1], side + np.array([0.0, 0.0, self.p.rise]), appr, ly, step=0.01)
         if wps and up:
-            wps = wps + up
+            self._line(t, self.goal, wps, up)                # slide off, stop, then up
         else:
-            wps = mo.line(self.kin, self.goal, p0 + np.array([0.0, 0.0, self.p.rise]), DOWN, yaw, step=0.01)
-        self._move(t, self.goal, wps if wps else [self.poses["ready"]])
+            wps = mo.line(self.kin, self.goal, p0 + np.array([0.0, 0.0, self.p.rise]), appr, ly, step=0.01)
+            if wps:
+                self._line(t, self.goal, wps)
+            else:
+                self._move(t, self.goal, [self.poses["ready"]])
         self._set("P_RISE", t)
 
     def _s_p_rise(self, t, inp, out, q):

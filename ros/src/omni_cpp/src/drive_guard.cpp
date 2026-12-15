@@ -57,7 +57,7 @@ std::vector<GuardPoint> guard_scan_points(const std::vector<float>& ranges, doub
 }
 
 double DriveGuard::free_distance(double ux, double uy, double* nx, double* ny) const {
-    const double R = cfg.radius, R2 = R * R, inner = R - cfg.self_margin;
+    const double R = cfg.radius + cfg.clearance, R2 = R * R, inner = cfg.radius - cfg.self_margin;
     auto travel = [&](const GuardPoint& p, double* d) {   // how far the circle goes along u before it meets p
         double r2 = p.x * p.x + p.y * p.y;
         if (r2 < inner * inner) return false;              // the robot's own structure

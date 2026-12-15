@@ -16,6 +16,13 @@
 // calibration (a LeRobot calibration json; "" = the sim's nominal one), load_calibration (the arm load calibration's json,
 // omni_calib arm_load; "" = the nominal model; reread when the file changes), rate (50), tf_hz (0 = rate), config
 // ("" | d435 | a json path), the servo settings written at connect, the strain detector and the reflex.
+//
+// Asleep (Dec 14, the Pi's CPU: an idle arm cost 17% of a core): with awake_topic set (std_msgs/Bool, latched; the
+// console's Wake arm / Sleep arm, hardware.launch.py) the driver sleeps until it is woken or a motion arrives: the bus
+// cycle at sleep_rate (2 Hz) with the torque on, holding where it is (the servos hold by themselves; the cycle still
+// reads their health and the e-stop), no IMU subscription, the e-stop from mcu_state_sleep_topic (10 Hz) instead of
+// 200 Hz. A motion wakes it at once and keeps it awake until sleep_after s after the arm stopped. awake_topic "" (the
+// default: the sim, the bench) = always awake, as before.
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -238,6 +245,13 @@ public:
                                              "the gripper's torque limit, 0.1 % of stall (a stalled STS3215 heats)");
         bus_timeout_ = P::number(*this, "bus_timeout", 0.02, 0.002, 0.5, "s: the wait for each servo's reply", true);
         retry_s_ = P::number(*this, "retry_s", 2.0, 0.2, 60.0, "s between attempts to open the bus");
+        awake_topic_ = P::text(*this, "awake_topic", "",
+                               "std_msgs/Bool (latched): the arm woken (true) or asleep; \"\" = always awake");
+        sleep_rate_ = P::number(*this, "sleep_rate", 2.0, 0.5, 20.0, "Hz: the bus cycle while asleep (holding, health)");
+        sleep_after_ = P::number(*this, "sleep_after", 3.0, 0.0, 60.0,
+                                 "s after a motion ended before an un-woken arm goes back to sleep", true);
+        mcu_sleep_topic_ = P::text(*this, "mcu_state_sleep_topic", "/mcu/state_10hz",
+                                   "omni_interfaces/McuState while asleep: the e-stop at a lower rate");
         live_ = std::make_unique<P::Live>(*this);
         live_->bind("arm_torque", &core_->arm_torque);
         live_->bind("grip_torque", &core_->grip_torque);
@@ -252,28 +266,64 @@ public:
         live_->bind("deflect_settle", &core_->deflect.settle);
         live_->bind("reflex_backoff", &core_->reflex.backoff);
         live_->bind("reflex_soft_torque", &core_->reflex.soft_torque);
-        tf_every_ = tf_hz > 0 ? std::max(1, (int)std::lround(rate_ / tf_hz)) : 1;
-        out_every_ = std::max(1, (int)(rate_ / 10));
-        hw_every_ = std::max(1, (int)(rate_ / 5));
+        live_->bind("sleep_after", &sleep_after_);
+        tf_hz_ = tf_hz;
 
         p_js_ = create_publisher<sensor_msgs::msg::JointState>("/arm/joint_states", 10);
         p_out_ = create_publisher<std_msgs::msg::Bool>("/arm/out", 10);
         p_hw_ = create_publisher<ArmHardware>("/arm/hw", 10);
         p_servo_ = create_publisher<ArmServoState>("/arm/servo", 10);
-        s_imu_ = create_subscription<sensor_msgs::msg::Imu>(imu_topic_, rclcpp::SensorDataQoS(),
-                                                            [this](sensor_msgs::msg::Imu::ConstSharedPtr m) { on_imu(*m); });
         p_tf_ = create_publisher<tf2_msgs::msg::TFMessage>("/tf", rclcpp::QoS(100));
         s_motion_ = create_subscription<ArmMotion>("/arm/motion", 10, [this](ArmMotion::ConstSharedPtr m) { on_motion(*m); });
-        std::string mcu_topic = P::text(*this, "mcu_state_topic", "/mcu/state",
-                                        "omni_interfaces/McuState: a pressed e-stop (mode ESTOP) holds the arm");
-        s_mcu_ = create_subscription<omni_interfaces::msg::McuState>(
-            mcu_topic, rclcpp::SensorDataQoS(), [this](omni_interfaces::msg::McuState::ConstSharedPtr m) { on_mcu(*m); });
-        timer_ = rclcpp::create_timer(this, get_clock(), rclcpp::Duration::from_seconds(1.0 / rate_), [this] { tick(); });
-        RCLCPP_INFO(get_logger(), "arm driver on %s at %.0f Hz (%s)", port_spec_.c_str(), rate_, config_file(config).c_str());
+        mcu_topic_ = P::text(*this, "mcu_state_topic", "/mcu/state",
+                             "omni_interfaces/McuState: a pressed e-stop (mode ESTOP) holds the arm");
+        if (!awake_topic_.empty())
+            s_awake_ = create_subscription<std_msgs::msg::Bool>(
+                awake_topic_, rclcpp::QoS(1).transient_local(),
+                [this](std_msgs::msg::Bool::ConstSharedPtr m) { woken_ = m->data; update_awake(); });
+        set_awake(awake_topic_.empty());
+        const std::string sleeps = awake_topic_.empty() ? "" : " asleep until woken on " + awake_topic_ + " or a motion";
+        RCLCPP_INFO(get_logger(), "arm driver on %s at %.0f Hz (%s)%s", port_spec_.c_str(), rate_,
+                    config_file(config).c_str(), sleeps.c_str());
     }
 
 private:
     double now_s() { return now().seconds(); }
+
+    // -- asleep / awake (the header) ----------------------------------------------------------------------------------
+    // The timer stays at rate (a callback that returns at once costs next to nothing); asleep, only every
+    // sleep_every_-th one runs a cycle. Recreating the timer from its own callback is what this avoids.
+    void set_awake(bool a) {
+        if (a == awake_ && started_) return;
+        bool first = !started_;
+        started_ = true, awake_ = a;
+        if (a) {
+            tf_every_ = tf_hz_ > 0 ? std::max(1, (int)std::lround(rate_ / tf_hz_)) : 1;
+            out_every_ = std::max(1, (int)(rate_ / 10));
+            hw_every_ = std::max(1, (int)(rate_ / 5));
+            s_imu_ = create_subscription<sensor_msgs::msg::Imu>(
+                imu_topic_, rclcpp::SensorDataQoS(), [this](sensor_msgs::msg::Imu::ConstSharedPtr m) { on_imu(*m); });
+        } else {
+            tf_every_ = out_every_ = hw_every_ = 1;               // every (slow) cycle
+            s_imu_.reset();
+        }
+        sleep_every_ = std::max(1, (int)std::lround(rate_ / sleep_rate_));
+        const std::string& topic = a || mcu_sleep_topic_.empty() ? mcu_topic_ : mcu_sleep_topic_;
+        s_mcu_ = create_subscription<omni_interfaces::msg::McuState>(
+            topic, rclcpp::SensorDataQoS(), [this](omni_interfaces::msg::McuState::ConstSharedPtr m) { on_mcu(*m); });
+        if (!timer_)
+            timer_ = rclcpp::create_timer(this, get_clock(), rclcpp::Duration::from_seconds(1.0 / rate_), [this] { tick(); });
+        if (!first) {
+            RCLCPP_INFO(get_logger(), a ? "arm awake: the bus at %.0f Hz" : "arm asleep: the bus at %.1f Hz, holding",
+                        a ? rate_ : sleep_rate_);
+            publish_hw();
+        }
+    }
+
+    void update_awake() {
+        if (awake_topic_.empty()) return;
+        set_awake(woken_ || core_->moving || now_s() - t_motion_ < sleep_after_);
+    }
 
     // -- the load model (design.md 4.5) -----------------------------------------------------------------------------
     void load_model() {
@@ -368,6 +418,8 @@ private:
 
     void on_motion(const ArmMotion& m) {
         motion_id_ = m.id;
+        t_motion_ = now_s();
+        set_awake(true);                                  // a motion wakes it at once (Tidy, Fetch, Tower, the page)
         std::string why;
         if (estop_ && m.command == ArmMotion::MOVE) {
             RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "arm motion %u refused: the e-stop is pressed", m.id);
@@ -387,6 +439,7 @@ private:
 
     // -- the cycle ------------------------------------------------------------------------------------------------
     void tick() {
+        if (!awake_ && ++skip_ % sleep_every_ != 0) return;    // asleep: a cycle at sleep_rate only
         connect();
         if (!core_->connected()) {
             if (++k_ % hw_every_ == 0) publish_hw();
@@ -431,6 +484,8 @@ private:
         if (k_ % hw_every_ == 0 || was_moving != core_->moving || core_->reflexes != reflexes || !gone.empty() ||
             core_->revivals != revivals)
             publish_hw();
+        if (was_moving && !core_->moving) t_motion_ = now_s();   // sleep_after counts from the arm stopping
+        update_awake();
     }
 
     void publish_servo() {
@@ -512,13 +567,19 @@ private:
         m.reflex_active = c.reflex_active;
         m.servo_notes = c.config_notes;
         m.estop = estop_;
+        m.asleep = !awake_;
         p_hw_->publish(m);
     }
 
     std::string port_spec_;
-    double rate_ = 50;
-    int tf_every_ = 1, out_every_ = 5, hw_every_ = 10;
-    long k_ = 0;
+    double rate_ = 50, tf_hz_ = 0;
+    int tf_every_ = 1, out_every_ = 5, hw_every_ = 10, sleep_every_ = 25;
+    long k_ = 0, skip_ = 0;
+    // asleep / awake
+    std::string awake_topic_, mcu_topic_, mcu_sleep_topic_;
+    double sleep_rate_ = 2.0, sleep_after_ = 3.0, t_motion_ = -1e9;
+    bool awake_ = true, woken_ = false, started_ = false;
+    rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr s_awake_;
     std::unique_ptr<ArmDriverCore> core_;
     std::unique_ptr<Transport> port_;
     double t_connect_ = -1e9, bus_timeout_ = 0.02, retry_s_ = 2.0;

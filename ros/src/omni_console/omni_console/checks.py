@@ -218,6 +218,14 @@ def preflight(s: dict, fw: dict | None = None) -> list:
                         lvl + (f" (σ {100 * sig:.0f} cm)" if isinstance(sig, (int, float)) else "")
                         + (f": {why}" if why else ""), NAV_FEATURES))
 
+    # design.md 4.15 (proposal): VIO only where it runs (vio:=true); warn-only, it blocks nothing until it is adopted
+    vio = s.get("vio")
+    if vio is not None:
+        st = str(vio.get("state", "?"))
+        out.append(_row("vio", "VIO", "ok" if st == "OK" else "na" if st == "OFF" else "warn",
+                        st + (f": {vio['why']}" if vio.get("why") else "")
+                        + (" · fused into the EKF" if vio.get("fused") else "")))
+
     arm = s.get("arm")
     if arm is None:
         out.append(_row("arm", "Arm", "na", "No arm state (arm_node not running, or not the arm robot)"))
@@ -423,7 +431,7 @@ BRINGUP = (
        [("max_temp", "hottest servo", "°C")], ["arm.torque", "arm.ok", "arm.temps"],
        [("Ready", "arm", {"do": "pose", "name": "ready"}), ("High", "arm", {"do": "pose", "name": "high"}),
         ("Over the bin", "arm", {"do": "pose", "name": "drop"}), ("Stow", "arm", {"do": "pose", "name": "stow"}),
-        ("Open", "arm", {"do": "gripper", "gap_mm": 70}), ("Close", "arm", {"do": "gripper", "gap_mm": 0})]),
+        ("Open", "arm", {"do": "gripper", "open": True}), ("Close", "arm", {"do": "gripper", "gap_mm": 0})]),
     _c("camera", "5 Picking", "D435 depth and colour",
        "The riser D435 sees the floor from about 0.31 m and its colour lines up with its depth.",
        ["A toy on the floor 0.5 m in front"],

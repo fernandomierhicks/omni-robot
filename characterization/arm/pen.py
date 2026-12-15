@@ -5,6 +5,8 @@ omni.sh, which sets the bench's ROS domain:
     ros/omni.sh arm-pen find [--color red] [--shape any|square|round|long] [--range 0.8]
     ros/omni.sh arm-pen pick ID                 # one object of the last find: look, grasp, the bin
     ros/omni.sh arm-pen grab [--shape round]    # find, the best candidate, pick; then the camera checks the spot
+    ros/omni.sh arm-pen pick ID --hold          # grasp, lift, hold it over its spot (no bin; the pen's pick)
+    ros/omni.sh arm-pen place X,Y[,Z]           # put the held thing down there (base_link m), never the bin
     (a pick saves the D435's colour at each step in ~/omni_data/pen/pick_*/; afterwards the camera looks again: an
     object still within 4 cm of its spot is a miss, whatever the gripper read)
     ros/omni.sh arm-pen loadcal [--quick]       # the joints' load model, unattended: holds + sweeps, the driver's
@@ -28,6 +30,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 import struct
 import sys
@@ -41,6 +44,8 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
 OUT = Path(os.path.expanduser("~/omni_data/pen"))
+# base_link m, in front only (a monitor stands behind the pen): juggle's spots, each in the camera's floor view
+JUGGLE_SPOTS = [(0.36, 0.06), (0.42, -0.10), (0.34, -0.06), (0.44, 0.10), (0.39, 0.00)]
 STILL_R = 0.04                  # m: a candidate this near the picked object's spot after the pick: it is still there
 
 
@@ -167,28 +172,107 @@ class Pen(Node):
             print(f"  picture: {p}")
         return f
 
-    def pick(self, oid: int, timeout: float = 120.0) -> dict:
+    def pick(self, oid: int, timeout: float = 120.0, hold: bool = False) -> dict:
+        """hold (Dec 8): keep it, held where the lift ended over its spot (keep, carry here): nothing swings to the
+        bin. A stop while holding bins it, so with hold a timeout only holds the arm where it is."""
         t0 = time.monotonic()
         where = next(((c["x"], c["y"]) for c in (self.found or {}).get("candidates", []) if c["id"] == oid), None)
         self.record(True)
         rec = self.rec
         try:
-            self.send(verb="tidy", only=int(oid), max_objects=1, radius=2.0)
+            extra = dict(keep=True, carry="here") if hold else {}
+            self.send(verb="tidy", only=int(oid), max_objects=1, radius=2.0, **extra)
             self.wait(lambda: (self.state or {}).get("tidy_on"), 5.0, "task start")
             done = self.wait(lambda: not (self.state or {}).get("tidy_on"), timeout, "end of the pick")
             if not done:
-                self.send(verb="stop")
+                self.send(verb="hold" if hold else "stop")
         finally:
             self.record(False)
         tk = (self.state or {}).get("tidy") or {}
         r = dict(outcome=tk.get("outcome") or tk.get("reason") or ("timeout" if not done else "?"),
                  stages=tk.get("stages", {}), seconds=round(time.monotonic() - t0, 1), still_there=None)
         print(f"  pick {oid}: {r['outcome']} {r['stages']} in {r['seconds']} s; frames: {rec}")
+        if tk.get("grasp"):                                # Dec 10: the grasp planner's choice (grasp.describe)
+            r["grasp"] = tk["grasp"]
+            print(f"  grasp: {tk['grasp']}")
         if where is not None:
             r["still_there"] = self.still_there(*where)
             print(f"  check: {'MISSED: still on the plate' if r['still_there'] else 'gone from the plate'} "
                   f"(the camera, within {STILL_R * 100:.0f} cm of ({where[0]:.3f}, {where[1]:+.3f}))")
         return r
+
+    def place(self, x: float, y: float, z: float = 0.0, timeout: float = 150.0) -> dict:
+        """Put the held object down at (x, y) base_link, in front, its bottom at height z (0: the floor; another
+        object's top) (Dec 8): over the spot from where the arm stands, down, open, up to the high pose. Never the bin."""
+        self.record(True)
+        rec = self.rec
+        try:
+            self.send(verb="place", x=float(x), y=float(y), z=float(z), frame="base")
+            self.wait(lambda: (self.state or {}).get("tidy_on"), 8.0, "place start")
+            done = self.wait(lambda: not (self.state or {}).get("tidy_on"), timeout, "end of the place")
+            if not done:
+                self.send(verb="hold")
+        finally:
+            self.record(False)
+        tk = (self.state or {}).get("tidy") or {}
+        r = dict(outcome=tk.get("outcome") or tk.get("reason") or ("timeout" if not done else "?"),
+                 held=tk.get("held"))
+        print(f"  place at ({x:.3f}, {y:+.3f}, z {z:.3f}): {r['outcome']}; frames: {rec}")
+        return r
+
+    def put_on(self, oid: int, onto: int, rng: float = 0.8) -> dict:
+        """Dec 8: pick object oid (held over its spot, no bin) and put it down on top of object onto (its find's
+        place and height)."""
+        f = self.find(None, "any", rng, save=True)
+        cands = {c["id"]: c for c in (f or {}).get("candidates") or []}
+        if oid not in cands or onto not in cands:
+            print(f"  ids {oid} and {onto} must both be in the find ({sorted(cands)})")
+            return dict(outcome="not_found")
+        b = cands[onto]
+        top = b["size_mm"][2] / 1000.0
+        print(f"  onto object {onto}: ({b['x']:.3f}, {b['y']:+.3f}), top {1000 * top:.0f} mm")
+        r = self.pick(int(oid), hold=True)
+        if r["outcome"] != "held":
+            print("  the pick didn't end holding it: stopping here")
+            return r
+        return self.place(b["x"], b["y"], top)
+
+    def juggle(self, spots: list[tuple[float, float]], rng: float = 0.8) -> list[dict]:
+        """Dec 8: the held object down at each spot in turn, found again and picked up (held over its spot, no bin)."""
+        log = []
+        for i, (x, y) in enumerate(spots, 1):
+            print(f"\n  round {i}/{len(spots)}: down at ({x:.3f}, {y:+.3f})")
+            held = ((self.state or {}).get("tidy") or {}).get("held")
+            if not held:
+                print("  nothing held: stopping")
+                break
+            p = self.place(x, y)
+            row = dict(spot=[x, y], place=p["outcome"])
+            log.append(row)
+            if p["outcome"] != "placed":
+                print("  the place didn't end placed: stopping here")
+                break
+            self.wait(lambda: False, 1.5, "")                 # the arm out of view, the depth settles
+            f = self.find(None, "any", rng, save=True)
+            cands = (f or {}).get("candidates") or []
+            if not cands:
+                print("  the camera doesn't find it: stopping")
+                break
+            c = min(cands, key=lambda c: math.hypot(c["x"] - x, c["y"] - y))
+            row["found"] = [c["x"], c["y"]]
+            row["off_mm"] = round(1000 * math.hypot(c["x"] - x, c["y"] - y), 1)
+            print(f"  found it {row['off_mm']:.0f} mm from where it was put: id {c['id']} at ({c['x']:.3f}, "
+                  f"{c['y']:+.3f})")
+            r = self.pick(int(c["id"]), hold=True)
+            row.update(pick=r["outcome"], stages=r["stages"], seconds=r["seconds"])
+            if r["outcome"] != "held":
+                print("  the pick didn't end holding it: stopping here")
+                break
+        print("\n  round  spot              place   found off   pick")
+        for i, r in enumerate(log, 1):
+            print(f"  {i:>5}  ({r['spot'][0]:.3f}, {r['spot'][1]:+.3f})  {r['place']:<7} "
+                  f"{(str(r.get('off_mm', '-')) + ' mm'):<10} {r.get('pick', '-')} {r.get('seconds', '')}")
+        return log
 
     # -- the jaw's own numbers (Dec 6): open / close cycles, its position and current from the servo ------------------
     def jaw_cycles(self, open_deg: float, close_deg: float, cycles: int, torques: list[int], hold: float) -> Path:
@@ -378,7 +462,7 @@ class Pen(Node):
             if moves:
                 for k, q in enumerate(CONTACT_TOUR + [CONTACT_TOUR[0]]):
                     print(f"  move {k + 1}: {q}", flush=True)
-                    self.send(verb="goto", joints=q + [None], speed=0.5)   # the tidy's (motion.SPEED_FRAC)
+                    self.send(verb="goto", joints=q + [None], speed=0.5)   # the load cal's sweep (the tidy's speed before Dec 8)
                     self.wait(lambda: False, 4.0, "")
             else:
                 print(f"  watching {seconds:.0f} s: push the arm", flush=True)
@@ -425,13 +509,33 @@ class Pen(Node):
             self.wait(lambda: ft.done(), 3.0, "grip_torque set")
         return was
 
+    def _pen_kin(self):
+        """omni_arm's kinematics of the pen config as it is now (reread when it changes)."""
+        p = Path(__file__).resolve().parent / "robot_arm_pen.json"
+        m = p.stat().st_mtime
+        if getattr(self, "_kin_m", None) != m:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ros" / "src" / "omni_arm"))
+            from omni_arm.kinematics import ArmConfig, ArmKinematics
+            self._kin, self._kin_m = ArmKinematics(ArmConfig(p)), m
+        return self._kin
+
+    def servo_rad(self, q_true):
+        """What the servos are sent for true joint angles (rad, 5): the config's joint correction undone, as arm_brain
+        does (omni_arm to_servo; the same angles without one). Dec 8."""
+        import numpy as np
+        return list(self._pen_kin().to_servo(np.r_[np.asarray(q_true, float)[:5], 0.0])[:5])
+
+    def true_rad(self, q_servo):
+        import numpy as np
+        return list(self._pen_kin().to_true(np.r_[np.asarray(q_servo, float)[:5], 0.0])[:5])
+
     def goto_settled(self, live, q_deg, jaw_deg=None, speed=0.3, timeout=12.0, settle=0.5) -> bool:
         """goto (deg; jaw None = keep) and wait until the goal holds there and the joints are still: every |velocity|
         under 0.02 rad/s and position_raw within 0.05 deg over `settle` s. False: the goal never got there (refused)
         or the arm never settled."""
         import math
         self.send(verb="goto", joints=[float(v) for v in q_deg] + [jaw_deg], speed=speed)
-        want = [math.radians(v) for v in q_deg]
+        want = self.servo_rad([math.radians(v) for v in q_deg])   # /arm/servo's goal: servo angles (Dec 8)
         t_end = time.monotonic() + timeout
         t_goal = None
         while time.monotonic() < t_end:
@@ -504,7 +608,7 @@ class Pen(Node):
             if not self.wait(lambda: live["raw"] is not None, 5.0, "/arm/servo"):
                 return None
             if roll_deg is not None:
-                q_go = [math.degrees(v) for v in (live["goal"] or live["raw"])[:5]]
+                q_go = [math.degrees(v) for v in self.true_rad((live["goal"] or live["raw"])[:5])]
                 if isinstance(roll_deg, str):                  # "a,b,c,d,e" deg, "_" keeps that joint
                     for j, v in enumerate(roll_deg.split(",")[:5]):
                         if v.strip() not in ("", "_"):
@@ -596,7 +700,16 @@ class Pen(Node):
         poses, st = tc.plan(tc.with_factory_colour(raw_plan, info), tc.camera_from_info(info), n, seed=seed,
                             **(dict(floor_z=tc.LOW_FLOOR_Z, low_n=n // 3) if low else {}))
         print(f"  plan: {st}", flush=True)
+        armed = [low]
+
+        def put_back():                                        # first, and at any exit: no ROS needed for it
+            if armed[0] and cfg_path.read_text() != orig:
+                cfg_path.write_text(orig)
+                print("  the pen's own config back (robot_arm_pen.json)", flush=True)
+            armed[0] = False                                   # once: at exit it once undid the install after it
         if low:
+            import atexit
+            atexit.register(put_back)
             cfg_path.write_text(json.dumps(raw_plan, indent=2) + "\n")
             if not self.restart_stack("the low run's floor"):
                 cfg_path.write_text(orig)
@@ -679,14 +792,17 @@ class Pen(Node):
                 seen = ", ".join(f"{i} x{len(v)}" for i, v in tags_k.items()) or "none"
                 print(f"  pose {k + 1}/{len(poses)}: tags {seen}; moved {rec['moved_deg']:.3f} deg", flush=True)
         finally:
-            self.goto_settled(live, high, speed=0.3, timeout=15.0)
-            if was_tq is not None:
-                self.set_grip_torque(was_tq)
-            self.destroy_subscription(sub)
-            if low:
-                cfg_path.write_text(orig)
-                print("  the pen's own floor back", flush=True)
-                self.restart_stack("the pen's own floor back")
+            put_back()                                         # Dec 8: an interrupt once left the low copy in place
+            try:
+                self.goto_settled(live, high, speed=0.3, timeout=15.0)
+                if was_tq is not None:
+                    self.set_grip_torque(was_tq)
+                self.destroy_subscription(sub)
+                if low:
+                    self.restart_stack("the pen's own floor back")
+            except Exception as e:                             # ROS already shut down (Ctrl-C)
+                print(f"  cleanup cut short ({type(e).__name__}): restart the robot step if the floor was low",
+                      flush=True)
         print(f"  {ok_n} poses recorded in {d}; the arm at its high pose, the jaw still on the cube", flush=True)
         if solve_after and ok_n >= 15:
             self.tagcal_install(d, cube_kg)
@@ -1062,7 +1178,7 @@ class Pen(Node):
             self.destroy_subscription(sub_js)
 
     # -- the fingertip touched on the plate (Dec 6): predicted against touched height, old model and new ----------------
-    def restart_stack(self, why: str, timeout: float = 90.0) -> bool:
+    def restart_stack(self, why: str, timeout: float = 180.0) -> bool:
         """The bench console's supervisor (8090) restarts its robot step: arm_driver and arm_node reread
         robot_arm_pen.json. Waits for /arm/state with the arm connected again."""
         import urllib.request
@@ -1078,10 +1194,32 @@ class Pen(Node):
         self.wait(lambda: False, 8.0, "")
         ok = self.wait(lambda: (self.state or {}).get("connected") and (self.state or {}).get("fixed_base") is not None,
                        timeout, "the arm back after the restart")
-        if ok:
-            self.seen_ev = max([e["n"] for e in self.state.get("events", [])] or [0])
-            self.wait(lambda: False, 3.0, "")
-        return bool(ok)
+        if not ok:
+            return False
+        # Dec 8: a handshake before any goto: a hold (the arm holds anyway) until its "holding" event comes back. The
+        # new arm_node answers nothing for its first ~40-60 s (its first state works out pick.reach_band, ~0.5 s for
+        # each of 100 x: py-spy, Dec 8), and it numbers its events from 1 again: an event is new by (n, t), not by n
+        # above the old node's. A new publisher every third try (the old one once never reached the new node)
+        def seen():
+            return {(e["n"], e.get("t")) for e in (self.state or {}).get("events", [])}
+        t_end = time.time() + 120.0
+        attempt = 0
+        while time.time() < t_end:
+            if attempt % 3 == 0:
+                self.destroy_publisher(self.pub)
+                self.pub = self.create_publisher(String, "/arm/request", 10)
+                self.wait(lambda: self.pub.get_subscription_count() > 0, 5.0, "")
+            attempt += 1
+            old = seen()
+            self.pub.publish(String(data=json.dumps({"verb": "hold"})))
+            if self.wait(lambda: any((e["n"], e.get("t")) not in old and e.get("text") == "holding" for e in
+                                     (self.state or {}).get("events", [])), 5.0, ""):
+                break
+        else:
+            print("  the restarted arm_node doesn't answer this script's requests", flush=True)
+            return False
+        self.seen_ev = max([e["n"] for e in self.state.get("events", [])] or [0])
+        return True
 
     def depth_plane(self, timeout: float = 5.0):
         """The plate in the D435's depth optical frame from one depth frame (the arm out of view): (n, d) with n.p = d
@@ -1368,7 +1506,8 @@ def trials(pen: Pen, n: int, color, shape, rng):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cmd", choices=["find", "pick", "grab", "jaw", "jawtest", "loadcal", "contact", "tidy", "trials",
-                                    "tagcal", "tagcheck", "touch", "gripcal", "target", "calinstall", "cubecheck", "stop"])
+                                    "tagcal", "tagcheck", "touch", "gripcal", "target", "calinstall", "cubecheck", "juggle", "puton", "place",
+                                    "stop"])
     ap.add_argument("--apply", action="store_true",
                     help="gripcal, target solve: write the corrected camera and restart the stack")
     ap.add_argument("--cube", action="store_true", help="gripcal: fit the tag cube in the jaw instead of the hand")
@@ -1388,6 +1527,7 @@ def main() -> int:
                     help="loadcal: reuse the last saved run's free holds and sweeps (~/.omni_armbench/arm_load_runs)")
     ap.add_argument("--moves", action="store_true", help="contact: a tour of moves, no one touching (false contacts)")
     ap.add_argument("arg", nargs="?", help="pick: the object's id; trials: how many; target: new, place or solve")
+    ap.add_argument("--hold", action="store_true", help="pick: keep it, held over its spot after the lift (no bin)")
     ap.add_argument("--color", default=None)
     ap.add_argument("--shape", default="any")
     ap.add_argument("--range", type=float, default=0.8, help="m: farther candidates are dropped (default 0.8)")
@@ -1410,7 +1550,15 @@ def main() -> int:
                 print("pick ID (from find)")
                 return 2
             pen.find(None, "any", a.range, save=False)        # where it is (its id stays): the check after the pick
-            pen.pick(int(a.arg))
+            pen.pick(int(a.arg), hold=a.hold)
+        elif a.cmd == "place":                                # Dec 10: put the held thing down at X,Y[,Z] (base_link)
+            v = [float(s) for s in str(a.arg).split(",")]
+            pen.place(v[0], v[1], v[2] if len(v) > 2 else 0.0)
+        elif a.cmd == "puton":                                # Dec 8: pick A, put it on B (ids from find: A,B)
+            oid, onto = (int(v) for v in str(a.arg).split(","))
+            pen.put_on(oid, onto, a.range)
+        elif a.cmd == "juggle":                               # Dec 8: put it down here and there, pick it up again
+            pen.juggle(JUGGLE_SPOTS[:int(a.arg or len(JUGGLE_SPOTS))], a.range)
         elif a.cmd == "jaw":                                  # the jaw's open / close cycles to a CSV (jaw_cal.py)
             p = pen.jaw_cycles(60.0, -10.0, int(a.arg or 3), [500, 300, 200], 2.5)
             print(f"  jaw cycles: {p}")
@@ -1469,6 +1617,10 @@ def main() -> int:
             trials(pen, int(a.arg or 10), a.color, a.shape, a.range)
         return 0
     except KeyboardInterrupt:
+        if getattr(a, "hold", False) or a.cmd in ("juggle", "puton", "place"):  # a stop while holding goes to the bin: hold instead
+            pen.send(verb="hold")
+            print("\n  interrupted: the arm holds where it is")
+            return 130
         pen.send(verb="stop")
         print("\n  stopped: the arm stows")
         return 130

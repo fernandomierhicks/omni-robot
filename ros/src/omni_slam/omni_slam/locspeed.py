@@ -19,6 +19,10 @@ the whole lateness L (arrival - stamp): v = odom_only_m / L. Two signals:
               15 cm -> 0.6, 30 cm -> 0.3 (est). Each source (pc, robot) is tracked alone, so the arbiter switching
               SLAMs is not a correction; a relocalization (loc_monitor's own) quiets it for a moment.
 
+VIO (Dec 10, design.md 4.15, proposal): while omni_vio's velocity is fused into the EKF (its /vio/status says fused, fresh
+within vio_fresh_s), odometry between corrections is VIO-grade, and the budget is vio_odom_m (est 1.5 m: VIO's ~1% drift
+in the sim against the wheels' 5-8%) instead of odom_only_m. Unfused, stale or absent: odom_only_m, as before.
+
 The cap is the lower of the two, never below v_min (the lidar guard keeps the robot off things whatever the map says;
 LOST stops the robot through the console). It falls at once and rises only after hold_s with nothing lower, at rise
 m/s per s. None (math.inf) while nothing limits it. Parked, slam_toolbox sends nothing (its travel gates): the window
@@ -45,6 +49,8 @@ class LocSpeedConfig:
     v_free: float = 3.0                     # m/s: a cap at or above this is none
     hold_s: float = 2.0                     # s with nothing lower before the cap rises
     rise: float = 1.0                       # m/s per s: the cap's rise (0.6 -> 2.0 in 1.4 s after the hold)
+    vio_odom_m: float = 1.5                 # m on odometry alone while VIO is fused into the EKF (est, design.md 4.15)
+    vio_fresh_s: float = 1.0                # s: VIO's "fused" counts this long after its last status
 
 
 @dataclass
@@ -70,6 +76,7 @@ class LocSpeed:
         self.why = ""
         self.latency = None
         self.jump = None
+        self.t_vio = None                           # the last time VIO said it is fused into the EKF
 
     # -- inputs ---------------------------------------------------------------------------------------------------
     def odometry(self, t: float, x: float, y: float):
@@ -92,6 +99,17 @@ class LocSpeed:
                 then = sk
                 break
         return self.odom[-1][1] - then
+
+    def vio(self, t: float, fused: bool):
+        """omni_vio's status: its velocity fused into the EKF now (or not)."""
+        self.t_vio = t if fused else None
+
+    def vio_fused(self, t: float) -> bool:
+        return self.t_vio is not None and t - self.t_vio <= self.c.vio_fresh_s
+
+    def odom_m(self, t: float) -> float:
+        """The metres odometry may drive alone now: VIO's budget while it is fused, else the wheels'."""
+        return self.c.vio_odom_m if self.vio_fused(t) else self.c.odom_only_m
 
     def set_source(self, src: str):
         """The SLAM giving map -> odom now: "robot" or "pc" (slam_arbiter's state; robot without it)."""
@@ -142,8 +160,9 @@ class LocSpeed:
         if driven is not None and driven > c.stale_m and t - s.t_stamp > lat:
             lat, why_lat = t - s.t_stamp, f"no SLAM correction for {driven:.1f} m"
         self.latency = lat
-        if lat > 1e-3 and c.odom_only_m / lat < raw:
-            raw, why = c.odom_only_m / lat, why_lat
+        budget = self.odom_m(t)
+        if lat > 1e-3 and budget / lat < raw:
+            raw, why = budget / lat, why_lat + (" (VIO odometry)" if self.vio_fused(t) else "")
         big = max((j for _, j in s.jumps), default=0.0)
         self.jump = big
         for size, v in c.jump_caps:
@@ -174,4 +193,5 @@ class LocSpeed:
         def r(v, n=3):
             return None if v is None or not math.isfinite(v) else round(v, n)
         return dict(cap=r(self.out, 2), why=self.why or None, source=self.source, latency_s=r(self.latency),
-                    correction_m=r(self.jump))
+                    correction_m=r(self.jump), vio=self.t_vio is not None,
+                    odom_m=r(self.c.vio_odom_m if self.t_vio is not None else self.c.odom_only_m, 2))

@@ -30,7 +30,8 @@ MSG_CMD, MSG_STATE, MSG_IMU, MSG_INFO, MSG_TIME, MSG_DIAG = 0x01, 0x81, 0x82, 0x
 MSG_LOG_CMD, MSG_LOG_INFO, MSG_LOG_DATA = 0x02, 0x86, 0x87          # protocol 12: the SD flight logger
 TE_SYNC, TE_CAM_TRIGGER, TE_CAM_STROBE = 1, 2, 3
 TIME_KINDS = {TE_SYNC: "sync", TE_CAM_TRIGGER: "cam_trigger", TE_CAM_STROBE: "cam_strobe"}
-PROTOCOL_VERSION = 12          # protocol.h PROTOCOL_VERSION: bump both with any body change (12: the SD logger)
+PROTOCOL_VERSION = 13          # protocol.h PROTOCOL_VERSION: bump both with any body change (12: the SD logger;
+                               # 13, Dec 14: INFO's 12 V and 19 V rails)
 DM_NO_REPLY = 0xFF             # protocol 8: State.dm_err for a motor that isn't answering (protocol.h)
 REQ_DISARM, REQ_AUTO = 0, 1
 PROFILE_ADULT, PROFILE_KID = 0, 1
@@ -46,7 +47,9 @@ FEED_STATES = {0: "IDLE", 1: "SEAT", 2: "RUN", 3: "DONE"}
 CMD_FMT = struct.Struct("<Q4B6fQ3fQ2fHH")
 STATE_FMT = struct.Struct("<3Q4BH4B9f3f2f3f2B2HfHH3H4f4f4f2B8h")
 IMU_FMT = struct.Struct("<Q4f3f3f")
-INFO_FMT = struct.Struct("<QH12s2B8h4B4Bf")     # + i_bus, the battery current (protocol 12, Dec 3)
+INFO_FMT = struct.Struct("<QH12s2B8h4B4Bf4f")   # + i_bus, the battery current (protocol 12, Dec 3); + v_12, i_12,
+                                                # v_19, i_19, the 12 V and 19 V rails (protocol 13, Dec 14)
+INFO_FMT_12 = struct.Struct("<QH12s2B8h4B4Bf")  # protocol 12's (older recordings, an MCU still to flash)
 TIME_FMT = struct.Struct("<QB3xII")
 DIAG_FMT = struct.Struct("<Q4H4H4H4H6H4B4HI2HI")     # protocol 11 (Dec 1): the drive motors' and CAN1's health, 10 Hz
 assert DIAG_FMT.size == 76, "DiagBody layout changed: update protocol.h"
@@ -85,7 +88,7 @@ def reset_text(bits: int) -> str:
     if 0 < st < len(LOOP_STAGES):
         s += ("; " if s else "") + "the loop was " + LOOP_STAGES[st]
     return s
-assert (CMD_FMT.size, STATE_FMT.size, IMU_FMT.size, INFO_FMT.size, TIME_FMT.size) == (76, 188, 48, 52, 20), \
+assert (CMD_FMT.size, STATE_FMT.size, IMU_FMT.size, INFO_FMT.size, TIME_FMT.size) == (76, 188, 48, 68, 20), \
     "protocol.h changed"
 
 
@@ -257,13 +260,18 @@ class Info:
     t_rotor: tuple = (0, 0, 0, 0)    # protocol 3: each drive motor's winding and driver temperature, deg C
     t_mos: tuple = (0, 0, 0, 0)
     i_bus: float = 0.0               # protocol 12: the main battery's current, A (+ = out of the pack; 0: not measured)
+    v_12: float = 0.0                # protocol 13: the 12 V rail, V and A (the INA3221's CH2; 0: not measured)
+    i_12: float = 0.0
+    v_19: float = 0.0                # protocol 13: the 19 V rail, V and A (its CH3; 0: off or not measured)
+    i_19: float = 0.0
     t_host: float = math.nan
 
     @classmethod
     def unpack(cls, body: bytes) -> "Info":
-        v = INFO_FMT.unpack(body)
+        """INFO, or protocol 12's shorter one (the rails then 0)."""
+        v = INFO_FMT.unpack(body) if len(body) == INFO_FMT.size else INFO_FMT_12.unpack(body) + (0.0,) * 4
         return cls(v[0], v[1], v[2].split(b"\0", 1)[0].decode("ascii", "replace"), bool(v[3]), bool(v[4]),
-                   tuple(c / 1000.0 for c in v[5:13]), tuple(v[13:17]), tuple(v[17:21]), v[21])
+                   tuple(c / 1000.0 for c in v[5:13]), tuple(v[13:17]), tuple(v[17:21]), *v[21:26])
 
 
 @dataclass
@@ -442,7 +450,7 @@ class HostLink:
                 m.t_host = self.sync.to_host_s(m.t_mcu_us)
                 self.stats.imus += 1
                 out.append(m)
-            elif t == MSG_INFO and len(body) == INFO_FMT.size:
+            elif t == MSG_INFO and len(body) in (INFO_FMT.size, INFO_FMT_12.size):
                 m = Info.unpack(body)
                 m.t_host = self.sync.to_host_s(m.t_mcu_us)
                 self.info = m

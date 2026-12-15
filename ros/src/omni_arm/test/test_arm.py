@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from omni_arm import floor_vision as fv  # noqa: E402
 from omni_arm import motion as mo  # noqa: E402
-from omni_arm.kinematics import DOWN, ArmConfig, ArmKinematics, gap_at, q_for_gap  # noqa: E402
+from omni_arm.kinematics import DOWN, ArmConfig, ArmKinematics, config_path, gap_at, q_for_gap  # noqa: E402
 from omni_arm.pick import MJ_TO_OPTICAL, PickParams, TidyTask  # noqa: E402
 from omni_arm.wrist_vision import WristFrame, box_corners, held, refine, self_mask  # noqa: E402
 
@@ -173,6 +173,25 @@ def test_floor_map_merges_and_keeps_picked_ones_out():
     m.tracked[0].status = "picked"
     m.update(0.2, [fv.Detection(1.01, 0.5, 0.03, 0.04, 0.03, 0.0, 50)])
     assert m.candidates() == []
+
+
+def test_floor_map_keeps_a_neighbour_beside_a_picked_one():
+    """Two cubes 5 cm apart are two objects, and picking one leaves the other pickable (Dec 9: it was folded into the
+    first, then kept out as the picked one's leftover)."""
+    m = fv.FloorMap()
+    a = fv.Detection(1.0, 0.50, 0.04, 0.04, 0.04, 0.0, 80)
+    b = fv.Detection(1.0, 0.55, 0.03, 0.03, 0.03, 0.0, 50)
+    m.update(0.0, [a, b])
+    m.update(0.1, [b, a])
+    assert len(m.tracked) == 2 and all(o.seen == 2 for o in m.tracked)
+    first = min(m.tracked, key=lambda o: abs(o.det.y - 0.50))
+    assert abs(first.det.y - 0.50) < 1e-9                       # not dragged toward its neighbour
+    first.status = "picked"
+    m.update(0.2, [fv.Detection(1.0, 0.551, 0.03, 0.03, 0.03, 0.0, 50)])
+    assert [round(o.det.y, 2) for o in m.candidates()] == [0.55]
+    m.tracked = [first]                                         # the neighbour first seen after the pick
+    m.update(0.3, [fv.Detection(1.0, 0.552, 0.03, 0.03, 0.03, 0.0, 50)])
+    assert [round(o.det.y, 2) for o in m.candidates()] == [0.55]
 
 
 # -- wrist vision ----------------------------------------------------------------------------------------------------
@@ -391,7 +410,12 @@ def test_the_d435_robot_has_its_own_config():
     view = -np.array(c["R"])[:, 2]                                   # a MuJoCo camera looks along its -z
     assert math.degrees(math.asin(-view[2])) == pytest.approx(30.0, abs=0.5) and 0.17 < c["pos"][0] < 0.217
     assert c["pos"][2] > 0.163 + 0.01                                # over the lidar's scan plane
-    assert d435.chain == stereo.chain and d435.poses.keys() == stereo.poses.keys()
+    # the same arm, its base 6.1 mm lower on the v18 tower (robot_export.ARM_RISER_V18): only the mount's z differs
+    mount = lambda cfg: [b for b in cfg.chain if b["body"] == "arm_mount"][0]
+    assert mount(stereo)["pos"][2] - mount(d435)["pos"][2] == pytest.approx(0.0061, abs=1e-4)
+    assert mount(stereo)["pos"][:2] == mount(d435)["pos"][:2] == [0.14, 0.0]
+    rest = lambda cfg: [b for b in cfg.chain if b["body"] != "arm_mount"]
+    assert rest(d435) == rest(stereo) and d435.poses.keys() == stereo.poses.keys()
     assert any("D435" in k.get("note", "") for k in d435.keep_out)
     assert {"d435_link", "d435_depth_optical_frame", "d435_color_optical_frame"} <= {f["child"] for f in d435.frames}
     t = TidyTask(ArmKinematics(d435))
@@ -437,7 +461,8 @@ def test_an_approach_held_without_headway_gives_the_object_up(kin):
         assert t.state == "APPROACH" and out.twist is not None and out.twist[0] > 0     # still pushing toward it
     out = Outputs()
     t._s_approach(t.p.approach_stall + 1.0, Inputs(pose=held, arm=None), out, None)
-    assert t.state == "STOW" and t.target is None and o.status == "failed" and t.failed == 1
+    assert t.state == "STOW" and t.target is None and o.status == "failed" and t.unreached == 1
+    assert t.failed == 0                                                    # not a try: max_objects counts picks and grasps
     assert out.twist == (0.0, 0.0, 0.0) and "blocked" in t.events[-1][2]
     t2 = TidyTask(kin)                                                      # slow headway is still headway
     t2.target, t2.state = fv.Tracked(1, Detection(2.0, 0.0, 0.03, 0.032, 0.011, 0, 200)), "APPROACH"
@@ -577,3 +602,100 @@ def test_the_links_inertia_is_the_kinetic_energys_mass_matrix(kin):
             h = np.zeros(6)
             h[j] = 1e-4
             assert Mqd[j] == pytest.approx((ke(q, qd + h) - ke(q, qd - h)) / 2e-4, abs=2e-6)
+
+
+def test_compliance_maps_true_and_servo_angles(kin, tmp_path):
+    """Dec 8: the sag past the encoders (arm "compliance", rad per N m): none, and the maps leave q as it is; some, and
+    to_servo inverts to_true, the links hanging below what the servos read where gravity pulls them down."""
+    import json
+    q = np.radians([10.0, 40.0, -30.0, 20.0, 5.0, 10.0])
+    assert np.array_equal(kin.to_true(q), q) and np.array_equal(kin.to_servo(q), q)
+    raw = json.loads(kin.cfg.path.read_text())
+    raw["arm"]["compliance"] = {"shoulder_lift": math.radians(1.4), "elbow_flex": math.radians(0.5),
+                                "wrist_flex": math.radians(-0.5)}
+    p = tmp_path / "with_sag.json"
+    p.write_text(json.dumps(raw))
+    ks = ArmKinematics(ArmConfig(p))
+    qs = ks.to_servo(q)
+    assert np.allclose(ks.to_true(qs), q, atol=1e-8)
+    d = np.degrees(ks.to_true(q) - q)
+    assert d[0] == 0.0 and d[4] == 0.0 and d[5] == 0.0
+    assert 0.0 < np.abs(d[1:4]).max() < 2.0                  # a fraction of a degree to a degree or so
+    tip = kin.fk(q)["arm_gripper"][2, 3]
+    assert ks.fk(ks.to_true(q))["arm_gripper"][2, 3] != pytest.approx(tip, abs=1e-5)
+
+
+def test_a_motion_planned_during_a_long_step_starts_when_sent():
+    """Dec 14: the robot's grasp planning took 5 s; the motion planned at the step's start reached the driver 5 s
+    late and was played from its end, at the servos' full speed. MotionSync shifts a new one to start now."""
+    from types import SimpleNamespace
+    from omni_arm import motion as mo
+    from omni_arm.brain_core import MotionSync
+    m = mo.Motion([np.zeros(6), np.full(6, 0.5)], np.full(6, 1.0), 10.0)
+    dur = m.t[-1] - m.t[0]
+    task = SimpleNamespace(motion=m, goal=None)
+    s = MotionSync()
+    (cmd, times, _, _), = s.commands(task, 15.0)
+    assert times[0] == pytest.approx(15.0) and times[-1] - times[0] == pytest.approx(dur)
+    assert m.t[0] == pytest.approx(15.0)                       # the task's copy too: it waits for the real motion
+    assert s.commands(task, 16.0) == []                        # sent: never shifted again
+    m.t[-1] += 0.5                                             # re-timed by the task: sent as it is
+    (_, times, _, _), = s.commands(task, 30.0)
+    assert times[0] == pytest.approx(15.0)
+    on_time = mo.Motion([np.zeros(6), np.ones(6)], np.full(6, 1.0), 40.0)
+    (_, times, _, _), = MotionSync().commands(SimpleNamespace(motion=on_time, goal=None), 40.0)
+    assert times[0] == 40.0
+
+
+def test_close_across_and_the_standoff():
+    """Dec 14, his rules: the jaw closes along the robot's left-right only, fingers down; the object 0.165 m straight
+    ahead of the depth camera, the close look and the grasp from there (no creep)."""
+    kin = ArmKinematics(ArmConfig(config_path("d435")))
+    t = TidyTask(kin)
+    t.p.close_across = True
+    t.set_standoff(0.165)
+    assert t.p.sweet == (pytest.approx(kin.cfg.cameras[0]["pos"][0] + 0.165, abs=1e-4), 0.0) and t.p.look_back == 0.0
+    gp_ = t._grasp_params()
+    assert gp_.close_psi == pytest.approx(math.pi / 2)
+    d = fv.Detection(x=t.p.sweet[0], y=0.0, yaw=0.7, length=0.05, width=0.04, top=0.047, n=200)
+    hover, tool, qh, yaw = t._grasp_for((0.0, 0.0, 0.0), d, kin.cfg.poses["stow"])
+    assert abs(math.sin(yaw)) == pytest.approx(1.0) and abs(tool[0] - t.p.sweet[0]) < 1e-6
+
+
+def test_letting_go_waits_for_the_jaw_to_open():
+    """Dec 14, the robot at 20 % speed: a fixed 0.8 s over the bin ended before the jaw opened past the object, and the
+    stow carried it back. The release waits for the jaw to get there (or stop), then let_go for it to fall."""
+    kin = ArmKinematics(ArmConfig(config_path("d435")))
+    t = TidyTask(kin)
+    q = np.array(kin.cfg.poses["drop"], float)
+    t.goal = q.copy()
+    t.goal[5] = math.radians(47)
+    t.motion = None
+    t.state, t.t_state = "RELEASE", 0.0
+    jaw = lambda deg: np.r_[q[:5], math.radians(deg)]
+    assert not t._jaw_open(0.1, jaw(28))                         # just begun
+    for k in range(10, 47):                                       # still opening: 28 -> 47 deg at ~20 deg/s
+        assert not t._jaw_open(0.02 * k + 0.5, jaw(min(47, 28 + 20 * 0.02 * k)))
+    k_open = next(k for k in range(60, 200) if t._jaw_open(0.02 * k + 0.5, jaw(47)))
+    assert 0.02 * k_open >= t.p.let_go
+    t2 = TidyTask(kin)                                            # stopped short (held by something): still counts
+    t2.goal, t2.motion, t2.state, t2.t_state = t.goal.copy(), None, "RELEASE", 0.0
+    done = [s for s in np.arange(0.2, 3.0, 0.02) if t2._jaw_open(s, jaw(35))]
+    assert done and done[0] < 0.2 + t2.p.jaw_still_s + t2.p.let_go + 0.1
+
+
+def test_a_far_look_follows_only_what_stands_clear_of_the_floors_noise(kin):
+    """Dec 14, the robot's D435: a tidy drove to 9 things 1.0-1.5 m off, 9-24 mm wide, none there on the close look.
+    far_top / far_px: a far detection is followed only when it is taller than the floor's error there and a few
+    pixels wide; near ones as before."""
+    from omni_arm.floor_vision import Detection
+    t = TidyTask(kin)
+    t.p.far_top, t.p.far_px = 0.008, 3.0
+    fx, cam = 211.9, np.array([0.2, 0.0])
+
+    def solid(d):                                        # _s_look's test
+        r = math.hypot(d.x - cam[0], d.y - cam[1])
+        return d.top >= fv.H_MIN + t.p.far_top * r * r and d.width >= t.p.far_px * r / fx
+    assert not solid(Detection(1.5, 0.0, 0.012, 0.034, 0.011, 0, 40))      # a phantom: flat and thin far off
+    assert solid(Detection(1.5, 0.0, 0.045, 0.06, 0.045, 0, 60))           # a toy there
+    assert solid(Detection(0.4, 0.0, 0.010, 0.02, 0.008, 0, 80))           # near: as before

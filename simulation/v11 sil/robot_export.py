@@ -200,7 +200,8 @@ POD_V16_MASS = dict(wheel_mass=0.37, m_pod=0.065, m_pod_suspension=0.05)
 # scales all four wheels down at the cap, so other directions top out lower (2.6 m/s at 45 deg). The robot computer
 # asks for less: mode_manager speed_cap (robot.yaml 2.0, the earlier profile), the console's Fast mode more
 ARM_TOP_SPEED = 3.68
-ARM = dict(ARM_V7, **{**V10, **WHEEL_V13, **POD_V16_MASS}, arm_riser=0.037, camera_head_xz=(ARM_V7["camera_head_xz"][0], ARM_V7["camera_head_xz"][1] + HEAD_LIFT),
+ARM_RISER_V17 = 0.037
+ARM = dict(ARM_V7, **{**V10, **WHEEL_V13, **POD_V16_MASS}, arm_riser=ARM_RISER_V17, camera_head_xz=(ARM_V7["camera_head_xz"][0], ARM_V7["camera_head_xz"][1] + HEAD_LIFT),
            d435_box=True, base_max_speed=ARM_TOP_SPEED, **D435_RISER)
 # cad/v9/out/ARM_KIT.md (the arm robot's CAD estimate, the SO-101 stowed; v10 keeps v9's base) plus the D435's 72 g
 CAD_ARM_MASS_KG = 9.56 + 0.072
@@ -268,7 +269,14 @@ def arm_params(mass_kg: float | None = None, cg_dz: float = 0.0, **kw) -> SimPar
 
 # design.md 4.11 (Nov 1; the riser since Nov 5): the arm robot with Fernando's RealSense D435 as its floor camera
 # (and Nav2's near-field depth), the stereo pair not used: robot_arm_d435.json; ROS: omni.sh arm arm_camera:=d435
-ARM_D435 = dict(ARM, depth_camera="d435")
+# Dec 14 (Fernando: "fix the arm height and position to match v18"): cad/v18's arm tower (arm_tower.py, Dec 6) stands the
+# SO-101's base at z 216, 6.1 mm under v10's adapter (222.1), at the same plan place (x 0.14, y 0: the tower was drawn
+# round these kinematics, arm_pose.MOUNT_DZ on robot_arm.json): the riser 37 -> 30.9 mm, the adapter's underside (arm_mount) 218.5 ->
+# 212.4 mm. Only the D435 robot (the real one): the parked stereo head's camera bar sits under the adapter.
+# ARM_D435_V17 (arm_riser ARM_RISER_V17) reproduces every D435 result before Dec 14
+ARM_RISER_V18 = round(ARM_RISER_V17 - 0.0061, 4)
+ARM_D435 = dict(ARM, depth_camera="d435", arm_riser=ARM_RISER_V18)
+ARM_D435_V17 = dict(ARM, depth_camera="d435")
 ARM_D435_NOSE = dict(ARM, depth_camera="d435", **D435_NOSE)            # Nov 4-5: on the nose, 7.5 deg down (earlier results)
 ARM_D435_JSON = ARM_JSON.with_name("robot_arm_d435.json")
 
@@ -524,6 +532,17 @@ def frames(m, d, p) -> list:
             "forward IMX662 (design.md 4.12, proposal): its entrance pupil, x along the view (20 deg up)")
         add("front_cam", "front_cam_optical", (0.0, 0.0, 0.0), BODY_TO_OPTICAL,
             "its image's optical frame (z forward, x right, y down): people, tags")
+    if getattr(p, "vio_stereo", "none") == "ov9782":
+        for name in ("vio_left", "vio_right"):
+            cid = m.camera(name).id
+            R_body = Rb.T @ d.cam_xmat[cid].reshape(3, 3) @ MJCAM_TO_OPTICAL @ BODY_TO_OPTICAL.T
+            add("base_link", name, Rb.T @ (d.cam_xpos[cid] - pb), R_body,
+                f"VIO stereo {name[4:]} (design.md 4.15, proposal): OV9782, x along the view (5 deg down)")
+            add(name, f"{name}_optical", (0.0, 0.0, 0.0), BODY_TO_OPTICAL,
+                "its image's optical frame (z forward, x right, y down): omni_vio / OpenVINS")
+        sid = m.site("vio_imu").id
+        add("base_link", "vio_imu", Rb.T @ (d.site_xpos[sid] - pb), Rb.T @ d.site_xmat[sid].reshape(3, 3),
+            "the VIO camera module's own IMU (design.md 4.15, proposal), base_link's axes")
     jid = m.joint("tilt").id if any(m.joint(i).name == "tilt" for i in range(m.njnt)) else None
     if jid is not None:
         add("base_link", "module_pivot", Rb.T @ (d.xanchor[jid] - pb), np.eye(3),

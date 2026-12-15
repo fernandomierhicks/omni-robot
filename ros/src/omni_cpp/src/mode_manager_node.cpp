@@ -45,6 +45,10 @@
 // for when the radio drops). It starts at speed_mode (slow on the robot). The firmware leaves the kid profile only with
 // the base at rest, so slow -> faster takes effect at the next stop. /speed_mode (latched String JSON): mode, source
 // (radio | console), cap, the console's choice and whether the radio is linked.
+// Dec 14 (Fernando): crawl, a super slow mode for testing (speed_crawl, turn_crawl, kid profile), set from the console
+// only and held whatever the radio's switch says; and each mode's arm speed (arm_crawl / arm_slow / arm_medium /
+// arm_fast, a fraction of the servos' no-load speed), sent as /speed_mode's "arm" (each mode's in "arms"): the arm
+// brain caps every arm motion at it.
 //
 // /catch/cmd (CATCH), /thrower/cmd (THROWER), /pick/cmd_vel (PICK) as before; /wheels/cmd (WHEELS, the console's
 // motor test: McuCommand a, b, c, v_end = each wheel's rad/s; older than wheels_timeout -> DRIVE_IDLE, the MCU ramps
@@ -52,6 +56,10 @@
 // /arm/out: every request carries the arm-out caps while the arm is out. With arm:=true (the arm robot, the default)
 // a missing or stale /arm/out (older than arm_out_timeout, 0.5 s; the arm driver sends it at 10 Hz) counts as out: a
 // dead arm node caps the base instead of uncapping it. arm:=false (the catch robot) ignores it.
+// Dec 14 (Fernando: "only allow driving with arm in stowed pose"): with arm_out_blocks (live), an arm the driver says
+// is out stops the RC and every TELEOP source (sticks, the page, Nav2, the AI): zero twist, a ramped stop. PICK (a
+// tidy's own approach, the arm out by design) keeps the caps. A missing or stale /arm/out keeps only the caps: a dead or
+// sleeping arm node never strands the base.
 // The arm-out caps come from the arm robot's generated config (config: "" = omni_arm's robot_arm.json, a variant's name
 // such as d435, or a json path): its arm_out speed_cap and a_cap; the guard's circle its base robot_radius.
 // Service /set_mode. Publishes /mcu/cmd and /robot_mode (latched, e.g. "CATCH adult"). Parameters: params.hpp
@@ -155,7 +163,10 @@ public:
         wheels_timeout_ = P::number(*this, "wheels_timeout", 0.3, 0.05, 2.0,
                                     "s: WHEELS: a /wheels/cmd older than this -> the wheels ramp to rest");
         double rate = P::number(*this, "rate", 100.0, 20.0, 500.0, "Hz: /mcu/cmd (also the MCU's heartbeat)", true);
+        arm_out_blocks_ = P::flag(*this, "arm_out_blocks", true,
+                                  "the arm out (said by the driver) stops the RC and every TELEOP source; PICK keeps the caps");
         live_->bind("arm_out_timeout", &arm_out_timeout_);
+        live_->bind("arm_out_blocks", &arm_out_blocks_);
         live_->bind("lock_timeout", &lock_timeout_);
         live_->bind("catch_timeout", &catch_timeout_);
         live_->bind("thrower_timeout", &thrower_timeout_);
@@ -171,10 +182,22 @@ public:
         turns_[0] = P::number(*this, "turn_slow", 2.0, 0.1, 4.0, "rad/s: slow's turn rate, every driver (the kid profile caps 2.0)");
         turns_[1] = P::number(*this, "turn_medium", 2.5, 0.1, 4.0, "rad/s: medium's turn rate, every driver");
         turns_[2] = P::number(*this, "turn_fast", 3.0, 0.1, 4.0, "rad/s: fast's turn rate, every driver (the adult profile caps 4.0)");
+        // Dec 14 (Fernando: "add a super slow mode for testing"): crawl, the console's only (the radio's switch has
+        // three places); the kid profile like slow
+        speed_caps_[3] = P::number(*this, "speed_crawl", 0.3, 0.05, 3.68, "m/s: crawl's (super slow) top speed, kid profile");
+        turns_[3] = P::number(*this, "turn_crawl", 0.8, 0.1, 4.0, "rad/s: crawl's (super slow) turn rate, every driver");
         arm_out_turn_ = P::number(*this, "arm_out_turn", 1.05, 0.1, 4.0, "rad/s: the turn rate while the arm is out");
+        // Dec 14 (Fernando: "tie arm speeds to speed limits too. super slow = 20% arm speed"): each mode's arm speed, a
+        // fraction of the servos' no-load speed; the arm brain caps every motion at it (/speed_mode "arm")
+        arm_fracs_[0] = P::number(*this, "arm_slow", 0.5, 0.05, 1.0, "of the servos' no-load speed: the arm's top speed in slow");
+        arm_fracs_[1] = P::number(*this, "arm_medium", 0.75, 0.05, 1.0, "of the servos' no-load speed: the arm's top speed in medium");
+        arm_fracs_[2] = P::number(*this, "arm_fast", 1.0, 0.05, 1.0, "of the servos' no-load speed: the arm's top speed in fast");
+        arm_fracs_[3] = P::number(*this, "arm_crawl", 0.2, 0.05, 1.0, "of the servos' no-load speed: the arm's top speed in crawl");
         for (auto [k, v] : {std::pair{"speed_slow", &speed_caps_[0]}, {"speed_medium", &speed_caps_[1]},
-                            {"speed_fast", &speed_caps_[2]}, {"turn_slow", &turns_[0]}, {"turn_medium", &turns_[1]},
-                            {"turn_fast", &turns_[2]}, {"arm_out_turn", &arm_out_turn_}})
+                            {"speed_fast", &speed_caps_[2]}, {"speed_crawl", &speed_caps_[3]},
+                            {"turn_slow", &turns_[0]}, {"turn_medium", &turns_[1]}, {"turn_fast", &turns_[2]},
+                            {"turn_crawl", &turns_[3]}, {"arm_out_turn", &arm_out_turn_}, {"arm_slow", &arm_fracs_[0]},
+                            {"arm_medium", &arm_fracs_[1]}, {"arm_fast", &arm_fracs_[2]}, {"arm_crawl", &arm_fracs_[3]}})
             live_->bind(k, v);
         p_limits_ = create_publisher<std_msgs::msg::String>("/drive_limits", 5);
         loc_cap_on_ = P::flag(*this, "loc_cap", true, "cap the self-driving source by the localization (loc_cap_topic)");
@@ -187,11 +210,11 @@ public:
         s_loc_ = create_subscription<std_msgs::msg::Float32>(loc_topic, 5, [this](std_msgs::msg::Float32::ConstSharedPtr m) {
             loc_cap_ = m->data, t_loc_ = now_s();
         });
-        std::string start = P::text(*this, "speed_mode", "slow", "the speed mode at start (slow | medium | fast)", true);
+        std::string start = P::text(*this, "speed_mode", "slow", "the speed mode at start (crawl | slow | medium | fast)", true);
         console_speed_ = speed_index(start);
-        if (console_speed_ < 0) throw std::invalid_argument("speed_mode must be slow, medium or fast, not " + start);
+        if (console_speed_ < 0) throw std::invalid_argument("speed_mode must be crawl, slow, medium or fast, not " + start);
         speed_ = console_speed_;
-        mux_.kid = speed_ == 0;
+        mux_.kid = kid(speed_);
         rc_speed_ch_ = P::integer(*this, "rc_speed_channel", 7, 0, 8,
                                   "the RC channel (1-8) of the speed switch (low slow, middle medium, high fast); 0 = none");
         live_->bind("rc_speed_channel", &rc_speed_ch_);
@@ -199,7 +222,7 @@ public:
             "/speed_mode/set", 5, [this](std_msgs::msg::String::ConstSharedPtr m) {   // not latched: a restart starts at speed_mode
                 int k = speed_index(m->data);
                 if (k < 0) {
-                    RCLCPP_WARN(get_logger(), "speed mode '%s' unknown (slow | medium | fast)", m->data.c_str());
+                    RCLCPP_WARN(get_logger(), "speed mode '%s' unknown (crawl | slow | medium | fast)", m->data.c_str());
                     return;
                 }
                 console_speed_ = k;
@@ -226,13 +249,16 @@ public:
         guard_on_ = P::flag(*this, "guard", true, "the lidar drive guard (the console's switch is /drive_guard/enable)");
         double gr = P::number(*this, "guard_radius", 0.0, 0.0, 1.0, "m: the robot as a circle; 0 = the arm config's robot_radius");
         guard_.cfg.radius = gr > 0.0 ? gr : (robot_radius > 0.0 ? robot_radius : 0.24);
+        guard_.cfg.clearance = P::number(*this, "guard_clearance", 0.0, 0.0, 0.2,
+                                         "m: kept between the robot's outline (guard_radius) and anything the lidar "
+                                         "sees, whoever drives: no contact");
         guard_.cfg.buffer = P::number(*this, "guard_buffer", 0.10, 0.0, 0.5, "m: a full-speed stop ends this far short of the obstacle");
         guard_.cfg.decel = P::number(*this, "guard_decel", 2.5, 0.5, 6.0, "m/s^2: the braking the speed law assumes");
         guard_.cfg.latency = P::number(*this, "guard_latency", 0.10, 0.0, 0.5, "s: from a lower limit to the wheels braking");
         guard_.cfg.touch_speed = P::number(*this, "guard_touch_speed", 0.05, 0.0, 0.3,
-                                           "m/s: the creep allowed at the buffer, falling to 0 at contact");
+                                           "m/s: the creep allowed at the buffer, falling to 0 at the clearance");
         guard_.cfg.self_margin = P::number(*this, "guard_self_margin", 0.01, 0.0, 0.1,
-                                           "m: returns this far inside the robot's rim are the robot itself");
+                                           "m: returns this far inside the robot's outline are the robot itself");
         guard_.cfg.moving_margin = P::number(*this, "guard_moving_margin", 0.10, -1.0, 1.0,
                                              "m/s: when the robot's measured motion is this far over the law toward what "
                                              "it would hit, no command into it is kept (a swinging command can't release "
@@ -270,6 +296,7 @@ public:
         live_->bind("guard_latency", &guard_.cfg.latency);
         live_->bind("guard_touch_speed", &guard_.cfg.touch_speed);
         live_->bind("guard_self_margin", &guard_.cfg.self_margin);
+        live_->bind("guard_clearance", &guard_.cfg.clearance);
         live_->bind("guard_slide", &guard_.cfg.slide);
         live_->bind("guard_moving_margin", &guard_.cfg.moving_margin);
         live_->bind("guard_max_gap", &guard_max_gap_);
@@ -347,8 +374,9 @@ public:
                           guard_.cfg.decel_at(1.0, 0.0));
         else
             std::snprintf(brake, sizeof brake, "%.1f m/s^2", guard_.cfg.decel);
-        RCLCPP_INFO(get_logger(), "drive guard %s: circle r %.3f m, stop %.2f m short braking at %s after %.2f s (%s)",
-                    guard_on_ ? "on" : "off", guard_.cfg.radius, guard_.cfg.buffer, brake, guard_.cfg.latency,
+        RCLCPP_INFO(get_logger(), "drive guard %s: circle r %.3f m + %.3f clear, stop %.2f m short braking at %s after "
+                    "%.2f s (%s)", guard_on_ ? "on" : "off", guard_.cfg.radius, guard_.cfg.clearance, guard_.cfg.buffer,
+                    brake, guard_.cfg.latency,
                     scan_topic.c_str());
     }
 
@@ -557,6 +585,15 @@ private:
 
     double now_s() { return now().seconds(); }
 
+    // the arm out, said by a fresh /arm/out: no driving but PICK's (arm_out_blocks). A blocked twist asked for is said.
+    bool arm_blocks(double t) const { return has_arm_ && arm_out_blocks_ && arm_out_msg_ && t - t_arm_ < arm_out_timeout_; }
+    Twist2 unless_arm_out(const Twist2& tw, double t) {
+        if (!arm_blocks(t)) return tw;
+        if (std::abs(tw.vx) + std::abs(tw.vy) + std::abs(tw.wz) > 1e-3)
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 3000, "the arm isn't stowed: no driving (stow it first)");
+        return Twist2{};
+    }
+
     // the speed mode's top speed, under the ceiling
     double speed_top() const { return std::min(speed_caps_[speed_], speed_ceiling_); }
 
@@ -607,10 +644,12 @@ private:
     }
 
     static int speed_index(const std::string& s) {
-        for (int k = 0; k < 3; ++k)
+        for (int k = 0; k < N_SPEEDS; ++k)
             if (s == SPEED_NAMES[k]) return k;
         return -1;
     }
+    // slow and crawl drive on the firmware's kid profile (gentle acceleration, jerk and turns)
+    static bool kid(int k) { return k == 0 || k == CRAWL; }
 
     // the RC's switch position while the radio is linked, else -1: low (TX15 SC up, -1) slow, middle medium, high fast
     int rc_speed() const {
@@ -622,15 +661,16 @@ private:
     // the speed mode in force (the radio's while linked, else the console's), with the profile it implies
     void update_speed() {
         int r = rc_speed();
-        int k = r >= 0 ? r : console_speed_;
-        bool radio = r >= 0;
+        // crawl asked on the console holds whatever the radio's switch says (the slower wins: it is for testing)
+        bool radio = r >= 0 && console_speed_ != CRAWL;
+        int k = radio ? r : console_speed_;
         if (k == speed_ && radio == speed_radio_ && console_speed_ == speed_console_shown_) return;
         bool changed = k != speed_;
         speed_ = k, speed_radio_ = radio, speed_console_shown_ = console_speed_;
         if (changed) {
-            mux_.kid = k == 0;
-            RCLCPP_INFO(get_logger(), "speed mode %s (%s, %.2f m/s, %.1f rad/s, %s profile)", SPEED_NAMES[k],
-                        radio ? "radio" : "console", speed_top(), turns_[k], k == 0 ? "kid" : "adult");
+            mux_.kid = kid(k);
+            RCLCPP_INFO(get_logger(), "speed mode %s (%s, %.2f m/s, %.1f rad/s, arm %.0f%%, %s profile)", SPEED_NAMES[k],
+                        radio ? "radio" : "console", speed_top(), turns_[k], 100.0 * arm_fracs_[k], kid(k) ? "kid" : "adult");
             announce();
         }
         publish_speed();
@@ -638,13 +678,21 @@ private:
 
     void publish_speed() {
         std::ostringstream o;
+        // each mode's top speed, turn rate and arm speed: {"crawl": x, "slow": x, ...}
+        auto each = [&](auto value) {
+            std::ostringstream e;
+            e << "{";
+            for (int k = 0; k < N_SPEEDS; ++k) e << (k ? ", \"" : "\"") << SPEED_NAMES[k] << "\": " << num(value(k), 2);
+            e << "}";
+            return e.str();
+        };
         o << "{\"mode\": \"" << SPEED_NAMES[speed_] << "\", \"source\": \"" << (speed_radio_ ? "radio" : "console")
-          << "\", \"cap\": " << num(speed_top(), 2) << ", \"console\": \"" << SPEED_NAMES[console_speed_]
-          << "\", \"radio\": " << (rc_ok_ && rc_speed_ch_ >= 1 ? "true" : "false") << ", \"caps\": {\"slow\": "
-          << num(std::min(speed_caps_[0], speed_ceiling_), 2) << ", \"medium\": "
-          << num(std::min(speed_caps_[1], speed_ceiling_), 2) << ", \"fast\": "
-          << num(std::min(speed_caps_[2], speed_ceiling_), 2) << "}, \"turns\": {\"slow\": " << num(turns_[0], 2)
-          << ", \"medium\": " << num(turns_[1], 2) << ", \"fast\": " << num(turns_[2], 2) << "}}";
+          << "\", \"cap\": " << num(speed_top(), 2) << ", \"arm\": " << num(arm_fracs_[speed_], 2)
+          << ", \"console\": \"" << SPEED_NAMES[console_speed_]
+          << "\", \"radio\": " << (rc_ok_ && rc_speed_ch_ >= 1 ? "true" : "false")
+          << ", \"caps\": " << each([&](int k) { return std::min(speed_caps_[k], speed_ceiling_); })
+          << ", \"turns\": " << each([&](int k) { return turns_[k]; })
+          << ", \"arms\": " << each([&](int k) { return arm_fracs_[k]; }) << "}";
         std_msgs::msg::String m;
         m.data = o.str();
         p_speed_->publish(m);
@@ -671,7 +719,7 @@ private:
           << ", \"free\": " << num(last_.free) << ", \"scan_age\": " << (have_scan_ ? num(t - t_scan_rx_) : "null")
           << ", \"points\": " << scan_odom_.size() << ", \"filled\": " << n_filled_
           << ", \"tf_age\": " << num(tf_age_) << ", \"rc\": " << (rc_driving(t) ? "true" : "false")
-          << ", \"radius\": " << num(guard_.cfg.radius) << "}";
+          << ", \"radius\": " << num(guard_.cfg.radius) << ", \"clearance\": " << num(guard_.cfg.clearance) << "}";
         std_msgs::msg::String m;
         m.data = o.str();
         p_guard_->publish(m);
@@ -685,7 +733,7 @@ private:
         if (rc_driving(t)) {
             // the RC drives whatever the mode: TELEOP's request from its sticks, guarded
             announce_source("rc");
-            Twist2 tw = guarded(limited(rc_twist_), t);
+            Twist2 tw = guarded(limited(unless_arm_out(rc_twist_, t)), t);
             ModeMux m = mux_;
             m.mode = "TELEOP";
             r = m.request(&tw);
@@ -711,8 +759,11 @@ private:
         } else {
             const Twist2* src = teleop_twist(t);           // (IDLE: named, but the mux disarms)
             Twist2 tw{};
-            if (src) tw = mux_.mode == "TELEOP" ? guarded(limited(*src, teleop_self_), t, teleop_world_)
-                                                : limited(*src, teleop_self_);
+            if (src) {
+                Twist2 asked = unless_arm_out(*src, t);
+                tw = mux_.mode == "TELEOP" ? guarded(limited(asked, teleop_self_), t, teleop_world_)
+                                           : limited(asked, teleop_self_);
+            }
             r = mux_.request(src ? &tw : nullptr);
         }
         double cap = speed_top();                          // the speed mode's, under the ceiling and the firmware's profile
@@ -731,7 +782,7 @@ private:
     Request catch_, thrower_, wheels_;
     bool has_catch_ = false, has_thrower_ = false, has_wheels_ = false;
     double t_catch_ = -1e9, t_thrower_ = -1e9, t_pick_ = -1e9, t_wheels_ = -1e9;
-    bool has_arm_ = true, arm_out_msg_ = false, lock_ = false;
+    bool has_arm_ = true, arm_out_msg_ = false, lock_ = false, arm_out_blocks_ = true;
     bool guard_table_ = true, kid_profile_ = false;
     double guard_brake_scale_ = 0.8, guard_kid_brake_ = 1.0;
     double arm_out_timeout_ = 0.5, lock_timeout_ = 1.0, t_arm_ = -1e9, t_lock_ = -1e9;
@@ -739,8 +790,11 @@ private:
     // the RC
     int64_t rc_priority_ = 200, rc_bypass_ch_ = 6, joy_bypass_button_ = 2;
     // the speed mode
-    static constexpr const char* SPEED_NAMES[3] = {"slow", "medium", "fast"};
-    double speed_caps_[3] = {0.8, 1.4, 2.0}, turns_[3] = {2.0, 2.5, 3.0}, speed_ceiling_ = 2.0, arm_out_turn_ = 1.05;
+    // the radio's switch gives 0-2; crawl (Dec 14) is the console's only, last so the switch's places keep their numbers
+    static constexpr int N_SPEEDS = 4, CRAWL = 3;
+    static constexpr const char* SPEED_NAMES[N_SPEEDS] = {"slow", "medium", "fast", "crawl"};
+    double speed_caps_[N_SPEEDS] = {0.8, 1.4, 2.0, 0.3}, turns_[N_SPEEDS] = {2.0, 2.5, 3.0, 0.8};
+    double arm_fracs_[N_SPEEDS] = {0.5, 0.75, 1.0, 0.2}, speed_ceiling_ = 2.0, arm_out_turn_ = 1.05;
     bool limited_v_ = false, limited_w_ = false;
     int speed_ = 0, console_speed_ = 0, speed_console_shown_ = 0;
     bool speed_radio_ = false;

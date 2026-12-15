@@ -55,6 +55,13 @@ lidar, 20 deg up (imx662_cam.py; a plain pinhole render, no rolling shutter or M
            /front_cam/image_raw (+ /front_cam/camera_info)   rgb8, front_wh (960 x 540: the 1920 x 1080 sensor's
                                                       field), frame front_cam_optical, at front_hz (5) while anything
                                                       subscribes (omni_perception's people node)
+With vio:=true (design.md 4.15, proposal, Dec 10) the arm robot also has the VIO stereo pair and its module's IMU on its
+nose (simulation/v11 sil/vio_cam.py), for omni_vio (OpenVINS); textures:=auto (on with it) textures the home's surfaces:
+           /vio_cam/{left,right}/image_raw (+ camera_info)  mono8 640 x 400, both at the same instant (the hardware
+                                                      trigger), stamped then, at vio_hz (20) while anything subscribes;
+                                                      frames vio_{left,right}_optical; the right's P carries the baseline
+           /vio_cam/imu                               sensor_msgs/Imu at 400 Hz, frame vio_imu: the module's own gyro and
+                                                      accelerometer (no orientation), every report
 """
 
 from __future__ import annotations
@@ -184,6 +191,10 @@ class Bridge(Node):
                               arm_camera=P("arm_camera", "d435").value,     # design.md 4.11: the riser D435 (stereo: earlier runs)
                               arm_model=P("arm_model", "simple").value,     # design.md 4.5: | detailed (arm_detailed.py)
                               front_cam=P("front_cam", "none").value,       # design.md 4.12: | imx662, the forward camera
+                              # design.md 4.15 (proposal): the VIO stereo pair and its IMU; textures: auto = with it
+                              vio_stereo="ov9782" if P("vio", False).value else "none",
+                              textures={"auto": self.get_parameter("vio").value, "true": True, "false": False}[
+                                  str(P("textures", "auto").value).lower()],
                               # the Launcher's live world (sim_world.py): person, clutter, thrower on and off
                               live_world=P("live_world", False).value, clutter=P("clutter", "off").value,
                               thrower=P("thrower", True).value,
@@ -298,6 +309,9 @@ class Bridge(Node):
                                # Nov 26: auto = the cameras rendered on Windows's GPU when its render server is up
                                # (sim_render.py; WSL renders on the CPU), here until then | local = always here
                                render=P("render", "auto").value)
+        self.vio = None
+        if getattr(self.core.p, "vio_stereo", "none") != "none":
+            self.vio = VioSide(self, P("vio_hz", 20.0).value)
         self.catch = None
         if P("catch", False).value and getattr(self.core, "firmware", False) and self.core.bus_sim is None:
             self.catch = CatchSide(self, P("catch_dist", 6.5).value, P("catch_returns", True).value)
@@ -689,6 +703,8 @@ class Bridge(Node):
         fw_div = getattr(core.r, "fw_div", 1)
         while rclpy.ok():
             ev = core.step()
+            if self.vio is not None:
+                self.vio.step(d.time)
             if self.catch is not None:
                 self.catch.step(d.time)
             if self.port is not None and k % fw_div == fw_div - 1:     # once per firmware tick: its USB port
@@ -832,6 +848,96 @@ class CatchSide:
                                                           for k, v in r.items()})))
             self.node.get_logger().info(f"catch: throw {self.n_res} {'CAUGHT' if r['caught'] else 'missed'} "
                                         f"({sum(x['caught'] for x in hc.results)}/{self.n_res})")
+
+
+class VioSide:
+    """design.md 4.15 (proposal): the VIO stereo pair (vio_cam.VioRenders + VioSensor) and the module's IMU (VioImu),
+    run every physics step from the bridge's loop. The pair renders on Windows's GPU through the arm side's render
+    link when it is up (sim_render.py: the people's mocap bodies go along), else here."""
+
+    def __init__(self, node, hz: float):
+        from vio_cam import VioImu, VioRenders, VioSensor, VioStereoConfig
+        self.node, c = node, node.core
+        self.cfg = VioStereoConfig(hz=hz)
+        seed = c.cfg.seed
+        self.imu = VioImu(c.m, c.d, self.cfg, seed)
+        self.local = VioRenders(c.m, c.d, self.cfg)
+        self.sensor = VioSensor(self.cfg, seed)
+        self.dt = 1.0 / hz if hz > 0 else math.inf
+        self.t_next = 0.0
+        self.t_info = 0.0                                  # the next camera_info while only it is watched
+        self.n, self.ms, self.n_remote = 0, 0.0, 0
+        self.p_img = {k: node.create_publisher(Image, f"/vio_cam/{k}/image_raw", 5) for k in ("left", "right")}
+        self.p_info = {k: node.create_publisher(CameraInfo, f"/vio_cam/{k}/camera_info", 5) for k in ("left", "right")}
+        self.p_imu = node.create_publisher(Imu, "/vio_cam/imu", 400)
+        fx, fy, cx, cy = self.cfg.K()
+        from vio_cam import Mount
+        self.info = {}
+        for k, tx in (("left", 0.0), ("right", -fx * Mount().baseline)):
+            m = ArmSide._info((fx, fy, cx, cy), (self.cfg.width, self.cfg.height), f"vio_{k}_optical")
+            m.p[3] = tx                                  # the rectified pair's baseline, as stereo drivers give it
+            self.info[k] = m
+        cf = self.cfg
+        self.sg = (cf.gyro_nd * math.sqrt(cf.imu_hz / 2)) ** 2
+        self.sa = (cf.accel_nd * math.sqrt(cf.imu_hz / 2)) ** 2
+        node.get_logger().info(f"VIO pair: {cf.width} x {cf.height} mono at {hz:g} Hz while watched, its IMU at "
+                               f"{cf.imu_hz:g} Hz (/vio_cam/*)")
+
+    def _link(self):
+        arm = self.node.arm
+        link = None if arm is None else arm.cams.remote
+        return link if link is not None and getattr(link, "ready", False) else None
+
+    def _raw(self, name: str):
+        link = self._link()
+        if link is not None:
+            d = self.node.core.d
+            try:
+                a = link.raw(name, d.qpos, (d.mocap_pos, d.mocap_quat))
+                self.n_remote += 1
+                return a
+            except OSError as e:
+                self.node.get_logger().warn(f"VIO pair: render link failed ({e}); rendering here")
+        return self.local.raw(name)
+
+    def step(self, t: float):
+        s = self.imu.step(t)
+        if s is not None:
+            ts, g, a = s
+            m = Imu()
+            m.header.stamp, m.header.frame_id = stamp(ts), "vio_imu"
+            m.orientation_covariance[0] = -1.0               # REP-145: no orientation
+            m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z = map(float, g)
+            m.angular_velocity_covariance = [self.sg, 0.0, 0.0, 0.0, self.sg, 0.0, 0.0, 0.0, self.sg]
+            m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z = map(float, a)
+            m.linear_acceleration_covariance = [self.sa, 0.0, 0.0, 0.0, self.sa, 0.0, 0.0, 0.0, self.sa]
+            self.p_imu.publish(m)
+        if t < self.t_next:
+            return
+        self.t_next = max(self.t_next + self.dt, t)
+        if self.p_img["left"].get_subscription_count() == 0 and self.p_img["right"].get_subscription_count() == 0:
+            # nobody watches the pictures: camera_info alone at 1 Hz (vio_monitor reads it before it starts OpenVINS)
+            if t >= self.t_info:
+                self.t_info = t + 1.0
+                for k in ("left", "right"):
+                    self.info[k].header.stamp = stamp(t)
+                    self.p_info[k].publish(self.info[k])
+            return
+        w = time.perf_counter()
+        for k in ("left", "right"):
+            img = self.sensor.image(self._raw(f"vio_{k}"))
+            self.p_img[k].publish(ArmSide._image(img, "mono8", f"vio_{k}_optical", t))
+            info = self.info[k]
+            info.header.stamp = stamp(t)
+            self.p_info[k].publish(info)
+        self.n += 1
+        self.ms += 1000 * (time.perf_counter() - w)
+        if self.n % 200 == 0:
+            self.node.get_logger().info(f"VIO pair: {self.n} frames, {self.ms / self.n:.1f} ms a pair, "
+                                        f"{self.n_remote // 2} on Windows")
+
+    def close(self):
+        self.local.close()
 
 
 class ArmSide:
@@ -1073,6 +1179,8 @@ def main():
             node.control.close()
         if node.port is not None:
             node.port.close()
+        if node.vio is not None:
+            node.vio.close()
         if node.arm is not None:
             node.arm.close()
         node.destroy_node()

@@ -112,150 +112,6 @@
    "drawn": true,
    "note": "DC in, 19 V (straight: the main switch moved to the rear-right corner) (drawn lead end)"
   },
-  "blk_in": {
-   "p": [
-    -26.2,
-    -66.9,
-    113.0
-   ],
-   "d": [
-    -0.7071,
-    0.7071,
-    0.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT60",
-   "drawn": false,
-   "note": "the bus in (6S, after the rocker, the fuse and the INA226) on the block's side facing the INA226, toward its -L end (Dec 4: was its +L end, which faced away: the lead went round the block)"
-  },
-  "blk_can": {
-   "p": [
-    -9.2,
-    -50.0,
-    113.0
-   ],
-   "d": [
-    -0.7071,
-    0.7071,
-    0.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XH2",
-   "drawn": false,
-   "note": "CAN1 junction: the carrier's lead meets the drives' chain here"
-  },
-  "blk_m1": {
-   "p": [
-    -24.0,
-    -80.4,
-    121.0
-   ],
-   "d": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT30",
-   "drawn": false,
-   "note": "XT30 out: m1"
-  },
-  "blk_m2": {
-   "p": [
-    -18.0,
-    -74.4,
-    121.0
-   ],
-   "d": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT30",
-   "drawn": false,
-   "note": "XT30 out: m2"
-  },
-  "blk_m3": {
-   "p": [
-    -12.0,
-    -68.4,
-    121.0
-   ],
-   "d": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT30",
-   "drawn": false,
-   "note": "XT30 out: m3"
-  },
-  "blk_m4": {
-   "p": [
-    -6.0,
-    -62.4,
-    121.0
-   ],
-   "d": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT30",
-   "drawn": false,
-   "note": "XT30 out: m4"
-  },
-  "blk_12": {
-   "p": [
-    0.0,
-    -56.3,
-    121.0
-   ],
-   "d": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT30",
-   "drawn": false,
-   "note": "XT30 out: 12"
-  },
-  "blk_5": {
-   "p": [
-    6.0,
-    -50.3,
-    121.0
-   ],
-   "d": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT30",
-   "drawn": false,
-   "note": "XT30 out: 5"
-  },
-  "blk_19": {
-   "p": [
-    12.0,
-    -44.3,
-    121.0
-   ],
-   "d": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "dev": "xt30_block",
-   "conn": "XT30",
-   "drawn": false,
-   "note": "XT30 out: 19"
-  },
   "c12v_in": {
    "p": [
     -118.0,
@@ -270,7 +126,7 @@
    "dev": "conv_12v",
    "conn": "pigtail",
    "drawn": true,
-   "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, its XT30 plugged into the block"
+   "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, to the 6S bus (Dec 11: WAGOs, not drawn)"
   },
   "c12v_out": {
    "p": [
@@ -302,7 +158,7 @@
    "dev": "conv_19v",
    "conn": "pigtail",
    "drawn": true,
-   "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, its XT30 plugged into the block"
+   "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, to the 6S bus (Dec 11: WAGOs, not drawn)"
   },
   "c19v_out": {
    "p": [
@@ -350,7 +206,7 @@
    "dev": "current_sensor",
    "conn": "pad",
    "drawn": false,
-   "note": "IN- pad (to the block's bus in)"
+   "note": "IN- pad (to the 6S bus: WAGOs, not drawn, Dec 11)"
   },
   "cs_sig": {
    "p": [
@@ -578,7 +434,7 @@
   },
   "sa_usb": {
    "p": [
-    102.5,
+    100.5,
     -21.2,
     271.9
    ],
@@ -594,7 +450,7 @@
   },
   "sa_dc": {
    "p": [
-    102.5,
+    100.5,
     20.8,
     271.9
    ],
@@ -850,7 +706,7 @@
   },
   "sw_in": {
    "p": [
-    -177.9,
+    -184.9,
     -30.0,
     127.0
    ],
@@ -866,7 +722,7 @@
   },
   "sw_out": {
    "p": [
-    -177.9,
+    -184.9,
     -22.9,
     127.0
    ],
@@ -1121,7 +977,7 @@
    "od": 7.0,
    "bend_r": 14.0,
    "what": "2 x 12 AWG silicone, twisted",
-   "length_mm": 347,
+   "length_mm": 351,
    "a_port": {
     "p": [
      -12.0,
@@ -1140,7 +996,7 @@
    },
    "b_port": {
     "p": [
-     -177.9,
+     -184.9,
      -30.0,
      127.0
     ],
@@ -1178,10 +1034,10 @@
    "od": 7.0,
    "bend_r": 14.0,
    "what": "2 x 12 AWG silicone, twisted",
-   "length_mm": 95,
+   "length_mm": 104,
    "a_port": {
     "p": [
-     -177.9,
+     -184.9,
      -22.9,
      127.0
     ],
@@ -1215,18 +1071,18 @@
   {
    "id": "CS_BLK",
    "a": "cs_out",
-   "b": "blk_in",
+   "b": null,
    "sig": "6S metered: the INA226's IN- pad (soldered) to the block's bus in (XT60); the - wire alongside",
-   "conn": "soldered pad / XT60",
+   "conn": "soldered pad / WAGO",
    "lead": "pair12",
    "awg": 12,
    "amps": 30.0,
-   "route": true,
-   "survive": "first floor: reached between the fins through the lidar layer, or with the second floor lifted (unplug at the slot's top first)",
+   "route": false,
+   "survive": "Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 7.0,
    "bend_r": 14.0,
    "what": "2 x 12 AWG silicone, twisted",
-   "length_mm": 78,
+   "length_mm": null,
    "a_port": {
     "p": [
      -70.0,
@@ -1241,24 +1097,9 @@
     "dev": "current_sensor",
     "conn": "pad",
     "drawn": false,
-    "note": "IN- pad (to the block's bus in)"
+    "note": "IN- pad (to the 6S bus: WAGOs, not drawn, Dec 11)"
    },
-   "b_port": {
-    "p": [
-     -26.2,
-     -66.9,
-     113.0
-    ],
-    "d": [
-     -0.7071,
-     0.7071,
-     0.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XT60",
-    "drawn": false,
-    "note": "the bus in (6S, after the rocker, the fuse and the INA226) on the block's side facing the INA226, toward its -L end (Dec 4: was its +L end, which faced away: the lead went round the block)"
-   }
+   "b_port": null
   },
   {
    "id": "BAL",
@@ -1281,18 +1122,18 @@
   {
    "id": "M_FR",
    "a": "motor_FR",
-   "b": "blk_m2",
+   "b": null,
    "sig": "drive bus 6S + CAN1 in / out (the chain runs through every drive lead)",
-   "conn": "XT30(2+2)-F at the motor / XT30 + XH4 at the block",
+   "conn": "XT30(2+2)-F at the motor / WAGO",
    "lead": "motor",
    "awg": 18,
    "amps": 7.3,
-   "route": true,
-   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel",
+   "route": false,
+   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel. Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 8.0,
    "bend_r": 16.0,
    "what": "2 x 18 AWG silicone (bus +/-) + 2 twisted pairs 26 AWG (CAN in, CAN out) in braided sleeve",
-   "length_mm": 235,
+   "length_mm": null,
    "a_port": {
     "p": [
      0.0,
@@ -1309,38 +1150,23 @@
     "drawn": true,
     "note": "the CAD's motor bundle from its lead stubs to its tie on the motor plate (motor_leg_pod), nominal (v15)"
    },
-   "b_port": {
-    "p": [
-     -18.0,
-     -74.4,
-     121.0
-    ],
-    "d": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XT30",
-    "drawn": false,
-    "note": "XT30 out: m2"
-   }
+   "b_port": null
   },
   {
    "id": "M_FL",
    "a": "motor_FL",
-   "b": "blk_m1",
+   "b": null,
    "sig": "drive bus 6S + CAN1 in / out (the chain runs through every drive lead)",
-   "conn": "XT30(2+2)-F at the motor / XT30 + XH4 at the block",
+   "conn": "XT30(2+2)-F at the motor / WAGO",
    "lead": "motor",
    "awg": 18,
    "amps": 7.3,
-   "route": true,
-   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel",
+   "route": false,
+   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel. Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 8.0,
    "bend_r": 16.0,
    "what": "2 x 18 AWG silicone (bus +/-) + 2 twisted pairs 26 AWG (CAN in, CAN out) in braided sleeve",
-   "length_mm": 313,
+   "length_mm": null,
    "a_port": {
     "p": [
      0.0,
@@ -1357,38 +1183,23 @@
     "drawn": true,
     "note": "the CAD's motor bundle from its lead stubs to its tie on the motor plate (motor_leg_pod), nominal (v15)"
    },
-   "b_port": {
-    "p": [
-     -24.0,
-     -80.4,
-     121.0
-    ],
-    "d": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XT30",
-    "drawn": false,
-    "note": "XT30 out: m1"
-   }
+   "b_port": null
   },
   {
    "id": "M_RR",
    "a": "motor_RR",
-   "b": "blk_m4",
+   "b": null,
    "sig": "drive bus 6S + CAN1 in / out (the chain runs through every drive lead)",
-   "conn": "XT30(2+2)-F at the motor / XT30 + XH4 at the block",
+   "conn": "XT30(2+2)-F at the motor / WAGO",
    "lead": "motor",
    "awg": 18,
    "amps": 7.3,
-   "route": true,
-   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel",
+   "route": false,
+   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel. Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 8.0,
    "bend_r": 16.0,
    "what": "2 x 18 AWG silicone (bus +/-) + 2 twisted pairs 26 AWG (CAN in, CAN out) in braided sleeve",
-   "length_mm": 103,
+   "length_mm": null,
    "a_port": {
     "p": [
      0.0,
@@ -1405,38 +1216,23 @@
     "drawn": true,
     "note": "the CAD's motor bundle from its lead stubs to its tie on the motor plate (motor_leg_pod), nominal (v15)"
    },
-   "b_port": {
-    "p": [
-     -6.0,
-     -62.4,
-     121.0
-    ],
-    "d": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XT30",
-    "drawn": false,
-    "note": "XT30 out: m4"
-   }
+   "b_port": null
   },
   {
    "id": "M_RL",
    "a": "motor_RL",
-   "b": "blk_m3",
+   "b": null,
    "sig": "drive bus 6S + CAN1 in / out (the chain runs through every drive lead)",
-   "conn": "XT30(2+2)-F at the motor / XT30 + XH4 at the block",
+   "conn": "XT30(2+2)-F at the motor / WAGO",
    "lead": "motor",
    "awg": 18,
    "amps": 7.3,
-   "route": true,
-   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel",
+   "route": false,
+   "survive": "pod removal (v15: the pod drops out downward): unplug the XT30 at the motor through the deck's opening and cut the tie at the motor plate; a service loop from that tie up onto the deck takes the fork's travel. Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 8.0,
    "bend_r": 16.0,
    "what": "2 x 18 AWG silicone (bus +/-) + 2 twisted pairs 26 AWG (CAN in, CAN out) in braided sleeve",
-   "length_mm": 247,
+   "length_mm": null,
    "a_port": {
     "p": [
      0.0,
@@ -1453,38 +1249,23 @@
     "drawn": true,
     "note": "the CAD's motor bundle from its lead stubs to its tie on the motor plate (motor_leg_pod), nominal (v15)"
    },
-   "b_port": {
-    "p": [
-     -12.0,
-     -68.4,
-     121.0
-    ],
-    "d": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XT30",
-    "drawn": false,
-    "note": "XT30 out: m3"
-   }
+   "b_port": null
   },
   {
    "id": "BLK_12",
    "a": "c12v_in",
-   "b": "blk_12",
+   "b": null,
    "sig": "6S to the 12 V converter: its own input pigtail, trimmed, an XT30 crimped on, plugged into the block (Dec 4)",
-   "conn": "XT30 at the block",
+   "conn": "WAGO",
    "lead": "pair18",
    "awg": 18,
    "amps": 6.0,
-   "route": true,
-   "survive": "first floor: reached between the fins through the lidar layer, or with the second floor lifted (unplug at the slot's top first)",
+   "route": false,
+   "survive": "Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 5.0,
    "bend_r": 10.0,
    "what": "2 x 18 AWG silicone, twisted",
-   "length_mm": 250,
+   "length_mm": null,
    "a_port": {
     "p": [
      -118.0,
@@ -1499,40 +1280,25 @@
     "dev": "conv_12v",
     "conn": "pigtail",
     "drawn": true,
-    "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, its XT30 plugged into the block"
+    "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, to the 6S bus (Dec 11: WAGOs, not drawn)"
    },
-   "b_port": {
-    "p": [
-     0.0,
-     -56.3,
-     121.0
-    ],
-    "d": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XT30",
-    "drawn": false,
-    "note": "XT30 out: 12"
-   }
+   "b_port": null
   },
   {
    "id": "BLK_19",
    "a": "c19v_in",
-   "b": "blk_19",
+   "b": null,
    "sig": "6S to the 19 V converter (on the deck, right lens): its input pigtail, trimmed, an XT30 crimped on (Dec 4)",
-   "conn": "XT30 at the block",
+   "conn": "WAGO",
    "lead": "pair18",
    "awg": 18,
    "amps": 4.5,
-   "route": true,
-   "survive": "first floor: reached between the fins through the lidar layer, or with the second floor lifted (unplug at the slot's top first)",
+   "route": false,
+   "survive": "Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 5.0,
    "bend_r": 10.0,
    "what": "2 x 18 AWG silicone, twisted",
-   "length_mm": 235,
+   "length_mm": null,
    "a_port": {
     "p": [
      -4.0,
@@ -1547,57 +1313,26 @@
     "dev": "conv_19v",
     "conn": "pigtail",
     "drawn": true,
-    "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, its XT30 plugged into the block"
+    "note": "input pair (red +, black -: ASSUMED): the converter's own pigtail, trimmed, to the 6S bus (Dec 11: WAGOs, not drawn)"
    },
-   "b_port": {
-    "p": [
-     12.0,
-     -44.3,
-     121.0
-    ],
-    "d": [
-     0.0,
-     0.0,
-     1.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XT30",
-    "drawn": false,
-    "note": "XT30 out: 19"
-   }
+   "b_port": null
   },
   {
    "id": "SIG_DOWN",
-   "a": "blk_can",
-   "b": "carrier_J6",
+   "a": "carrier_J6",
+   "b": null,
    "sig": "CAN1 H / L: the carrier (U2's 120 ohm is this end of the chain) to the drives' chain at the block (Dec 4: its own lead; the INA226 has its own)",
-   "conn": "XH2 both ends",
+   "conn": "XH2 / spliced into the drives' CAN chain",
    "lead": "can",
    "awg": 26,
    "amps": 0.1,
-   "route": true,
-   "survive": "first floor: reached between the fins through the lidar layer, or with the second floor lifted (unplug at the slot's top first)",
+   "route": false,
+   "survive": "Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is listed, not routed",
    "od": 3.0,
    "bend_r": 6.0,
    "what": "2 twisted pairs 26 AWG (CAN in / out; the motor bundle's signal branch to the carrier)",
-   "length_mm": 332,
+   "length_mm": null,
    "a_port": {
-    "p": [
-     -9.2,
-     -50.0,
-     113.0
-    ],
-    "d": [
-     -0.7071,
-     0.7071,
-     0.0
-    ],
-    "dev": "xt30_block",
-    "conn": "XH2",
-    "drawn": false,
-    "note": "CAN1 junction: the carrier's lead meets the drives' chain here"
-   },
-   "b_port": {
     "p": [
      56.2,
      -138.1,
@@ -1612,7 +1347,8 @@
     "conn": "XH2",
     "drawn": false,
     "note": "carrier J6 (vertical JST XH)"
-   }
+   },
+   "b_port": null
   },
   {
    "id": "I2C_226",
@@ -1790,7 +1526,7 @@
    "od": 5.0,
    "bend_r": 10.0,
    "what": "2 x 18 AWG silicone, twisted",
-   "length_mm": 473,
+   "length_mm": 362,
    "a_port": {
     "p": [
      -4.0,
@@ -1838,7 +1574,7 @@
    "od": 5.0,
    "bend_r": 10.0,
    "what": "2 x 18 AWG silicone, twisted",
-   "length_mm": 371,
+   "length_mm": 370,
    "a_port": {
     "p": [
      -113.7,
@@ -1857,7 +1593,7 @@
    },
    "b_port": {
     "p": [
-     102.5,
+     100.5,
      20.8,
      271.9
     ],
@@ -2240,10 +1976,10 @@
    "od": 5.0,
    "bend_r": 25.0,
    "what": "USB-C lead",
-   "length_mm": 385,
+   "length_mm": 384,
    "a_port": {
     "p": [
-     102.5,
+     100.5,
      -21.2,
      271.9
     ],

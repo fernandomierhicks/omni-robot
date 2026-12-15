@@ -23,14 +23,25 @@ mode_manager:
     turn_slow: 2.0                 # rad/s (115 deg/s): the kid profile's cap (live)
     turn_medium: 2.5               # rad/s (143 deg/s) (live)
     turn_fast: 3.0                 # rad/s (172 deg/s); the adult profile caps 4.0 (live)
+    # crawl (Dec 14, Fernando: "a super slow mode for testing"): the console's only, held whatever the radio's switch
+    # says; kid profile. RC direct (the firmware's MANUAL) keeps its compiled-in switch C caps
+    speed_crawl: 0.3               # m/s (est: a walking pace you can stop by hand) (live)
+    turn_crawl: 0.8                # rad/s (46 deg/s) (live)
     arm_out_turn: 1.05             # rad/s (60 deg/s) while the arm is out; its speed and accel caps: robot_arm.json (live)
+    # the arm's top speed in each mode (Dec 14, Fernando: "tie arm speeds to speed limits too. super slow = 20% arm
+    # speed"): a fraction of the servos' no-load speed; the arm brain caps every motion (tasks, the Arm page) at it
+    arm_crawl: 0.2                 # (live)
+    arm_slow: 0.5                  # the Tidy tab's own 50% (live)
+    arm_medium: 0.75               # (live)
+    arm_fast: 1.0                  # (live)
     # the localization's cap (Dec 7, Fernando): loc_monitor's /localization/speed_cap on the self-driving source only
     loc_cap: true                  # on (live)
     loc_cap_timeout: 1.0           # s: an older cap is none (loc_monitor sends it at 10 Hz) (live)
     loc_cap_source: /cmd_vel       # the twist source it caps: Nav2's (read-only)
     loc_cap_topic: /localization/speed_cap   # (read-only)
     rc_speed_channel: 7            # the speed switch's RC channel: TX15 SC, up slow, middle medium, down fast (live)
-    arm_out_timeout: 0.5           # s: /arm/out older than this counts as arm out (live)
+    arm_out_timeout: 1.2           # s: /arm/out older than this counts as arm out (live; > the asleep driver's 0.5 s)
+    arm_out_blocks: true           # the arm out stops the RC and every TELEOP source; PICK keeps the caps (live, Dec 14)
     lock_timeout: 1.0              # s: a true /cmd_vel/lock holds this long (live)
     catch_timeout: 0.3             # s: CATCH without a fresh /catch/cmd -> ramped stop (live)
     thrower_timeout: 0.3           # s: THROWER without a fresh /thrower/cmd -> flywheels down (live)
@@ -45,14 +56,21 @@ mode_manager:
     # full yaw stick is the speed mode's turn_* above (rc_turn_* until Dec 5)
     rc_deadband: 0.04              # of full travel, each stick (live)
     rc_expo: 0.0                   # 0 linear .. 1 cubic (live)
-    rc_bypass_channel: 6           # the RC channel holding the guard off while high (1-8, 0 = none) (live)
-    joy_bypass_button: 2           # the flight stick's button (/joy) holding the guard off while pressed (-1 = none) (live)
+    # Dec 14 (Fernando: "I dont see a need to be able to crash or collide onto something", the RC included): no stick
+    # or switch holds the guard off (were ch 6 and button 2)
+    rc_bypass_channel: 0           # the RC channel holding the guard off while high (1-8, 0 = none) (live)
+    joy_bypass_button: -1          # the flight stick's button (/joy) holding the guard off while pressed (-1 = none) (live)
     bypass_timeout: 0.3            # s: a true /drive_guard/bypass holds the guard off this long (live)
     # the drive guard (Nov 23, design.md 2): every TELEOP / PICK twist capped by the lidar, no SLAM or Nav2 needed
     guard: true                    # on (the console's switch is /drive_guard/enable) (live)
-    guard_radius: 0.24             # m: the robot as a circle, its outermost part (cad/v16's bumper r 0.2325; the
-                                   # sim's stowed arm reaches 0.24 ahead, its body ring 0.225); 0 = the arm config's
-                                   # robot_radius, the deck's 0.217 (read-only)
+    guard_radius: 0.229            # m: the robot's outline as a circle: cad/v18's Ø458 (deck edge = bumper, Dec 1); the
+                                   # taught stow reaches r 0.23 at z 0.25-0.41 (Dec 14). Was 0.24 (v16's bumper 0.2325);
+                                   # 0 = the arm config's robot_radius, the deck's 0.217 (read-only)
+    # Dec 14 (Fernando, after Tidy touched a couch: "the guard should not allow contact at all ... always at least 1 cm
+    # away from any object that can touch the circle. Even with the RC"): the guard's circle is guard_radius + this, the
+    # creep ends there. 1 cm asked + 1 cm for the lidar's drawn (uncalibrated) mount, its range error and the stop's
+    # overshoot (est). Only what the lidar's plane (z 0.163) sees: an overhang above it (a couch seat) is not seen
+    guard_clearance: 0.02          # m (live)
     guard_buffer: 0.10             # m: a full-speed stop ends this far short of what the lidar sees (live)
     guard_decel: 2.5               # m/s^2: the braking the speed law assumes when guard_brake_table is off (live)
     # Dec 2: the law brakes as the robot does: the firmware's direction table (2.8-4.3 m/s^2, est; every profile since
@@ -67,7 +85,7 @@ mode_manager:
     guard_latency: 0.15            # s: a lower limit to the wheels braking: tick, link, jerk ramp (40 m/s^3 to 3.4: ~45 ms),
                                    # motor, the 30-50 ms grip -> slide of a hard stop, the Pi's jitter (est). Dec 7: was 0.10 (live)
     guard_touch_speed: 0.05        # m/s: the creep at the buffer, falling to 0 at contact (live)
-    guard_self_margin: 0.01        # m: returns this far inside the rim are the robot itself (live)
+    guard_self_margin: 0.01        # m: returns this far inside the outline (guard_radius) are the robot itself (live)
     guard_moving_margin: 0.10      # m/s: the robot's measured motion this far over the law toward what it would hit drops
                                    # every part of the command into it (Dec 4, v13 final: a swinging command released the
                                    # brake 0.1 m from a person); < 0 off (live)
@@ -189,6 +207,10 @@ arm_driver:
     deflect: true                  # settled, a joint pushed off its goal is strained (live)
     deflect_angle: 0.035           # rad (2.0 deg) (live). Dec 6: 0.012 tripped the bench SO-101 at rest, its servos hold up to 1.4 deg off their goals once settled
     deflect_settle: 1.0            # s after a motion: the trim settles the droop, then the cue watches (live)
+    # Dec 14 (the Pi's CPU): asleep until the console wakes it; hardware.launch.py sets awake_topic /arm/awake
+    sleep_rate: 2.0                # Hz: the bus cycle asleep, holding where it is (read-only)
+    sleep_after: 3.0               # s after a motion ended before an un-woken arm sleeps again (live)
+    mcu_state_sleep_topic: /mcu/state_10hz   # the e-stop at 10 Hz while asleep (read-only)
 
 arm_node:                          # omni_arm's arm_brain
   ros__parameters:
@@ -196,6 +218,11 @@ arm_node:                          # omni_arm's arm_brain
     hw_stale: 2.0                  # s without /arm/hw: the driver isn't running (live)
     plan_time: 5.0                 # s: a goal's free search at most when no via pose gives a clear way (live)
     floor_z: 0.0                   # m: the lowest any link may reach; the arm clamped on a bench: 0.22 (read-only)
+    grip_mid: 0.5                  # a grasp's tool point at least this fraction of the thing's top up (Dec 14: his grasp at the middle height held first time) (read-only)
+    close_across: true             # a pick's jaw closes along the robot's left-right only, fingers down (Dec 14, his rule) (read-only)
+    far_top: 0.02                  # m per m^2: a tidy follows a far detection only when its top is over 6 mm + this x r^2 (Dec 14: phantoms 7-11 mm tall 0.3-1.5 m off, toys 42-48 mm) (read-only)
+    far_px: 3.0                    # px: ... and this many depth pixels wide at its range (read-only)
+    standoff: 0.165                # m: a pick brings the thing this far straight ahead of the D435, looks and grasps from there, no creep (Dec 14: ~6.5 in) (read-only)
     fixed_base: false              # the arm off the robot (the play pen): picks from where it stands, never drives (read-only)
     jaw_cal_path: ""               # the jaw's own calibration (pen.py jaw), "" = the jaw model's gap; launch passes <state>/jaw_cal.json (read-only)
 
@@ -220,7 +247,7 @@ ball_track:                        # omni_arm: the Goalie's ball (asleep until t
     ring_share: 0.3                # more ball colour just past the ball's size: something bigger (est) (live)
     stride: 2                      # every n-th pixel: CPU against range (live)
 
-realsense:                         # omni_arm: the real D435's driver (hardware.launch.py depth:=true)
+realsense:                         # omni_arm: the real D435's driver (hardware.launch.py depth:=true or arm:=true)
   ros__parameters:
     width: 424                     # px, depth (read-only)
     height: 240                    # px
@@ -230,6 +257,10 @@ realsense:                         # omni_arm: the real D435's driver (hardware.
     emitter: true                  # the IR dot projector
     frame: d435_depth_optical_frame
     source: ""                     # "": the D435 on this computer; tcp:host:port: d435_bridge.py (the arm bench)
+    # Dec 14: hardware.launch.py sets wake_topic /arm/awake with the arm (closed until the console wakes the arm) and
+    # depth_always with depth:=true (the height map's depth streams anyway, the colour waits for the wake)
+    wake_topic: ""                 # "": streaming always (read-only)
+    depth_always: false            # (read-only)
 
 height_map:                        # omni_arm (depth_layer:=height)
   ros__parameters:
@@ -289,6 +320,8 @@ loc_monitor:                       # omni_slam (Nov 28): the scan against the sa
     odom_only_m: 0.6               # m on odometry alone: ~5-8% drift keeps the map error within the racing line's 5 cm.
                                    # The cap is this over the lateness: the PC's 0.15 s -> none, the Pi's 0.26 s -> 2.3 m/s,
                                    # its 0.94 s at 1.9 m/s -> 0.64 (characterization/wifi, Dec 5) (live)
+    vio_odom_only_m: 1.5           # m on odometry alone while omni_vio's velocity is fused into the EKF (Dec 10, design.md
+                                   # 4.15, proposal; est; sim A/B: the EKF drifts 2.0%/m fused, 4.0% not) (live)
     latency_window_s: 2.0          # s: the worst lateness over this counts (live)
     stale_m: 1.2                   # m driven past the last correction with no newer one: stalled (slam_toolbox corrects
                                    # every 0.1 m localizing, 0.25 m mapping) (live)
@@ -343,3 +376,65 @@ people:                            # omni_perception: people from the lidar and 
     rate: 5.0                      # Hz: camera frames searched at most (live)
     min_score: 0.35                # a person box's least score (live)
     floating_score: 0.5            # ... of a box with no feet on the floor in view: behind furniture, or a sign (live)
+
+objects_d435:                      # omni_perception objects on the D435's colour + depth (design.md 4.16, Dec 14,
+  ros__parameters:                 # proposal): things by name and place. The launch sets topics, port, backend, rate
+    models: yolov8s-oiv7,yolo11s   # merged: Open Images V7 (600 classes) and COCO (80), no training (live)
+    threads: 2                     # onnxruntime threads on the robot's CPU (read-only)
+    min_score: 0.3                 # a box's least score (live; est: the sim's people scored 0.3-0.9)
+    nms_iou: 0.5                   # overlapping boxes are one thing, across labels and models (live)
+    pc_timeout: 0.5                # s: the PC's GPU unanswered this long: the frame is detected here (read-only)
+    memory_s: 60.0                 # s: a thing out of view is remembered (live)
+    person_memory_s: 4.0           # s: a person out of view (live)
+    miss_frames: 4                 # frames in view and unseen that end a track (live)
+    small_h: 0.25                  # m: top under this and narrower than small_w: small, for Pick (live; est)
+    small_w: 0.3
+    view_width: 640                # px: the page's JPEG (live)
+    view_quality: 75               # (live)
+
+objects_front:                     # ... on the forward camera (front_cam:=imx662; later the USB camera): no depth,
+  ros__parameters:                 # things placed where they meet the floor
+    models: yolov8s-oiv7,yolo11s
+    threads: 2
+    min_score: 0.3
+    nms_iou: 0.5
+    pc_timeout: 0.5
+    memory_s: 60.0
+    person_memory_s: 4.0
+    miss_frames: 4
+    view_width: 640
+    view_quality: 75
+
+vio_monitor:                       # omni_vio (design.md 4.15, Dec 10, proposal; runs only with vio:=true): OpenVINS on
+  ros__parameters:                 # the VIO stereo pair, its health, the EKF's gate. All est until the pair exists
+    imu: camera                    # camera (the VIO module's own, 400 Hz) | bno085 (the robot's, 100 Hz; read-only)
+    fuse: true                     # the gate's state at start, until the console's "VIO odometry" switch says (read-only)
+    auto_reset_s: 5.0              # s LOST while parked before OpenVINS restarts (live)
+    num_pts: 200                   # features per camera (read-only): ~1 M5 Ultra core at 20 Hz (est)
+    fast_threshold: 20             # (read-only)
+    max_clones: 11                 # poses in OpenVINS's window (read-only)
+    max_slam: 50                   # (read-only)
+    track_hz: 20.0                 # Hz (read-only): the sim's pair; the real one may run 30
+    calib_extrinsics: true         # camera-IMU extrinsics refined online from TF's prior (read-only)
+    calib_timeoffset: true         # (read-only)
+    zupt: true                     # zero-velocity updates; also lets OpenVINS initialize parked (read-only)
+    min_features: 5                # the most features in an update over 2 s below which it is DEGRADED (live; est:
+                                   # Dec 10 sim, the textured home: median 5 while moving at 2.4% drift)
+    lost_features: 1               # LOST (live)
+    gap_lost_s: 1.0                # s with no update: LOST (live)
+    max_vel_sigma: 0.10            # m/s: VIO's own velocity sigma above which it is DEGRADED (live; est)
+    settle_s: 2.0                  # s after an initialization before the EKF gets its velocity (live)
+    twist_hz: 50.0                 # Hz: /vio/twist into the EKF (live)
+    twist_sigma_floor: 0.02        # m/s added to VIO's own sigma (live; est)
+    window_m: 2.0                  # m of path per drift sample against SLAM (live)
+
+vio_view:                          # omni_vio (Dec 10, with vio:=true): the pair's frames + annotations for the VIO page,
+  ros__parameters:                 # only while the page watches (the cameras are dropped 5 s after it leaves)
+    imu: camera                    # vio_monitor's imu: its frame carries VIO's pose (read-only)
+    hz: 10.0                       # frame pairs analysed a second (live)
+    width: 640                     # px: the JPEGs' width (read-only)
+    quality: 70                    # JPEG (live)
+    fast_threshold: 20             # FAST's threshold, OpenVINS's (vio_monitor's) (live)
+    histogram: HISTOGRAM           # OpenVINS's preprocessing, vio_monitor's (read-only)
+    max_tracks: 150                # the page's KLT tracks (live)
+    epi_px: 2.0                    # px off the epipolar line: a rejected stereo match (live)

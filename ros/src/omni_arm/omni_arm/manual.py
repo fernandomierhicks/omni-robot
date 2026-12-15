@@ -12,7 +12,11 @@ ROS-free: arm_brain wraps it (the verbs goto, preview, nudge, save_pose, delete_
   ArmManual.model()               what the page needs to draw the arm (the chain, capsules, the robot's keep-outs)
 
 Requests: {"joints": [deg, ...]} (5 or 6; null keeps that joint), {"pose": {"x", "y", "z": m, "pitch", "roll": deg}}
-(a missing pitch or roll keeps the present one), {"name": a named pose or a saved one}; any of them with "gap" (m:
+(a missing pitch or roll keeps the present one; "into": m, the point that far inside the jaw from the fixed finger's
+face, along the opening, so the fingers straddle it; "yaw": deg, fingers straight down with the opening (fixed finger
+toward the moving one) at this heading in base_link, 90 = toward the robot's left, in place of pitch and roll;
+"from_above": m, planned to the pose that far higher, then straight down to it slowly),
+{"name": a named pose or a saved one}; any of them with "gap" (m:
 the gripper too, opened or closed at the end) and "speed" (a fraction of the servos' no-load speed, SPEED_MIN..1).
 """
 
@@ -27,12 +31,15 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from omni_arm import motion as mo
-from omni_arm.kinematics import JOINTS, ArmKinematics, q_for_gap, gap_at
+from omni_arm import reach_map
+from omni_arm.kinematics import DOWN, JOINTS, ArmKinematics, q_for_gap, gap_at
 
 SPEED_MIN, SPEED_MAX = 0.05, 1.0
-SPEED_DEFAULT = 0.25            # of the servos' no-load speed: a manual move's when the request names none
+SPEED_DEFAULT = mo.SPEED_FRAC   # of the servos' no-load speed: a manual move's when the request names none (a task's)
 LIN_SPEED = 0.25                # m/s of the tool at speed 1 (a straight line at 0.25: 6 cm/s)
 NUDGE_MAX = 0.10                # m: one nudge at most
+FROM_ABOVE_MAX = 0.2           # m: a pose's from_above at most (the straight way down to it)
+INTO_MAX = 0.08                 # m: a pose's point at most this far into the jaw (wide open: ~100 mm between pads)
 NUDGE_ANG_MAX = math.radians(45.0)
 PLAN_TIME = 5.0                 # s: the free search's budget when the vias find nothing
 NAME_MAX = 40
@@ -113,6 +120,30 @@ def show_poses(kin: ArmKinematics, closed: float) -> dict:
     return out
 
 
+TEACHABLE = ("stow", "high", "predrop", "drop")   # the arm's own poses a robot may be taught (the tasks take them)
+
+
+def load_taught(path: str) -> dict:
+    """The arm's own poses taught on this robot ({name: 6 rad}), {} when none or unreadable (Dec 14)."""
+    try:
+        raw = json.loads(open(os.path.expanduser(path)).read())
+        return {str(k): [float(v) for v in q] for k, q in raw.get("poses", {}).items()
+                if k in TEACHABLE and len(q) == 6}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def save_taught(path: str, poses: dict):
+    path = os.path.expanduser(path)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(dict(poses=poses, units="rad", joints=list(JOINTS),
+                       note="the arm's own poses taught on this robot (omni_arm teach_pose): over robot_arm*.json's"),
+                  f, indent=1)
+    os.replace(tmp, path)
+
+
 class ArmManual:
     def __init__(self, kin: ArmKinematics, named: dict, store: str | None = None, plan_time: float = PLAN_TIME):
         self.kin = kin
@@ -191,9 +222,37 @@ class ArmManual:
             pt = np.array([_f(p[k], k) if p.get(k) is not None else p0[i] for i, k in enumerate("xyz")])
             pitch = math.radians(_f(p["pitch"], "pitch")) if p.get("pitch") is not None else pitch0
             roll = math.radians(_f(p["roll"], "roll")) if p.get("roll") is not None else roll0
+            into = _f(p["into"], "into") if p.get("into") is not None else 0.0
+            if not 0.0 <= into <= INTO_MAX:
+                return None, "a tool pose", f"into the jaw: 0 to {1000 * INTO_MAX:.0f} mm"
+            if p.get("yaw") is not None:
+                # Dec 14: fingers straight down, the opening at a heading of the robot's (the page's dial): where the
+                # fixed finger lands is known before the arm goes (into: the tool point that far short along it)
+                yaw = math.radians(_f(p["yaw"], "yaw"))
+                o = np.array([math.cos(yaw), math.sin(yaw), 0.0])
+                sol = self.kin.ik(pt - into * o, DOWN, yaw=yaw, seed=here, flip_ok=False)
+                at = f"point at ({1000 * pt[0]:.0f}, {1000 * pt[1]:.0f}, {1000 * pt[2]:.0f}) mm" + \
+                     (f", {1000 * into:.0f} mm into the jaw" if into > 0 else "")
+                label = f"{at}, fingers down, opening at {math.degrees(yaw):.0f}°"
+                if sol is None:
+                    return None, label, "out of reach fingers down at that heading"
+                q[:5] = sol[:5]
+                if req.get("gap") is not None:
+                    q[5] = q_for_gap(self.kin.cfg, max(0.0, _f(req["gap"], "gap")))
+                bad = [JOINTS[k] for k in range(6) if not self.kin.lo[k] - 1e-6 <= q[k] <= self.kin.hi[k] + 1e-6]
+                return (None, label, f"outside its range: {', '.join(j.replace('_', ' ') for j in bad)}") if bad \
+                    else (q, label, "")
             sol = self.kin.ik_pose(pt, pitch, roll, seed=here)
-            label = (f"tool at ({1000 * pt[0]:.0f}, {1000 * pt[1]:.0f}, {1000 * pt[2]:.0f}) mm, "
-                     f"pitch {math.degrees(pitch):.0f}°, roll {math.degrees(roll):.0f}°")
+            # the point inside the jaw (Dec 8): the tool point `into` short of it along the opening (fixed finger
+            # toward the moving one), so the fingers come down either side of what is there instead of on it. The
+            # opening turns with the solution (pan, roll): a few rounds settle it.
+            for _ in range(4 if into > 0 else 0):
+                if sol is None:
+                    break
+                sol = self.kin.ik_pose(pt - into * self.kin.opening(sol), pitch, roll, seed=sol)
+            at = f"point at ({1000 * pt[0]:.0f}, {1000 * pt[1]:.0f}, {1000 * pt[2]:.0f}) mm, {1000 * into:.0f} mm " \
+                 f"into the jaw" if into > 0 else f"tool at ({1000 * pt[0]:.0f}, {1000 * pt[1]:.0f}, {1000 * pt[2]:.0f}) mm"
+            label = f"{at}, pitch {math.degrees(pitch):.0f}°, roll {math.degrees(roll):.0f}°"
             if sol is None:
                 return None, label, "out of reach at that pitch and roll"
             q[:5] = sol[:5]
@@ -238,14 +297,49 @@ class ArmManual:
         ok, hit = self.kin.clear(q1, **kw)
         if not ok:
             return Plan(False, f"the goal hits the {hit}", label, target=q1, key=key)
+        # from above (Dec 14, his way to grasp: the point beside a thing at its middle height): planned to the pose that
+        # far over it, then straight down to it slowly, so the fingers never sweep through what is there
+        pz = req.get("pose") or {}
+        dz = _f(pz["from_above"], "from_above") if "pose" in req and pz.get("from_above") else 0.0
+        goal = q1
+        if dz:
+            if not 0.0 < dz <= FROM_ABOVE_MAX or pz.get("z") is None:
+                return Plan(False, f"from above: up to {1000 * FROM_ABOVE_MAX:.0f} mm, with z", label, key=key)
+            up = {**req, "pose": {**{k: v for k, v in pz.items() if k != "from_above"}, "z": float(pz["z"]) + dz}}
+            goal, _, why_up = self.resolve(up, here)
+            if goal is None:
+                return Plan(False, f"{1000 * dz:.0f} mm over it: {why_up}", label, target=q1, key=key)
+            goal[5] = q1[5]
+            ok, hit = self.kin.clear(goal, **kw)
+            if not ok:
+                return Plan(False, f"{1000 * dz:.0f} mm over it the arm hits the {hit}", label, target=q1, key=key)
+            T1 = self.kin.tool(q1)
+            yaw = math.radians(_f(pz["yaw"], "yaw")) if pz.get("yaw") is not None else None
+            down = mo.line(self.kin, goal, T1[:3, 3], T1[:3, 0] if yaw is None else DOWN, yaw)
+            if down is None:
+                return Plan(False, f"no straight way down from {1000 * dz:.0f} mm over it", label, target=q1, key=key)
+            for qa, qb in zip([goal] + down[:-1], down):
+                ok, hit = self.kin.path_clear(qa, qb, **kw)
+                if not ok:
+                    return Plan(False, f"the way down hits the {hit}", label, target=q1, key=key)
+            label += f", the last {1000 * dz:.0f} mm straight down"
         P = self.named
         vias = [P[n] for n in ("high", "ready", "predrop") if n in P]
-        path, how, why = mo.plan_any(self.kin, here, q1, via=vias, seed=zlib.crc32(key.encode()),
+        path, how, why = mo.plan_any(self.kin, here, goal, via=vias, seed=zlib.crc32(key.encode()),
                                      time_limit=self.plan_time, **kw)
         if path is None:
             return Plan(False, why, label, target=q1, key=key)
         m = mo.Motion(path, mo.speeds(self.kin, frac), t)
-        return Plan(True, why, label, how, q1, list(m.t), [np.asarray(q, float) for q in m.q], key=key)
+        if not dz:
+            return Plan(True, why, label, how, q1, list(m.t), [np.asarray(q, float) for q in m.q], key=key)
+        # played as straight segments (the driver's LINEAR): the planned way sampled at 20 Hz, then the line down on
+        # one smooth profile (motion.timed_line, the tasks' descent) at LIN_SPEED * frac
+        n = max(2, int(math.ceil((m.t_end - t) / 0.05)))
+        times = [t + (m.t_end - t) * k / n for k in range(n + 1)]
+        wps = [m.sample(x) for x in times]
+        tt, qq = mo.timed_line(self.kin, wps[-1], down, times[-1], LIN_SPEED * frac, frac)
+        return Plan(True, why, label, how, q1, times + list(tt[1:]), wps + [np.asarray(x, float) for x in qq[1:]],
+                    key=key, linear=True)
 
     def nudge(self, req: dict, here, t: float) -> Plan:
         """The tool moved in a straight line: dx dy dz (m) in base_link (frame "base") or along the tool's own axes
@@ -273,15 +367,19 @@ class ArmManual:
         times, pts = mo.timed_line(self.kin, here, wps, t, LIN_SPEED * frac, frac)
         return Plan(True, "", label, "line", pts[-1], times, pts, linear=True)
 
-    def gripper(self, gap: float, here, t: float, frac: float = SPEED_DEFAULT) -> Plan:
+    def gripper(self, gap: float | None, here, t: float, frac: float = SPEED_DEFAULT) -> Plan:
+        """The gripper to a gap (m), or wide open (gap None: the config's gripper_open, as far as the jaw goes)."""
         here = np.asarray(here, float)
         q1 = here.copy()
-        q1[5] = q_for_gap(self.kin.cfg, max(0.0, float(gap)))
+        if gap is None:
+            q1[5], label = float(self.kin.cfg.pads["gripper_open"]), "gripper wide open"
+        else:
+            q1[5], label = q_for_gap(self.kin.cfg, max(0.0, float(gap))), f"gripper to {1000 * gap:.0f} mm"
         ok, why = self.kin.path_clear(here, q1, **self._clear_kw(here, ""))
         if not ok:
             return Plan(False, f"the jaw would hit the {why}", "gripper")
         m = mo.Motion([here, q1], mo.speeds(self.kin, frac), t)
-        return Plan(True, "", f"gripper to {1000 * gap:.0f} mm", "gripper", q1, list(m.t), list(m.q))
+        return Plan(True, "", label, "gripper", q1, list(m.t), list(m.q))
 
     # -- for the page ---------------------------------------------------------------------------------------------
     def model(self) -> dict:
@@ -300,4 +398,5 @@ class ArmManual:
                       for b, a, bb, r in k._self_caps],
             keep_out=c.keep_out,
             pose_def=dict(left_sign=k._left_sign, roll0=k._roll0, roll_sign=k._roll_sign),
-            named=sorted(self.named), nudge_max_mm=1000 * NUDGE_MAX, speed_min=SPEED_MIN)
+            named=sorted(self.named), nudge_max_mm=1000 * NUDGE_MAX, speed_min=SPEED_MIN,
+            reach=reach_map.load(c.path))          # Dec 14: where it picks off the floor without driving (or None)

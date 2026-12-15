@@ -95,6 +95,8 @@ typedef struct {
     FwImuRaw imu_raw[FW_IMU_RAW_MAX];
     uint32_t loop_us;
     float i_bus;                   // Dec 3: A, the main battery's current (+ = out of the pack; 0 = not measured)
+    float v_12, i_12;              // Dec 14: the 12 V rail (the arm's converter), V and A: the INA3221's CH2 (0 = not measured)
+    float v_19, i_19;              // Dec 14: the 19 V rail (the computer's converter): the INA3221's CH3 (0 = not measured)
 } FwHwInputs;
 
 typedef struct {

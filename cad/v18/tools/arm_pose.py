@@ -17,8 +17,10 @@ import omni_arm.motion as mo                                          # noqa: E4
 
 REF = HERE.parent / 'reference'                                        # this version's copy of the SO-101 link table and meshes
 MOUNT_DZ = -6.1                                                        # v18, Dec 6 (the new arm tower, arm_tower.py): the whole arm stands this
-                                                                       # much lower than the robot's kinematics put it (its base at z 216, was
-                                                                       # v10's adapter's 222.1); ros omni_arm's mount is not changed yet (VERIFY)
+                                                                       # much lower than ArmConfig()'s robot_arm.json puts it (its base at z 216, was
+                                                                       # v10's adapter's 222.1). Dec 14: the robot's own config, robot_arm_d435.json
+                                                                       # (robot_export ARM_D435, riser 30.9 mm), has the drop; robot_arm.json (the
+                                                                       # parked stereo variant, which these tools load) keeps 222.1, so this stays
 
 
 def arm_parts():

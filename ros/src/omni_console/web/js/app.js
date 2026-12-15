@@ -38,6 +38,7 @@ import { GotoTab } from "./tabs/goto.js";
 import { HealthTab } from "./tabs/health.js";
 import { HomeTab, fmtUp } from "./tabs/home.js";
 import { ImuTab } from "./tabs/imu.js";
+import { VioTab } from "./tabs/vio.js";
 import { LidarTab } from "./tabs/lidar.js";
 import { LogbookTab } from "./tabs/logbook.js";
 import { ManualTab } from "./tabs/manual.js";
@@ -54,6 +55,7 @@ import { SystemTab } from "./tabs/system.js";
 import { ThrowerTab } from "./tabs/thrower.js";
 import { TidyTab } from "./tabs/tidy.js";
 import { VersionTab, mismatch } from "./tabs/version.js";
+import { ObjectsTab } from "./tabs/objects.js";
 import { VisionTab } from "./tabs/vision.js";
 import { Banner } from "./ui.js";
 
@@ -79,6 +81,7 @@ const PAGES = /** @type {Record<string, any>} */ ({
   catch: CatchTab,
   thrower: ThrowerTab,
   cameras: CamerasTab,
+  objects: ObjectsTab,
   vision: VisionTab,
   preflight: PreflightTab,
   bringup: BringupTab,
@@ -87,6 +90,7 @@ const PAGES = /** @type {Record<string, any>} */ ({
   motors: MotorsTab,
   lidar: LidarTab,
   imu: ImuTab,
+  vio: VioTab,
   faults: FaultsTab,
   face: FaceTab,
   health: HealthTab,

@@ -64,6 +64,12 @@ static constexpr float V_BUS_DIVIDER = 11.0f;          // 100k / 10k divider on 
 #define INA_SHUNT_OHM 0.1f                             // CH1's shunt: 0.1 ohm (Fernando, Dec 3; the CJMCU-3221's stock one).
 #endif                                                 // The chip reads +-163.8 mV across it: 1.64 A full scale at 0.1 ohm;
                                                        // a lower shunt for more current: -DINA_SHUNT_OHM=<ohm>
+#ifndef INA_SHUNT2_OHM
+#define INA_SHUNT2_OHM 0.1f                            // CH2's (the 12 V rail) and CH3's (the 19 V rail): the module's stock
+#endif                                                 // 0.1 ohm too (VERIFY if he fits others)
+#ifndef INA_SHUNT3_OHM
+#define INA_SHUNT3_OHM 0.1f
+#endif
 static constexpr float ADC_REF = 3.3f;
 static constexpr float FEED_COUNTS_PER_REV = 464.64f;  // Pololu 25D 9.7:1, 48 CPR encoder at the output
 static constexpr int FEED_DIR[2] = {1, -1};            // the two feed wheels counter-rotate
@@ -72,20 +78,26 @@ static constexpr uint8_t SERVO_ID = 1;
 static constexpr int TILT_DIR = 1;                     // servo steps per +tilt
 static constexpr int TILT_ZERO = 2048;                 // servo position at a level module
 
-// -- the main battery's voltage and current: an INA3221 on Wire, CH1 (Dec 3) -----------------------------------------
+// -- the power rails: an INA3221 on Wire (Dec 3; CH2 / CH3 Dec 14) ---------------------------------------------------
+// CH1 = the main battery (6S pack), CH2 = the 12 V rail (the arm's converter), CH3 = the 19 V rail (the computer's
+// converter; not energized yet: it reads ~0 V). Each channel's bus voltage and its shunt's current.
 // The module's A0 pin FLOATS (Dec 3, on the robot's Teensy: the chip answered at 0x40, 0x41 and 0x43 from one transaction
 // to the next, so a fixed address failed ~80% of the reads): every transaction tries the last address that answered, then
-// the other three (a NACK costs ~30 us); tying A0 to GND on the module makes it 0x40 for good. CH1 only, 4-sample
-// averages, 1.1 ms conversions (a new pair every ~9 ms). One register is read per call from the 1 kHz loop, every 10 ms
-// (bus and shunt alternately: ~50 Hz each, ~0.1 ms a transaction at 400 kHz). A reading older than 0.25 s is not used:
-// the pack then reads 0 V, the fail-safe side (the core's low-battery fault stop), never a stale healthy number
+// the other three (a NACK costs ~30 us); tying A0 to GND on the module makes it 0x40 for good. All three channels,
+// 4-sample averages, 1.1 ms conversions (a full set every ~26 ms). One register is read per call from the 1 kHz loop,
+// every 5 ms (~0.1 ms a transaction at 400 kHz) in the order of SEQ: the battery's bus and shunt every 20 ms (~50 Hz each,
+// as before), the 12 V and 19 V rails' every 40 ms (~25 Hz). A reading older than 0.25 s is not used: the pack then reads
+// 0 V, the fail-safe side (the core's low-battery fault stop), never a stale healthy number; a rail then reads 0
 #ifdef V_BUS_INA3221
 struct Ina3221 {
-    static constexpr uint16_t CONFIG = 0x4327;   // CH1 on, CH2 / CH3 off, 4 averages, 1.1 ms + 1.1 ms, continuous
+    static constexpr uint16_t CONFIG = 0x7327;   // CH1, CH2, CH3 on, 4 averages, 1.1 ms + 1.1 ms, continuous
+    static constexpr float SHUNT_OHM[3] = {INA_SHUNT_OHM, INA_SHUNT2_OHM, INA_SHUNT3_OHM};
+    // the reads in turn: channel (0-2) x 2 + (0 bus voltage, 1 shunt): the battery twice as often as each rail
+    static constexpr uint8_t SEQ[8] = {0, 1, 2, 3, 0, 1, 4, 5};
     uint8_t addr = 0x40;                         // the last address that answered
     bool present = false;                        // the manufacturer / die ID read (TI 0x5449, 0x3220)
-    float v = 0, i = 0, mv = 0;                  // V, A, shunt mV
-    uint32_t t_v_us = 0, t_i_us = 0;             // when each was read (micros32); 0 = never
+    float v[3] = {}, i[3] = {}, mv[3] = {};      // each channel's V, A, shunt mV
+    uint32_t t_v_us[3] = {}, t_i_us[3] = {};     // when each was read (micros32); 0 = never
     uint32_t next_us = 0, n_err = 0, n_ok = 0, n_cfg = 0;
     uint8_t phase = 0;
 
@@ -124,23 +136,37 @@ struct Ina3221 {
         present = rd(0xFE, man) && rd(0xFF, die) && man == 0x5449 && die == 0x3220;
         return present && wr(0x00, CONFIG);
     }
-    void take_v(uint32_t now) { uint16_t r; if (rd(0x02, r)) { v = ((int16_t)r >> 3) * 0.008f; t_v_us = now ? now : 1; ++n_ok; } else ++n_err; }
-    void take_i(uint32_t now) { uint16_t r; if (rd(0x01, r)) { mv = ((int16_t)r >> 3) * 0.04f; i = mv * 1e-3f / INA_SHUNT_OHM; t_i_us = now ? now : 1; ++n_ok; } else ++n_err; }
+    // registers: channel c's shunt voltage 0x01 + 2c, its bus voltage 0x02 + 2c
+    void take_v(uint8_t c, uint32_t now) {
+        uint16_t r;
+        if (rd(0x02 + 2 * c, r)) { v[c] = ((int16_t)r >> 3) * 0.008f; t_v_us[c] = now ? now : 1; ++n_ok; } else ++n_err;
+    }
+    void take_i(uint8_t c, uint32_t now) {
+        uint16_t r;
+        if (rd(0x01 + 2 * c, r)) {
+            mv[c] = ((int16_t)r >> 3) * 0.04f;
+            i[c] = mv[c] * 1e-3f / SHUNT_OHM[c];
+            t_i_us[c] = now ? now : 1;
+            ++n_ok;
+        } else ++n_err;
+    }
     void begin() {
         Wire.begin();
         Wire.setClock(400000);
         for (int k = 0; k < 8 && !identify(); ++k) delay(2);
-        delay(25);                               // the first pair, so the first tick has a real pack voltage
-        take_v(micros());
-        take_i(micros());
+        delay(30);                               // the first set, so the first tick has a real pack voltage
+        for (uint8_t c = 0; c < 3; ++c) { take_v(c, micros()); take_i(c, micros()); }
     }
     void poll(uint32_t now) {                    // micros32; called once a tick
         if ((int32_t)(now - next_us) < 0) return;
-        next_us = now + 10000;
+        next_us = now + 5000;
         if (!present) { identify(); return; }    // never seen (or its ID unread): keep trying
-        if (++n_cfg % 200 == 0) { wr(0x00, CONFIG); return; }     // (a reset chip falls back to its slow default)
-        if (phase++ & 1) take_i(now); else take_v(now);
+        if (++n_cfg % 400 == 0) { wr(0x00, CONFIG); return; }     // (a reset chip falls back to its slow default)
+        uint8_t s = SEQ[phase++ & 7];
+        if (s & 1) take_i(s >> 1, now); else take_v(s >> 1, now);
     }
+    float volts(uint8_t c, uint32_t now) const { return fresh(t_v_us[c], now) ? v[c] : 0.0f; }
+    float amps(uint8_t c, uint32_t now) const { return fresh(t_i_us[c], now) ? i[c] : 0.0f; }
     static bool fresh(uint32_t t, uint32_t now) { return t && (uint32_t)(now - t) < 250000u; }
 };
 static Ina3221 g_ina;
@@ -865,8 +891,12 @@ static void read_inputs(uint64_t t_us) {
     {
         uint32_t t32 = (uint32_t)t_us;
         g_ina.poll(t32);
-        in.v_bus = Ina3221::fresh(g_ina.t_v_us, t32) ? g_ina.v : 0.0f;    // stale or absent: 0 V (the low-battery stop)
-        in.i_bus = Ina3221::fresh(g_ina.t_i_us, t32) ? g_ina.i : 0.0f;
+        in.v_bus = g_ina.volts(0, t32);          // CH1, the battery; stale or absent: 0 V (the low-battery stop)
+        in.i_bus = g_ina.amps(0, t32);
+        in.v_12 = g_ina.volts(1, t32);           // CH2, the 12 V rail
+        in.i_12 = g_ina.amps(1, t32);
+        in.v_19 = g_ina.volts(2, t32);           // CH3, the 19 V rail (not energized yet)
+        in.i_19 = g_ina.amps(2, t32);
     }
 #elif defined(BENCH_V_BUS)
     in.v_bus = BENCH_V_BUS;                      // env arm_bench_*: no divider on A17, a fixed bench supply (not measured)

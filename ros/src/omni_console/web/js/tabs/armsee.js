@@ -21,21 +21,32 @@ const COLORS = ["", "red", "orange", "yellow", "green", "blue", "purple", "pink"
 const SHAPES = ["any", "round", "square", "long"];
 const mm = (/** @type {number} */ v) => (1000 * v).toFixed(0);
 const smm = (/** @type {number} */ v) => `${v >= 0 ? "+" : ""}${(1000 * v).toFixed(0)}`;
+const SIDE_CLEAR = 8;   // mm: the fixed finger this far from the object's side (omni_arm pick.py side_clear)
+const FROM_ABOVE = 100; // mm: a point's goto comes down this far straight (manual.py from_above)
 
-/** The scene, asked of the arm once a second while on (the console keeps the last for 2 s). @param {boolean} on */
+/** Open (as far as the jaw goes) and Close, beside the picks. @param {{off: boolean, speed: number}} p */
+export function GripButtons({ off, speed }) {
+  return html`<button class="btn small" disabled=${off} title="Open the gripper all the way"
+      onClick=${() => arm({ do: "gripper", open: true, speed })}>Open</button>
+    <button class="btn small" disabled=${off} title="Close the gripper"
+      onClick=${() => arm({ do: "gripper", gap_mm: 0, speed })}>Close</button>`;
+}
+
+/** The scene while on: asked 5 times a second (a keep-alive: the arm sends each new depth frame's, up to 6 Hz, and
+ *  the console keeps the last; "since" the one here, it answers "same" without sending it again). @param {boolean} on */
 export function useScene(on) {
   const [scene, setScene] = useState(/** @type {any} */ (null));
   useEffect(() => {
     if (!on) return undefined;
-    let stop = false, timer = 0, last = -1;
+    let stop = false, timer = 0, last = /** @type {number | null} */ (null);
     const ask = async () => {
-      const r = await command("arm", { do: "scene" });
+      const r = await command("arm", last === null ? { do: "scene" } : { do: "scene", since: last });
       if (stop) return;
-      if (r.ok && r.data && r.data.t !== last) {
+      if (r.ok && r.data && !r.data.same && r.data.t !== last) {
         last = r.data.t;
-        try { setScene(decodeScene(r.data)); } catch (e) { console.warn("scene", e); }
+        try { const sc = await decodeScene(r.data); if (!stop) setScene(sc); } catch (e) { console.warn("scene", e); }
       }
-      timer = window.setTimeout(ask, r.ok ? 1000 : 500);
+      if (!stop) timer = window.setTimeout(ask, 200);
     };
     ask();
     return () => { stop = true; clearTimeout(timer); };
@@ -72,6 +83,8 @@ export function ArmObjects({ a, scene, off, select, sel, speed }) {
         ${SHAPES.map((s) => html`<option value=${s}>${s === "any" ? "any shape" : s}</option>`)}</select>
       <button class="btn small go" disabled=${!a} title="The depth camera looks for things on the floor in reach"
         onClick=${() => arm({ do: "find", color: color || null, shape })}>Find</button>
+      <span class="dim" style="margin-left: 6px">gripper</span>
+      <${GripButtons} off=${off} speed=${speed} />
     </div>
     ${f?.error && html`<p class="dim" style="margin: 4px 0">${f.error}</p>`}
     ${f && !f.error && !cands.length && html`<p class="dim" style="margin: 4px 0">Nothing found${f.hint ? `: ${f.hint}` : ""}.</p>`}
@@ -113,40 +126,76 @@ export function ArmObjects({ a, scene, off, select, sel, speed }) {
           String(e.text).replace(/^tidy: /, "")}</li>`)}</ol>` : ""}`;
 }
 
-/** The selected point and what to do with it. @param {{a: any, scene: any, sel: any, off: boolean,
- *  preview: (req: any) => void, speed: number}} p */
-export function ArmSelection({ a, scene, sel, off, preview, speed }) {
-  const [hover, setHover] = useState(20);
-  const [pitch, setPitch] = useState(90);
+/** The selected point and what to do with it: the gripper to it (the point as picked, or moved by its handle in the
+ *  3D view), fingers straight down at a heading (the 3D view's dial; its ghost gripper shows where the fixed finger
+ *  lands) or at a pitch and roll, a hover over it, into the jaw, from above. aim: {hover (mm), pitch, roll, yaw (deg),
+ *  above (bool)}, the page's (the 3D view draws it). @param {{a: any, scene: any, sel: any, off: boolean,
+ *  preview: (req: any) => void, speed: number, into: number, setInto: (v: number) => void, setSel: (s: any) => void,
+ *  aim: any, setAim: (v: any) => void}} p */
+export function ArmSelection({ a, scene, sel, off, preview, speed, into, setInto, setSel, aim, setAim }) {
+  const { hover, pitch, roll, yaw, above } = aim;
+  const put = (/** @type {Record<string, any>} */ ch) => setAim({ ...aim, ...ch });
+  // an object selected (Dec 14, his grasp): into the jaw by half its width and the pick's side clearance, so the fixed
+  // finger comes down beside it; the point at its middle height (hover minus half its height under its top)
+  const selObj = sel?.obj ?? null;
+  useEffect(() => {
+    const o = selObj !== null ? (scene?.objects || []).find((/** @type {any} */ x) => x.id === selObj) : null;
+    if (o?.size_mm) {
+      setInto(Math.round(Math.min(o.size_mm[0], o.size_mm[1]) / 2 + SIDE_CLEAR));
+      const top = sel?.p ? Math.round(1000 * sel.p[2]) : o.size_mm[2];
+      setAim({ ...aim, hover: -Math.round(top - o.size_mm[2] / 2) });
+    }
+  }, [selObj]);
   if (!sel) {
     return html`<p class="dim" style="margin: 4px 0">Click a point in the 3D view or the camera picture to select it.</p>`;
   }
   const o = sel.obj !== null ? (scene?.objects || []).find((/** @type {any} */ x) => x.id === sel.obj) : null;
   const held = a?.tidy?.held && !a?.tidy_on;
   const [x, y, z] = sel.p;
-  const req = () => ({ pose: { x, y, z: z + hover / 1000, pitch, roll: 0 }, speed });
+  const off3 = sel.p0 ? [0, 1, 2].map((k) => Math.round(1000 * (sel.p[k] - sel.p0[k]))) : null;
+  const moved = off3 && off3.some((v) => v !== 0);
+  const down = Number(pitch) === 90;
+  const req = () => ({ pose: { x, y, z: z + hover / 1000, ...(down ? { yaw } : { pitch, roll }),
+    ...(into > 0 ? { into: into / 1000 } : {}), ...(above ? { from_above: FROM_ABOVE / 1000 } : {}) }, speed });
+  const num = (/** @type {any} */ e, /** @type {string} */ k) => put({ [k]: Number(e.currentTarget.value) || 0 });
   return html`<div style="display: flex; flex-direction: column; gap: 6px">
     <div><b>${o ? `Object ${o.id}` : sel.floor ? "The floor" : "A point"}</b>
       <span class="mono"> x ${mm(x)} · y ${smm(y)} · z ${mm(z)} mm</span>
       ${o && html`<span class="dim"> · ${o.color || ""} ${o.shape || ""} ${o.size_mm.join(" × ")} mm</span>`}</div>
-    ${o && html`<div class="row" style="gap: 6px">
-      <button class="btn small go" disabled=${off || !!a?.tidy?.held} onClick=${() => arm({ do: "pick", id: o.id, then: "hold" })}>Pick + hold</button>
+    ${moved ? html`<div class="row" style="gap: 6px; align-items: center"><span class="badge orange">moved</span>
+      <span class="mono">${off3.map((v) => (v > 0 ? "+" : "") + v).join(", ")} mm</span>
+      <span class="dim">from the point picked</span>
+      <button class="btn small" onClick=${() => setSel({ ...sel, p: sel.p0 })}>Back to it</button></div>`
+    : html`<div class="dim">Drag its arrows in the 3D view to offset it (x, y, z; the ring: across the floor).</div>`}
+    <div class="row" style="gap: 6px; flex-wrap: wrap">
+      ${o && html`<button class="btn small go" disabled=${off || !!a?.tidy?.held} onClick=${() => arm({ do: "pick", id: o.id, then: "hold", speed })}>Pick + hold</button>
       <button class="btn small" disabled=${off || !!a?.tidy?.held}
-        onClick=${() => { if (confirm(`Pick object ${o.id} into the bin (the arm swings behind)?`)) arm({ do: "pick", id: o.id, then: "bin" }); }}>Pick + bin</button></div>`}
-    <div class="row" style="gap: 6px; align-items: center; flex-wrap: wrap">
-      <span>Gripper to it,</span>
-      <input type="number" style="width: 4.5em" value=${hover} step="5"
-        onInput=${(/** @type {any} */ e) => setHover(Number(e.currentTarget.value) || 0)} />
-      <span class="dim">mm over it, pitch</span>
-      <input type="number" style="width: 4em" value=${pitch} step="15"
-        onInput=${(/** @type {any} */ e) => setPitch(Number(e.currentTarget.value) || 0)} />
-      <span class="dim">°</span>
-      <button class="btn small" disabled=${off} title="Plan it and show the path on the drawing" onClick=${() => preview(req())}>Preview</button>
+        onClick=${() => { if (confirm(`Pick object ${o.id} into the bin (the arm swings behind)?`)) arm({ do: "pick", id: o.id, then: "bin", speed }); }}>Pick + bin</button>`}
+      <${GripButtons} off=${off} speed=${speed} /></div>
+    <div style="display: grid; grid-template-columns: auto 5em auto; gap: 4px 6px; align-items: center">
+      <span>hover</span><input type="number" value=${hover} step="5" onInput=${(/** @type {any} */ e) => num(e, "hover")} />
+      <span class="dim">mm over the point (negative: under it; an object: its middle height)</span>
+      <span>pitch</span><input type="number" value=${pitch} step="15" onInput=${(/** @type {any} */ e) => num(e, "pitch")} />
+      <span class="dim">° (90 fingers straight down, 0 level)</span>
+      ${down ? html`<span>heading</span><input type="number" value=${yaw} step="15"
+          onInput=${(/** @type {any} */ e) => num(e, "yaw")} />
+        <span class="dim">° the jaw opens toward (fixed finger → moving): 90 left-right, the fixed finger on the right;
+          or turn the purple knob in the 3D view</span>`
+      : html`<span>roll</span><input type="number" value=${roll} step="15" onInput=${(/** @type {any} */ e) => num(e, "roll")} />
+        <span class="dim">° (the wrist: turns the jaw's opening)</span>`}
+      <span>into</span><input type="number" value=${into} step="5" min="0" max="80"
+        onInput=${(/** @type {any} */ e) => setInto(Math.max(0, Number(e.currentTarget.value) || 0))} />
+      <span class="dim">mm into the jaw</span>
+    </div>
+    <label class="row" style="gap: 6px"><input type="checkbox" checked=${above}
+      onChange=${(/** @type {any} */ e) => put({ above: e.currentTarget.checked })} />
+      from above: ${FROM_ABOVE} mm over it first, then straight down slowly</label>
+    <div class="row" style="gap: 6px; align-items: center">
+      <span class="dim" style="flex: 1">Preview shows the path and the arm there; Go plays it.</span>
+      <button class="btn small" disabled=${off} title="Plan it and show the path and the arm there on the drawing"
+        onClick=${() => preview(req())}>Preview</button>
       <button class="btn small go" disabled=${off} onClick=${() => arm({ do: "goto", ...req() })}>Go</button>
     </div>
-    <p class="dim" style="margin: 0">The tool point (the fixed finger's inner face, 6 mm above its tip) goes over the
-      point; pitch 90 is fingers down. The planner keeps the arm off the floor and the robot, not off the objects:
-      leave a hover.</p>
     ${held && html`<div><button class="btn small" disabled=${off && !held}
       onClick=${() => arm({ do: "put_down", x, y })}>Put what it holds down here</button></div>`}
   </div>`;

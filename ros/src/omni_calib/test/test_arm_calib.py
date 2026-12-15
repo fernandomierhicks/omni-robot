@@ -168,6 +168,44 @@ def test_apply_to_config_drops_into_omni_arm(solved, tmp_path):
     assert set(out["arm"]["compliance"]) == {"shoulder_lift", "elbow_flex", "wrist_flex"}
 
 
+def test_joint_harmonics_are_found_and_carried_into_omni_arm(tmp_path):
+    """Dec 8: each joint off by a sin / cos of its own angle (an encoder's non-linearity, ~0.5 deg). The fit with
+    harmonics(1) puts the tool at the floor far closer than the plain fit, and its config (arm joint_correction) gives
+    omni_arm the same arm: fk(to_true(q measured)) is the fit's model, to_servo undoes to_true."""
+    from omni_arm.kinematics import ArmConfig, ArmKinematics
+    rng = np.random.default_rng(7)
+    basis = ac.harmonics(1)
+    arm, _, x0 = truth(rng, sag=False)
+    lay = ac.Layout(sag=False, basis=basis)
+    x = np.zeros(lay.n)
+    for g in ("zero", "link", "cam", "block"):
+        x[getattr(lay, g)] = x0[getattr(ac.Layout(sag=False), g)]
+    x[lay.jb] = np.radians(rng.uniform(-0.6, 0.6, lay.jb.stop - lay.jb.start))
+    obs, T0, block0, tags = observe(arm, lay, x, 70, rng, sag=False)
+    kw = dict(gravity=None, sigma_px=0.3, zero_joints=(1, 2, 3, 4))
+    plain = ac.calibrate_arm(obs, RAW["arm"]["chain"], CAM, T0, block0, tags, **kw)
+    res = ac.calibrate_arm(obs, RAW["arm"]["chain"], CAM, T0, block0, tags, joint_basis=basis, **kw)
+    kin0 = ArmKinematics(ArmConfig(SRC / "omni_arm" / "omni_arm" / "config" / "robot_arm_d435.json"))
+    qs = floor_poses(kin0)
+    truth_res = dict(res, x=x)
+
+    def err(r):
+        return np.median([np.linalg.norm(ac.tool_in_camera(r, r["x"], q, kin0._tool)
+                                         - ac.tool_in_camera(truth_res, x, q, kin0._tool)) for q in qs])
+    assert res["rms_px"] < plain["rms_px"]
+    assert err(res) < 0.6 * err(plain), (err(res), err(plain))
+    out = ac.apply_to_config(RAW, res)
+    assert out["arm"]["joint_correction"]["terms"] == [["sin", 1], ["cos", 1]] and "compliance" not in out["arm"]
+    f = tmp_path / "robot_arm_jc.json"
+    f.write_text(json.dumps(out))
+    kin = ArmKinematics(ArmConfig(f))
+    fit = ac.model(res)
+    for _ in range(20):
+        q = np.r_[rng.uniform(RANGES[:, 0], RANGES[:, 1]), 0.0]
+        assert np.allclose(kin.fk(kin.to_true(q))["arm_gripper"], fit(q[:5]), atol=1e-9)
+        assert np.allclose(kin.to_true(kin.to_servo(q)), q, atol=1e-9)
+
+
 def test_command_for_undoes_the_sag(solved):
     arm, lay, x, res, _ = solved
     q_kin = np.array([0.1, 0.4, 0.6, 1.0, 0.0])

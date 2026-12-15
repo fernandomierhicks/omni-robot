@@ -211,6 +211,27 @@ def test_gripper_checked(man, kin, poses):
     assert g.ok and abs(describe(kin, g.waypoints[-1])["gap_mm"] - 60) < 2
 
 
+def test_gripper_wide_open(man, kin, poses):
+    """Open (gap None) is the config's gripper_open: as far as the jaw goes (97 deg, Dec 8), not a gap."""
+    g = man.gripper(None, poses["ready"], 0.0)
+    assert g.ok and g.waypoints[-1][5] == pytest.approx(kin.cfg.pads["gripper_open"])
+    assert kin.cfg.pads["gripper_open"] > math.radians(90)
+
+
+def test_pose_into_the_jaw(man, kin, poses):
+    """A pose's "into": the point lands that far inside the jaw along the opening, the fingers either side."""
+    here = np.array(poses["ready"], float)
+    pt = np.array([0.32, -0.04, 0.06])
+    q0, _, why0 = man.resolve(dict(pose=dict(x=pt[0], y=pt[1], z=pt[2], pitch=90, roll=0)), here)
+    q1, label, why1 = man.resolve(dict(pose=dict(x=pt[0], y=pt[1], z=pt[2], pitch=90, roll=0, into=0.025)), here)
+    assert q0 is not None and q1 is not None, (why0, why1)
+    assert np.linalg.norm(kin.pose(q0)[0] - pt) < 0.003                      # no into: the tool point on it
+    tool = kin.pose(q1)[0]
+    assert np.linalg.norm(tool + 0.025 * kin.opening(q1) - pt) < 0.003        # into: the point 25 mm in the opening
+    assert abs(np.linalg.norm(tool - pt) - 0.025) < 0.003 and "into the jaw" in label
+    assert man.resolve(dict(pose=dict(x=pt[0], y=pt[1], z=pt[2], into=0.2)), here)[0] is None
+
+
 def test_saved_poses(man, kin, poses, tmp_path):
     q = np.array(poses["high"], float)
     q[0] = 0.4
@@ -235,3 +256,40 @@ def test_model_for_the_page(man, kin):
     assert set(m["pose_def"]) == {"left_sign", "roll0", "roll_sign"}
     import json
     json.dumps(m)                                                          # it goes out as JSON
+
+
+def test_taught_poses_round_trip_and_reach_the_tasks(tmp_path):
+    """Dec 14: the arm's own poses taught on the robot (arm_brain teach_pose) are kept in their own file, only the
+    teachable names, and a config carrying them gives the tidy that stow (the gripper closed as always)."""
+    from omni_arm.manual import TEACHABLE, load_taught, save_taught
+    path = str(tmp_path / "arm_named_poses.json")
+    assert load_taught(path) == {}
+    stow = [math.radians(v) for v in (90.2, -100.1, 80.9, 78.3, 96.2, -4.2)]
+    save_taught(path, {"stow": stow, "look": stow})
+    got = load_taught(path)
+    assert set(got) == {"stow"} and "stow" in TEACHABLE and got["stow"] == pytest.approx(stow)
+    cfg = ArmConfig(config_path("d435"))
+    cfg.poses["stow"] = got["stow"]
+    task = TidyTask(ArmKinematics(cfg))
+    assert task.poses["stow"][:5] == pytest.approx(stow[:5]) and task.poses["stow"][5] == pytest.approx(task.q_closed)
+
+
+def test_a_fingers_down_heading_and_from_above(kin, poses, man):
+    """Dec 14, his grasp by hand: the point beside a 47 mm ball at its middle height, the jaw opening toward the robot's
+    left (yaw 90: the fixed finger on the right), 30 mm into the jaw, coming down the last 10 cm straight."""
+    here = np.asarray(poses["stow"], float)
+    pose = {"x": 0.349, "y": -0.005, "z": 0.032, "yaw": 90, "into": 0.03}
+    q, label, why = man.resolve({"pose": pose}, here)
+    assert q is not None, why
+    T = kin.tool(q)
+    assert np.allclose(T[:3, 3], [0.349, -0.035, 0.032], atol=0.002)       # the fixed finger 30 mm right of it
+    assert np.allclose(T[:3, 2], [0, 1, 0], atol=0.03) and np.allclose(T[:3, 0], [0, 0, -1], atol=0.03)
+    pl = man.plan({"pose": {**pose, "from_above": 0.10}, "speed": 0.2}, here, 0.0)
+    assert pl.ok and pl.linear, pl.why
+    L = mo.Linear(pl.times, pl.waypoints)
+    t1 = pl.times[-1]
+    tips = np.array([kin.tool(L.sample(t))[:3, 3] for t in np.linspace(t1 - 3.0, t1, 40)])
+    low = tips[tips[:, 2] < 0.131]
+    assert len(low) > 10 and np.ptp(low[:, 0]) < 0.002 and np.ptp(low[:, 1]) < 0.002     # straight down
+    assert np.allclose(tips[-1], T[:3, 3], atol=0.002)
+    assert not man.plan({"pose": {**pose, "from_above": 0.5}}, here, 0.0).ok

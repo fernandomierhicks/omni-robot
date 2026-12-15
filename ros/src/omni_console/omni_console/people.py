@@ -95,6 +95,13 @@ class Follower:
                 "chase": "Chasing you!", "tagged": "Tagged!", "back": "Backing off",
                 "count": "Run! Coming in 3 seconds"}[self.phase] + (f" · {self.tags} tags" if self.mode == "tag" else "")
 
+    def seed(self, xy, now: float):
+        """Start on this person (odom x, y), as a camera picked them (the Objects page, the AI): the lidar's person
+        nearest it (within TRACK_GATE) is the one followed; none there for LOST_S and it looks again."""
+        self.target, self.t_seen = (float(xy[0]), float(xy[1])), now
+        self.say("Got you: " + ("following" if self.mode == "follow" else "tag, you're it!"))
+        self._set("follow" if self.mode == "follow" else "chase", now)
+
     def _set(self, phase, now):
         if phase != self.phase:
             self.phase, self.t_phase = phase, now

@@ -277,6 +277,7 @@ MATERIALS = {   # name: (rgba, specular, emission)
     "hm_blanket": ((0.62, 0.68, 0.74, 1), 0.02, 0.0), "hm_mirror": ((0.8, 0.85, 0.88, 1), 1.0, 0.0),
     "hm_screen": ((0.05, 0.06, 0.08, 1), 0.8, 0.0), "hm_lamp": ((0.98, 0.94, 0.8, 1), 0.1, 0.4),
     "hm_plant": ((0.2, 0.45, 0.2, 1), 0.05, 0.0), "hm_water_heater": ((0.85, 0.85, 0.82, 1), 0.4, 0.0),
+    "hm_rug": ((0.42, 0.33, 0.46, 1), 0.02, 0.0),        # Dec 10: the rug's face (home_textures; drawn only then)
 }
 
 
@@ -515,8 +516,16 @@ def _head_box(h, e):
     return (c0, lo, HEAD), (c1, hi, WALL_H)
 
 
-def _floors(G: _G):
-    """Tile in the wet rooms (visual; their friction is SimParams.floor_patches), the den's floor, its step."""
+def _floors(G: _G, p=None):
+    """Tile in the wet rooms (visual; their friction is SimParams.floor_patches), the den's floor, its step. With
+    home_textures (Dec 10): faces for the family room's raised floor (the floor's wood) and the rug, whose own meshes
+    carry no texture coordinates."""
+    if getattr(p, "home_textures", False):
+        from floor import Platform
+        for f in floor_features():
+            if hasattr(f, "x0"):
+                mat = "floor" if isinstance(f, Platform) else "hm_rug"
+                G.box((f.x0, f.y0, f.thickness - 0.0004), (f.x1, f.y1, f.thickness + 0.0004), mat, decor=True)
     for r in TILE_ROOMS:
         x0, y0, x1, y1 = ROOMS[r]
         G.box((x0, y0, 0.0004), (x1, y1, 0.0012), "hm_tile", decor=True)
@@ -801,8 +810,12 @@ def _furniture(G: _G, p=None):
 
 
 def assets_xml(p=None) -> str:
-    out = [f'<material name="{k}" rgba="{_f(*rgba)}" specular="{sp}" emission="{em}"/>' for k, (rgba, sp, em) in
-           MATERIALS.items()]
+    if getattr(p, "home_textures", False):          # Dec 10: the surfaces textured for the cameras (home_textures.py)
+        import home_textures
+        out = home_textures.materials_xml(MATERIALS)
+    else:
+        out = [f'<material name="{k}" rgba="{_f(*rgba)}" specular="{sp}" emission="{em}"/>' for k, (rgba, sp, em) in
+               MATERIALS.items()]
     v = [(-5.21, 7.33), (-3.99, 7.33), (-3.99, 9.39), (-4.45, 9.39), (-5.21, 8.6)]
     verts = [c for x, y in v for c in (x, y, 0.0)] + [c for x, y in v for c in (x, y, 0.55)]
     out.append(f'<mesh name="hm_corner" vertex="{_f(*verts)}"/>')
@@ -814,7 +827,7 @@ def worldbody_xml(p=None) -> str:
     _wall_boxes(G)
     _sliders(G)
     _doors(G, p)
-    _floors(G)
+    _floors(G, p)
     _fixtures(G)
     _furniture(G, p)
     return G.body()

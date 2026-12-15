@@ -57,6 +57,8 @@ class HwInputs(C.Structure):
         ("can_rx_overrun", C.c_uint32), ("can_tx_full", C.c_uint32), ("reset_cause", C.c_uint32),
         # Dec 2, the SD log: the BNO085's reports as they came; the board's last loop (us, 0 = not measured)
         ("imu_raw_n", C.c_uint32), ("imu_raw", ImuRaw * IMU_RAW_MAX), ("loop_us", C.c_uint32), ("i_bus", C.c_float),
+        # Dec 14: the 12 V and 19 V rails (the INA3221's CH2 / CH3 on the robot; the sim leaves them 0, not measured)
+        ("v_12", C.c_float), ("i_12", C.c_float), ("v_19", C.c_float), ("i_19", C.c_float),
     ]
 
 

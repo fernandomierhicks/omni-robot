@@ -56,23 +56,41 @@ def test_the_as_built_sensor_mounts_apply_to_the_arm_robots_frames():
     assert {r["frame"] for r in rep} == {"laser", "imu_link", "d435_link"} and all(r["applied"] for r in rep)
     got = {f.child: f for f in out}
     assert np.allclose(got["laser"].xyz, [0.12, 0.0, 0.163]) and got["imu_link"].source == "calibration"
-    # Dec 2: the D435 under the lidar (cad/v16/lidar_d435_mount), not the sim's riser; its optical frames follow it
-    assert np.allclose(got["d435_link"].xyz, [0.212, 0.0175, 0.131]) and got["d435_link"].source == "calibration"
+    # Dec 14: the D435 in cad/v18's arm tower (30 deg down), not the temporary mount; its optical frames follow it
+    assert np.allclose(got["d435_link"].xyz, [0.198, 0.0175, 0.18885]) and got["d435_link"].source == "calibration"
     assert got["d435_depth_optical_frame"].parent == "d435_link"
 
 
-def test_the_as_built_imu_mount_reproduces_the_rest_reading_and_flips_the_axes():
+def _mounts():
     import json
     from pathlib import Path
-    # the Dec 1 mount (one standoff behind the old pedestal): yaw 180, pitch -9.5 reproduced that evening's rest reading
-    R_dec1 = quat_to_R([0.082808, 0.0, 0.996566, 0.0])
-    a_imu = R_dec1.T @ np.array([0.0, 0.0, 9.7])      # the rest accelerometer in the board's frame
-    assert np.allclose(a_imu, [1.6, 0.0, 9.57], atol=0.05)      # Dec 1 recordings: (+1.5..1.63, ~0, +9.59)
-    # Dec 3: the board on the temporary mount (cad/v16/lidar_d435_mount), its yaw kept (VERIFY by a run); its tilt
-    # from that evening's rest reading on the floor, (+2.79, -0.02, +9.64) m/s^2 in imu_link
     root = Path(__file__).resolve().parents[1]
-    imu = json.loads((root / "config" / "sensor_mounts.json").read_text())["imu_link"]
+    return json.loads((root / "config" / "sensor_mounts.json").read_text())
+
+
+def test_each_mounts_quat_is_its_drawn_pose():
+    for child, m in _mounts().items():
+        if child.startswith("_"):
+            continue
+        d = m["drawing"]
+        assert np.allclose(m["xyz"], d["xyz"]), child
+        assert np.allclose(quat_to_R(m["quat"]), quat_to_R(_rpy_quat(*(math.radians(v) for v in d["rpy_deg"]))),
+                           atol=1e-5), child
+
+
+def test_the_as_built_imu_mount_reproduces_the_rest_reading():
+    # Dec 14: the board on cad/v18's floor-2 holder, turned 90 from the temporary mount: imu x = robot left; its tilt
+    # from that day's rest reading on the floor, (1.457, 0.426, 9.557) m/s^2 in imu_link
+    imu = _mounts()["imu_link"]
     R = quat_to_R(imu["quat"])                         # imu -> base_link
-    g = R @ np.array([2.79, -0.02, 9.64])
-    assert np.allclose(imu["xyz"], [0.069, 0.028, 0.12]) and np.hypot(g[0], g[1]) < 0.05   # gravity straight down
-    assert R[0, 0] < -0.95 and R[1, 1] < -0.95                  # board x = backward, y = right: ax, ay opposite the body's
+    g = R @ np.array([1.457, 0.426, 9.557])
+    assert np.allclose(imu["xyz"], [0.070, -0.04005, 0.1965]) and np.hypot(g[0], g[1]) < 0.05   # gravity straight down
+    assert R[1, 0] > 0.95 and R[0, 1] < -0.95                    # board x = robot left, board y = robot backward
+
+
+def test_the_consoles_drawn_poses_are_the_packages():
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "omni_console"))
+    from omni_console.mount_cal import DEFAULT_PRIORS
+    for child, p in DEFAULT_PRIORS.items():
+        d = _mounts()[child]["drawing"]
+        assert np.allclose(p["xyz"], d["xyz"]) and np.allclose(p["rpy_deg"], d["rpy_deg"]), child

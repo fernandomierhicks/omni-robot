@@ -63,7 +63,7 @@ The build fetches two libraries (`lib_deps`: Adafruit BusIO, Unified Sensor, for
 
 Or click **Build firmware** in `Launcher.cmd`. The firmware tests are in `simulation/v11 sil/test_v11.py`; they need no hardware. The SD logger's are in `sil/test_sd_log.py` (`& $py -m pytest -q firmware/sil/test_sd_log.py`).
 
-**Protocol 12 needs both ends at once**: mcu_link refuses to arm an MCU of another protocol, so deploy the ROS side and flash the Teensy in the same attended session.
+**A protocol change needs both ends at once** (now protocol 13, Dec 14: INFO adds the INA3221's CH2 = the 12 V rail and CH3 = the 19 V rail, V and A each, beside CH1 = the battery): mcu_link refuses to arm an MCU of another protocol, so deploy the ROS side and flash the Teensy in the same attended session. mcu_link still reads a protocol-12 MCU's shorter INFO, so the console names the mismatch.
 
 ### SD flight log: the attended first flash (Dec 2; done Dec 3, results in design.md 2.1)
 

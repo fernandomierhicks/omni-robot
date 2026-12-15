@@ -89,7 +89,12 @@ SIM_STEPS = {
                   {"key": "props", "label": "Furnished house (signs, a person)", "kind": "bool", "default": "false"},
                   # design.md 4.5: the detailed arm (motors, gearboxes, flex, heat, emulated servos) for the arm load
                   # calibration; simple = every earlier result
-                  {"key": "arm_model", "label": "arm model (simple, detailed)", "kind": "text", "default": "simple"}]
+                  {"key": "arm_model", "label": "arm model (simple, detailed)", "kind": "text", "default": "simple"},
+                  # design.md 4.15 (proposal): the stereo VIO pair, OpenVINS and omni_vio (off: no cameras yet)
+                  {"key": "vio", "label": "VIO stereo pair (OpenVINS; textures the home)", "kind": "bool", "default": "false"},
+                  # design.md 4.16 (proposal): YOLO on a camera (omni_perception objects; the Objects page)
+                  {"key": "detect", "label": "Objects: cameras (auto: the D435; none; d435,front)", "kind": "text", "default": "auto"},
+                  {"key": "detect_backend", "label": "Objects run on (auto: the PC's GPU when up; pc; robot)", "kind": "text", "default": "auto"}]
          + VIEW_ARGS},
         {"id": "robot", "label": "Catch robot (parked, all modes)", "group": "robot", "cmd": ["bash", "{omni_sh}", "robot", "web:=false"],
          "hint": "The parked catch robot, everything at once: Manual, Go To, Explore, Patrol, Catch, Follow, Program, "

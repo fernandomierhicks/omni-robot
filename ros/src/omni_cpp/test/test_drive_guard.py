@@ -274,3 +274,30 @@ def test_motion_still_heading_into_an_obstacle_keeps_no_command_into_it():
     assert moving[1] == pytest.approx(0.8, abs=0.05)          # the sideways part kept
     assert away[:3] == plain[:3] and rest[:3] == plain[:3]    # moving away / at rest: as limit()
     assert slow[:3] == plain[:3]                              # within the law (+ margin): as limit()
+
+
+def test_the_clearance_keeps_the_circle_off_everything_and_sees_inside_it():
+    """Dec 14 (Fernando, after Tidy touched a couch: "the guard should not allow contact at all ... always at least
+    1 cm away", the RC included): the guard's circle is the outline + clearance. A wall is met clearance sooner, the
+    creep ends there, and a thing already inside the clearance band (outline .. outline + clearance) is not the robot's
+    own structure: nothing more toward it, leaving free. A creep at the wall, simulated with the latency, never gets
+    nearer than the clearance."""
+    clear = 0.02
+    cfg = f"cfg {R} {BUF} {A} {TAU} {TOUCH} {SELF} 1 -1 {clear}"
+    band = R + clear / 2                                       # 1 cm off the outline: inside the clearance
+    out = [[float(t) for t in ln.split()] for ln in run("guard", [
+        cfg, "pts", wall(1.0), "free 1 0", "pts", f"{band} 0.0", "free 1 0", "limit 0.3 0 0", "limit -0.3 0 0"])]
+    assert out[0][0] == pytest.approx(1.0 - R - clear, abs=1e-9)
+    assert out[1][0] == 0.0
+    assert out[2][:3] == [0.0, 0.0, 0.0] and out[3][:3] == [-0.3, 0.0, 0.0]
+    # the creep: each 10 ms the speed the law allows from where the robot was TAU ago
+    frees = [round(f, 4) for f in np.arange(0.0, BUF + 0.03, 0.0005)]
+    v_at = dict(zip(frees, (v for (v,) in [[float(t) for t in ln.split()] for ln in
+                                           run("guard", [cfg] + [f"speed {f}" for f in frees])])))
+    gap, dt, hist = BUF, 0.01, [BUF] * int(TAU / 0.01)       # gap: m from the guard's circle to the wall
+    for _ in range(3000):
+        seen = hist.pop(0)
+        v = v_at[min(frees, key=lambda f: abs(f - max(seen, 0.0)))]
+        gap -= v * dt
+        hist.append(gap)
+    assert gap > -0.002                                       # within 2 mm of the guard's circle: 1.8 cm off the outline

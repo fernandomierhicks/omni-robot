@@ -837,6 +837,8 @@ private:
         for (int k = 0; k < 8; ++k) m.rc[k] = (float)(i.rc[k] / 1000.0);
         for (int k = 0; k < 4; ++k) m.motor_temp_c[k] = i.dm_t_rotor[k], m.driver_temp_c[k] = i.dm_t_mos[k];
         m.i_bus = i.i_bus;
+        m.v_12 = i.v_12, m.i_12 = i.i_12;        // protocol 13: the 12 V and 19 V rails (the INA3221's CH2, CH3)
+        m.v_19 = i.v_19, m.i_19 = i.i_19;
         p_info_->publish(m);
     }
 

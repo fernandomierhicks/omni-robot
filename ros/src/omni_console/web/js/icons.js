@@ -16,6 +16,8 @@ const PATHS = {
   batt: html`<rect x="3" y="7" width="16" height="10" rx="2" ...${S}/><rect x="5" y="9" width="9" height="6" fill="currentColor"/><path d="M21 10v4" ...${S}/>`,
   lidar: html`<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8" ...${S} stroke-dasharray="4 3"/>`,
   cam: html`<rect x="2" y="8" width="20" height="9" rx="2" ...${S}/><circle cx="7.5" cy="12.5" r="2" fill="currentColor"/><circle cx="16.5" cy="12.5" r="2" fill="currentColor"/>`,
+  objects: html`<path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4" ...${S}/><rect x="8" y="8" width="8" height="8" rx="1" ...${S} stroke-dasharray="2.5 2"/>`,
+  vio: html`<circle cx="7" cy="8" r="2.6" ...${S}/><circle cx="17" cy="8" r="2.6" ...${S}/><path d="M4 20c3-5 7-6 10-5s4-1 6-3" ...${S} stroke-dasharray="3 2"/>`,
   slam: html`<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14M15 6v14" ...${S} stroke-width="1.8" stroke-linejoin="round"/>`,
   loc: html`<path d="M12 21s-6-6-6-11a6 6 0 0112 0c0 5-6 11-6 11z" ...${S}/><circle cx="12" cy="10" r="2.2" fill="currentColor"/>`,
   nav: html`<path d="M4 20c4-10 10-4 16-16" ...${S} stroke-dasharray="3 2.5"/><path d="M14 4h6v6" ...${S}/>`,

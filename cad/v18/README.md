@@ -4,9 +4,105 @@
 cable, side-fin tie slots, driver holes in floor 2, the servo adapter on the arm's plate and a flat D435 bracket. The rest of this README is
 v17's description. Where v18 differs, this section wins.
 
+## Printed and frozen: the lower deck (Fernando, Dec 8) and the fins (Dec 9)
+
+**The lower deck's pieces are printed and frozen**: `deck_FL`, `deck_FR`, `deck_RL`, `deck_RR` and the centre key (`deck_key`), as
+`print_files/First floor/White/deck` and `deck_key` were written on Dec 7 (chain r11, the Dec 7 round below). **The printed files are
+kept in `printed/deck_dec7/`**: never regenerate or overwrite them. A STEP's header carries its write time, so its checksum changes on
+every export. Compare the geometry instead: the volume and a boolean difference each way. Do not change the decks:
+- **Anything new on floor 1 fits the deck's existing holes**: its grid pilots, tie slots, lead holes, strap slots and engraved outlines.
+- **A change in another part must not reach the deck.** `chassis_mid.py` builds the deck from the pods, fins, pedestal, battery,
+  rocker and converters (their screws, keys, pockets and outlines). If a change would move one of those, keep the deck's feature where it is.
+  If that is impossible, ask Fernando before changing a deck piece.
+- After any change that runs `chassis_mid.py`, compare its deck STEPs with `printed/deck_dec7/`. They must be unchanged.
+
+**The five fins are printed too** (Fernando, Dec 9: "the already printed fins"): `support_spine`, `support_side_L/R` and
+`support_front_L/R`, as written Dec 7. Copies are in `printed/fins_dec7/`. The same rules apply. Their tops keep the floor keys' 2.2 mm
+pockets; floor 2 is located by glue-in keys in those pockets (the Dec 9 section).
+
+Not frozen by this note: the pods, floor 2 and everything above it. The v16 first floor's printed parts are a different robot (the
+temporary one).
+
 v18 is a complete, independent folder: scripts in `tools/`, plus `reference/`, `electronics/`, `validation/`, `step_export/` and
 `print_files/`. Nothing in it reads another CAD version. As Fernando asked, it does not carry v17's bench coupons (`coupon_*.py`) or
 `service.py` (screw access, checked visually since Nov 19).
+
+## Dec 14: screw-down cable clamps for the 10 mm grid
+
+His request: 5–8 clamp types for the hole pattern (thick, thin, flat plates, the grid's diagonal), screwed down because zip ties on floor 2
+can't be reached round.
+
+`tools/cable_clamps.py` writes eight one-solid STEPs to `step_export/cable_clamps/` (plus `cable_clamps_all.step`). Each is drawn in its
+print orientation (floor face on the bed, no supports). Every pair of holes is 20, 30 or 40 mm apart, or 28.3 on the diagonal, so a clamp
+lands on grid pilots either way round. The holes are Ø3.4, with flat seats for the M3 pan heads.
+
+| Type | For | Holes | Screws (floor 2) |
+| --- | --- | --- | --- |
+| A saddle, thin | Ø3.5–4.5: one signal lead, I2C / CAN, USB 2 | 20 | 2 × M3 × 12 |
+| B saddle, medium | Ø6–7: 18 AWG pair, USB 3 / USB-C | 20 | 2 × M3 × 12 |
+| C saddle, thick | Ø9–10.5: 12 AWG pair, HDMI | 30 | 2 × M3 × 12 |
+| D saddle, bundle | Ø14–16: several leads, the drives' bundle | 40 | 2 × M3 × 12 |
+| E saddle, diagonal | Ø6–7, the cable at 45° | 28.3 (diagonal) | 2 × M3 × 12 |
+| F comb | three Ø3.5–4.5 leads side by side, 7 mm apart | 40 | 2 × M3 × 12 |
+| G flat plate | ribbon, flat USB, wires laid flat: ≤ 20 wide × 2.5 | 30 | 2 × M3 × 12 |
+| H tie anchor | a zip tie through the block and round the cable on top | 20 | 2 × M3 × 14 |
+
+- **How they grip:** each channel is 0.6 lower than its cable, so the flanges stand off until the screws pull them down. Thread in floor 2 is
+  8–9 mm. On the 20 mm deck use 8 mm longer screws (M3 × 20 for A–G).
+- **Other sizes:** `TYPES` in the script builds any other cable Ø or spacing.
+- **Renders:** `validation/cable_clamps/` (the set on the grid with cables and screws, and the parts as printed), `clamps.json`.
+- Nominal; none printed or tested. Not placed in the robot's assemblies.
+
+## Dec 12: driver access through the arm tower to the front fins' screws
+
+His request: "tweak the arm mount so I can access the fasteners that attach the top deck to the front fins. I want to be able to take out
+the top deck with everything attached to it."
+
+- **`riser_arm`** (`arm_tower.FIN_ACCESS_D`, `fin_access_pts`): the tower's plate overhung the front fins' four floor-2 screws (x 194 / 202,
+  y ±49 / ±55). It now has a Ø7.5 hole through it over each, so the driver reaches the M3 pan head (Ø6.5) and the screw comes out through
+  the hole. Nothing else is over them: the SO-101's base, the camera, its bracket, plug and lead all clear a Ø9 column.
+- **Move the arm first:** at stow its links cover the holes; at `high` (also `predrop` and `drop`) all four are clear.
+- **Access check over all 17 floor-2 → fin screws** (a Ø7.5 column up from each head, the arm at `high`): 12 are clear. Five are still
+  covered:
+  - the spine fin's screws at x −1.5, −70 and −138.5 (y 0), under the bin deck, the computer, the bin and the computer's plugs;
+  - x −206.9 (y 0), just under the face housing's crown (10 mm³);
+  - (−4, 116.9), under the USB hub.
+- **Reprint:** `riser_arm`. **Not rerun:** SolidWorks. Logs `logs/dec12a_*`.
+
+## Dec 11: the XT30 block removed; SolidWorks regenerated
+
+His request: "regenerate the solidworks assembly. Remove the XT30 Block"; the 6S bus will be joined "with WAGO connectors or other ways of
+connecting, no need to CAD it".
+
+- **Gone:** `electrical.BLOCKS['xt30_block']`, its cradle `bracket_xt30_block` and its two deck screws, and its ports (`blk_*`). The deck's
+  two pilots under the cradle stay (deck printed, frozen): spare holes now.
+- **Harness:** the leads that ended at the block (CS_BLK, M_FR/FL/RR/RL, BLK_12, BLK_19, SIG_DOWN) are still listed in the table, but they
+  are not routed or drawn (`harness.WAGO_BUS`). The pods' own motor leads, from their CAD, stay.
+- **Rerun:** upper export and render; harness_route, harness, harness_table; electrical_step, robot_step, print_files; `sw_robot_parts` and
+  all 14 `sw_robot.py` stages. Logs `logs/dec11e_*`.
+
+## Dec 11: the WaveShare mounting plate 2 mm thicker
+
+His request: the plate's holed part 2 mm thicker. `tools/waveshare_plate.py` slices the vendor plate's 4 mm holed slab, copies it 2 mm out from the board's face and fuses it on (51×42 slab now 6 mm, z −2..4; the raised middle unchanged; the four Ø5 slots run through). It keeps the vendor original as `reference/parts/SO-101_WaveShare_Mounting_Plate_SO101_original.step` and overwrites the reference part; the print STEP is `step_export/waveshare_plate/waveshare_mounting_plate_thick.step`. The adapter board sits 2 mm further back (`electrical.SERVO_ADAPTER plate_face_x` 109 → 107). **Not updated:** the sim's mesh `waveshare_mounting_plate_so101_v2`. Logs `logs/dec11d_*` (with the switch below).
+
+## Dec 11: the power switch nearer the edge, with a power LED
+
+| His request | What v18 does | Where |
+| --- | --- | --- |
+| "Move the switch closer to the edge for easier access" | The panel's outer face **from x -214 to -221** (7 mm): its outer corners at r 226.4, 1.1 mm of flat deck outside them (deck edge r 229, its top edge rounded R1.5). The rocker, its receptacles and leads move with it. **The frozen deck is untouched:** the base keeps the plan engraved in it and the same three deck pilots; a 7 mm strip of base runs out under the moved panel (it covers grid holes only) | `electrical.ROCKER` (`px`, `px_base`), `rocker_base_plan` |
+| "Add a 4.9 hole for an LED to show power is on" | A **Ø4.9 hole through the panel** for a 5 mm LED pressed in from outside (its Ø5.8 flange on the face), **low beside the rocker, 11 mm toward +y and 16 mm under its centre (z 111)**: there is no room above or beside the Ø27 recess (5.5 mm of panel). 3.5 mm of panel to the recess, 2.5 to the base, 1.5 to the +y gusset; a Ø6.5 x 8 pocket behind the panel takes its body and leads. The LED (and its leads) is drawn; its feed (after the rocker, with a resistor) is not in the harness table yet | `electrical.LED`, `led_parts`; `upper.INTENDED_FITS` (the press fit) |
+
+**Reprint:** `housing_switch`. **Not rerun:** harness routes (the switch's leads start 7 mm further out), SolidWorks. Logs `logs/dec11d_*`.
+
+## Dec 11: the converters re-drawn (Fernando measured the 12 V)
+
+| His note | What v18 does | Where |
+| --- | --- | --- |
+| "The 12 V converter: 75 x 75, two 5.4 mm holes spaced 65 mm apart in the middle of the part" (his photo: fins running to the lead face, the holes on the flange's two sides along the fins) | **12 V: 75 x 75 x 32, two Ø5.4 holes at (±32.5, 0)** in its 3 mm flange, the fins (10) along y to the grommet face, the core 58 wide so the flange is bare round the holes, three bosses down the middle (fin count and bosses ASSUMED from the photo). An M3 pan head (6.5) barely covers a Ø5.4 hole, so **an M3 washer (7 x 0.5) under each head** (drawn, magenta); the M3 x 10 still threads 6.5 into the 7.5 plate | `electrical.BLOCKS['conv_12v']`, `CONV_DETAIL`, `conv_body_local` (`fins_along`), `conv_parts` (washers) |
+| "The 19 V matches closer to the current 12 V model" | **The two models swapped**: the 19 V is now the old 12 V drawing (74 x 74 x 32, four corner holes Ø4.5 at ±32, fins along the lead face). Its hole places are still ASSUMED: VERIFY on the part | `BLOCKS['conv_19v']` |
+| Update the mount | Both holder plates get pilots at the new holes. **The frozen deck does not change:** the 12 V's plate stays the 76 mm square engraved under the printed deck (0.5 past its body, was 1.0), and its leads' ends stay where the deck was built round them (drawn 17.5 mm, was 18); the plates' screws still go up into the deck's existing grid pilots. `chassis_mid` was not run | `holder_size` (`plate_edge`), `conv_lead_end` (`lead_l`) |
+
+**Reprint:** both converter plates (`bracket_conv_12v`, `bracket_conv_19v`): their pilots moved. **Not rerun:** harness routes, SolidWorks. Logs `logs/dec11c_*`.
 
 ## What changed in v18 (Fernando's list, Dec 5)
 
@@ -241,6 +337,129 @@ that support the 3rd deck, right above the computer. Mounting features on 2nd de
     item above) and the usual inline connectors / plugs on shared bundles. Stage 10 hung once on a SolidWorks process grown to 30 GB
     (paging); it was stopped and the run resumed from stage 10 on a fresh one (60 s).
   - Not run: the arm sweep (the bin deck's front edge moved 2 mm toward the arm).
+
+## Dec 9: floor 2 prints top up; its fin keys become glue-in parts
+
+His note: "the top deck parts have protrusions that match the support fins. These protrusions force me to print the part upside down,
+deck floor to the 3d printer bed which would make that part shiny. I want to be able to print the decks upside up. Create additional
+parts that will act as those protrusions that I can glue to the already printed fins. On the upper decks make those protrusions
+cavities instead."
+
+- **Floor 2's four quarters** (`upper.build_floor`):
+  - The Dec 3 keys under the plate (2 mm, into the fins' top pockets) are gone. Each is now a **pocket**, the key + 0.15 a side and 2.2
+    deep.
+  - Nothing else hangs under the plate (each quarter is 10.0 mm tall, z 176.5–186.5). The laps' tabs lie on the bed, as the deck's do.
+  - **Print top up** (`print_beds`: `floor2` `+z`). The lap sockets' 3.5 mm covers bridge 8–11 mm, as on the deck.
+- **13 glue-in keys, `key_fin_0`…`12`** (Dark Gray; `upper.GLUE_KEY`, `glue_keys`), one per fin pocket that had a floor key over it:
+  - **The base** fills the fin's printed pocket: the pocket's plan less 0.15 a side, for the glue. It is 2.15 tall, sits on the pocket's
+    floor, and stops 0.05 under the fin's top, so floor 2 still bears on the fins.
+  - **The boss** on the base is the old key, 2 mm, with a 0.4 mm lead-in step at its top.
+  - **Printing**: on the base, bosses up, no support.
+  - **The fins are not changed.**
+  - **Labels**: each key has its number engraved on top, reading toward the robot's centre. Three are one-way:
+    - `key_fin_0`'s boss stops 2.5 mm short at its seam end;
+    - `key_fin_8` and `key_fin_11` have only part of a boss (floor 2's seam cuts their old keys short).
+
+  Turned round or swapped with a twin, those three would hold floor 2 off. Glue each where the table says, its number reading toward
+  the centre. Dry-fit floor 2 before the glue sets.
+
+| Key | Fin | Pocket centre (x, y) |
+| --- | --- | --- |
+| `key_fin_0` | `support_spine`, the front pocket (54 long) | (30.5, 0) |
+| `key_fin_1` … `6` (interchangeable) | `support_spine`, front to rear | (−18.6, 0), (−52.9, 0), (−87.1, 0), (−121.3, 0), (−155.6, 0), (−189.9, 0) |
+| `key_fin_7`, `8`, `9` | `support_side_L` (+y), nose to tail | (41, 74.5), (11, 102.7), (−19.9, 131.9) |
+| `key_fin_10`, `11`, `12` | `support_side_R` (−y), nose to tail | (41, −74.5), (11, −102.7), (−19.9, −131.8) |
+
+The front fins' tops carry no key (too short for one).
+
+**Checks:**
+- `upper.py all` (`logs/dec9b_upper.log`): no overlaps, none with the base (the keys against the fins included); every part on its bed;
+  no short screws; hole audit clean; 14 floor laps whole.
+- Against the **printed** fins (`printed/fins_dec7`, `validation/upper/glue_keys_vs_printed_fins.json`), every key:
+  - touches neither a fin nor floor 2;
+  - sits on its pocket's floor (0.1 lower meets it);
+  - has 0.15 of play each way (0.25 meets the walls);
+  - leaves 0.2 under floor 2's pocket roof.
+- **SolidWorks** (Fernando asked, Dec 10; `logs/dec9_sw_*`, every stage exit 0). The stages run:
+  - `sw_robot_parts` (20 part STEPs changed);
+  - import: floor 2's quarters, `key_fin_0`…`12`, `housing_switch`, `bracket_imu`; `bumper_RR` was rewritten, with the same geometry;
+  - the upper, electronics and fastener groups;
+  - `robot` (1147 components, no mate errors);
+  - `test` (the four pods flexible, the suspension travel as expected);
+  - `paths`;
+  - base interference.
+
+  The base interference matches Dec 7 row for row (645 interferences):
+  - the only part-to-part rows are the rocker's snap fingers (5.0 mm³ × 2, intended);
+  - the only fastener past its thread is the M3×18 into `usb_hub` (78 mm³). It was already there Dec 7, from the vendor model;
+  - nothing from the keys, floor 2 or the IMU holder.
+
+  The Pi 4 carrier is not in SolidWorks (it is not in upper's build). Not run: `robot_step.py` and the harness.
+
+**Print:** floor 2's four quarters (top up) and the 13 keys (`step_export/upper/parts/key_fin_*.step`).
+
+## Dec 8: a sturdier switch housing (gray), a smaller IMU holder, a temporary Pi 4 carrier
+
+His notes: "improve the design of V18_housing_switch, it has thin features that will break, make it color grey"; "create a temporary
+RPI4 mount/carrier that would go where the main computer sits right now"; "make a smaller IMU mount"; the lower decks are printed (first
+section).
+
+- **`housing_switch`** (`electrical.ROCKER`, `rocker`). The thin features were:
+  - the 3 mm gussets met the panel over only 1 mm of their thickness and stood 2 mm proud of its sides;
+  - the −y gusset's foot was trimmed by the wheel keep-out to a sliver;
+  - the panel left 3.5 mm of frame round the Ø27 recess;
+  - there was 2 mm of base under the counterbored heads.
+
+  Now:
+  - The panel is 38 × 6 (the base's width), its top at z 146 (was 144; clear to 148), rounded R4. Its frame round the recess is 5.5 mm,
+    6 thick.
+  - The Ø20.2 hole's 2.5 mm web, where the snap fingers grip, is unchanged. It is now a ring held all round. The recess is 3.5 deep; the
+    fingers reach r 12.3, inside r 13.5.
+  - The gussets are 4 mm, flush with the panel's sides, each ending 1 mm inside the cut-back base.
+  - A 4 × 4 mm 45° wedge runs along the panel's root.
+  - The base is 6 mm (3 mm under the heads); the M3 × 12 threads 9 mm into the deck.
+  - **The base's plan and its three deck pilots are unchanged, so the frozen deck is untouched.** It still prints on its outer face.
+  - **Dark Gray** (`palette.py`).
+- **`bracket_imu`** (`upper.imu`, `imu_plan`). It was a 51 × 29.5 plate; now it is the hull of the two standoffs and two screw tabs:
+  - 20 × 30 mm, 1.4 cm³;
+  - screws on the grid pilots (70, −40) and (80, −40), under the board's edge, 3.5 mm below it. Screw the holder down before fitting the
+    board;
+  - the board does not move (its TF stays);
+  - floor 2's IMU outline engraving follows the new shape (`floor2_FR`). The other trays still keep off the old plate's box
+    (`IMU_TRAY_KEEP`), so none of them moved.
+- **`bracket_rpi4`, temporary** (`tools/rpi4_carrier.py`, its own script, not part of upper's build: the baseline keeps the M5 Ultra):
+  - **The frame**: 3 mm, 112 × 66.5, 11.3 cm³. Two rails under the Pi's hole rows and two end bars, with a window between the rails, so
+    floor 2's ties stay usable.
+  - **Floor screws**: four M3 × 12 into floor 2's grid pilots, at (−120, ±20), (−20, −30) and (−20, 20); 9 mm of thread. It fits inside
+    the computer's clips, so they can stay.
+  - **Standoffs**: four Ø6 × 6 with M2.5 pilots Ø2.2 through standoff and frame (VERIFY the M2.5 pilot on a print). M2.5 × 8 pans hold
+    the board, 6.6 mm of thread.
+  - **The Pi**: centred on the computer's centre (−70, 0), USB / Ethernet toward +x, the USB-C and micro-HDMI edge toward −y. Its board
+    is at z 195.5, its tallest part 26.6 mm under the bin deck.
+  - **Marks**: an engraved arrow to the USB end and "RPi4".
+  - **The model**: the Pi is an envelope drawn from the RPi 4B mechanical drawing (ASSUMED, VERIFY). No heatsink or case is drawn.
+  - **Order**: frame, then Pi, then plugs. The front floor screws are under the USB plugs' path.
+  - **5 V**: the Pi's supply is not drawn. v18 has no 5 V converter block (Dec 3: a 5 V buck lives inline in the harness of what it
+    powers), so the Pi's 5 V / 3 A buck would be one of those.
+
+**Checks:**
+- `upper.py all` (log `logs/dec8_upper.log`): no overlaps among the upper parts or with the base; no bed-fit failure; no screw short of
+  6 mm; hole audit clean. The rocker's snap fingers are the only intended fit, 9.98 mm³ as before.
+- `rpi4_carrier.py all` (`validation/rpi4/checks.json`, `logs/dec8_rpi4.log`):
+  - one valid solid, fits the bed;
+  - no clash between the carrier, the Pi, its USB-C plug, the I/O plug zone or the screws and floor 2 or the clips.
+  - Not checked: the harness. Its leads are routed to the M5 Ultra's ports.
+- `print_files.py`: the deck files it rewrote are identical to `printed/deck_dec7/` (0 mm³ both ways).
+- **Not run:** `robot_step.py` (robot_assembly.step still shows the old switch and IMU parts) and the harness. SolidWorks was
+  rebuilt Dec 10 with the Dec 9 changes (see Dec 9 above).
+
+**Print (his decision):**
+- `housing_switch` (gray);
+- `bracket_imu`;
+- `bracket_rpi4` (`step_export/rpi4/parts`);
+- `floor2_FR` only if the IMU outline engraving matters.
+
+The housing's and the IMU holder's print STEPs are in `step_export/upper/parts`.
 
 ## Checks run on v18 (Dec 5–6)
 
@@ -738,8 +957,8 @@ bearings stay magenta). It replaces the Nov 13 three-colour scheme (archive/cad 
 
 | Filament | Hex | Where |
 | --- | --- | --- |
-| **Jade White** | `#ffffff` | the deck (four pieces and its key), second floor, bin deck, the SO-101's printed links, face frame / crown / speaker cover, brackets, posts, spacers, the main switch's housing, battery clips, roller cores and sleeves |
-| **Dark Gray** (PLA) | `#545454` | the suspension (fork halves, hangers, beam with pin and lug, towers, rings, 6804 retainer) and the five fins |
+| **Jade White** | `#ffffff` | the deck (four pieces and its key), second floor, bin deck, the SO-101's printed links, face frame / crown / speaker cover, brackets, posts, spacers, battery clips, roller cores and sleeves |
+| **Dark Gray** (PLA) | `#545454` | the suspension (fork halves, hangers, beam with pin and lug, towers, rings, 6804 retainer), the five fins and (Dec 8, Fernando) the main switch's housing |
 | **Orange** | `#ff6a13` | bumper quarters, bin, lidar pedestal, arm riser with the D435 cradle |
 | **Black** | `#151515` (swatch `#000000`: shows no shading) | wheel hubs, wheel cartridges (cup and cap) |
 | **TPU gray** | `#8e9089` | roller treads (a little darker than Silver `#a6a9aa`, which was the first pick) |

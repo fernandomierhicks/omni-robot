@@ -31,7 +31,7 @@
 //           | sm|fsm <v> <bit> | cal <id> <drive> <min> <max> | rad <ticks> | ticks <rad> | nominal <id> <lo> <hi>
 //           | bus ping|write|read|goals ... | play <kind> <n> + a line of times and a line of n x 6 | sample <t>
 //   mux     ... | catch <18 numbers: drive tx ty tyaw v_end t_brake coast a_brake tilt t_tilt tilt_after fly fire>
-//   guard   cfg <radius> <buffer> <decel> <latency> <touch> <self_margin> [slide 0|1 [fan_time]] | pts <n> + a line of x y pairs
+//   guard   cfg <radius> <buffer> <decel> <latency> <touch> <self_margin> [slide 0|1 [fan_time [clearance]]] | pts <n> + a line of x y pairs
 //           | scan <angle_min> <inc> <rmin> <rmax> <max_gap> <full> + a line of ranges (nan = none): the points become
 //           the guard's (prints the count and how many were filled) | free <ux> <uy> | speed <free> | limitm <vx> <vy> <wz> <mvx> <mvy>
 //           | limit <vx> <vy> <wz> (prints vx vy wz limit free limited) | safe <vx> <vy> <wz> (prints 1 if within the law)
@@ -765,6 +765,8 @@ int main(int argc, char** argv) {
                 if (is >> slide) c.slide = slide != 0;
                 double fan;
                 if (is >> fan) c.fan_time = fan;
+                double clear;
+                if (is >> clear) c.clearance = clear;
             } else if (op == "brakes") {
                 GuardConfig& c = guard.cfg;
                 int nb;

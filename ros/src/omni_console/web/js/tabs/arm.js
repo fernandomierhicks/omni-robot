@@ -69,7 +69,7 @@ export function ArmPad({ a, busy }) {
   const off = !a || busy || !g.ok;
   return html`<div class="row" style="flex-wrap: wrap; gap: 6px">
     ${POSES.map(([n, label]) => html`<button class="btn small" disabled=${off} onClick=${() => arm({ do: "pose", name: n })}>${label}</button>`)}
-    <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 70 })}>Open</button>
+    <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", open: true })}>Open</button>
     <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 0 })}>Close</button>
     <button class="btn small" disabled=${!a} onClick=${() => arm({ do: "hold" })} title="Hold where it is (torque on)">Hold</button>
   </div>`;
@@ -112,6 +112,46 @@ function Field({ label, value, set, unit = "", w = "5.5em" }) {
     <span class="dim">${unit}</span></label>`;
 }
 
+// what the arm says when it won't do a move (arm_node's events: "<what>: refused, <why>", a strain stop)
+const REFUSED = /refused|out of reach|outside its range|strained|no clear way|can't/i;
+
+/** The newest refusal among the arm's events since the page opened, shown for 10 s (a click closes it): a move that
+ *  doesn't happen says why, wherever it was asked from (the 3D view's arrows, Go, a nudge). @param {any} a */
+function useRefusal(a) {
+  const seen = useRef(/** @type {number | null} */ (null));
+  const timer = useRef(0);
+  const [msg, setMsg] = useState("");
+  const evs = /** @type {any[]} */ (a?.events || []);
+  const top = evs.length ? evs[evs.length - 1].n : 0;
+  useEffect(() => {
+    if (seen.current === null || top < seen.current) { seen.current = top; return; }   // before (or a restart): not news
+    const fresh = evs.filter((e) => e.n > /** @type {number} */ (seen.current) && REFUSED.test(String(e.text)));
+    seen.current = top;
+    if (!fresh.length) return;
+    setMsg(String(fresh[fresh.length - 1].text).replace(/^tidy: /, ""));
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setMsg(""), 10000);
+  }, [top]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return { msg, dismiss: () => { clearTimeout(timer.current); setMsg(""); } };
+}
+
+/** Dec 14: on the robot the arm and its D435 sleep (the Pi's CPU) until woken here; awake, driving waits and Nav2 +
+ *  SLAM pause. Never gated by useGate("arm"): it is how the arm becomes available.
+ *  @param {{w: any, mission: string | undefined}} p */
+function ArmWake({ w, mission }) {
+  if (!w?.sleeps) return null;
+  const parked = mission === "IDLE" || mission === "MANUAL";
+  if (w.woken) {
+    return html`<${Banner} title="The arm is awake.">Driving, Nav2 and SLAM are paused until it sleeps.
+      <div class="row" style="margin-top: 6px"><button class="btn small" onClick=${() => arm({ do: "sleep" })}>Sleep arm</button></div><//>`;
+  }
+  return html`<${Banner} title=${w.awake ? "The arm is awake for a task." : "The arm is asleep."}>
+    ${w.awake ? "A task or the AI uses it; it sleeps again when done." : "Its servos hold where they are and the D435 is off, to save the robot computer's CPU. Wake it to move it here (driving, Nav2 and SLAM pause meanwhile)."}
+    <div class="row" style="margin-top: 6px"><button class="btn small" disabled=${!parked}
+      title=${parked ? "" : "Stop the task first"} onClick=${() => arm({ do: "wake" })}>Wake arm</button></div><//>`;
+}
+
 export function ArmTab() {
   const s = useStore("status");
   const st = s.status;
@@ -127,8 +167,13 @@ export function ArmTab() {
   const v = st?.vision;
   const [live, setLive] = useKept("arm.live", true);              // the depth's points and the objects in the drawing
   const [showFloor, setShowFloor] = useKept("arm.floor", true);
+  const [surface, setSurface] = useKept("arm.surface", true);    // the depth as a surface (else points)
+  const [showReach, setShowReach] = useKept("arm.reach", true);  // Dec 14: reach x the depth's view (armreach.js)
   const scene = useScene(!!a && live);
   const [sel, setSel] = useState(/** @type {any} */ (null));     // the point selected (3D view, picture or list)
+  /** a new selection keeps where it was picked (p0): the marker's handle moves p, the card shows the offset */
+  const select = (/** @type {any} */ x) => setSel(x ? { ...x, p0: x.p0 || x.p } : null);
+  const refusal = useRefusal(a);
 
   const [speed, setSpeed] = useKept("arm.speed", 20);              // % of the servos' no-load speed
   const [mode, setMode] = useKept("arm.goal_mode", "pose");        // pose | joints | named
@@ -136,6 +181,10 @@ export function ArmTab() {
   const [nstep, setNstep] = useKept("arm.nudge_mm", 10);
   const [astep, setAstep] = useKept("arm.nudge_deg", 10);
   const [frame, setFrame] = useKept("arm.nudge_frame", "base");
+  const [into, setInto] = useKept("arm.into_mm", 0);             // a pose's point this far into the jaw (Dec 8)
+  // the selected point's aim (Dec 14): hover mm, pitch, roll, the fingers-down heading (deg), from above
+  const [aim0, setAim] = useKept("arm.aim", { hover: 20, pitch: 90, roll: 0, yaw: 90, above: true });
+  const aim = { hover: 20, pitch: 90, roll: 0, yaw: 90, above: true, ...aim0 };
   const [pose, setPose] = useState(/** @type {Record<string, any>} */ ({ x: 280, y: 0, z: 120, pitch: 90, roll: 0 }));
   const [joints, setJoints] = useState(/** @type {any[]} */ ([0, 0, 0, 0, 0]));
   const [gap, setGap] = useState(/** @type {any} */ (""));
@@ -157,6 +206,7 @@ export function ArmTab() {
     if (mode === "pose") {
       req.pose = { x: (num(pose.x) ?? 0) / 1000, y: (num(pose.y) ?? 0) / 1000, z: (num(pose.z) ?? 0) / 1000,
         pitch: num(pose.pitch), roll: num(pose.roll) };
+      if ((num(into) ?? 0) > 0) req.pose.into = Number(into) / 1000;
     } else {
       req.joints = joints.map(num);
     }
@@ -182,6 +232,21 @@ export function ArmTab() {
   const ghost = play !== null && pv?.ok ? samplePath(pv, (performance.now() - play) / 1000) : null;
   const target = pv?.target ? pv.target.joints.map((/** @type {number} */ d) => (d * Math.PI) / 180) : null;
   const q = a?.joints ? a.joints.map((/** @type {number} */ d) => (d * Math.PI) / 180) : null;
+  // the grippers drawn alone (Dec 14): the pick's grasp while it runs (magenta), and the selected point's fingers-down
+  // aim (cyan: the fixed finger `into` short of the point along the heading, the jaw as it is now)
+  /** @type {any[]} */
+  const hands = [];
+  const gpose = a?.tidy?.grasp_pose;
+  if (gpose) hands.push({ tool: gpose.tool, o: gpose.o, a: gpose.a, hover: gpose.hover, open: gpose.opening,
+    col: "#ff4dff", label: "the pick's grasp" });
+  const downAim = !!sel && Number(aim.pitch) === 90;
+  if (downAim) {
+    const yr = (Number(aim.yaw) * Math.PI) / 180, o = [Math.cos(yr), Math.sin(yr), 0], k = (Number(into) || 0) / 1000;
+    const z = sel.p[2] + (Number(aim.hover) || 0) / 1000;
+    hands.push({ tool: [sel.p[0] - k * o[0], sel.p[1] - k * o[1], z], o, open: q ? q[5] : 0, col: "#00e6ff",
+      label: "fixed finger", dial: true,
+      hover: aim.above ? [sel.p[0] - k * o[0], sel.p[1] - k * o[1], z + 0.1] : undefined });
+  }
   const trail = model && pv?.ok ? trailOf(model, pv) : null;
   const saved = Object.entries(man.saved || {});
   const nudge = (/** @type {Record<string, number>} */ d) => arm({ do: "nudge", frame, speed: sp, ...d });
@@ -208,7 +273,8 @@ export function ArmTab() {
           <li>To teach a pose by hand: hold the arm, <b>Torque off</b>, put it there, <b>Hold</b>, then save it.</li></ol>
       <//>
       ${!a && html`<${ArmStart} />`}
-      ${a && !g.ok && html`<${Gate} a=${g} />`}
+      <${ArmWake} w=${st?.arm_wake} mission=${st?.mission} />
+      ${a && !g.ok && !(st?.arm_wake?.sleeps && !st?.arm_wake?.awake) && html`<${Gate} a=${g} />`}
       ${estop && html`<${Banner} red title="The e-stop is pressed.">The arm holds where it is and refuses every move until it's released.<//>`}
       ${tidy && html`<${Banner} title="A pick or the tidy has the arm.">Hold (Torque) stops it and holds the arm where it is.<//>`}
 
@@ -218,6 +284,9 @@ export function ArmTab() {
           onInput=${(/** @type {any} */ e) => setSpeed(Number(e.currentTarget.value))} />
         <span class="mono" style="min-width: 3.5em">${speed}%</span></div>
       <p class="dim" style="margin: 2px 0 0">of the servos' top speed: every move from this page, picks and put-downs too (the Tidy tab's runs at 50%)</p>
+      ${st?.speed?.arm != null && html`<p class=${st.speed.arm * 100 < speed ? "warn" : "dim"} style="margin: 2px 0 0"
+        title="Each speed mode has an arm speed (Crawl 20%, Slow 50%, Medium 75%, Fast 100%): every arm move, tasks' too, is slowed to it">
+        The speed mode (${st.speed.mode}) caps the arm at ${Math.round(st.speed.arm * 100)}%${st.speed.arm * 100 < speed ? `: moves go at ${Math.round(st.speed.arm * 100)}%, not ${speed}%` : ""}.</p>`}
 
       <h3>Torque</h3>
       <div class="row" style="gap: 6px">
@@ -228,11 +297,11 @@ export function ArmTab() {
 
       <h3>Gripper</h3>
       <div class="row" style="gap: 6px; align-items: center">
-        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 70, speed: sp })}>Open</button>
+        <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", open: true, speed: sp })}>Open</button>
         <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: 0, speed: sp })}>Close</button>
         <span class="dim">now ${f1(here?.gap_mm)} mm</span></div>
       <div class="row" style="gap: 8px; align-items: center; margin-top: 4px">
-        <input type="range" min="0" max="85" step="1" value=${gripMm} style="flex: 1"
+        <input type="range" min="0" max="100" step="1" value=${gripMm} style="flex: 1"
           onInput=${(/** @type {any} */ e) => setGripMm(Number(e.currentTarget.value))} />
         <span class="mono" style="min-width: 3.5em">${gripMm} mm</span>
         <button class="btn small" disabled=${off} onClick=${() => arm({ do: "gripper", gap_mm: gripMm, speed: sp })}>Set</button></div>
@@ -254,8 +323,11 @@ export function ArmTab() {
         <${Field} label="z" unit="mm up" value=${pose.z} set=${(v) => setPose({ ...pose, z: v })} />
         <${Field} label="pitch" unit="° (90 fingers down, 0 level)" value=${pose.pitch} set=${(v) => setPose({ ...pose, pitch: v })} />
         <${Field} label="roll" unit="° (the wrist roll's)" value=${pose.roll} set=${(v) => setPose({ ...pose, roll: v })} />
+        <${Field} label="into" unit="mm into the jaw (0: the tool point itself)" value=${into} set=${(v) => setInto(num(v) ?? 0)} />
         <p class="dim" style="margin: 2px 0">The tool point is the fixed finger's inner face, 6 mm above its tip; x, y,
-          z from the floor under the robot's centre. A 5-joint arm: the heading follows from the point.</p></div>`}
+          z from the floor under the robot's centre. <b>into</b> puts the point that far inside the jaw instead (from
+          the fixed finger toward the moving one), so the fingers come down either side of it: half the object's width
+          and a little. A 5-joint arm: the heading follows from the point.</p></div>`}
       ${mode === "joints" && html`<div style="display: flex; flex-direction: column; gap: 4px">
         ${(model?.joints || ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]).slice(0, 5).map(
           (/** @type {string} */ n, /** @type {number} */ k) => html`<${Field} label=${n.replace("_", " ")} w="5em"
@@ -275,6 +347,9 @@ export function ArmTab() {
             <button class="btn small" disabled=${off} onClick=${() => preview({ name: n, speed: sp })}>Preview</button>
             <button class="btn small go" disabled=${off} onClick=${() => arm({ do: "goto", name: n, speed: sp })}>Go</button>
             ${mine && html`<button class="btn small danger" onClick=${() => { if (confirm(`Forget the pose '${n}'?`)) arm({ do: "delete_pose", name: n }); }}>✕</button>`}
+            ${!mine && ["stow", "high", "predrop", "drop"].includes(n) && html`<button class="btn small" disabled=${!a}
+              title=${`Make where the arm is now the arm's ${l} (this robot's, over the CAD's)`}
+              onClick=${() => { if (confirm(`Teach ${l}: where the arm is now?`)) arm({ do: "teach_pose", name: n }); }}>Teach</button>`}
           </div>`)}
         <div class="row" style="gap: 6px; margin-top: 4px">
           <input type="text" placeholder="name" style="flex: 1" value=${saveName} maxlength="40"
@@ -318,9 +393,8 @@ export function ArmTab() {
 
     </div>
 
-    <div class="main full">
-      <div style="display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap">
-        <div class="card" style="flex: 1 1 520px; min-width: 0">
+    <div class="main armmain">
+        <div class="card armview">
           <h2 style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">Arm
             ${a && html`<span class=${a.torque ? "badge green" : "badge"}>${a.torque ? "torque on" : "limp"}</span>`}
             ${a?.out && html`<span class="badge orange" title="The base is capped at 1 m/s">out</span>`}
@@ -330,35 +404,51 @@ export function ArmTab() {
               <span style="font-size: 13px; font-weight: normal">${pv.label}${pv.ok ? ` · ${pv.duration} s` : `: ${pv.why}`}</span>
               ${pv.ok && html`<button class="btn small" onClick=${() => setPlay(performance.now())}>Replay</button>`}
               ${pv.ok && lastReq && html`<button class="btn small go" disabled=${off} title="Play the path shown"
-                onClick=${() => arm({ do: "goto", ...lastReq, speed: sp })}>Go</button>`}`}</h2>
-          <div class="row" style="gap: 12px; align-items: center; margin-bottom: 4px">
-            <label class="row" style="gap: 4px"><input type="checkbox" checked=${live}
-              onChange=${(/** @type {any} */ e) => setLive(e.currentTarget.checked)} />What the depth camera sees</label>
-            <label class="row" style="gap: 4px"><input type="checkbox" checked=${showFloor} disabled=${!live}
-              onChange=${(/** @type {any} */ e) => setShowFloor(e.currentTarget.checked)} />the floor's points</label>
-            ${live && html`<span class="dim">${scene ? `${scene.n_valid} points` : "waiting for the scene..."}</span>`}
-            ${sel && html`<button class="btn small" onClick=${() => setSel(null)}>Clear the point</button>`}
-          </div>
-          ${model ? html`<${ArmView} model=${model} q=${q} ghost=${ghost} target=${target} bad=${pv && !pv.ok} trail=${trail}
-              height="max(420px, calc(100vh - 180px))" scene=${live ? scene : null} floor=${showFloor}
+                onClick=${() => arm({ do: "goto", ...lastReq, speed: sp })}>Go</button>`}`}
+            <span class="row" style="gap: 12px; align-items: center; margin-left: auto; font-size: 13px; font-weight: normal">
+              <label class="row" style="gap: 4px"><input type="checkbox" checked=${live}
+                onChange=${(/** @type {any} */ e) => setLive(e.currentTarget.checked)} />What the depth camera sees</label>
+              <label class="row" style="gap: 4px"><input type="checkbox" checked=${showFloor} disabled=${!live}
+                onChange=${(/** @type {any} */ e) => setShowFloor(e.currentTarget.checked)} />the floor</label>
+              <label class="row" style="gap: 4px"><input type="checkbox" checked=${surface} disabled=${!live}
+                onChange=${(/** @type {any} */ e) => setSurface(e.currentTarget.checked)} />as a surface</label>
+              <label class="row" style="gap: 4px" title=${model?.reach
+                ? "Blue: a small thing on the floor here can be picked without driving AND the depth camera sees it. Dashed: the arm reaches but the camera doesn't see (omni_arm reach_map.py, a 3 cm cube from the stowed arm)"
+                : "No reach map for this arm's config (run omni_arm reach_map.py after the config changes)"}>
+                <input type="checkbox" checked=${showReach} disabled=${!model?.reach}
+                onChange=${(/** @type {any} */ e) => setShowReach(e.currentTarget.checked)} />reach</label>
+              ${live && html`<span class="dim">${scene ? `${scene.n_valid} points` : "waiting for the scene..."}</span>`}
+              ${sel && html`<button class="btn small" onClick=${() => select(null)}>Clear the point</button>`}
+            </span></h2>
+          ${model ? html`<div class="stage"><div style="position: absolute; inset: 0"><${ArmView} model=${model} q=${q} ghost=${ghost} target=${target}
+              bad=${pv && !pv.ok} trail=${trail}
+              height="100%" scene=${live ? scene : null} floor=${showFloor} surface=${surface}
               marker=${sel ? sel.p : null} onJog=${off || !a?.torque ? null : jog}
-              onPick=${(/** @type {number[]} */ p, /** @type {number} */ i) => setSel(selectionAt(scene, p, i, "3d"))} />`
+              onMarker=${sel ? (/** @type {number[]} */ p) => setSel({ ...sel, p }) : null}
+              onPick=${(/** @type {number[]} */ p, /** @type {number} */ i) => select(selectionAt(scene, p, i, "3d"))}
+              hands=${hands} yaw=${downAim ? Number(aim.yaw) : null} reach=${showReach && !!model?.reach}
+              onYaw=${downAim ? (/** @type {number} */ d) => setAim({ ...aim, yaw: d }) : null} /></div>
+              ${refusal.msg && html`<div role="alert" onClick=${refusal.dismiss} title="Click to close"
+                style="position: absolute; top: 10px; left: 50%; transform: translateX(-50%); max-width: 80%;
+                  background: var(--red, #e5484d); color: #fff; padding: 8px 14px; border-radius: 6px; cursor: pointer;
+                  box-shadow: 0 2px 10px rgba(0,0,0,.4); font-size: 14px; z-index: 5">
+                <b>The arm didn't move.</b> ${refusal.msg}</div>`}</div>`
             : html`<p class="dim">${a ? "Waiting for the arm's model..." : "No arm."}</p>`}
         </div>
-        <div style="flex: 0 1 440px; min-width: 300px; display: flex; flex-direction: column; gap: 12px">
+        <div class="armside">
           <div class="card">
             <h2>Camera</h2>
-            <${ArmCamera} v=${v} scene=${scene} sel=${sel} select=${setSel} />
+            <${ArmCamera} v=${v} scene=${scene} sel=${sel} select=${select} />
           </div>
           <div class="card">
             <h2>The point</h2>
-            <${ArmSelection} a=${a} scene=${scene} sel=${sel} off=${off} preview=${preview} speed=${sp} />
+            <${ArmSelection} a=${a} scene=${scene} sel=${sel} off=${off} preview=${preview} speed=${sp}
+              into=${into} setInto=${setInto} setSel=${setSel} aim=${aim} setAim=${setAim} />
           </div>
           <div class="card">
-            <${ArmObjects} a=${a} scene=${scene} off=${off} select=${setSel} sel=${sel} speed=${sp} />
+            <${ArmObjects} a=${a} scene=${scene} off=${off} select=${select} sel=${sel} speed=${sp} />
           </div>
         </div>
-      </div>
     </div>
   </div>`;
 }

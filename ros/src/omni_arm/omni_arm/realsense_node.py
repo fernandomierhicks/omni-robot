@@ -19,9 +19,15 @@ source tcp:host:port (Dec 6, the arm bench): the frames of characterization/arm/
 the computer it is plugged into (Windows: WSL there has no USB passthrough) and sends them as d435_link.py packs them,
 already registered. Width, height, fps, serial and emitter are then the bridge's (its command line), not these.
 
+Asleep (Dec 14, the Pi's CPU): with wake_topic set (std_msgs/Bool, latched: the console's /arm/awake) the camera is
+closed until woken (no USB stream, no frames, no CPU); woken it opens in ~2 s, and closes again when the topic goes
+false. depth_always (the height map's depth while driving): the depth streams asleep too and only the colour waits for
+the wake (the pipeline reopens with or without it). wake_topic "" (the default): streaming always, as before.
+
 Parameters  width, height, fps (depth stream: the D435 does 424x240 and 640x480 at 6 / 15 / 30 fps; the Pi 4 keeps up
             at 6 Hz, which is the height map's rate), color (false), serial ("" = the first D435), emitter (true: the
-            IR dot pattern, which the depth wants indoors), source ("" | tcp:host:port).
+            IR dot pattern, which the depth wants indoors), source ("" | tcp:host:port), wake_topic (""),
+            depth_always (false).
 """
 
 from __future__ import annotations
@@ -37,9 +43,16 @@ from omni_params import Params
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CameraInfo, Image
-from std_msgs.msg import String
+from std_msgs.msg import Bool, String
 
 from omni_arm import d435_link
+
+
+def wanted(awake: bool, wake_topic: str, depth_always: bool, color: bool) -> tuple[bool, bool]:
+    """(stream at all, with colour) for the wake state: no wake_topic = always, as configured."""
+    if not wake_topic:
+        return True, color
+    return awake or depth_always, color and awake
 
 
 class RealSenseNode(Node):
@@ -55,28 +68,49 @@ class RealSenseNode(Node):
         self.frame = p.text("frame", "d435_depth_optical_frame", "the depth image's frame_id")
         self.source = p.text("source", "", "\"\": the D435 on this computer, tcp:host:port: d435_bridge.py's frames "
                              "(the camera on another computer)")
+        self.wake_topic = p.text("wake_topic", "", "std_msgs/Bool (latched): the camera streams only while true "
+                                 "(the console's /arm/awake), \"\" = always")
+        self.depth_always = p.flag("depth_always", False, "with wake_topic: the depth streams asleep too (the height "
+                                   "map), only the colour waits for the wake")
+        self.awake = not self.wake_topic
+        self.wake = threading.Event()                    # set on every change of awake: run() looks again
+        if self.wake_topic:
+            self.create_subscription(Bool, self.wake_topic, self.on_wake, QoSProfile(
+                depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE))
         self.p_depth = self.create_publisher(Image, "/d435/depth/image_rect_raw", 2)
         # latched, as the sim's bridge has it: the height map subscribes transient-local and would hear nothing otherwise
         self.p_info = self.create_publisher(CameraInfo, "/d435/depth/camera_info", QoSProfile(
             depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE))
         self.p_color = self.create_publisher(Image, "/d435/color/image_raw", 1) if self.color else None
         self.p_status = self.create_publisher(String, "/d435/status", 2)
-        self.state = dict(running=False, fps=0.0, frames=0, source=self.source or "local", usb="", error="starting")
+        self.state = dict(running=False, fps=0.0, frames=0, source=self.source or "local", usb="", error="starting",
+                          asleep=False)
         self.alive = True
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
         self.create_timer(1.0, lambda: self.p_status.publish(String(data=json.dumps(self.state))))
 
+    def on_wake(self, m: Bool):
+        if bool(m.data) != self.awake:
+            self.awake = bool(m.data)
+            self.get_logger().info("D435 woken" if self.awake else "D435 asleep")
+            self.wake.set()
+
+    def want(self) -> tuple[bool, bool]:
+        return wanted(self.awake, self.wake_topic, self.depth_always, self.color)
+
     # -- where the frames come from: each yields (meta, depth mm bytes, registered rgb8 bytes or None) ----------------
     def local_frames(self):
         import pyrealsense2 as rs                                    # ImportError: run() says why
         pipe = rs.pipeline()
+        want = self.want()
+        color = want[1]
         try:
             cfg = rs.config()
             if self.serial:
                 cfg.enable_device(self.serial)
             cfg.enable_stream(rs.stream.depth, self.w, self.h, rs.format.z16, self.fps)
-            if self.color:
+            if color:
                 cfg.enable_stream(rs.stream.color, 640, 480, rs.format.rgb8, self.fps)
             prof = pipe.start(cfg)
             dev = prof.get_device()
@@ -84,22 +118,22 @@ class RealSenseNode(Node):
                 dev.first_depth_sensor().set_option(rs.option.emitter_enabled, 1.0 if self.emitter else 0.0)
             except Exception as e:                                       # noqa: BLE001
                 self.get_logger().warn(f"emitter option: {e}")
-            align = rs.align(rs.stream.depth) if self.color else None
+            align = rs.align(rs.stream.depth) if color else None
             intr = prof.get_stream(rs.stream.depth).as_video_stream_profile().get_intrinsics()
             try:
                 usb = dev.get_info(rs.camera_info.usb_type_descriptor)
             except Exception:                                            # noqa: BLE001
                 usb = ""
             meta = dict(w=intr.width, h=intr.height, fx=intr.fx, fy=intr.fy, cx=intr.ppx, cy=intr.ppy, fps=self.fps,
-                        serial=dev.get_info(rs.camera_info.serial_number), usb=usb, aligned=bool(self.color), n=0)
-            while self.alive:
+                        serial=dev.get_info(rs.camera_info.serial_number), usb=usb, aligned=bool(color), n=0)
+            while self.alive and self.want() == want:                # woken / asleep: run() reopens it
                 fr = pipe.wait_for_frames(3000)
                 if align is not None:
                     fr = align.process(fr)
                 d = fr.get_depth_frame()
                 if not d:
                     continue
-                c = fr.get_color_frame() if self.color else None
+                c = fr.get_color_frame() if color else None
                 meta["n"] += 1
                 yield meta, bytes(d.get_data()), (bytes(c.get_data()) if c else None)
         finally:
@@ -111,7 +145,8 @@ class RealSenseNode(Node):
     def tcp_frames(self, host: str, port: int):
         with socket.create_connection((host, port), timeout=5.0) as s:
             s.settimeout(5.0)                                            # no frame in 5 s: the bridge or camera is gone
-            while self.alive:
+            want = self.want()
+            while self.alive and self.want() == want:
                 yield d435_link.read_frame(s.recv)
 
     def frames(self):
@@ -127,6 +162,13 @@ class RealSenseNode(Node):
         """Open the source, publish its frames; on any failure say why and try again in 3 s (a cable pulled, the camera
         in another process's hands, the bridge not started)."""
         while self.alive:
+            if not self.want()[0]:                                   # asleep: the camera closed until woken
+                self.state.update(running=False, fps=0.0, error="", asleep=True)
+                self.wake.wait(1.0)
+                self.wake.clear()
+                continue
+            self.state["asleep"] = False
+            self.wake.clear()
             try:
                 info, n, t0 = None, 0, time.monotonic()
                 for meta, depth, color in self.frames():
@@ -146,7 +188,7 @@ class RealSenseNode(Node):
                         if str(meta.get("usb", "")).startswith("2"):
                             self.get_logger().warn("the D435 is on USB 2: fewer modes and frames; a USB 3 port and "
                                                    "cable give it all")
-                        if self.color and color is None:
+                        if self.want()[1] and color is None:
                             self.get_logger().warn("color:=true but the source sends no colour (the bridge's --no-color?)")
                         self.state.update(running=True, error="", usb=str(meta.get("usb", "")))
                     stamp = self.get_clock().now().to_msg()
@@ -176,7 +218,7 @@ class RealSenseNode(Node):
                 self.state.update(running=False, fps=0.0, error=str(e)[:160])
                 self.get_logger().warn(f"D435 ({self.state['source']}): {e}; trying again in 3 s",
                                        throttle_duration_sec=30.0)
-            time.sleep(3.0)
+            self.wake.wait(3.0)                                      # a wake / sleep (the stream's end) goes on at once
 
     def destroy_node(self):
         self.alive = False

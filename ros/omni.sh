@@ -33,6 +33,10 @@ export OMNI_WIN_PY="$WIN_HOME/.venvs/omni-robot-sim/Scripts/python.exe"
 export OMNI_WIN_VIEWER="$(wslpath -w "$REPO/ros/tools/mujoco_view.py")"
 export OMNI_WIN_FACE="$(wslpath -w "$REPO/ros/tools/face_view.py")"     # the robot's face and voice (omni_face)
 export OMNI_WIN_SIM="$(wslpath -w "$SIM_WIN")"
+# design.md 4.16: the objects node's detectors on the PC's GPU (ros/tools/detect/detect_server.py, the omni-detect venv;
+# the node starts it when both exist, else it detects on the CPU here)
+export OMNI_WIN_DETECT_PY="$WIN_HOME/.venvs/omni-detect/Scripts/python.exe"
+export OMNI_WIN_DETECT="$(wslpath -w "$REPO/ros/tools/detect/detect_server.py")"
 # what still draws in WSL (RViz): software OpenGL, limited to 4 threads so it leaves the sim its cores
 export LP_NUM_THREADS=4
 
@@ -65,6 +69,8 @@ build() {
             || { echo "colcon build failed: cd ~/omni_ws && colcon build"; exit 1; }
         touch "$stamp"
     fi
+    # design.md 4.15: OpenVINS's own workspace (ros/tools/vio_build.sh; outside omni_ws, whose sync deletes strangers)
+    [ -f "$HOME/ov_ws/install/setup.bash" ] && source "$HOME/ov_ws/install/setup.bash"
     source "$WS/install/setup.bash"
 }
 

@@ -620,8 +620,8 @@ def main():
 
         # every tab renders; the ROS tab lists topics
         for tab in ("home", "manual", "goto", "explore", "patrol", "catch", "follow", "program", "base", "thrower",
-                    "face", "vision", "cameras", "slam", "mapedit", "calibrate", "health", "logbook", "system", "rc", "version", "ros"):
-            if tab in ("catch", "thrower") and not has_catch:
+                    "face", "vision", "objects", "cameras", "slam", "mapedit", "calibrate", "health", "logbook", "system", "rc", "version", "ros"):
+            if tab in ("catch", "thrower", "vision") and not has_catch:
                 continue
             page.goto(f"{a.url}/#{tab}")
             time.sleep(1.0 if tab != "ros" else 2.5)

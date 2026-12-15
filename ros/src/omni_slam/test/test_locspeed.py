@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+import pytest  # noqa: E402
 import sys
 from pathlib import Path
 
@@ -131,3 +132,19 @@ def test_a_relocalization_is_not_a_correction():
     ls.pose("robot", 2.05, 1.95, (5.0, 3.0, 0.0), (1.95, 0.0, 0.0))     # moved 4 m on purpose
     ls.pose("robot", 3.05, 2.95, (6.0, 3.0, 0.0), (2.95, 0.0, 0.0))
     assert math.isinf(ls.cap(3.05)) and (ls.jump or 0.0) < 1e-6
+
+
+def test_vio_fused_into_the_ekf_raises_odometrys_budget():
+    """Dec 10 (design.md 4.15): while omni_vio says it is fused (and recently), the cap is vio_odom_m over the
+    lateness instead of odom_only_m; stale or unfused, the wheels' budget again."""
+    ls = LocSpeed()
+    ls.vio(0.0, True)
+    assert not ls.vio_fused(5.0)                               # one old status: stale
+    ls.c.vio_fresh_s = 100.0
+    cap = drive(ls, 0.0, 5.0, 1.0, late=1.0)
+    assert abs(cap - ls.c.vio_odom_m / 1.0) < 0.05 and "VIO" in ls.state()["why"] and ls.state()["vio"]
+    ls.vio(5.0, False)
+    assert not ls.vio_fused(5.0) and ls.odom_m(5.0) == ls.c.odom_only_m
+    ls = LocSpeed()                                            # the same drive without VIO: the wheels' budget
+    cap = drive(ls, 0.0, 5.0, 1.0, late=1.0)
+    assert abs(cap - ls.c.odom_only_m / 1.0) < 0.05 and "VIO" not in ls.state()["why"]

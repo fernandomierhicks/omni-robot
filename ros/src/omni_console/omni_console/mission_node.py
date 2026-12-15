@@ -90,7 +90,7 @@ from rclpy.parameter import Parameter
 from rclpy.parameter_client import AsyncParameterClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image, Imu, LaserScan
-from std_msgs.msg import Bool, String
+from std_msgs.msg import Bool, Empty, String
 from std_srvs.srv import Trigger
 from tf2_msgs.msg import TFMessage
 from visualization_msgs.msg import Marker
@@ -104,6 +104,7 @@ from omni_console.explore import Grid, with_blocked
 from omni_console.health import Health
 from omni_console.missions import NAV_MISSIONS, NEW_MAP, VERSION, Console, load_json, save_json
 from omni_console.people import detect as detect_people
+from omni_console.console_objects import OBJ_CAMS
 from omni_console.people import from_tracks
 from omni_console.child_proc import ChildProc
 from omni_console.hosts import fresh_hosts
@@ -534,6 +535,10 @@ class MissionNode(Node):
                             throws=ThrowLog(state_dir / "throws.jsonl"), health=Health(load_json(self.health_path)),
                             ai_tasks=load_json(self.ai_path), bringup=load_json(self.bringup_path).get("results"))
         self.core.caps["sim"] = self.log_source == "sim"
+        # Dec 14: the arm driver and its D435 sleep until /arm/awake (hardware.launch.py on the robot)
+        self.core.arm_sleeps = bool(P("arm_sleeps", False).value)
+        self.slam_paused = False                      # slam_toolbox's pause_new_measurements as last toggled (it toggles)
+        self.t_nav_pause = -math.inf                  # when Nav2 was last asked to pause
         self.core.mounts_dir = self.mounts_dir           # the sensors run's store (omni_calib.results)
         self.core.grid_source = self.saved_grid       # the doors check on the saved map (Nov 28)
         self.fw_expected = None                       # dict(expected, protocol_host): publish_version, for preflight
@@ -619,6 +624,11 @@ class MissionNode(Node):
         self.p_locspeed_enable = self.create_publisher(Bool, "/localization/speed_cap/enable", LATCHED)
         self.locspeed_enable_sent = None
         self.locspeed, self.locspeed_t = None, -1e9
+        # design.md 4.15: omni_vio's gate (the "VIO odometry" setting) and its health
+        self.p_vio_enable = self.create_publisher(Bool, "/vio/enable", LATCHED)
+        self.p_vio_reset = self.create_publisher(Empty, "/vio/reset", 1)
+        self.vio_enable_sent = None
+        self.vio, self.vio_t = None, -1e9
         # the speed mode (Dec 1): the console's choice to mode_manager (not latched: a restarted mode_manager starts at
         # its own start mode, robot.yaml's slow), its state back on /speed_mode (latched)
         self.p_speed_set = self.create_publisher(String, "/speed_mode/set", 5)
@@ -633,6 +643,8 @@ class MissionNode(Node):
         self.p_face_hear = self.create_publisher(String, "/face/hear", 10)          # a voice command, typed
         # Goalie: omni_arm's ball tracker wakes while it plays (/goalie/enable) and sends the ball (odom, JSON)
         self.p_goalie = self.create_publisher(Bool, "/goalie/enable", LATCHED)        # the tracker reads it latched
+        # Dec 14: the arm driver and the D435 wake on it (latched; hardware.launch.py's awake_topic / wake_topic)
+        self.p_arm_awake = self.create_publisher(Bool, "/arm/awake", LATCHED)
         self.p_face_clip = self.create_publisher(String, "/face/clip", 5)
         self.create_subscription(String, "/goalie/ball", self.on_ball, 5)
         # Nav2's costmap filters (nav2.yaml): the Map edit tab's no-go zones and floor edges
@@ -654,6 +666,7 @@ class MissionNode(Node):
         self.create_subscription(String, "/localization/health", self.on_loc_health, 5)     # omni_slam, 2 Hz
         self.create_subscription(String, "/doors/state", self.on_doors, 2)                  # omni_slam, 1 Hz
         self.create_subscription(String, "/localization/speed", self.on_locspeed, 5)        # omni_slam, 2 Hz
+        self.create_subscription(String, "/vio/status", self.on_vio, 2)                     # omni_vio, 2 Hz
         self.create_subscription(String, "/robot_mode", self.on_robot_mode, LATCHED)
         self.create_subscription(String, "/speed_mode", self.on_speed_mode, LATCHED)
         self.create_subscription(String, "/mcu/diag", self.on_diag, 20)            # protocol 11: CAN and motors
@@ -676,6 +689,9 @@ class MissionNode(Node):
         # it comes, decoded only while Follow runs
         self.people_msg, self.people_t = None, -math.inf
         self.create_subscription(String, "/people", self.on_people_tracks, 5)
+        # omni_perception's objects nodes (design.md 4.16): what each camera names (each frame searched, 1 Hz idle)
+        for cam in OBJ_CAMS:
+            self.create_subscription(String, f"/objects/{cam}", lambda m, c=cam: self.on_objects(c, m), 2)
         self.create_subscription(ArmHardware, "/arm/hw", lm.wrap("arm_hw", self.on_arm_hw), 5)     # arm_driver: the servos
 
         self.create_service(ConsoleCommand, "/console/command", lm.wrap("command", self.on_command))
@@ -691,8 +707,11 @@ class MissionNode(Node):
                                                                     "catch_behavior", "slam_toolbox", "height_map",
                                                                     "controller_server", "mode_manager",
                                                                     "collision_monitor")}
-        from slam_toolbox.srv import SerializePoseGraph
+        from slam_toolbox.srv import Pause as SlamPause, SerializePoseGraph
         self.SerializePoseGraph = SerializePoseGraph
+        self.SlamPause = SlamPause                    # Dec 14: pause_new_measurements while the arm is awake
+        self.c_slam_pause = self.create_client(SlamPause, "/slam_toolbox/pause_new_measurements")
+        self.slam_pause_pending = False
         self.c_serialize = self.create_client(SerializePoseGraph, "/slam_toolbox/serialize_map")
         self.tf = self.core.tf = self.feed.tf
         self.c_slam_state = self.create_client(GetState, "/slam_toolbox/get_state")
@@ -784,6 +803,7 @@ class MissionNode(Node):
 
     def on_slam_started(self, mode, map_name):
         """In the supervisor's thread: the new slam_toolbox is starting (check_caps sees it come up)."""
+        self.slam_paused = False                      # a new slam_toolbox takes scans (check_nav pauses it again)
         self.use_map(map_name if mode == "localization" else NEW_MAP)
         self.grid_msg = self.grid = None
         odom = self.tf.lookup("odom", "base_link")
@@ -822,7 +842,9 @@ class MissionNode(Node):
         self.info = dict(protocol=int(m.protocol), build=m.build, rc_ok=bool(m.rc_ok), rc_manual=bool(m.rc_manual),
                          rc=[round(float(c), 3) for c in m.rc], motor_temp=[int(c) for c in m.motor_temp_c],
                          driver_temp=[int(c) for c in m.driver_temp_c],
-                         i_bus=round(float(getattr(m, "i_bus", 0.0)), 2))      # protocol 12: the pack's current (0: none)
+                         i_bus=round(float(getattr(m, "i_bus", 0.0)), 2),      # protocol 12: the pack's current (0: none)
+                         **{k: round(float(getattr(m, k, 0.0)), 2)             # protocol 13: the 12 V and 19 V rails
+                            for k in ("v_12", "i_12", "v_19", "i_19")})
         self.info_t = time.monotonic()
 
     def on_link(self, m: String):
@@ -836,6 +858,13 @@ class MissionNode(Node):
         """mode_manager's lidar guard (/drive_guard/state, 10 Hz): status, limit, free distance, the scan's age."""
         try:
             self.guard_state, self.guard_t = json.loads(m.data), time.monotonic()
+        except ValueError:
+            pass
+
+    def on_vio(self, m: String):
+        """omni_vio's vio_monitor (/vio/status, 2 Hz): state, why, fused, rates, drift (design.md 4.15)."""
+        try:
+            self.vio, self.vio_t = json.loads(m.data), time.monotonic()
         except ValueError:
             pass
 
@@ -994,6 +1023,12 @@ class MissionNode(Node):
             self.core.on_ball(json.loads(m.data), time.monotonic())
         except (ValueError, AttributeError):
             pass
+
+    def on_objects(self, cam: str, m: String):
+        try:
+            self.core.on_objects(cam, json.loads(m.data), time.monotonic())
+        except (ValueError, AttributeError, KeyError, TypeError):
+            pass                                      # a malformed message
 
     def on_people_tracks(self, m: String):
         self.people_msg, self.people_t = m.data, time.monotonic()
@@ -1230,6 +1265,8 @@ class MissionNode(Node):
                 self.set_params(fx[1], [Parameter(fx[2], value=fx[3])])
             elif kind == "speed_mode":
                 self.p_speed_set.publish(String(data=fx[1]))
+            elif kind == "vio_reset":
+                self.p_vio_reset.publish(Empty())
             elif kind == "face_proc":
                 self.set_face(fx[1])
             elif kind == "controller":
@@ -1251,7 +1288,12 @@ class MissionNode(Node):
                     if cli.service_is_ready():
                         cli.call_async(ClearEntireCostmap.Request())
             elif kind == "arm":
+                self.core.arm_touch(fx[1])                 # Dec 14: a request that needs the arm awake wakes it
                 self.p_arm.publish(String(data=json.dumps(fx[1])))
+            elif kind == "arm_awake":
+                self.p_arm_awake.publish(Bool(data=bool(fx[1])))
+            elif kind == "nav_pause":
+                self.nav_pause(bool(fx[1]))
             elif kind == "face_clip":                   # the Call page's push-to-talk (the supervisor saved it)
                 self.p_face_clip.publish(String(data=json.dumps(dict(path=str(self.state_dir / "clips" / fx[1]),
                                                                      caption=fx[2]))))
@@ -1423,6 +1465,32 @@ class MissionNode(Node):
         m.pose.covariance = cov
         self.p_initial.publish(m)
 
+    def nav_pause(self, pause: bool):
+        """Dec 14, the arm woken: Nav2 paused (its lifecycle manager deactivates every node: the costmaps, the
+        controller, the collision monitor stop their work) and slam_toolbox's new scans paused (its map -> odom TF
+        stays); resumed when the arm sleeps. slam_toolbox's pause toggles: its state is tracked (slam_paused), and a
+        SLAM (re)start comes up unpaused."""
+        self.navb.set_paused(pause, time.monotonic())
+        if self.c_nav_manage.service_is_ready():
+            req = ManageLifecycleNodes.Request.PAUSE if pause else ManageLifecycleNodes.Request.RESUME
+            self.c_nav_manage.call_async(ManageLifecycleNodes.Request(command=req))
+            self.t_nav_pause = time.monotonic() if pause else -math.inf
+        self.slam_pause(pause)
+        self.get_logger().info("Nav2 and SLAM " + ("paused: the arm is awake" if pause else "resumed: the arm sleeps"))
+
+    def slam_pause(self, pause: bool):
+        """slam_toolbox's new scans paused or taken again; check_nav retries until it holds (the service not up yet,
+        SLAM restarted, SLAM on the PC: nothing here to pause)."""
+        if pause == self.slam_paused or self.slam_pause_pending or not self.c_slam_pause.service_is_ready():
+            return
+        self.slam_pause_pending = True
+
+        def done(f):
+            self.slam_pause_pending = False
+            if f.result() is not None:
+                self.slam_paused = pause
+        self.c_slam_pause.call_async(self.SlamPause.Request()).add_done_callback(done)
+
     def check_nav(self):
         """Nav2 counts only when its lifecycle manager says it is active (an inactive bt_navigator still has its action
         server, and rejects every goal). A bring-up that failed (the map frame came late) or stalled is reset and
@@ -1437,6 +1505,12 @@ class MissionNode(Node):
             self.c_nav_active.call_async(Trigger.Request()).add_done_callback(
                 lambda f: setattr(self, "nav_active", bool(f.result() and f.result().success)))
         self.core.nav_info = self.navb.state(now, up, self.nav_active, in_map)
+        pause = bool(self.core.nav_pause_sent)                # Dec 14: the arm woken; held until it sleeps
+        if pause != self.slam_paused:
+            self.slam_pause(pause)
+        if pause and self.nav_active and now - self.t_nav_pause > 10.0 and self.c_nav_manage.service_is_ready():
+            self.t_nav_pause = now                            # came up (or back) while paused: pause it again
+            self.c_nav_manage.call_async(ManageLifecycleNodes.Request(command=ManageLifecycleNodes.Request.PAUSE))
         if up and self.c_nav_manage.service_is_ready() and self.navb.should_reset(now, up, self.nav_active, in_map):
             why = self.core.nav_info["text"]
             self.navb.did_reset(now)
@@ -1703,6 +1777,10 @@ class MissionNode(Node):
         if ls != self.locspeed_enable_sent:
             self.p_locspeed_enable.publish(Bool(data=ls))
             self.locspeed_enable_sent = ls
+        vo = bool(self.core.values["nav.vio"])
+        if vo != self.vio_enable_sent:
+            self.p_vio_enable.publish(Bool(data=vo))
+            self.vio_enable_sent = vo
         tc = self.core.traction_config()
         if tc != self.traction_sent:
             self.p_traction.publish(String(data=json.dumps(tc)))
@@ -1926,6 +2004,7 @@ class MissionNode(Node):
         s["guard"] = None if g is None or now - self.guard_t > 1.0 else g     # mode_manager's lidar guard, 10 Hz
         s["limits"] = None if now - self.limits_t > 1.0 else self.limits       # what mode_manager enforces now
         s["loc_speed"] = None if now - self.locspeed_t > 1.5 else self.locspeed   # loc_monitor's SLAM speed guard
+        s["vio"] = None if now - self.vio_t > 2.0 else self.vio                  # omni_vio (only with the VIO pair)
         s["lidar"] = self.lidar_health()
         s["lidar_test"] = self.read_lidar_test()
         rows = checks.preflight(s, self.fw_expected)     # the Test workspace; failures refuse the starts they block

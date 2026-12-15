@@ -253,11 +253,20 @@ class PickCameras:
 class SilPick:
     def __init__(self, n: int = 4, objects: str = "toys", seed: int = 0, cam_err_deg: float = 0.3,
                  joint_err_deg: float = 1.0, verbose: bool = False, params: PickParams | None = None,
-                 spread: float = 1.2, world: str = "arena", arm_config: str | None = None, **param_kw):
+                 spread: float = 1.2, world: str = "arena", arm_config: str | None = None, placed=None,
+                 fixed_base: bool = False, arm_touch: bool = False, **param_kw):
+        """placed: [(name, x, y, yaw deg)] the things exactly there in the robot's frame at the start (x ahead, y left;
+        the arena only) instead of n scattered from the set. fixed_base: the task's (PickParams.fixed_base: the base
+        never drives). arm_touch: every arm link touches the things, not only the finger pads (a palm or wrist that
+        knocks a neighbour or a tall thing's top does here; studies/grasp_bench.py)."""
         self.verbose = verbose
         names = list(arm_objects.SETS[objects]) * 3
         rng = np.random.default_rng(seed)
         names = names[:n] if objects in arm_objects.EXACT else [names[k] for k in rng.permutation(len(names))[:n]]
+        if placed is not None:
+            names, n = [pl[0] for pl in placed], len(placed)
+        if placed is not None and world == "house":
+            raise ValueError("placed: the arena only")
         if world == "house":
             # the ROS bridge's arm world (bridge_core.ARM_AREA): the v7 house, the robot at its start facing +x, the
             # things in the hallway and the living room ahead (rugs, a runner, the floors' edges)
@@ -271,12 +280,22 @@ class SilPick:
         else:
             # the robot at HOME facing -x (thrower_xy sets its heading); the things scattered ahead and around it
             ahead = (HOME[0] - 0.9, HOME[1])
-            objs = arm_objects.scatter(names, ahead, spread, seed=seed, keep_out=(HOME, 0.45))
+            if placed is not None:                      # the robot faces -x: its frame's (x, y) is the world's (-x, -y)
+                objs = arm_objects.objects_for(names, [(HOME[0] - x, HOME[1] - y) for _, x, y, _ in placed],
+                                               [180.0 + yaw for *_, yaw in placed])
+            else:
+                objs = arm_objects.scatter(names, ahead, spread, seed=seed, keep_out=(HOME, 0.45))
             # the arena's netting (its ropes 5 cm up look like things on the floor) well outside the tidy's 2 m
             self.p = p = arm_params(home_xy=HOME, thrower_xy=(-2.0, 0.0), area_size=(9.0, 9.0), floor_objects=objs,
                                     **param_kw)
             start = None
         self.m = build_model(p)
+        if arm_touch:                                   # the arm's links (contype 2) on the things too
+            for k in range(len(p.floor_objects)):
+                for g in range(self.m.ngeom):
+                    nm = mujoco.mj_id2name(self.m, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
+                    if nm == f"obj{k}" or nm.startswith(f"obj{k}_"):
+                        self.m.geom_conaffinity[g] |= 2
         self.d = mujoco.MjData(self.m)
         if start is not None:
             adr = self.m.joint("base").qposadr[0]
@@ -300,7 +319,7 @@ class SilPick:
         self.sync = MotionSync()
         self.t_healthy = 0.0
         self.cams = PickCameras(self.m, self.d, p, seed=seed, cam_err_deg=cam_err_deg)
-        self.task = TidyTask(self.kin, params, log=self._log)
+        self.task = TidyTask(self.kin, params, log=self._log, fixed_base=fixed_base)
         ao = self.kin.cfg.arm_out
         self.mux = ModeMux("PICK", arm_out_caps=(ao["speed_cap"], ao["a_cap"]))
         self.pose = (0.0, 0.0, 0.0)

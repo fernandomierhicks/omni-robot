@@ -130,8 +130,13 @@ def load_cube(path: Path = CUBE):
     return block0, tags
 
 
+def cube_links(kin: ArmKinematics, block0, cube_kg: float) -> list:
+    """The arm's links and the cube in the jaw: what gravity pulls on (the sag's torque)."""
+    return list(kin.cfg.inertials) + [dict(body="arm_gripper", mass=cube_kg, com=list(block0[:3, 3]))]
+
+
 def gravity_fn(kin: ArmKinematics, block0, cube_kg: float):
-    links = list(kin.cfg.inertials) + [dict(body="arm_gripper", mass=cube_kg, com=list(block0[:3, 3]))]
+    links = cube_links(kin, block0, cube_kg)
     return lambda q: kin.gravity(np.r_[np.asarray(q, float)[:5], 0.0], links=links)[:5]
 
 
@@ -360,6 +365,14 @@ def _ray_hits(o, p, A, B, R) -> bool:
     return bool(np.any(seg_dist(np.repeat(o[None], n, 0), np.repeat(q[None], n, 0), A, B) < R))
 
 
+def as_run(raw: dict) -> dict:
+    """A session's config as omni_arm ran it: a sag (arm "compliance") in it is stale. Until Dec 8 omni_arm read none,
+    and the sag fit installed first that morning left the key behind in the configs after it, unread. Since then
+    omni_arm applies it, and tagcal never installs a sag (INSTALL_BASIS instead; apply_to_config drops the key)."""
+    raw["arm"].pop("compliance", None)
+    return raw
+
+
 def _tmp_cfg(raw) -> str:
     import tempfile
     f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
@@ -461,12 +474,13 @@ def detect_session(d: Path, ids) -> list:
     return obs
 
 
-FIT = ("zero", "link", "sag", "cam", "block", "tag")          # "tag": each tag as pasted (Dec 7 robustness study)
+FIT = ("zero", "link", "sag", "cam", "block", "tag")
+INSTALL_BASIS = ac.harmonics(1)    # each joint's error as sin q, cos q: installed (Dec 8, joint_error_study.py)          # "tag": each tag as pasted (Dec 7 robustness study)
 
 
 def solve(d: Path, write: bool = False, cube_kg: float | None = None, fit_intr: bool = False) -> dict:
     sess = json.loads((d / "session.json").read_text())
-    raw0 = json.loads((d / "config.json").read_text())                 # the pen config the poses were run on
+    raw0 = as_run(json.loads((d / "config.json").read_text()))         # the pen config the poses were run on
     raw = with_factory_colour(raw0, sess.get("colour"))
     cam = camera_from_info(sess["colour"])
     block0, tags = load_cube(d / "tag_cube_geometry.json" if (d / "tag_cube_geometry.json").exists() else CUBE)
@@ -494,34 +508,40 @@ def solve(d: Path, write: bool = False, cube_kg: float | None = None, fit_intr: 
         obs = [o for k, o in enumerate(obs) if k not in bad]
         res = ac.calibrate_arm(obs, chain, cam, T0, block0, tags, gravity=grav, **common)
         per = view_residuals(res, obs, cam, grav)
-    nosag = ac.calibrate_arm(obs, chain, cam, T0, block0, tags, gravity=None, **common)
+    # Dec 8: what gets installed is the fit with each joint's own 1x harmonic (INSTALL_BASIS) and no sag term: on
+    # poses it never saw (joint_error_study.py: 5-fold, the live checks, one session's fit on the other's poses) it put
+    # the cube 0.3-0.5 mm nearer its tags than the plain fit, steadily; the sag added nothing over it (a 1x term takes
+    # up the sag's shape) and the 2x terms fitted noise. omni_arm applies it (arm joint_correction: to_true / to_servo)
+    plain = ac.calibrate_arm(obs, chain, cam, T0, block0, tags, gravity=None, **common)
+    inst = ac.calibrate_arm(obs, chain, cam, T0, block0, tags, gravity=None, joint_basis=INSTALL_BASIS, **common)
     targets = floor_grasps(kin)
-    sig = ac.tool_sigma_mm(nosag, targets, kin._tool, None)        # the installed (no-sag) fit's
+    sig = ac.tool_sigma_mm(inst, targets, kin._tool, None)        # the installed fit's
     # the cube three ways (Dec 8): the arm model (the installed config and the calibrated one), the tags, the depth
     import tagcal_depth
-    # Dec 8: what gets installed is the fit WITHOUT sag. omni_arm's kinematics (what a pick plans with) applies no sag,
-    # and the sag fit's config, used that way, missed the tags by 7 mm (median; the arm held higher than it hangs)
-    # where the no-sag fit missed by 0.9 mm: its zeros and links take up the sag of the poses it saw
-    new_cfg = with_factory_colour(ac.apply_to_config(raw, nosag), sess.get("colour"))
+    new_cfg = with_factory_colour(ac.apply_to_config(raw, inst), sess.get("colour"))
     kin_new = ArmKinematics(ArmConfig(_tmp_cfg(new_cfg)))
     T_bd_new = ac.frame_pose(new_cfg, "d435_depth_optical_frame")
     T_bd_old = ac.frame_pose(raw, "d435_depth_optical_frame")
+    cl = cube_links(kin, block0, ckg)
     agree = tagcal_depth.three_ways(d, obs, raw, cam, res.get("tags_eff") or tags, {
-        "installed": lambda q: inv(T_bd_old) @ kin.fk(np.r_[q[:5], 0.0])["arm_gripper"] @ block0,
-        "calibrated": lambda q: inv(T_bd_new) @ kin_new.fk(np.r_[q[:5], 0.0])["arm_gripper"] @ nosag["T_gripper_block"]})
+        # measured joints, so each config's sag (if it has one) first: omni_arm's to_true, as arm_brain does
+        "installed": lambda q: inv(T_bd_old) @ kin.fk(kin.to_true(np.r_[q[:5], 0.0], cl))["arm_gripper"] @ block0,
+        "calibrated": lambda q: inv(T_bd_new) @ kin_new.fk(kin_new.to_true(np.r_[q[:5], 0.0], cl))["arm_gripper"]
+        @ inst["T_gripper_block"]})
     ok_agree = (agree.get("calibrated_vs_tags", {}).get("median_mm", 99) < PASS_AGREE_MM[0]
                 and agree.get("calibrated_vs_depth", {}).get("median_mm", 0) < PASS_AGREE_MM[1])
-    passed = nosag["rms_px"] < PASS_RMS_PX and sig < PASS_TOOL_MM and ok_agree
+    passed = inst["rms_px"] < PASS_RMS_PX and sig < PASS_TOOL_MM and ok_agree
     # what the calibration changes at the floor: the tool (fingertip) where the old and the new models put it, for
     # the same commanded joints, in the camera's frame (what a pick uses), at the floor grasps
-    shift = tool_shift_at(raw, nosag, kin, targets, lambda q: None)
+    shift = tool_shift_at(raw, inst, kin, targets, lambda q: None)
     out = dict(
-        passed=bool(passed), rms_px=nosag["rms_px"], tool_sigma_mm=sig, n_views=len(obs),
+        passed=bool(passed), rms_px=inst["rms_px"], tool_sigma_mm=sig, n_views=len(obs),
         n_corners=res["n_corners"], dropped=dropped,
-        zeros_deg=nosag["zeros_deg"], links=nosag["links"], sigma=nosag["sigma"],     # the installed fit: no sag
-        cam_moved_mm=nosag["cam_moved_mm"], cam_turned_deg=nosag["cam_turned_deg"],
-        T_base_cam=nosag["T_base_cam"].tolist(), T_base_cam0=T0.tolist(),
-        block_moved=list(ac.pose_error_mm_deg(nosag["T_gripper_block"], block0)),
+        zeros_deg=inst["zeros_deg"], links=inst["links"], sigma=inst["sigma"],     # the installed fit (above)
+        joint_correction_deg=inst["joint_basis_deg"], plain=dict(rms_px=plain["rms_px"], zeros_deg=plain["zeros_deg"]),
+        cam_moved_mm=inst["cam_moved_mm"], cam_turned_deg=inst["cam_turned_deg"],
+        T_base_cam=inst["T_base_cam"].tolist(), T_base_cam0=T0.tolist(),
+        block_moved=list(ac.pose_error_mm_deg(inst["T_gripper_block"], block0)),
         sag_deg_per_nm=res["sag_deg_per_nm"],                          # the sag fit's: not installed (above)
         with_sag=dict(rms_px=res["rms_px"], zeros_deg=res["zeros_deg"], sag_deg_per_nm=res["sag_deg_per_nm"]),
         floor_tool_shift_mm=shift, three_ways=agree, cube_kg=ckg, tags_pasted=res["tags_pasted"],
@@ -537,10 +557,10 @@ def solve(d: Path, write: bool = False, cube_kg: float | None = None, fit_intr: 
         (d / "depth_check.json").write_text(json.dumps(dc, indent=1, default=float))
         print(tagcal_depth.report(dc))
     if passed or write:
-        cal = ac.apply_to_config(raw, nosag)                          # what the picks use: no sag (above)
+        cal = ac.apply_to_config(raw, inst)                          # what the picks use (above)
         cal["calibration"] = dict(source=f"characterization/arm/tagcal.py {d.name}", passed=bool(passed),
-                                  rms_px=nosag["rms_px"], tool_sigma_mm=sig, pen_drop_m=pen_drop(raw0),
-                                  T_gripper_block=np.asarray(nosag["T_gripper_block"]).tolist())   # the cube's seat
+                                  rms_px=inst["rms_px"], tool_sigma_mm=sig, pen_drop_m=pen_drop(raw0),
+                                  T_gripper_block=np.asarray(inst["T_gripper_block"]).tolist())   # the cube's seat
         (d / "robot_arm_pen_cal.json").write_text(json.dumps(cal, indent=2) + "\n")
         import pen_config
         up = pen_config.lowered(cal, -pen_drop(raw0))                       # back to the robot's floor height
@@ -557,18 +577,22 @@ def check(d: Path) -> dict:
     there. Passes when the measured model is within PASS_AGREE_MM of both (medians)."""
     import tagcal_depth
     sess = json.loads((d / "session.json").read_text())
-    raw = with_factory_colour(json.loads((d / "config.json").read_text()), sess.get("colour"))
+    raw = with_factory_colour(as_run(json.loads((d / "config.json").read_text())), sess.get("colour"))
     cam = camera_from_info(sess["colour"])
     block0, tags = load_cube(d / "tag_cube_geometry.json")
     kin = ArmKinematics(ArmConfig(_tmp_cfg(raw)))
     T_bd = ac.frame_pose(raw, "d435_depth_optical_frame")
     blk = np.array((raw.get("calibration") or {}).get("T_gripper_block", block0), float)   # the cube as last fitted
+    cl = cube_links(kin, blk, float(sess.get("cube_kg") or CUBE_KG))
 
-    def at(q):
+    def at(q):                                       # true angles (what the brain commands)
         return inv(T_bd) @ kin.fk(np.r_[np.asarray(q, float)[:5], 0.0])["arm_gripper"] @ blk
+
+    def at_measured(q):                              # what the servos read: the config's sag first, as arm_brain does
+        return at(kin.to_true(np.r_[np.asarray(q, float)[:5], 0.0], cl))
     obs = detect_session(d, set(tags))
     cmd = {js.stem: np.radians(json.loads(js.read_text())["q_cmd_deg"][:5]) for js in d.glob("pose_*.json")}
-    r = tagcal_depth.three_ways(d, obs, raw, cam, tags, {"measured": at})
+    r = tagcal_depth.three_ways(d, obs, raw, cam, tags, {"measured": at_measured})
     rc = tagcal_depth.three_ways(d, [dict(o, q=cmd[o["name"]]) for o in obs], raw, cam, tags, {"commanded": at})
     r.update({k: v for k, v in rc.items() if k.startswith("commanded")})
     r["passed"] = bool(r.get("measured_vs_tags", {}).get("median_mm", 99) < PASS_AGREE_MM[0]
@@ -642,7 +666,8 @@ def report(r: dict) -> str:
     s = ", ".join(f"{k.replace('arm_', '')} {v:.2f}" for k, v in r["sag_deg_per_nm"].items())
     return (f"  {'PASS' if r['passed'] else 'FAIL'}: rms {r['rms_px']:.3f} px (< {PASS_RMS_PX}), tool sigma "
             f"{r['tool_sigma_mm']:.2f} mm (< {PASS_TOOL_MM}) over {r['n_views']} views / {r['n_corners']} corners\n"
-            f"  installed: the fit without sag (omni_arm applies none). Zeros (deg, effective): {z}\n"
+            f"  installed: each joint's 1x correction, no sag (plain fit: rms "
+            f"{(r.get('plain') or {}).get('rms_px', float('nan')):.3f} px). Zeros (deg, effective): {z}\n"
             f"  camera moved {r['cam_moved_mm']:.1f} mm, turned {r['cam_turned_deg']:.2f} deg; cube moved "
             f"{r['block_moved'][0]:.2f} mm, {r['block_moved'][1]:.2f} deg\n"
             f"  the fit with sag (not installed): rms {r['with_sag']['rms_px']:.3f} px, sag (deg per N m) {s}\n"

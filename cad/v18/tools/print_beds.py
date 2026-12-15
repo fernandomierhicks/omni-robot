@@ -50,18 +50,22 @@ BEDS = [  # (key prefix, up axis, supports, why)
     ('bracket_battery_stop', '+z', 'none', 'v18: on its tab (the face on the deck), the L walls standing up: the pack bears on them sideways, in the layer planes; its M3 runs along the print axis'),
     ('bracket_battery_clip', '-z', 'none', 'v15: on its tab (the face against the deck\'s underside), the two walls standing up: the pack bears on the walls sideways, in the layer planes; its M3 runs along the print axis'),
     # upper (robot frame)
-    ('floor2', '-z', 'none', 'top face down: the lips and bosses on its underside grow up from the plate'),
+    ('floor2', '+z', 'none (the lap sockets\' 3.5 mm covers bridge 8-11 mm; hole and pocket roofs)', 'Dec 9 (Fernando): top up, as the deck, so the '
+     'top is not the bed face (was top down for the fin keys under it: now pockets, the keys are glued into the fins, key_fin_*); the laps\' tabs lie on the bed'),
+    ('key_fin', '+z', 'none', 'Dec 9: the glue-in fin key on its base (the face that goes into the fin\'s pocket), the bosses up: 2 mm, a 0.4 lead-in step'),
     ('riser_arm', '-z', 'none (upside down on its top: walls and columns grow from the plate, the pockets under it open upward)', 'v18 Dec 6 (arm_tower.py): the arm tower: the SO-101\'s four M4 and the six floor screws run along the print axis; its bottom (on top as printed) is the flat face that stands on the floor or a table'),
     ('bracket_computer', '+z', 'none', 'on its tab'),
     ('bracket_power_box', '+z', 'none (open top; the ears sit on the bed)', 'Nov 16: the power stack\'s tray, on its floor: the modules\' weight and the corner screws\' clamp press across the layers, the walls stand in the layer planes; the ear holes run along the print axis'),
     ('bracket_power_shelf', '+z', 'none', 'Nov 16: flat plate, as printed it lies on the box\'s posts: its corner holes run along the print axis'),
     ('bracket_conv_', '+z', 'none (the wall notches under the ears are open at the top)', 'Nov 18: a converter cradle, on its plate: the module\'s weight and the screws\' clamp press across the layers; the screw holes run along the print axis'),
-    ('bracket_xt30_block', '+z', 'none', 'Nov 18: a cradle, on its plate (as bracket_conv_)'),
     ('bracket_ina3221', '+z', 'none', 'Nov 18: a cradle, on its plate (as bracket_conv_)'),
     ('bracket_current_sensor', '+z', 'none', 'Dec 4: the INA226 board cradle on floor 1, on its plate (as bracket_conv_)'),
     ('bracket_lidar_adapter', '+z', 'none', 'Dec 4: the A2 USB adapter board cradle on floor 2, on its plate (as bracket_conv_)'),
     ('tray_carrier', '+z', 'none', 'Nov 18: the carrier\'s tray, on its plate: the four standoffs grow up from it, their pilots vertical'),
-    ('bracket_imu', '+z', 'none', 'on its base: the two standoffs grow up from it, their pilots vertical'),
+    ('bracket_imu', '+z', 'none', 'on its base: the two standoffs grow up from it, their pilots vertical (Dec 8: the base is the hull of '
+     'the standoffs and the two screw tabs)'),
+    ('bracket_rpi4', '+z', 'none', 'Dec 8: the temporary Pi 4 carrier (rpi4_carrier.py), on its frame: the four standoffs grow up from it, '
+     'their M2.5 pilots and the floor screws\' holes vertical'),
     ('bracket_battery', '+z', 'bridges over the strap slots (22 mm)', 'v14 tray (v15: the clips above)'),
     ('post', '+z', 'none', 'standing: compression'),
     ('deck_bin', '+z', 'none (hole roofs)', 'flat'),
@@ -71,7 +75,8 @@ BEDS = [  # (key prefix, up axis, supports, why)
     ('housing_estop', '+z', 'the panel bridges the 46 mm between the side walls (the Ø22.6 hole roof with it)', 'Dec 4: the e-stop '
      'stand on its base frame: a press on the mushroom is compression down the two walls; the cutout and its notch in the layer plane'),
     ('housing_switch', '+x', 'the base counterbores (horizontal, 7 mm roofs)', 'Dec 4: the floor-1 rocker stand on its outer face (panel and '
-     'base front flush): the Ø20.2 hole along the print axis, the snap recess opening upward, the gussets and base in the layer planes'),
+     'base front flush): the Ø20.2 hole along the print axis, the snap recess opening upward, the gussets and base in the layer planes. '
+     'Dec 8: a push on the rocker bends the 6 mm panel in its layer planes; the gussets and root wedge shrink as the layers rise (no overhang)'),
     ('bin', '+z', 'none', 'open side up (v10 part)'),
 ]
 

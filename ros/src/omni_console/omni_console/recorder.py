@@ -46,7 +46,7 @@ what exists only for a listener, nice 10 and 1 s topic polls were not enough: De
 navigation) the Pi was 99% busy (load 16-17, against ~95% and 5-7 without a recording), ros2 bag itself 66-108% of a
 core for 553 msg/s over 80 subscriptions (0.28 MB/s, iowait ~0), /mcu/state delivered at 166 Hz of 200 and /imu at 83 of
 100. The cost is DDS delivery, per message and per subscription, not the disk; hence the lean list and the black box.
-Lean against full on the Pi: rpi.md "Flight recordings" and design.md 4.10. ros2 bag takes ~5-9 s to subscribe on the Pi
+Lean against full on the Pi: design.md 4.10 (the Dec 2 A/B's numbers: rpi.md's git history before Dec 14). ros2 bag takes ~5-9 s to subscribe on the Pi
 (press Rec a little before the moment; the black box's pre-roll covers the MCU's side). Read a bag on the PC in WSL
 (rosbag2_py with the workspace sourced: omni_interfaces' messages).
 """
@@ -99,9 +99,18 @@ POSE_TOPICS = (
     "/localization/health", "/localization/speed", "/drive_limits", "/drive_guard/state", "/speed_mode",
     "/robot_mode", "/cmd_vel/active", "/mcu/link", "/console/events",
 )
+# the vio profile (Dec 10, design.md 4.15): what OpenVINS needs to run again offline (the pair's raw images and
+# camera_info, both IMUs, the MCU clock's pulses) with what judges it (odometry, SLAM's pose, the sim's truth) and what
+# omni_vio said. Pictures: ~2 x 256 KB x 20 Hz = ~10 MB/s; MAX_BYTES ends it first (not for a Pi's SD card)
+VIO_TOPICS = (
+    "/vio_cam/left/image_raw", "/vio_cam/right/image_raw", "/vio_cam/left/camera_info", "/vio_cam/right/camera_info",
+    "/vio_cam/imu", "/imu", "/mcu/time_ref", "/odom", "/odometry/filtered", "/pose", "/tf", "/tf_static",
+    "/ground_truth/odom", "/vio/status", "/vio/twist", "/vio/path", "/ov_msckf/odomimu", "/ov_msckf/poseimu",
+    "/localization/speed", "/console/events",
+)
 # mcu: the black box alone, no ros2 bag (it costs the Pi ~1% of a core)
-PROFILES = ("mcu", "pose", "medium", "lean", "full")
-PROFILE_TOPICS = {"pose": POSE_TOPICS, "medium": MEDIUM_TOPICS, "lean": LEAN_TOPICS}
+PROFILES = ("mcu", "pose", "medium", "lean", "full", "vio")
+PROFILE_TOPICS = {"pose": POSE_TOPICS, "medium": MEDIUM_TOPICS, "lean": LEAN_TOPICS, "vio": VIO_TOPICS}
 POLL_MS = 1000                    # ms between ros2 bag's looks for new topics (its default 100)
 NICE = ("nice", "-n", "10", "ionice", "-c", "2", "-n", "7")    # below every robot node, for the CPU and the SD card
 CPU_EVERY_S = 2.0                 # s between ProcSampler's samples

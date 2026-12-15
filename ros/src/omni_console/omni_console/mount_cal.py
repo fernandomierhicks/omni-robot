@@ -47,17 +47,14 @@ BOARD_HEADINGS = (0.0, 90.0, 180.0, 270.0)
 BOARD_WINDOW_DEG = 22.0
 
 DEFAULT_PRIORS = {
-    # Dec 3: the temporary mount (cad/v16/lidar_d435_mount): the A2M8 in its ring at the CAD place, square to the robot;
-    # the BNO085 on two 10 mm standoffs on its pad behind the lidar, left (board centre (69, 28) mm, top z 120). The IMU's
-    # rotation isn't in the CAD: yaw 180 from the Dec 1 recordings, pitch 0 on the flat pad (VERIFY: the run measures it)
+    # Dec 14: all three as cad/v18 mounts them (omni_bringup config/sensor_mounts.json, kept equal by test_mount_cal; its
+    # note says how each was found). The A2M8 at the CAD place, the scan's 0 deg forward (its fin shadows, Dec 14)
     "laser": dict(xyz=[0.120, 0.0, 0.163], rpy_deg=[0.0, 0.0, 0.0]),
-    # rest readings: Dec 3 pitch -16.1, Dec 4 -14.3 (the runs put the tilt at -11.4 plus accelerometer bias; the EKF needs
-    # the whole reading: sensor_mounts.json's note)
-    "imu_link": dict(xyz=[0.069, 0.028, 0.120], rpy_deg=[0.25, -14.3, 180.0]),
-    # Dec 2: the D435 under the lidar on the temporary mount (cad/v16/lidar_d435_mount, the 15 deg base; 10 and 20 are
-    # the other prints: set the pitch to the one fitted). d435_link is its depth origin, the left imager: the camera's
-    # centre (204, 0, 133) mm, 8.3 mm along the view and 17.5 mm left (as the sim's model places it)
-    "d435_link": dict(xyz=[0.212, 0.0175, 0.131], rpy_deg=[0.0, 15.0, 0.0]),
+    # the BNO085 on floor 2's holder, turned 90 from the temporary mount; roll / pitch the Dec 14 rest reading (the soft
+    # suspension and the board's fit: to be calibrated out)
+    "imu_link": dict(xyz=[0.070, -0.04005, 0.1965], rpy_deg=[2.55, -8.66, 90.0]),
+    # the D435 in the arm tower's bracket, 30 deg down; d435_link is its depth origin (the left imager)
+    "d435_link": dict(xyz=[0.198, 0.0175, 0.18885], rpy_deg=[0.0, 30.0, 0.0]),
 }
 CAMERA = "d435_link"
 

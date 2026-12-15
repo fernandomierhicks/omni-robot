@@ -7,13 +7,16 @@
 // robot's outline, so every ray to the robot's way stays inside the way: an empty bin is the only way the way can
 // hide something, and these fills cover it (a thing narrower than the wedge, in the wedge, stays unseen).
 //
-// The robot is a circle (radius). For the asked translation it finds the free distance: how far the circle travels
-// before it touches a point (points inside the rim less self_margin are the robot itself; points behind the way never
-// count, so moving away is never limited). A turn while translating sweeps the way's heading over the stopping time;
+// The robot is a circle (radius, its outline) kept clearance off everything (Dec 14, Fernando: "the guard should not
+// allow contact at all ... always at least 1 cm away", the RC included): the guard's circle is radius + clearance. For
+// the asked translation it finds the free distance: how far that circle travels before it touches a point (points
+// inside the outline less self_margin are the robot itself; points behind the way never count, so moving away is
+// never limited). A turn while translating sweeps the way's heading over the stopping time;
 // the fan's shortest way counts. Then the speed is capped to what can still stop `buffer` short after `latency` at
 // `decel` (Dec 2: or the robot's braking in the way's direction, decel_dirs / decel_vals x decel_scale):
 //     v = -a tau + sqrt((a tau)^2 + 2 a (free - buffer)),
-// and never below touch_speed * free / buffer, so the robot creeps the last centimetres and can just touch.
+// and never below touch_speed * free / buffer, so the robot creeps the last centimetres up to the clearance, never
+// into it.
 // The turn rate is kept. Slide (Nov 24, the default): over the cap, the part of the translation along what it would
 // hit is kept and only the part into it is cut, as little as the law allows: pushed diagonally at a wall, the robot
 // glides along it; square on, or past a post's edge, it slows as before; a corner takes a second pass. The normal is
@@ -29,11 +32,12 @@ namespace omni {
 
 struct GuardConfig {
     double radius = 0.217;        // m: the robot's outline as a circle round base_link
+    double clearance = 0.0;       // m: kept between the outline and anything seen (the guard's circle: radius + this)
     double buffer = 0.10;         // m: where a full-speed stop ends, short of the obstacle
     double decel = 2.5;           // m/s^2: the braking the speed law assumes (the firmware brakes harder)
     double latency = 0.10;        // s: from a lower limit to the wheels braking (tick, link, jerk ramp, motors)
-    double touch_speed = 0.05;    // m/s: the creep at the buffer, falling to 0 at contact
-    double self_margin = 0.01;    // m: points this far inside the rim are the robot's own structure
+    double touch_speed = 0.05;    // m/s: the creep at the buffer, falling to 0 at the clearance
+    double self_margin = 0.01;    // m: points this far inside the outline (radius) are the robot's own structure
     double max_fan_deg = 90.0;    // deg: the most a turn sweeps the way's heading
     double moving_margin = 0.10;  // m/s: limit_moving acts when the measured motion is this far over the law (<0: off)
     bool slide = true;            // cut only the part into what it would hit (false: scale it all)
@@ -76,7 +80,8 @@ public:
     void set_points(std::vector<GuardPoint> p) { pts_ = std::move(p); }   // base_link, now
     const std::vector<GuardPoint>& points() const { return pts_; }
 
-    // m the circle can travel along the unit direction (ux, uy) before it touches a point (1e9: never); nx, ny: the
+    // m the guard's circle (radius + clearance) can travel along the unit direction (ux, uy) before it touches a point
+    // (1e9: never); nx, ny: the
     // contact's unit normal, toward the obstacle (the direction itself when nothing is met)
     double free_distance(double ux, double uy, double* nx = nullptr, double* ny = nullptr) const;
     // the speed law: the most speed that still stops buffer short of `free` m, braking at `decel` (or at a)

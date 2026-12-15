@@ -71,6 +71,7 @@ function anchor(v, w, sx, sy) {
  *   pointMode?: boolean,
  *   onPoint?: (p: {x: number, y: number}) => void,
  *   trail?: number[][] | null,
+ *   trail2?: number[][] | null,
  *   ghost?: Pose | null,
  *   children?: any,
  * }} p
@@ -481,6 +482,13 @@ function draw(cv, v, p) {
     ctx.beginPath();
     p.trail.forEach((q, k) => { const [sx, sy] = S(q[0], q[1]); k ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
     ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // a second path to compare against the first (the VIO page: VIO's path, dashed orange, beside SLAM's)
+  if (p.trail2 && p.trail2.length > 1) {
+    ctx.strokeStyle = c["orange"]; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    p.trail2.forEach((q, k) => { const [sx, sy] = S(q[0], q[1]); k ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+    ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
   if (p.ghost) arrow(ctx, S, p.ghost, c["green"], v.scale, true);
 

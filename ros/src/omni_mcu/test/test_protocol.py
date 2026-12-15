@@ -84,6 +84,15 @@ def test_host_link_decodes_a_state_with_protocol_6_counters_7_wheels_9_currents_
     assert s.rc == pytest.approx((0.0, 1.0, -0.25, 0.0, 1.0, 0.0, -1.0, 0.0))
 
 
+def test_info_carries_the_rails_and_reads_protocol_12s_shorter_one():
+    head = (1_000_000, P.PROTOCOL_VERSION, b"abc123", 1, 0, *([0] * 8), *([30] * 8), 0.8)
+    link = P.HostLink()
+    (m,) = link.feed(P.frame(P.MSG_INFO, 1, P.INFO_FMT.pack(*head, 12.05, 0.42, 0.0, 0.0)), 5_000_000_000)
+    assert (m.i_bus, m.v_12, m.i_12, m.v_19, m.i_19) == pytest.approx((0.8, 12.05, 0.42, 0.0, 0.0))
+    (old,) = link.feed(P.frame(P.MSG_INFO, 2, P.INFO_FMT_12.pack(1_000_100, 12, *head[2:])), 5_000_100_000)
+    assert (old.protocol, old.i_bus, old.v_12, old.v_19) == (12, pytest.approx(0.8), 0.0, 0.0)
+
+
 def test_stream_decoder_skips_garbage_and_corrupt_frames():
     rnd = random.Random(3)
     good = _state_frame()

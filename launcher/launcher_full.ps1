@@ -56,6 +56,8 @@ function Start-Omni([string]$Name, [string]$Step, [string]$Extra = "") {
     # the house steps (not the scored tour / goals / auto-map: v9's tour is the v7 house's)
     if ($Step -in "sim", "map", "localize", "nav", "robot", "arm") { $opts += (World-Opt) }
     if ($Step -in "robot", "arm") { $opts += " person:=$(($cbPerson.Checked).ToString().ToLower()) props:=$(($cbProps.Checked).ToString().ToLower())" }
+    if ($Step -eq "arm") { $opts += " vio:=$(($cbVio.Checked).ToString().ToLower())" }
+    if ($Step -eq "arm") { $opts += " detect:=$(if ($cbDetect.Checked) { 'auto' } else { 'none' })" }
     Start-Job2 $Name "`"$Wsl`" -d $Distro -- bash `"$OmniSh`" $Step $opts $Extra"
 }
 
@@ -184,6 +186,8 @@ $cbFast = Add-Check $p1 "Fast (~real time)" $true "firmware at 1 kHz, lidar in 2
 $cbFw = Add-Check $p1 "Firmware in the loop" $true "v11: the Teensy's C++ firmware runs inside the sim; the ROS side talks to it through mcu_link (off: v10's Python firmware)"
 $cbKid = Add-Check $p1 "Kid mode" $false "Start at the slow speed mode (the firmware's kid profile: 0.8 m/s, gentle accelerations, lobs only); off: medium, 2 m/s. The console changes it"
 $cbPerson = Add-Check $p1 "Person walking" $false "A person walks round the house, for the console's Follow tab (Console, 'Arm robot' and 'Catch robot')"
+$cbVio = Add-Check $p1 "VIO pair" $false "design.md 4.15 (proposal): the forward stereo pair + its IMU, OpenVINS and omni_vio's monitor, its velocity in the EKF while healthy; the home textured ('Arm robot' only; needs ros/tools/vio_build.sh once)"
+$cbDetect = Add-Check $p1 "Objects (YOLO)" $true "design.md 4.16 (proposal): a pretrained detector names what the D435 sees (people, shoes, toys, furniture), tracked with ids, for the console's Objects page and the AI; on the PC's GPU (the omni-detect venv) when up, else the robot's CPU ('Arm robot' only)"
 $cbProps = Add-Check $p1 "Furnished" $false "The house furnished: furniture, signs, pictures, tag faces, a person in the office (simulation/v11 sil/house_props.py; 'Arm robot' and 'Catch robot')"
 $cbHome = Add-Check $p1 "Our home" $true "The testing world (since Nov 24): the real house from its permit drawings instead of the v7 house (simulation/v11 sil/home.py: walls, doors, windows, fixtures, est furniture; the den off limits). Map: home_loc (the saved map with its doors) unless another is typed. Not the scored tour / goals / auto-map"
 $lm = New-Object System.Windows.Forms.Label; $lm.Text = "map:"; $lm.AutoSize = $true; $lm.Margin = New-Object System.Windows.Forms.Padding(12, 9, 0, 0); $p1.Controls.Add($lm)

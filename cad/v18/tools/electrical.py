@@ -66,15 +66,22 @@ BLOCKS = {
     # battery used to be"): floor 0 = hung under the deck, upside down (built as on the deck's top, then mirrored through the deck's mid-plane,
     # FLIP_Z). Both fit there once the pack is gone (74 sq, 4 mm off every pod part, every pose): 12 V at x -57, 19 V at x +57 (5.2 mm off the pods' swept parts in plan; at 60: 3.1), leads out
     # toward -x (the 12 V's to v17's lead hole (-128, -24), the 19 V's into the gap between the two, up a new hole (0, 22)). Was (v17): 12 V in the left lens (17, 181) at -5, 19 V in the right (15, -182) at 185
-    'conv_12v': (0, -57.0, 0.0, -90.0, (74.0, 74.0, 32.0),   # v18: -90: its lead face (-W) toward -x
-                 dict(holes=((32.0, 32.0), (-32.0, 32.0), (32.0, -32.0), (-32.0, -32.0)), hole_d=4.5),
-                 '12 V 10 A buck, 16-58 V in (YIPIN HEXHA "10A 120W ... DC 16-58V to 12V", 2.91 x 2.91 x 1.26 in = 74 x 74 x 32; four corner '
-                 'holes in its base flange, 5 in from the edges ASSUMED; leads (4: in +/-, out +/-) from one side through a grommet block)'),
+    # Dec 11 (Fernando, measured): the 12 V is 75 x 75 (x 32, the listing's 1.26 in) with TWO Ø5.4 holes 65 apart, at the middle of the
+    # flange's two sides that run along the fins; its leads leave the end the fins run to. "The 19 V matches closer to the current 12 V
+    # model": the two models swapped (the 19 V now the old 12 V's: corner holes, fins along the lead face). An M3 pan head (6.5) barely
+    # covers a Ø5.4 hole: an M3 washer (7 x 0.5) under each head (`washer`)
+    'conv_12v': (0, -57.0, 0.0, -90.0, (75.0, 75.0, 32.0),   # v18: -90: its lead face (-W) toward -x
+                 dict(holes=((32.5, 0.0), (-32.5, 0.0)), hole_d=5.4, washer=(7.0, 3.2, 0.5),
+                      plate_edge=0.5, lead_l=17.5),   # the plate stays the 76 square engraved under the printed deck, the leads' ends
+                                                      # where they were (the deck's under_zone reads both: the frozen deck must not change)
+                 '12 V 10 A buck, 16-58 V in (YIPIN HEXHA "10A 120W ... DC 16-58V to 12V"; 75 x 75 x 32 and two Ø5.4 holes 65 apart at the '
+                 'middle of the flange\'s two sides along the fins MEASURED by Fernando Dec 11; leads (4: in +/-, out +/-) from the end the fins '
+                 'run to, through a grommet block)'),
     'conv_19v': (0, 57.0, 0.0, -90.0, (74.0, 74.0, 32.0),   # v18: -90: its leads toward -x too, into the gap between the two (toward +x
                                                             # they would come up under the lidar's pedestal); up through chassis_mid.LEAD_HOLE_19
-                 dict(holes=((34.5, 0.0), (-34.5, 0.0)), hole_d=5.0),
-                 '19 V 10 A buck-boost, 9-36 V in (YCWHRCXKUZ "9-36V to 19V 10A"; 74 x 74 over its flange, 65 over the fins, 32 tall; two 5 mm '
-                 'slots at the middle of the flange\'s two 74 sides ASSUMED 2.5 in from the edge; 4 leads from one end)'),
+                 dict(holes=((32.0, 32.0), (-32.0, 32.0), (32.0, -32.0), (-32.0, -32.0)), hole_d=4.5),
+                 '19 V 10 A buck-boost, 9-36 V in (YCWHRCXKUZ "9-36V to 19V 10A"; Dec 11: drawn as the old 12 V model, which Fernando says it '
+                 'matches more closely: 74 x 74 x 32, four corner holes 5 in from the edges ASSUMED, VERIFY; 4 leads from one side)'),
     # Dec 4 (Fernando: no anti-spark switch, "that switch does power", the rocker on the bottom floor close to the INA, still easily
     # reached; "pay attention on how the actual power wiring ... will be"): the pack's pair comes up the deck's lead hole (-128, -24), its +
     # through the rocker (ROCKER: a stand in the rear-right pocket between the spine and the RR pod, the rocker facing the robot's back), the
@@ -86,9 +93,9 @@ BLOCKS = {
                        'current_sensor.step): 38 x 31.5 x 2.5 board, a 6-pin header (pins up, ASSUMED), Ø4 current pads (the 12 AWG soldered or '
                        'ring-lugged from above); in the pack\'s + line after the rocker and the fuse (pcb/v1: J21, 0x41, robot total current and '
                        'the pack voltage); terminals VERIFY'),
-    'xt30_block': (1, 0.0, -62.0, 45.0, (70.0, 30.0, 16.0), None,
-                   'printed distribution block: 7 x XT30 out on top (4 drives, 12 V, a spare, 19 V), the bus in (XT60) at its +L end from the '
-                   'INA226, the CAN junction on its +W side'),
+    # Dec 11 (Fernando: "Remove the XT30 Block ... I will be using WAGO connectors or other ways of connecting, no need to CAD it"): the
+    # printed distribution block at (0, -62, 45 deg; 70 x 30 x 16, 7 XT30 out, XT60 in, the CAN junction), its cradle and its two deck
+    # screws are gone. The deck keeps the two pilots it had under the cradle (printed, frozen): spare grid holes now
     # floor 2 (Dec 3: the 19 V went down to the deck's right lens)
     'ina3221': (2, -105.0, -88.0, 0.0, (32.0, 25.0, 8.0), None,   # Dec 3, later: y -100 -> -88 (the switch's stand behind it)
                  'INA3221 module, 3 channels (components/ina3221), shunts swapped per pcb/v1 README'),
@@ -103,11 +110,12 @@ BLOCKS = {
 }
 # v18 (Fernando, Dec 5: "Remove the servo adapter part. We will mount it directly to the robot onto the waveshare mounting plate"): the
 # Waveshare Bus Servo Adapter (A) is no block on floor 2 and has no bracket: it screws flat onto the SO-101 kit's own WaveShare mounting
-# plate (reference/parts/SO-101_WaveShare_Mounting_Plate_SO101.step, upright on the back of the arm's base: x 109..116.6, y -25.7..25.3,
+# plate (reference/parts/SO-101_WaveShare_Mounting_Plate_SO101.step, upright on the back of the arm's base: x 107..116.6 since Dec 11 (was 109..), y -25.7..25.3,
 # z 250.9..292.9 in the arm model at any pose: the base does not turn), on its rear face, components toward -x (the computer). Board 42 x 33
 # (holes Ø2.5 at 37 x 28, Waveshare wiki), 13 deep over its jack (est); its long side along y: the USB-C at -y, the DC5521 at +y (VERIFY
 # which edge is which on the board). Four M2 x 6 into the plate's holes (the kit's; not drawn). Dec 3 - Dec 5: a cradle on floor 2 at (85, 85)
-SERVO_ADAPTER = dict(board=(42.0, 33.0, 13.0), plate_face_x=109.0, yc=-0.2, zc=271.9)
+SERVO_ADAPTER = dict(board=(42.0, 33.0, 13.0), plate_face_x=107.0, yc=-0.2, zc=271.9)   # Dec 11: 107 (was 109): the plate's holed part
+                                                                       # 2 mm thicker on the board's face (waveshare_plate.py, Fernando)
 
 
 def servo_adapter_body():
@@ -222,8 +230,11 @@ def body(name):
 # with screw bosses among them, and a black grommet block at the bottom of the -W side face (parallel to the fins) with four 16 AWG leads
 # (red, black, black, yellow). Fin count, boss places, grommet size and which pair is in / out are read off the pictures: ASSUMED, VERIFY.
 CONV_DETAIL = {
-    'conv_12v': dict(core=(66.0, 66.0), corner_clear=5.5, fins=11, bosses=((-20.0, -15.0), (0.0, -15.0), (20.0, -15.0), (-20.0, 15.0), (0.0, 15.0), (20.0, 15.0))),
-    'conv_19v': dict(core=(65.0, 72.0), corner_clear=0.0, fins=12, bosses=((-21.0, -24.0), (21.0, -24.0), (0.0, -9.0), (0.0, 9.0), (-21.0, 24.0), (21.0, 24.0))),
+    # Dec 11: the 12 V from Fernando's photo: fins along y (they run to the lead face), the core 58 wide in x so the flange is bare round the
+    # two holes at x +-32.5 (their edge 29.8 from the centre); 10 fins, three bosses down the middle (ASSUMED from the photo)
+    'conv_12v': dict(core=(58.0, 73.0), corner_clear=0.0, fins=10, fins_along='y', bosses=((0.0, -22.0), (0.0, 0.0), (0.0, 22.0))),
+    # Dec 11: the 19 V drawn as the old 12 V model (swapped, Fernando)
+    'conv_19v': dict(core=(66.0, 66.0), corner_clear=5.5, fins=11, bosses=((-20.0, -15.0), (0.0, -15.0), (20.0, -15.0), (-20.0, 15.0), (0.0, 15.0), (20.0, 15.0))),
 }
 CONV = dict(base_t=3.0, core_h=11.0, fin_t=1.8, fin_chamfer=0.6, boss_d=6.0, corner_r=4.0,
             grommet=(24.0, 6.0, 9.0), wire_d=3.2, wire_pitch=5.0, lead_l=18.0,   # leads drawn 18 mm (Dec 3, later: 25 reached the side fins)
@@ -242,16 +253,22 @@ def conv_body_local(name):
     s = B.prism(fp, 0.0, C['base_t'])
     core = P.box(-cl / 2, cl / 2, -cw / 2, cw / 2, C['base_t'] - 0.01, C['core_h'])
     n, t = D['fins'], C['fin_t']
-    pitch = (cw - t) / (n - 1)
+    along_y = D.get('fins_along', 'x') == 'y'                          # Dec 11: the 12 V's fins run along y (to its lead face)
+    span, length = (cl, cw) if along_y else (cw, cl)                   # fins spaced across `span`, each `length` long
+    pitch = (span - t) / (n - 1)
     ch = C['fin_chamfer']
     prof = []
     for i in range(n):
-        yc = -cw / 2 + t / 2 + i * pitch
+        yc = -span / 2 + t / 2 + i * pitch
         prof.append(SPoly([(yc - t / 2, C['core_h'] - 0.1), (yc + t / 2, C['core_h'] - 0.1), (yc + t / 2, Hh - ch), (yc + t / 2 - ch, Hh),
                            (yc - t / 2 + ch, Hh), (yc - t / 2, Hh - ch)]))
     fins = None
-    for g in prof:                                                     # each fin: its yz profile along x
-        f = b.extrude(b.Plane.YZ * b.Polygon(*list(g.exterior.coords)[:-1], align=None), amount=cl / 2, both=True)
+    for g in prof:                                                     # each fin: its profile across the fins, extruded along them
+        pts = list(g.exterior.coords)[:-1]
+        if along_y:                                                    # XZ plane: local (x, z) -> its sketch (x, y); the normal is -y
+            f = b.extrude(b.Plane.XZ * b.Polygon(*pts, align=None), amount=length / 2, both=True)
+        else:
+            f = b.extrude(b.Plane.YZ * b.Polygon(*pts, align=None), amount=length / 2, both=True)
         fins = f if fins is None else fins + f
     s = s + core + fins
     for bx, by in D['bosses']:
@@ -260,7 +277,7 @@ def conv_body_local(name):
         s = s - W.cyl(ears['hole_d'] / 2, C['base_t'] + 0.2, (u, v, C['base_t'] / 2))
         if abs(v) > 1.0 and D['corner_clear'] > 0:
             s = s - W.cyl(D['corner_clear'], Hh, (u, v, C['base_t'] + Hh / 2))
-        elif abs(v) <= 1.0:                                            # a slot open to the flange's end (the 19 V's two)
+        elif abs(v) <= 1.0 and ears.get('slot'):                       # a slot open to the flange's end (none since Dec 11: the 12 V's are holes)
             xa, xb = sorted((u, math.copysign(L / 2 + 1, u)))
             s = s - P.box(xa, xb, -ears['hole_d'] / 2, ears['hole_d'] / 2, -0.1, C['base_t'] + 0.1)
     return s
@@ -277,10 +294,14 @@ def conv_parts(name):
     C = CONV
     gl, gd, gh = C['grommet']
     out = {name: conv_body_local(name)}
-    out[f'grommet_{name}'] = P.box(-gl / 2, gl / 2, -Wd / 2 - gd, -Wd / 2 + 0.5, C['base_t'], C['base_t'] + gh)
+    if ears.get('washer'):                                             # Dec 11: an M3 washer under each flange screw's head
+        wo, wi, wt = ears['washer']
+        for i, (u, v) in enumerate(ears['holes']):
+            out[f'washer_{name}_{i}'] = (W.cyl(wo / 2, wt, (u, v, C['base_t'] + wt / 2)) - W.cyl(wi / 2, wt + 0.2, (u, v, C['base_t'] + wt / 2)))
+    out[f'grommet_{name}'] =P.box(-gl / 2, gl / 2, -Wd / 2 - gd, -Wd / 2 + 0.5, C['base_t'], C['base_t'] + gh)
     zc = C['base_t'] + gh / 2
     for i, (u, col) in enumerate(zip(conv_wire_xs(), C['wires'])):
-        out[f'wire_{col}_{name}_{i}'] = b.Solid.make_cylinder(C['wire_d'] / 2, C['lead_l'],      # from the grommet's face (Dec 3, later:
+        out[f'wire_{col}_{name}_{i}'] = b.Solid.make_cylinder(C['wire_d'] / 2, ears.get('lead_l', C['lead_l']),   # from the grommet's face (Dec 3, later:
                                                                b.Plane(origin=(u, -Wd / 2 - gd, zc), z_dir=(0, -1, 0)))   # not inside it)
     out = {k: placed(v, *frame(BLOCKS[name])) for k, v in out.items()}
     return {k: flip_shape(v) for k, v in out.items()} if under(name) else out
@@ -294,7 +315,7 @@ def conv_lead_end(name, pair):
     u = sum(xs[i] for i in C['pairs'][pair]) / 2
     _, _, _, z0 = frame(BLOCKS[name])
     c, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-    lx, ly = u, -Wd / 2 - C['grommet'][1] - C['lead_l']
+    lx, ly = u, -Wd / 2 - C['grommet'][1] - ears.get('lead_l', C['lead_l'])
     p = np.array([x + c * lx - s_ * ly, y + s_ * lx + c * ly, z0 + C['base_t'] + C['grommet'][2] / 2])
     return flip_pt(p, np.array([s_, -c, 0.0])) if under(name) else (p, np.array([s_, -c, 0.0]))
 
@@ -309,7 +330,8 @@ def holder_size(name):
     """(L, W) of the block's printed holder in plan: a flanged block's flat plate, else the walled cradle"""
     if name in TIED:                                                   # no holder: the device's own outline
         return footprint(name, 0.0)
-    return footprint(name, FLANGE_PLATE['edge'] if flanged(BLOCKS[name]) else GAP + WALL)
+    blk = BLOCKS[name]
+    return footprint(name, blk[5].get('plate_edge', FLANGE_PLATE['edge']) if flanged(blk) else GAP + WALL)
 
 
 def _spread(cand, n, min_gap=25.0):
@@ -444,7 +466,8 @@ def cradle(name, acc_pilots, keep_heads=(), floor_ok=None, acc_ties=(), grid2=()
         for u, v in holes:
             s = s - W.cyl(M3_PILOT / 2, pt + 0.2, (u, v, pt / 2))
             px, py = to_robot(u, v)
-            hw.append(H.pan((px, py, zs + pt + FLANGE_PLATE['flange_t']), (0, 0, -1), FLANGE_PLATE['screw_l'], f'bolt_{name}_flange'))
+            wt = ears['washer'][2] if ears.get('washer') else 0.0          # Dec 11: the head on its washer (the 12 V's Ø5.4 holes)
+            hw.append(H.pan((px, py, zs + pt + FLANGE_PLATE['flange_t'] + wt), (0, 0, -1), FLANGE_PLATE['screw_l'], f'bolt_{name}_flange'))
     elif ears:
         holes = [(sx * (L / 2 + ears[0] / 2), 0.0) for sx in (-1, 1)]
         for u, v in holes:
@@ -567,7 +590,7 @@ def carrier_near(px, py, grow):
 # ---- Dec 3 (Fernando: "for every carrier part that houses each component add a very small relief on the deck to know where it goes, so we
 # don't get lost in a sea of holes"): each holder's outline engraved in the deck's / floor's top (a groove), its short name inside ----------
 MARK = dict(w=0.6, d=0.4, text=4.0)                                    # groove width, depth (also the text's), text height
-MARK_LABEL = dict(conv_12v='12V', conv_19v='19V', current_sensor='INA226', xt30_block='XT30', ina3221='INA', usb_hub='HUB',
+MARK_LABEL = dict(conv_12v='12V', conv_19v='19V', current_sensor='INA226',ina3221='INA', usb_hub='HUB',
                   servo_adapter='SERVO', lidar_adapter='LIDAR', rocker='SW')
 
 
@@ -638,8 +661,17 @@ def vendor_block(name):
 # a 5 mm base on the deck, screwed down into the deck's own pilots (M3 x 12, heads in counterbores, as the cradles). The pack's + comes up
 # the lead hole beside it into one tab; the other tab goes on to the INA226. Two 4.8 mm insulated receptacles (ASSUMED 7.6 x 5.5 x 19.5) on
 # the tabs. A 4.8 mm receptacle takes 14 AWG at most and a Ø20 rocker is rated ~10-16 A: under the drives' 30 A peak (VERIFY the part)
-ROCKER = dict(px=-214.0, py=-30.0, pz=127.0, panel=(34.0, 4.0, 2.5), hole_r=10.1, recess_r=13.5, base=(42.0, 38.0), gusset_t=3.0,
-              bezel_y=23.1, tabs=(0.0, -7.1), corner_r=3.0, wheel_clr=7.0, moving_clr=6.0)
+ROCKER = dict(px=-221.0, px_base=-214.0, py=-30.0, pz=127.0, panel=(38.0, 6.0, 2.5), top=146.0, hole_r=10.1, recess_r=13.5, base=(42.0, 38.0), base_t=6.0,
+              gusset_t=4.0, root=4.0, bezel_y=23.1, tabs=(0.0, -7.1), corner_r=4.0, wheel_clr=7.0, moving_clr=6.0, sel_t=4.0, sel_gusset=3.0)
+# Dec 8 (Fernando: "it has thin features that will break"): v17's stand had a 34 x 4 panel with 3.5 mm of frame round the Ø27 recess (2.5
+# thick there), 3 mm gussets that met the panel over only 1 mm of their thickness (they stood 2 mm proud of its sides), the -y gusset's foot
+# trimmed by the wheel keep-out to a sliver, and 2 mm of base under the counterbored heads. Now: the panel 38 wide (the base's width) x 6
+# thick, its top at z 146 (was 144; clear to 148) rounded R4, so the frame round the recess is 5.5 mm at the sides and 5.5 over it, 6 thick;
+# the hole's 2.5 mm web (the snap fingers' grip, unchanged) is a ring held all round by it; the recess is 3.5 deep (the fingers flare to
+# r 12.3 at most, inside r 13.5). Gussets 4 mm, flush with the panel's sides (their whole thickness on it), each ending inside the cut-back
+# base, 1 mm in from its cut-back edge (no trim, no sliver). A 4 x 4 mm 45° root wedge along the panel's foot. Base 6 (3 mm under the heads, was 2): the M3 x 12 still
+# threads 9 mm into the deck. The base's plan, its three deck pilots and the deck's engraved outline are unchanged (the decks are printed
+# and frozen, Dec 8). sel_t / sel_gusset: the old panel and gusset sizes, kept for the pilot choice so it picks the same three pilots
 # px: the panel's outer (rear) face x; (py, pz): the rocker's centre; panel: (side, thickness, web at the hole); base: (depth along +x, width) Dec 4: (-200, -30), base 38 wide: three deck pilots 15+ apart under it
 # Dec 4, later (Fernando: "move the on/off switch farther out so it doesn't collide with rollers, the carrier board for it can conform to
 # the wheel cut-outs"): at x -200 its base reached 92 mm2 into RR's wheel (the envelope above the deck) and into the swept fork; the
@@ -647,6 +679,15 @@ ROCKER = dict(px=-214.0, py=-30.0, pz=127.0, panel=(34.0, 4.0, 2.5), hole_r=10.1
 # gussets) is cut back to wheel_clr off every wheel's revolved envelope above the deck and moving_clr off the pods' swept moving parts (the
 # deck's openings are 4 / 3: the stand keeps 3 mm of deck beyond them; at 1 mm its engraved outline met the opening's edge fillet and broke
 # deck_RR's boolean): rocker_keepout()
+# Dec 11 (Fernando: "add a 4.9 hole for an LED to show power is on. Move the switch closer to the edge for easier access"): the panel's
+# outer face from x -214 to px -221 (its outer corners r 226.4; the deck's edge is r 229, its top edge rounded R1.5, so 1.1 mm of flat
+# deck outside the corner; at -222 it was 0.2). The base keeps its plan from px_base (the outline engraved in the printed deck,
+# rocker_plan) and the same three deck pilots; a strip of base runs out under the moved panel (rocker_base_plan). The switch, its
+# receptacles and leads move 7 mm out with the panel.
+# The LED: a Ø4.9 hole through the panel (a 5 mm LED pressed in from outside, its Ø5.8 flange on the face), low beside the rocker: there
+# is no room above it (5.5 mm of panel over the Ø27 recess) or beside it (5.5); at (py + dy, z) it has 3.5 mm of panel to the recess,
+# 2.5 to the base, 1.5 to the +y gusset. A Ø6.5 pocket behind the panel (through the root wedge) takes the LED's body and its leads
+LED = dict(d=4.9, dy=11.0, z=111.0, pocket_d=6.5, pocket_l=8.0, body=(5.0, 8.6), flange=(5.8, 1.0), leads=20.0)
 ROCKER_R = np.column_stack(([0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]))   # columns: the model's x -> robot -y, y -> -x, z -> -z
 
 
@@ -681,10 +722,33 @@ def rocker_plan():
     """the stand's base in plan: its box less rocker_keepout() (it follows the RR wheel's opening)"""
     K = ROCKER
     from shapely.geometry import box as sbox
-    g = sbox(K['px'], K['py'] - K['base'][1] / 2, K['px'] + K['base'][0], K['py'] + K['base'][1] / 2).difference(rocker_keepout())
+    g = sbox(K['px_base'], K['py'] - K['base'][1] / 2, K['px_base'] + K['base'][0], K['py'] + K['base'][1] / 2).difference(rocker_keepout())
     if g.geom_type == 'MultiPolygon':
         g = max(g.geoms, key=lambda q: q.area)
     return g.buffer(-0.5).buffer(0.5)
+
+
+def rocker_base_plan():
+    """Dec 11: the stand's base as built: rocker_plan (the engraved outline, frozen) + the strip out to the moved panel"""
+    K = ROCKER
+    from shapely.geometry import box as sbox
+    from shapely import union_all
+    if K['px'] >= K['px_base']:
+        return rocker_plan()
+    return union_all([rocker_plan(), sbox(K['px'], K['py'] - K['base'][1] / 2, K['px_base'] + 1.0, K['py'] + K['base'][1] / 2)])
+
+
+def led_parts():
+    """Dec 11: the power LED (5 mm, ASSUMED), pressed into the panel from outside: flange on the outer face, body in, two leads on"""
+    K, E = ROCKER, LED
+    y, z = K['py'] + E['dy'], E['z']
+    (bd, bl), (fd, ft) = E['body'], E['flange']
+    led = (b.Solid.make_cylinder(fd / 2, ft, b.Plane(origin=(K['px'] - ft, y, z), z_dir=(1, 0, 0)))
+           + b.Solid.make_cylinder(bd / 2, bl - ft, b.Plane(origin=(K['px'] - 0.01, y, z), z_dir=(1, 0, 0))))
+    out = {'led_power': led}
+    for i, dz in enumerate((-1.27, 1.27)):
+        out[f'wire_led_power_{i}'] = b.Solid.make_cylinder(0.25, E['leads'], b.Plane(origin=(K['px'] + bl - ft - 0.1, y, z + dz), z_dir=(1, 0, 0)))
+    return out
 
 
 def rocker_receptacles():
@@ -713,41 +777,55 @@ def rocker(acc_pilots):
     side, t, web = K['panel']
     px, py, pz = K['px'], K['py'], K['pz']
     bd, bw = K['base']
-    zb = Z_DECK + PLATE_DECK
+    top, gt, rt = K['top'], K['gusset_t'], K['root']
+    zb = Z_DECK + K['base_t']                                              # Dec 8: its own base (6), not the cradles' PLATE_DECK (5)
     import base as B
-    plan = rocker_plan()
-    base = B.solid_of(plan, Z_DECK, zb)                                    # Dec 4: follows the wheel's opening (rocker_keepout)
-    panel = P.box(px, px + t, py - side / 2, py + side / 2, Z_DECK, pz + side / 2)
-    gus = []
-    for s in (-1, 1):                                                     # triangular gussets along the base's two long edges
-        yc = py + s * (bw / 2 - K['gusset_t'] / 2)
-        g = b.extrude(b.Plane.XZ.offset(-yc) * b.Polygon((px + t - 0.01, zb - 0.01), (px + bd - 4.0, zb - 0.01), (px + t - 0.01, pz + side / 2 - 4.0),
-                                                          align=None), amount=K['gusset_t'] / 2, both=True)
-        gus.append(g)
-    h = base + panel + gus[0] + gus[1]
-    keep = rocker_keepout().intersection(plan.envelope.buffer(10.0))
-    if not keep.is_empty:                                                  # the gussets cut back with the base
-        h = h - B.solid_of(keep, Z_DECK - 1.0, pz + side / 2 + 1.0)
-        if len(h.solids()) > 1:
-            h = max(h.solids(), key=lambda s_: s_.volume)
-    hole =b.Solid.make_cylinder(K['hole_r'], t + 0.4, b.Plane(origin=(px - 0.2, py, pz), z_dir=(1, 0, 0)))
+    from shapely.geometry import box as sbox
+    plan = rocker_plan()                                                   # the engraved outline: the pilot choice keeps to it
+    base = B.solid_of(rocker_base_plan(), Z_DECK, zb)                      # Dec 4: follows the wheel's opening (rocker_keepout); Dec 11:
+                                                                           # + the strip out to the moved panel
+    y0, y1 = py - side / 2, py + side / 2                                  # Dec 8: the panel spans the base's width
+    panel = P.box(px, px + t, y0, y1, Z_DECK, top)
+    panel = panel.fillet(K['corner_r'], [e for e in panel.edges() if abs(e.center().Z - top) < 1e-3 and abs(e.center().X - (px + t / 2)) < 1e-3])
+    h = base + panel
+    inner = rocker_base_plan().buffer(0.01)
+    for ya, yb_ in ((y0, y0 + gt), (y1 - gt, y1)):                       # gussets flush with the panel's sides, each foot 1 mm inside the
+        gx = K['px_base'] + bd - 4.0                                       # base's cut-back edge
+        while gx > px + t + 8.0 and not inner.contains(sbox(px + t, ya, gx + 1.0, yb_)):
+            gx -= 0.5
+        g = b.extrude(b.Plane.XZ.offset(-yb_) * b.Polygon((px + t - 0.01, zb - 0.01), (gx, zb - 0.01), (px + t - 0.01, top - 3.0), align=None),
+                      amount=gt)
+        h = h + g
+    wedge = b.extrude(b.Plane.XZ.offset(-y1) * b.Polygon((px + t - 0.01, zb - 0.01), (px + t + rt, zb - 0.01), (px + t - 0.01, zb + rt), align=None),
+                      amount=side)                                         # the panel's root: a 45° wedge across its width
+    h = h + wedge
+    if len(h.solids()) != 1:
+        raise RuntimeError(f'rocker stand: {len(h.solids())} solids')
+    hole = b.Solid.make_cylinder(K['hole_r'], t + 0.4, b.Plane(origin=(px - 0.2, py, pz), z_dir=(1, 0, 0)))
     recess = b.Solid.make_cylinder(K['recess_r'], t - web + 0.1, b.Plane(origin=(px + web, py, pz), z_dir=(1, 0, 0)))
     key = P.box(px - 0.1, px + web + 0.1, py + 9.5, py + 11.0, pz - 1.3, pz + 1.3)   # the key rib's notch (model -x -> robot +y)
     h = h - hole - recess - key
+    E = LED                                                                # Dec 11: the power LED's hole and the pocket behind it
+    ly, lz = py + E['dy'], E['z']
+    h = (h - b.Solid.make_cylinder(E['d'] / 2, t + 0.4, b.Plane(origin=(px - 0.2, ly, lz), z_dir=(1, 0, 0)))
+         - b.Solid.make_cylinder(E['pocket_d'] / 2, E['pocket_l'], b.Plane(origin=(px + t - 0.01, ly, lz), z_dir=(1, 0, 0))))
+    if len(h.solids()) != 1:
+        raise RuntimeError(f'rocker stand after the LED hole: {len(h.solids())} solids')
     hw, chosen = [], []
     from shapely.geometry import Point
+    pb = K['px_base']
     for qx, qy in acc_pilots:                                             # the deck's own pilots under the base, clear of the panel and gussets
-        if (px + t + 6.0 < qx < px + bd - 6.0 and py - bw / 2 + K['gusset_t'] + 4.5 < qy < py + bw / 2 - K['gusset_t'] - 4.5
+        if (pb + K['sel_t'] + 6.0 < qx < pb + bd - 6.0 and py - bw / 2 + K['sel_gusset'] + 4.5 < qy < py + bw / 2 - K['sel_gusset'] - 4.5
                 and plan.buffer(-CB_HEAD[0] / 2 - 1.0).contains(Point(qx, qy))):   # Dec 4: inside the cut-back base, its counterbore whole
             chosen.append((qx, qy))
-    chosen = [(u, v) for _, _, u, v in _spread([(qx - px, qy - py, qx, qy) for qx, qy in chosen], 3, min_gap=15.0)]
+    chosen = [(u, v) for _, _, u, v in _spread([(qx - pb, qy - py, qx, qy) for qx, qy in chosen], 3, min_gap=15.0)]
     if len(chosen) < 2:
         raise RuntimeError(f'rocker stand: {len(chosen)} deck pilots under its base')
     for qx, qy in chosen:
-        h = h - W.cyl(M3_CLR / 2, PLATE_DECK + 0.2, (qx, qy, Z_DECK + PLATE_DECK / 2)) - W.cyl(CB_HEAD[0] / 2, CB_HEAD[1] + 0.1, (qx, qy, zb - CB_HEAD[1] / 2 + 0.05))
+        h = h - W.cyl(M3_CLR / 2, K['base_t'] + 0.2, (qx, qy, Z_DECK + K['base_t'] / 2)) - W.cyl(CB_HEAD[0] / 2, CB_HEAD[1] + 0.1, (qx, qy, zb - CB_HEAD[1] / 2 + 0.05))
         hw.append(H.pan((qx, qy, zb - CB_HEAD[1]), (0, 0, -1), 12.0, 'bolt_rocker_deck'))
     vendor = {'switch_main': (REF_E / 'switch.step', rocker_T())}
-    return {'housing_switch': h}, rocker_receptacles(), vendor, hw
+    return {'housing_switch': h}, dict(rocker_receptacles(), **led_parts()), vendor, hw
 
 
 def build(acc_points, floor2_heads=(), floor2_ok=None, grid2=()):
@@ -807,24 +885,17 @@ def build(acc_points, floor2_heads=(), floor2_ok=None, grid2=()):
 # ---- ports for harness.py: (block, where, conn, note). where: ('end', s, v, dz) on the L end s (+1 / -1), v across, dz over the body's
 # mid-height, the plug out along the axis; ('top', u, v) on the top face, plug up; ('side', s, u, dz) on the W side s, plug out across.
 # All ASSUMED (terminal layout per block class, VERIFY on the parts bought).
-BLOCK_PORTS = {
-    'blk_in': ('xt30_block', ('side', 1, -22.0, 0.0), 'XT60', "the bus in (6S, after the rocker, the fuse and the INA226) on the block's "
-               "side facing the INA226, toward its -L end (Dec 4: was its +L end, which faced away: the lead went round the block)"),
-    'blk_can': ('xt30_block', ('side', 1, 2.0, 0.0), 'XH2', "CAN1 junction: the carrier's lead meets the drives' chain here"),
-}
-for _k, _u in enumerate((-30.0, -21.5, -13.0, -4.5, 4.0, 12.5, 21.0)):
-    _n = ('m1', 'm2', 'm3', 'm4', '12', '5', '19')[_k]
-    BLOCK_PORTS[f'blk_{_n}'] = ('xt30_block', ('top', _u, 4.0), 'XT30', f'XT30 out: {_n}')
+BLOCK_PORTS = {}                                                       # Dec 11: the XT30 block's ports (blk_*) gone with it (WAGOs, not drawn)
 for _c in ('12v', '19v'):                                              # Dec 3: no 5 V converter. Dec 4 (Fernando: trim the pigtails, crimp
     BLOCK_PORTS[f'c{_c}_in'] = (f'conv_{_c}', ('lead', 'in'), 'pigtail', 'input pair (red +, black -: ASSUMED): the converter\'s own '   # XT30s):
-                                'pigtail, trimmed, its XT30 plugged into the block')   # the ports are the drawn pigtail stubs' ends;
+                                'pigtail, trimmed, to the 6S bus (Dec 11: WAGOs, not drawn)')   # the ports are the drawn pigtail stubs' ends;
     BLOCK_PORTS[f'c{_c}_out'] = (f'conv_{_c}', ('lead', 'out'), 'pigtail', 'output pair (yellow +, black -: ASSUMED): the pigtail, '   # the leads
                                  'trimmed, an inline XT30 pair (floor 2 lifts off), on up to the INA3221')   # go on from there
 SA_PORTS = dict(sa_usb=('USB-C', 'servo bus adapter USB-C (to the hub), at its -y end (v18: on the arm\'s WaveShare plate)'),
                 sa_dc=('DC5521', 'servo bus adapter DC in (DC5521, 12 V), at its +y end (VERIFY)'))
 # Dec 4: the INA226 board's two Ø4 pads near its ends (wires from above), its 6-pin header in the middle (a Dupont 1 x 6 housing)
 BLOCK_PORTS['cs_in'] = ('current_sensor', ('top', -14.0, 0.0), 'pad', 'IN+ pad (from the rocker through the fuse; VERIFY its place)')
-BLOCK_PORTS['cs_out'] = ('current_sensor', ('top', 14.0, 0.0), 'pad', 'IN- pad (to the block\'s bus in)')
+BLOCK_PORTS['cs_out'] = ('current_sensor', ('top', 14.0, 0.0), 'pad', 'IN- pad (to the 6S bus: WAGOs, not drawn, Dec 11)')
 BLOCK_PORTS['cs_sig'] = ('current_sensor', ('top', 0.0, 11.0), 'Dupont1x6', 'its 6-pin header: VS, GND, SCL, SDA (+ ALERT, VBS) to J21 (VERIFY)')
 # Dec 4 (Fernando: the INA3221's wires soldered to its pads): the CJMCU-3221's CH1-3 pad pairs along one long edge (photo: IN+ / IN- per
 # channel, 2.54 apart within a pair) and its I2C row (VS, SCL, SDA, GND) along the short edge; the wires leave the pads upward

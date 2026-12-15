@@ -39,8 +39,18 @@ N_J = 5                                    # pan, lift, elbow, wrist flex, wrist
 SAG_JOINTS = (1, 2, 3)                     # lift, elbow, wrist flex: the ones gravity loads
 PRIOR = dict(zero=math.radians(5.0), link_t=0.002, link_r=math.radians(1.0), sag=math.radians(2.0),
              cam_t=0.02, cam_r=math.radians(3.0), block_t=0.01, block_r=math.radians(10.0),
-             tag_t=0.001, tag_r=math.radians(2.0), intr=0.01)
+             tag_t=0.001, tag_r=math.radians(2.0), intr=0.01, jb=math.radians(0.5))
 MJ_TO_OPTICAL = np.diag([1.0, -1.0, -1.0])
+
+
+def harmonics(*ks):
+    """A joint_basis: sin k q and cos k q of each joint's measured angle, for each k (an encoder's non-linearity; a 1x
+    term also takes up the sag's shape). Its .terms name them for the config (omni_arm's joint_correction)."""
+    def b(q):
+        q = np.asarray(q, float)[:N_J]
+        return np.stack([f(k * q) for k in ks for f in (np.sin, np.cos)], axis=1)
+    b.terms = [[f, int(k)] for k in ks for f in ("sin", "cos")]
+    return b
 
 
 def quat_wxyz(q) -> np.ndarray:
@@ -113,8 +123,10 @@ class ArmChain:
 class Layout:
     """Where each correction lives in the solver's vector, and its prior."""
 
-    def __init__(self, sag: bool, prior: dict | None = None, n_tags: int = 0, intr: bool = False):
+    def __init__(self, sag: bool, prior: dict | None = None, n_tags: int = 0, intr: bool = False, basis=None):
         PRIOR = {**globals()["PRIOR"], **(prior or {})}
+        self.basis = basis                                     # q (5,) -> (5, K): each joint's own error terms
+        n_b = int(np.asarray(basis(np.zeros(N_J))).shape[1]) if basis is not None else 0
         self.names, sig = [], []
 
         def add(name, n, s):
@@ -130,6 +142,9 @@ class Layout:
         add("tag", 3 * n_tags, [PRIOR["tag_t"], PRIOR["tag_t"], PRIOR["tag_r"]] * n_tags)
         # the colour intrinsics: fx, fy, cx, cy as fractions of the given ones
         add("intr", 4 if intr else 0, PRIOR["intr"])
+        # Dec 8: each joint's angle error as a sum of basis terms (an encoder's non-linearity: harmonics of the angle)
+        self.n_basis = n_b
+        add("jb", N_J * n_b, PRIOR["jb"])
         self.sigma = np.array(sig)
         self.n = len(self.names)
 
@@ -140,10 +155,13 @@ class Layout:
 
     def true_q(self, x, q, g=None) -> np.ndarray:
         """The joints' true angles from the measured ones: + zero offset, + c * gravity torque."""
-        qt = np.asarray(q, float)[:N_J] + x[self.zero]
+        q = np.asarray(q, float)[:N_J]
+        qt = q + x[self.zero]
         if g is not None and self.sag.stop > self.sag.start:
             qt = qt.copy()
             qt[list(SAG_JOINTS)] += x[self.sag] * np.asarray(g)[list(SAG_JOINTS)]
+        if self.n_basis:
+            qt = qt + (np.asarray(self.basis(q), float) * x[self.jb].reshape(N_J, self.n_basis)).sum(1)
         return qt
 
 
@@ -170,7 +188,7 @@ def held_cube(raw: dict, cube: float = 0.04, tag: float = 0.03):
 
 def calibrate_arm(obs, chain, cam: Camera, T_base_cam0, block0, tags: dict, gravity=None, sigma_px: float = 0.5,
                   loss: str = "huber", f_scale: float = 2.0, fit: tuple = ("zero", "link", "sag", "cam", "block"),
-                  zero_joints: tuple = (1, 2, 3), prior: dict | None = None) -> dict:
+                  zero_joints: tuple = (1, 2, 3), prior: dict | None = None, joint_basis=None) -> dict:
     """obs: as the module says. chain: the drawing's. cam: the colour camera's intrinsics (optical frame). T_base_cam0:
     the drawing's base_link -> colour optical (4 x 4). block0: the drawing's tag block in arm_gripper's frame (4 x 4).
     tags: {id: (T_block_tag 4 x 4, black square's side m)}. gravity: q (5,) -> torque gravity puts on each joint (N m)
@@ -186,12 +204,17 @@ def calibrate_arm(obs, chain, cam: Camera, T_base_cam0, block0, tags: dict, grav
     Two more groups, off unless named in fit: "tag", each tag's place on its face as pasted (a shift in its plane and
     a turn about its normal, prior tag_t / tag_r: only their differences are seen, the block takes what they share), and
     "intr", the colour camera's fx, fy, cx, cy (fractions, prior intr; the distortion stays the given one).
+    joint_basis: q (5,) measured -> (5, K): each joint's angle error as a weighted sum of its K terms (e.g. sin q,
+    cos q, sin 2q, cos 2q: an encoder's non-linearity), the weights solved (prior jb, rad); None: none (Dec 8).
 
     Returns the corrections (zeros deg, links mm / deg, sag deg per N m, the camera and block poses and how far they
     moved), rms_px, per-parameter 1-sigma from the fit's information, and x for model()."""
     arm = ArmChain(chain)
     tid = sorted(tags)
-    lay = Layout(sag=gravity is not None, prior=prior, n_tags=len(tid) if "tag" in fit else 0, intr="intr" in fit)
+    lay = Layout(sag=gravity is not None, prior=prior, n_tags=len(tid) if "tag" in fit else 0, intr="intr" in fit,
+                 basis=joint_basis)
+    if joint_basis is not None:
+        fit = tuple(fit) + ("jb",)
     base = {i: np.c_[tag_corners(s), np.ones(4)] for i, (Tt, s) in tags.items()}               # in each tag's frame
     corners = {i: base[i] @ Tt.T for i, (Tt, s) in tags.items()}                               # in the block's frame
 
@@ -271,6 +294,8 @@ def calibrate_arm(obs, chain, cam: Camera, T_base_cam0, block0, tags: dict, grav
         cam_fitted=cam_x(x).as_dict() if lay.intr.stop > lay.intr.start else None,
         cam_eff=cam_x(x), tags_eff={i: (Tt, tags[i][1]) for i, Tt in tag_frames_x(x).items()},
         intr_pct=[100 * float(v) for v in x[lay.intr]],
+        joint_basis_deg={names[j]: [math.degrees(float(v)) for v in row]
+                         for j, row in enumerate(x[lay.jb].reshape(N_J, lay.n_basis))} if lay.n_basis else {},
         sigma={"zero_deg": [math.degrees(v) for v in sig[lay.zero]],
                "intr_pct": [100 * float(v) for v in sig[lay.intr]],
                "tag_mm": [1000 * float(v) for v in sig[lay.tag]],
@@ -357,7 +382,8 @@ def apply_to_config(raw: dict, res: dict, cam_frame: str = "d435_color_optical_f
         servo's own limits);
       - the camera: its link frame moved so that cam_frame lands where solved (the colour-to-depth offset kept at the
         drawing's: on the robot take the D435's own factory extrinsic), and the named camera's pos / R with it;
-      - the sag (rad / N m) under arm["compliance"], which the kinematics does not read yet (command_for does)."""
+      - the sag (rad / N m) under arm["compliance"], and a joint_basis's weights (rad) under arm["joint_correction"]:
+        omni_arm's kinematics maps the servos' angles to the true ones with both (to_true / to_servo, Dec 8)."""
     import copy
     out = copy.deepcopy(raw)
     arm = ArmChain(raw["arm"]["chain"])
@@ -373,6 +399,17 @@ def apply_to_config(raw: dict, res: dict, cam_frame: str = "d435_color_optical_f
         b["quat"] = [w[3], w[0], w[1], w[2]]
     if res["sag_on"]:
         out["arm"]["compliance"] = {kk: math.radians(v) for kk, v in res["sag_deg_per_nm"].items()}
+    else:
+        out["arm"].pop("compliance", None)
+    if lay.n_basis:
+        terms = getattr(lay.basis, "terms", None)
+        if terms is None:
+            raise ValueError("a joint_basis without .terms cannot go in a config (use harmonics())")
+        out["arm"]["joint_correction"] = dict(
+            terms=terms, rad={kk: [math.radians(v) for v in c] for kk, c in res["joint_basis_deg"].items()},
+            note="true = measured + sum(rad[j][i] * terms[i](k q_measured)): omni_calib.arm_calib harmonics (Dec 8)")
+    else:
+        out["arm"].pop("joint_correction", None)
     # the camera's link: T_base_link = T_base_cam @ inv(T_link_cam), the link -> cam offset from the drawing
     T_link_cam = inv(frame_pose(raw, cam_link)) @ frame_pose(raw, cam_frame)
     T_bl = res["T_base_cam"] @ inv(T_link_cam)

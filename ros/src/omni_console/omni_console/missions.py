@@ -75,6 +75,7 @@ from omni_console.console_defs import (  # noqa: F401  (re-exported: tests and t
     FIND_STALE,
     FLY_RPM_MAX,
     FW_LIMITS,
+    SPEED_ARMS,
     SPEED_CAPS,
     SPEED_TURNS,
     SPEED_MODES,
@@ -154,9 +155,16 @@ from omni_console.console_ai import AiMixin
 from omni_console.console_calib import CalibMixin
 from omni_console.console_edit import EditMixin
 from omni_console.console_fun import FUN_MISSIONS, FunMixin
+from omni_console.console_objects import ObjectsMixin
 from omni_console.doors import blocking_doors, shut_names
 from omni_console.doors import strip as door_strip
+from omni_console.progress import Progress
 
+ARM_MISSIONS = ("TIDY", "FETCH", "TOWER", "OBJECT")   # Dec 14: they wake the arm and its D435 for their run
+ARM_TASKS = ("tidy", "fetch", "tower")                 # ... their features: not refused while the arm is woken
+TIDY_END_HOLD = 1.5      # s arm_node's tidy_on off before the console's Tidy ends
+ARM_USE_HOLD = 60.0      # s an arm request (the AI's find / look / pick, a gesture) keeps the arm and its camera awake
+ARM_IDLE_VERBS = ("scene", "view", "model", "stop", "hold", "express", "cal_cancel")   # requests that don't wake it
 LOST_GIVE_UP = 30.0      # s (console clock): a paused Go To / Patrol waits this long for a relocalization, then asks
 
 
@@ -169,7 +177,7 @@ def want_normal(tables, key):
     return None
 
 
-class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
+class Console(AiMixin, CalibMixin, EditMixin, FunMixin, ObjectsMixin):
     def __init__(self, settings: dict | None = None, places: dict | None = None, routes: dict | None = None,
                  programs: dict | None = None, calib: dict | None = None, throws=None, health=None,
                  ai_tasks: dict | None = None, bringup: dict | None = None):
@@ -236,6 +244,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.pending_mode = None           # a set_mode on its way
         self.task = "Waiting for the robot"
         self.progress = None
+        self.prog = Progress()             # the band's mission strip (progress.py)
+        self.arm_said = ""                 # the arm's latest words in a task (its tidy's events), for the strip
         self.goal = None                   # dict(x, y, yaw, name, seq): the Nav2 goal of GOTO / EXPLORE / PATROL
         self.goal_seq = 0
         self.controller = CONTROLLER       # Nav2's controller as last selected (bt_navigator's ControllerSelector)
@@ -247,6 +257,16 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.caps = {"nav": False, "catch": False, "collision": False, "arm": False, "sim": False, "face": False}
         self.arm, self.t_arm = None, -math.inf     # omni_arm's last /arm/state, and when it came
         self.arm_model = None                      # the arm's model for the Arm page's drawing (sent once)
+        # Dec 14 (Fernando: the Pi's CPU; arm and SLAM never together): arm_sleeps (the node: hardware.launch.py on
+        # the robot) = the arm driver and its D435 sleep until woken (/arm/awake). arm_woken: the Arm page's Wake arm
+        # (driving refused, Nav2 + SLAM paused until Sleep arm). Tidy / Fetch / Tower / a pick, and any request to
+        # omni_arm that needs the camera (the AI's find, look, pick), wake them for the run: full power, nothing paused
+        self.arm_sleeps = False
+        self.arm_woken = False
+        self.arm_used_t = -math.inf               # the last arm request that wants the arm awake (arm_touch)
+        self.tidy_seen_on, self.tidy_off_t = False, None   # this TIDY mission: arm_node said tidy_on; since when off
+        self.arm_awake_sent = None                # what the node was last told (the latched wake: said at start)
+        self.nav_pause_sent = False               # Nav2 starts running: no resume sent while it comes up
         self.arm_ev = 0                            # the last arm event passed on
         # await_pose: a map was loaded and the operator hasn't said where the robot is (loc_monitor doesn't search);
         # has_start: the loaded map knows where it was started; placed_t: when the position was given (console clock)
@@ -297,6 +317,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.robot_config = {}             # from the node: source, firmware build, host (stored with each result)
         # the activity history: every task that ran, whoever started it (a person on the page, the voice, the AI)
         self._fun_init()                   # Fetch, Messenger, Block tower, Dance party, Goalie (console_fun.py)
+        self._objects_init()               # what the cameras name (console_objects.py, design.md 4.16)
         self.activity = deque(maxlen=50)
         self.activity_n = 0                # bumped on every change: the page asks for the list again
         self.act = None                    # the running activity record
@@ -381,6 +402,9 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if not a.get("ai") and verb in HUMAN_VERBS:
             pre = self._ai_takeover(f"a person took over ({verb} from the {self.who})")
         r = self._command(verb, a)
+        if r.ok and self.arm_woken and verb in ARM_TASKS:   # Dec 14: a task at full power: Nav2 and SLAM back
+            self.arm_woken = False
+            r = Reply(r.ok, r.message, r.data, tuple(r.effects) + tuple(self._arm_wake_tick()))
         self.activity_sync()
         self.who = "console"
         return Reply(r.ok, r.message, r.data, pre + r.effects) if pre else r
@@ -390,23 +414,35 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         """{feature id: why} for what can't start now (checks.unavailable: the caps and the preflight): the status's
         "avail", what the page greys."""
         from omni_console.checks import unavailable
-        return unavailable(self.preflight, dict(self.caps, arm=self._arm_up()), FEATURES)
+        out = unavailable(self.preflight, dict(self.caps, arm=self._arm_up()), FEATURES)
+        if self.arm_sleeps:                                # Dec 14: the arm woken (no driving) or asleep
+            for f in FEATURES:
+                why = self.arm_sleep_why(f["id"])
+                if why:
+                    out[f["id"]] = why if f["id"] not in out else f"{why}; {out[f['id']]}"
+        return out
 
     def gate(self, verb: str, a: dict) -> Reply | None:
         """A start refused by a failing preflight check (the check's own words) or a cap it needs being down. Stop,
         cancel and the arm's hold and torque-off are never refused; driving by hand (MANUAL) only by what stops it
         (missing drive motors, no MCU, the e-stop)."""
         from omni_console.checks import blocking
-        if not self.preflight:
-            return None
         if verb == "mission":
             fid = MISSION_FEATURE.get(str(a.get("name", "")).upper())
         elif verb == "arm":
             fid = ("arm" if str(a.get("do", "")) in ("pose", "gripper", "jog", "cal_load", "goto", "nudge", "dance",
-                                                      "pick", "bin", "put_down") else None)
+                                                      "pick", "bin", "put_down", "find") else None)
+        elif verb == "object_act":                         # the Objects page's actions: the tasks they are
+            fid = {"goto": "goto", "look": "goto", "follow": "follow", "pick": "tidy"}.get(str(a.get("action", "")))
         else:
             fid = VERB_FEATURE.get(verb)
         if fid is None or fid not in FEATURE:
+            return None
+        asleep = self.arm_sleep_why(fid, ai=bool(a.get("ai")))   # Dec 14: the arm woken (no driving) or asleep
+        if asleep:
+            return Reply(False, f"Not available: {FEATURE[fid]['label']}: {asleep}",
+                         dict(error="unavailable", preflight=[], needs=[], arm_wake=True))
+        if not self.preflight:
             return None
         f = FEATURE[fid]
         rows = blocking(self.preflight, f)
@@ -432,6 +468,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
     def _act_close(self, state: str, result: str):
         if self.act is None:
             return
+        self.prog.end(self.now, state, result)
         self.act.update(t1=round(self.wall_time(), 1), state=state, result=result)
         self.act = None
         self.activity_n += 1
@@ -526,16 +563,19 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
     def speed_status(self) -> dict:
         """The speed mode for the page: which, its top speed, who set it, each mode's top (known: mode_manager said)."""
         s = self.speed or {}
+        arms = s.get("arms") or {}
         return dict(mode=self.speed_mode(), top=self.speed_top(), source=s.get("source"), radio=bool(s.get("radio")),
                     console=s.get("console"), known=self.speed is not None,
                     caps={m: self.speed_top(m) for m in SPEED_MODES},
-                    turns_deg={m: round(math.degrees(self.turn_top(m))) for m in SPEED_MODES})
+                    turns_deg={m: round(math.degrees(self.turn_top(m))) for m in SPEED_MODES},
+                    arm=float(s.get("arm") or SPEED_ARMS[self.speed_mode()]),
+                    arms={m: float(arms.get(m) or SPEED_ARMS[m]) for m in SPEED_MODES})
 
     def _speed_set(self, mode: str) -> Reply:
         if mode not in SPEED_MODES:
-            return Reply(False, f"Speed mode '{mode}': slow, medium or fast")
+            return Reply(False, f"Speed mode '{mode}': crawl, slow, medium or fast")
         fx = (("speed_mode", mode),)
-        if self.speed_by_radio():
+        if self.speed_by_radio() and mode != "crawl":            # crawl holds whatever the radio says (mode_manager)
             return Reply(False, f"The radio's switch C sets the speed while it's linked ({self.speed_mode()} now); "
                                 f"'{mode}' is kept for when the radio is off", None, fx)
         self.event("info", f"Speed: {mode} ({self.speed_top(mode):g} m/s)")
@@ -557,13 +597,15 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if was is not None:
             self.event("info", f"Speed mode {s['mode']} ({self.speed_top():g} m/s), set by "
                                + ("the radio's switch C" if s.get("source") == "radio" else "the console"))
-        fx = [("param", "catch_behavior", "kid", s["mode"] == "slow")] if self.caps.get("catch") else []
+        fx = [("param", "catch_behavior", "kid", s["mode"] in ("slow", "crawl"))] if self.caps.get("catch") else []
         if self.mission in ("GOTO", "EXPLORE", "PATROL") and self.goal is not None:
             fx.append(self._nav_limits(self.values["goto.turn"]))
         return tuple(fx)
 
     def _command(self, verb: str, a: dict) -> Reply:
         ai = str(a.get("ai") or "")
+        if ai and verb != "ai_lease" and self.ai is not None and self.ai["session"] == ai:
+            self.ai["used"] = self.now                  # the lease's holder at work (renewals alone don't count)
         try:
             if verb == "ping":
                 return Reply(True, "pong", {"version": VERSION})
@@ -723,6 +765,13 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 return Reply(True, "Playing it on the robot", None, (("face_clip", name, caption),))
             if verb == "arm":
                 return self._ai_arm(a) if ai else self._arm(a)
+            if verb == "objects_set":               # design.md 4.16: a camera's objects node, a live setting
+                return self._objects_set(a)
+            if verb == "object_act":                # a thing a camera named: go beside it, face it, follow, pick
+                return self._object_act(a)
+            if verb == "vio_reset":                 # design.md 4.15: omni_vio restarts OpenVINS (it reinitializes)
+                self.event("info", "VIO: restarting OpenVINS")
+                return Reply(True, "Restarting VIO: hold the robot still while it starts", None, (("vio_reset",),))
         except (KeyError, TypeError, ValueError, IndexError) as e:
             return Reply(False, f"{verb}: {e}" if isinstance(e, ValueError) else f"{verb}: bad arguments ({e})",
                          {"error": "bad_request"})
@@ -808,7 +857,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 self.t_gesture = self.now
                 done.append(f"wheels {base}")
         if arm:
-            busy = self.mission in ("TIDY", "FETCH", "TOWER", "CALIBRATE")
+            busy = self.mission in ("TIDY", "FETCH", "TOWER", "OBJECT", "CALIBRATE")
             s = self.arm or {}
             no = ("arm gestures are off" if v["emotion.arm"] < 1 else "the arm isn't connected" if not self._arm_up()
                   else "the arm is busy" if busy or s.get("tidy_on") or s.get("cal") or s.get("source") not in
@@ -826,16 +875,85 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
     def _arm_up(self) -> bool:
         return self.arm is not None and self.now - self.t_arm < ARM_STALE and bool(self.arm.get("connected"))
 
+    # -- asleep / awake (Dec 14): the arm driver at 2 Hz and the D435 closed until an arm activity ------------------
+    def arm_awake_want(self) -> bool:
+        """The arm and its camera awake: always without arm_sleeps; else woken on the Arm page, an arm task running, or
+        an arm request in the last ARM_USE_HOLD s."""
+        return (not self.arm_sleeps or self.arm_woken or self.mission in ARM_MISSIONS
+                or self.now - self.arm_used_t < ARM_USE_HOLD
+                or bool((self.arm or {}).get("tidy_on")))   # a task arm_node runs, whatever the mission says
+
+    def nav_pause_want(self) -> bool:
+        """Nav2 and SLAM paused: the arm woken by hand (the Arm page's own picks keep them paused; Tidy, Fetch and
+        Tower started as tasks end the wake: full power)."""
+        return self.arm_sleeps and self.arm_woken
+
+    def arm_touch(self, req: dict):
+        """The node, for every request it sends omni_arm: one that wants the camera or a motion keeps it awake."""
+        if str((req or {}).get("verb", "")) not in ARM_IDLE_VERBS:
+            self.arm_used_t = self.now
+
+    def arm_sleep_why(self, fid: str | None, ai: bool = False) -> str:
+        """Why a feature can't start while the arm sleeps or is woken ("" if it can). The AI's arm requests wake it
+        themselves (arm_touch), as a task does. Dec 14 (Fernando): no driving with the arm out of stow (mode_manager's
+        arm_out_blocks stops it there too); Tidy, Fetch and Tower drive with it out by design."""
+        if fid is None or fid not in FEATURE:
+            return ""
+        if FEATURE[fid]["base"] and fid not in ARM_TASKS and self._arm_out() and not ai:   # the AI's: error arm_out
+            return "The arm isn't stowed: stow it on the Arm page before driving"
+        if not self.arm_sleeps:
+            return ""
+        if self.arm_woken and FEATURE[fid]["base"] and fid not in ARM_TASKS:
+            return "The arm is awake: press Sleep arm on the Arm page to drive"
+        if fid == "arm" and not ai and not self.arm_awake_want():
+            return "The arm is asleep: press Wake arm on the Arm page"
+        return ""
+
+    def _arm_wake_tick(self) -> list:
+        fx = []
+        if not self.arm_sleeps:                        # the sim, the bench: always awake, nothing to tell
+            return fx
+        awake, pause = self.arm_awake_want(), self.nav_pause_want()
+        if awake != self.arm_awake_sent:
+            self.arm_awake_sent = awake
+            fx.append(("arm_awake", awake))
+        if pause != self.nav_pause_sent:
+            self.nav_pause_sent = pause
+            fx.append(("nav_pause", pause))
+        return fx
+
+    def _arm_wake(self, wake: bool) -> Reply:
+        """The Arm page's Wake arm / Sleep arm."""
+        if not self.arm_sleeps:
+            return Reply(True, "The arm is always awake here")
+        if wake == self.arm_woken:
+            return Reply(True, "The arm is already " + ("awake" if wake else "asleep"))
+        fx = ()
+        if wake:
+            if self.mission not in ("IDLE", "MANUAL"):
+                return Reply(False, f"Stop {self.task or self.mission.title()} first: the arm wakes with the base parked",
+                             dict(error="busy"))
+            if self.mission == "MANUAL":
+                fx = self._enter("IDLE", "Parked: the arm is awake", "info").effects
+        self.arm_woken = wake
+        self.event("info", "Arm awake: driving, Nav2 and SLAM paused" if wake
+                   else "Arm asleep: driving, Nav2 and SLAM back")
+        return Reply(True, "Arm awake (Nav2 and SLAM paused; the camera opens in a few seconds)" if wake
+                     else "Arm asleep: driving is back", None, fx + tuple(self._arm_wake_tick()))
+
     def _tidy(self) -> Reply:
         if not self._arm_up():
             return Reply(False, "Tidy needs the arm robot: start 'Arm robot: tidy up' (in the sim) or the arm node")
         v = self.values
         r = self._enter("TIDY", "Tidying up: looking for things on the floor", "info")
+        self.tidy_seen_on, self.tidy_off_t = False, None
         req = dict(verb="tidy", max_objects=int(v["tidy.max_objects"]), radius=float(v["tidy.radius"]))
         return Reply(True, r.message, None, r.effects + (("arm", req),))
 
     def _arm(self, a: dict) -> Reply:
         what = str(a.get("do", ""))
+        if what in ("wake", "sleep"):                # Dec 14: the Arm page's Wake arm / Sleep arm
+            return self._arm_wake(what == "wake")
         if what == "model":                       # the page's drawing of the arm (omni_arm manual.py model())
             if self.arm_model is not None:
                 return Reply(True, "", self.arm_model)
@@ -855,8 +973,12 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                     verb="find", id=f"page-{self.page_finds}", color=a.get("color") or None,
                     shape=str(a.get("shape") or "any"), max_range=float(a.get("max_range_m", 1.6)))),))
             fresh = self.arm_scene is not None and self.now - self.t_arm_scene < SCENE_FRESH
+            ask = (("arm", dict(verb="scene")),)               # a keep-alive: the arm sends each new frame's (Dec 8)
+            since = a.get("since")
+            if fresh and since is not None and self.arm_scene.get("t") == since:
+                return Reply(True, "", dict(same=True, t=since), ask)      # the page has this one: not sent again
             return Reply(fresh, "" if fresh else "Asked the arm for the scene: try again",
-                         self.arm_scene if fresh else None, (("arm", dict(verb="scene")),))
+                         self.arm_scene if fresh else None, ask)
         if not self._arm_up():
             return Reply(False, "The arm isn't connected")
         if what in ("bin", "put_down"):                  # what the page's pick holds: into the bin, or put down
@@ -925,6 +1047,13 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 if a.get(k) is not None:
                     req[k] = float(a[k])
             return Reply(True, "", None, (("arm", req),))
+        if what == "teach_pose":                  # Dec 14: one of the arm's own poses is where it is now (omni_arm)
+            name = str(a.get("name", "")).strip()
+            if name not in ("stow", "high", "predrop", "drop"):
+                return Reply(False, "teach: stow | high | predrop | drop")
+            if self.mission not in ("IDLE", "MANUAL"):
+                return Reply(False, f"Teaching a pose needs the robot still: stop {self.mission} first")
+            return Reply(True, f"Teaching {name}: where the arm is now", None, (("arm", dict(verb=what, name=name)),))
         if what in ("save_pose", "delete_pose"):
             name = str(a.get("name", "")).strip()
             if not name:
@@ -940,9 +1069,14 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 req["speed"] = float(a["speed"])
             return Reply(True, f"Arm to {name}", None, (("arm", req),))
         if what == "gripper":
+            if a.get("open"):                                   # wide open: as far as the jaw goes (gripper_open)
+                req = dict(verb="gripper", open=True)
+                if a.get("speed") is not None:
+                    req["speed"] = float(a["speed"])
+                return Reply(True, "Gripper wide open", None, (("arm", req),))
             gap = float(a.get("gap_mm", 0.0)) / 1000.0
-            if not 0.0 <= gap <= 0.085:
-                return Reply(False, "gripper: 0 to 85 mm")
+            if not 0.0 <= gap <= 0.100:
+                return Reply(False, "gripper: 0 to 100 mm")
             req = dict(verb="gripper", gap=gap)
             if a.get("speed") is not None:
                 req["speed"] = float(a["speed"])
@@ -1014,6 +1148,10 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                 if was is not None:                       # not the backlog of a node that was already running
                     self.event("info", f"Arm: {ev['text']}")
                     new.append(str(ev.get("text", "")))
+                    if str(ev.get("text", "")).startswith("tidy: "):
+                        self.arm_said = str(ev["text"])[6:]
+                        if self.mission in ("TIDY", "TOWER", "FETCH", "OBJECT"):
+                            self.prog.say(now, self.arm_said, mission=self.mission)
         self._ai_on_arm(s, new)
         fun = self.fun_on_arm(s, was)
         if fun:
@@ -1022,7 +1160,16 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if self.mission == "TIDY":
             st = t.get("state", "")
             self.task = f"Tidying: {st.lower().replace('_', ' ')} ({t.get('picked', 0)} in the bin)" if st else self.task
-            if was is not None and was.get("tidy_on") and not s.get("tidy_on"):
+            # the tidy ended: arm_node said tidy_on for this mission, then off with its task DONE, or off for
+            # TIDY_END_HOLD s (Dec 14: one state with it off ended the mission while arm_node's tidy ran on; with the
+            # mission over the D435 slept and the tidy waited for a depth frame for ever)
+            # A state without tidy_on is the driver's fields alone: arm_node silent over 3 s (mission_node.arm_merged),
+            # a long step, which says nothing about the tidy (Dec 14: a 5.5 s coverage plan ended a running Tidy)
+            if s.get("tidy_on"):
+                self.tidy_seen_on, self.tidy_off_t = True, None
+            elif "tidy_on" in s and self.tidy_seen_on and self.tidy_off_t is None:
+                self.tidy_off_t = now
+            if self.tidy_seen_on and self.tidy_off_t is not None and (st == "DONE" or now - self.tidy_off_t >= TIDY_END_HOLD):
                 self._ai_pick_end(t)
                 self.mission, self.progress = "MANUAL", None
                 self.task = (f"Tidy done: {t.get('picked', 0)} in the bin, {t.get('failed', 0)} not picked up"
@@ -1719,7 +1866,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if cancel_nav and self.goal is not None:
             fx.append(("nav_cancel",))
             self.goal = None
-        if self.mission in ("TIDY", "FETCH", "TOWER") and mission != self.mission:
+        if self.mission in ("TIDY", "FETCH", "TOWER", "OBJECT") and mission != self.mission:
             fx.append(("arm", dict(verb="stop")))       # the arm stows (a drop under way finishes first; held: the bin)
         if self.mission == "GOALIE" and mission != "GOALIE":
             fx.append(("goalie", False))                # the ball tracker sleeps again
@@ -1751,6 +1898,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         if self.act is not None:                         # a person (or the AI) moved the robot on: the task is over
             self._act_close("stopped" if mission in ("IDLE", "MANUAL") else "replaced", task)
         self.mission, self.task = mission, task
+        self.arm_said = ""
         self.progress = 0.0 if mission == "GOTO" else None
         self.event(level, task)
         self._act_open()
@@ -1760,8 +1908,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
     def tick(self, now: float, grid=None) -> tuple:
         """Every ~0.5 s from the node (grid: explore.Grid of the current map while exploring). Returns effects."""
         self.now = now
-        pre = []
-        if self.doors_dirty:                               # a door seen shut or open again: the keepout mask follows
+        pre = self._arm_wake_tick()
+        if self.doors_dirty:                              # a door seen shut or open again: the keepout mask follows
             self.doors_dirty = False
             pre.append(("masks",))
         lost = self._lost_tick(now)
@@ -2368,7 +2516,7 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         self.activity_sync()
 
     def _on_nav_done(self, seq: int, outcome: str, now: float | None = None):
-        if self.goal is not None and seq == self.goal["seq"] and self.mission in ("FETCH", "MESSAGE"):
+        if self.goal is not None and seq == self.goal["seq"] and self.mission in ("FETCH", "MESSAGE", "OBJECT"):
             self.goal = None
             why = getattr(self, "_why", None) or {"aborted": "Nav2 gave up", "rejected": "Nav2 refused the goal",
                                                   "canceled": "cancelled"}.get(outcome, outcome)
@@ -2534,9 +2682,18 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
         g = None if self.goal is None else {k: self.goal[k] for k in ("x", "y", "yaw", "name")}
         e = self.explore
         p = self.patrol
+        strip = self.prog.update(
+            self.now, self.mission, self.task, self.progress, tidy=(self.arm or {}).get("tidy"),
+            fun=getattr(self, "fun", None), explore=None if e is None else dict(phase=e["phase"], info=e["info"]),
+            patrol=None if p is None else dict(i=p["i"], n=len(p["points"]), lap=p["lap"], laps=p["laps"]),
+            arm_text=self.arm_said,
+            elapsed_s=None if self.act is None else self.wall_time() - self.act["t0"])
         return dict(mission=self.mission, task=self.task, progress=self.progress, goal=g, robot_mode=self.robot_mode,
+                    strip=strip,
                     kid=bool(self.robot_kid), speed=self.speed_status(), can=self.diags[-1] if self.diags else None,
                     traction=self.traction if self.now - self.t_traction < 2.0 else None, caps=dict(self.caps, arm=self._arm_up()), version=VERSION,
+                    arm_wake=dict(sleeps=self.arm_sleeps, woken=self.arm_woken, awake=self.arm_awake_want(),
+                                  nav_paused=self.nav_pause_want()),
                     control=self.control(self.now), cap=self.speed_cap(), activity_n=self.activity_n,
                     slam=dict(self.slam), nav=self.nav_info, stuck=self.stuck, lost=self.lost is not None,
                     hosts=list(self.hosts.values()),
@@ -2575,7 +2732,9 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin):
                     goalie=None if self.goalie is None else dict(self.goalie.summary(),
                                                                   ball=self.now - self.t_ball < 0.5),
                     fun=None if self.fun is None else {k: v for k, v in self.fun.items()
-                                                       if k in ("kind", "phase", "what", "text", "i")},
+                                                       if k in ("kind", "phase", "what", "text", "i", "camera", "oid",
+                                                                "cand")},
+                    objects=self.objects_summary(),
                     dance=None if self.dance is None else dict(routine=self.dance.routine, bpm=self.dance.bpm),
                     emotion=dict(tempo=round(self.tempo(), 3),
                                  gesture=None if self.gesture is None else self.gesture.name))

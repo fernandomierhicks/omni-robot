@@ -59,7 +59,7 @@ constexpr uint8_t DSHOT_L = 2, DSHOT_R = 3;
 constexpr uint8_t IR_EMIT = 36, BEAM_CATCH = 33, BEAM_FEED_EXIT = 32;
 constexpr uint8_t ESTOP = 35, BUMPER_FRONT = 37, BUMPER_REAR = 38;
 constexpr uint8_t V_BUS = 41, V_12 = 40, I_BUS = 39;
-constexpr uint8_t I2C_SDA = 18, I2C_SCL = 19;      // Wire: the INA3221 (CH1: the main battery's voltage and current)
+constexpr uint8_t I2C_SDA = 18, I2C_SCL = 19;      // Wire: the INA3221 (CH1 the battery, CH2 the 12 V rail, CH3 the 19 V)
 constexpr uint8_t BUZZER = 4, LED = 28;
 }  // namespace pin
 
@@ -111,8 +111,9 @@ constexpr Use PINS[] = {
     {pin::V_BUS, ANALOG, "A17: battery voltage (divider)"},
     {pin::V_12, ANALOG, "A16: 12 V rail"},
     {pin::I_BUS, ANALOG, "A15: battery current (hall sensor)"},
-    // Dec 3: the INA3221 on Wire (I2C0, 3V3, 400 kHz): CH1 = the battery's voltage and current (src/main.cpp Ina3221)
-    {pin::I2C_SDA, I2C0_SDA, "I2C0 SDA: INA3221 (CH1: battery voltage and current)"},
+    // Dec 3: the INA3221 on Wire (I2C0, 3V3, 400 kHz): CH1 = the battery's voltage and current; Dec 14: CH2 = the 12 V
+    // rail, CH3 = the 19 V rail (src/main.cpp Ina3221)
+    {pin::I2C_SDA, I2C0_SDA, "I2C0 SDA: INA3221 (CH1 battery, CH2 12 V rail, CH3 19 V rail)"},
     {pin::I2C_SCL, I2C0_SCL, "I2C0 SCL: INA3221"},
     // people-facing
     {pin::BUZZER, PWM, "buzzer (start-of-motion chirp, fire warning)"},

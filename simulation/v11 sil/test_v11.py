@@ -1736,7 +1736,7 @@ def test_pin_map_has_every_signal():
     for sig in ("CAN1 TX", "BNO085 CS", "RoboClaw", "STS3250", "DShot ch1", "DShot ch2", "catch beam", "e-stop",
                 "SYNC_OUT", "CAM_TRIG", "CAM_STROBE", "BNO085 BOOTN"):
         assert sig in rep
-    assert "8 spare" in rep
+    assert "6 spare" in rep                                          # Dec 3: the INA3221's I2C0 took pins 18 and 19
 
 
 # -- v11: rendered cameras in a house (design.md 31) ----------------------------------------------------------------
@@ -2654,7 +2654,7 @@ def test_the_d435_on_the_riser_clears_the_robot():
     ft = np.zeros(6)
     near = min(mujoco.mj_geomDistance(m, d, g, k, 0.05, ft) for k in range(m.ngeom)
                if k != g and m.body(m.geom_bodyid[k]).name != "world")
-    assert near >= 0.003
+    assert near >= 0.002          # Dec 14: on the v18 tower the arm's base sits 6.1 mm lower, "just over the camera" (2.3)
     R, c, h = d.geom_xmat[g].reshape(3, 3), d.geom_xpos[g], m.geom_size[g]
     corners = c + (np.array([(a, b, e) for a in (-1, 1) for b in (-1, 1) for e in (-1, 1)]) * h) @ R.T
     assert corners[:, 2].min() > d.site_xpos[m.site("lidar").id][2] + 0.003
@@ -2772,6 +2772,53 @@ def test_the_forward_imx662_is_on_the_nose_looking_up_and_in_the_frames():
     assert model_params(CoreConfig(payload="arm", arm_camera="d435", front_cam="imx662")).front_camera == "imx662"
     with pytest.raises(ValueError):
         model_params(CoreConfig(payload="arm", arm_camera="d435", front_cam="webcam"))
+
+
+def test_the_vio_pair_and_its_imu_are_in_the_model_frames_and_bridge():
+    """vio_stereo "ov9782" (design.md 4.15, proposal, Dec 10; the bridge's vio:=true): two cameras 130 mm apart on the
+    nose looking ahead (5 deg down), their IMU between them; robot_export.frames gives base_link -> vio_left/right ->
+    _optical and vio_imu; the IMU reads gravity (+z up) at rest; the baseline ARM has none; bridge_core passes it with
+    the home textures; it needs the D435."""
+    from bridge_core import CoreConfig, model_params
+    from robot_export import arm_d435_params, frames
+    import vio_cam
+    p = arm_d435_params(home_xy=(0.0, 0.0), vio_stereo="ov9782")
+    m = build_model(p)
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+    b = m.body("base").id
+    Rb = d.xmat[b].reshape(3, 3)
+    pos = {n: Rb.T @ (d.cam_xpos[m.camera(n).id] - d.xpos[b]) for n in vio_cam.NAMES}
+    mt = vio_cam.Mount()
+    assert pos["vio_left"][1] - pos["vio_right"][1] == pytest.approx(mt.baseline, abs=1e-6)
+    view = Rb.T @ -d.cam_xmat[m.camera("vio_left").id].reshape(3, 3)[:, 2]
+    assert view[0] > 0.99 and math.degrees(math.asin(view[2])) == pytest.approx(
+        -mt.tilt_down_deg + math.degrees(math.asin(Rb[2, 0])), abs=0.3)
+    fr = {f["child"]: f for f in frames(m, d, p)}
+    for n in ("vio_left", "vio_right", "vio_imu"):
+        assert fr[n]["parent"] == "base_link"
+    assert fr["vio_left_optical"]["parent"] == "vio_left"
+    imu = vio_cam.VioImu(m, d, vio_cam.VioStereoConfig(gyro_bias=0.0, accel_bias=0.0))
+    out = None
+    while d.time < 1.5:                               # settle on the floor, then 400 Hz reports
+        mujoco.mj_step(m, d)
+        r = imu.step(d.time)
+        out = r if d.time > 1.0 and r is not None else out
+    assert out is not None and np.linalg.norm(out[2]) == pytest.approx(9.81, abs=0.3)
+    assert np.linalg.norm(out[1]) < 0.05
+    assert "vio_left" not in {f["child"] for f in frames(*_frames_of(arm_d435_params(home_xy=(0.0, 0.0))))}
+    # the render server's path (a qpos from the bridge) moves the cameras with the robot (Dec 10: it rendered stale)
+    import shutil
+    if shutil.which("nvidia-smi") or sys.platform == "win32":
+        r = vio_cam.VioRenders(m, mujoco.MjData(m))
+        a = r.raw("vio_left", d.qpos.copy()).astype(int)
+        q = d.qpos.copy()
+        q[m.jnt_qposadr[m.body_jntadr[b]]] += 0.3
+        assert np.abs(r.raw("vio_left", q).astype(int) - a).mean() > 1.0
+    mp = model_params(CoreConfig(payload="arm", arm_camera="d435", vio_stereo="ov9782", textures=True, world="home"))
+    assert mp.vio_stereo == "ov9782" and mp.home_textures
+    with pytest.raises(ValueError):
+        arm_d435_params(home_xy=(0.0, 0.0), vio_stereo="zed")
 
 
 def _frames_of(p):

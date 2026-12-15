@@ -284,6 +284,30 @@ def make_tools(robot) -> list:
         robot_look facing them. Not identities. Read-only."""
         return robot.people()
 
+    @tool(image="jpeg")
+    def robot_objects(camera: str | None = None, label: str | None = None, picture: bool = True):
+        """What the cameras recognise by name (design.md 4.16): a pretrained detector (YOLO: Open Images V7's 600
+        classes, e.g. Person, Footwear, Toy, Ball, Table, Chair, Couch, and COCO's 80) on each detecting camera (the
+        D435; a forward camera when fitted), each thing placed (depth or the floor) and tracked with an id: label and
+        other names, kind (person | small: low and narrow enough to pick | thing), score, range and bearing, its map
+        place, size, in view or remembered. label: only things whose name contains it ("shoe" matches nothing in Open
+        Images: try "footwear"). With the picture: the camera's frame, boxes blue people, green small, orange other,
+        with ids. Act on one with robot_object_act. Read-only."""
+        return robot.objects(camera, label, picture)
+
+    @tool(moves=True)
+    def robot_object_act(object_id: int, action: Literal["goto", "look", "follow", "pick"],
+                         side: Literal["front", "left", "right", "behind"] = "front", camera: str | None = None,
+                         speed: float | Literal["slow", "medium", "fast", "max"] | None = None,
+                         timeout_s: float | None = None, request_id: str | None = None) -> dict:
+        """Act on a thing robot_objects listed (its id; camera when more than one detects): goto: Nav2 to beside it
+        (side as the robot sees it now: front between the robot and it, left, right, behind), facing it ("go to the
+        left of that table"); look: turn to face it where the robot stands; follow: a person, until cancelled or
+        timeout_s (default 600); pick: a small thing into the bin (drives closer if over 1.2 m, finds it with the arm's
+        camera, picks it). Needs a localized robot for goto, look and a far pick; the arm stowed. speed as robot_goto.
+        Returns a task_id: follow it with robot_task."""
+        return robot.object_act(object_id, action, side, camera, speed, timeout_s, request_id)
+
     @tool(voice=False)
     def robot_tags() -> dict:
         """The AprilTags on the map (tag_slam's estimates: id, x, y, z in the map frame, and faces_deg: the direction the

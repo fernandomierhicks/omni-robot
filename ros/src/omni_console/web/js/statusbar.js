@@ -1,11 +1,13 @@
 // @ts-check
 /* The status band (Dec 5 overhaul, https://claude.ai/artifact/SfaHorgGpoLU9Ahyu11uWp): always at the top, whatever the
-   page. Row 1: the link, who drives (the whole ladder in its tooltip), the task, the limits mode_manager enforces now
-   and why (click: the stack), the speed mode, pack and Wi-Fi in %, Rec, the latest message (click for the list).
+   page. Row 1: the link, the mission strip (Dec 14: who drives, the whole ladder in its tooltip; the mission, its
+   steps and loops, what it does now, for how long: progress.py), the limits mode_manager enforces now and why (click:
+   the stack), the speed mode, pack and Wi-Fi in %, Rec, the latest message (click for the list).
    Row 2: a rack per computer (the Teensy, the robot computer, the main PC), each device and module an icon in the rack
    of the computer it really runs on (host_agent's reports: SLAM moved to the PC moves its icon), coloured by its
    preflight row (green ok, orange degraded, red failed, grey not running); each computer's CPU, slack and busiest
-   core; then the guards and protections, with ON/OFF switches for the lidar guard and traction control. Device icons
+   core in its header; then the guards and protections, with ON/OFF switches for the lidar guard and traction control
+   (the watchdogs are the MCU icon's). Device icons
    open their test page; software icons a popover (state, where, a link; SLAM's says where it runs and moves it).
    STOP, the band's height, also on the space bar. On a phone row 2 folds away. */
 import { html, useEffect, useState } from "../vendor/htm-preact-standalone.mjs";
@@ -21,6 +23,7 @@ export function StatusBar() {
   const s = useStore("status", "conn", "events", "rtt", "supervisor", "schema");
   const [drawer, setDrawer] = useState(false);
   const [pop, setPop] = useState(/** @type {string | null} */ (null));
+  const [gone, setGone] = useState("");         // the mission ending dismissed here (its key)
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 250);       // notices when updates *stop*
@@ -48,10 +51,10 @@ export function StatusBar() {
       <div class="cells">
         <div class="line">
           ${conn(s, st, age)}
-          ${control(st)}
-          <span class="sb task" title=${st?.task || ""}><span class="k">Task</span>${st ? missionName(st.mission) : "?"}
-            <span class="dim">${st?.task || ""}</span>
-            ${st?.progress != null && html`<span class="bar"><div style=${`width: ${Math.round(st.progress * 100)}%`}></div></span>`}</span>
+          ${st?.strip ? missionStrip(st, gone, setGone) : html`${control(st)}
+            <span class="sb task" title=${st?.task || ""}><span class="k">Task</span>${st ? missionName(st.mission) : "?"}
+              <span class="dim">${st?.task || ""}</span>
+              ${st?.progress != null && html`<span class="bar"><div style=${`width: ${Math.round(st.progress * 100)}%`}></div></span>`}</span>`}
           ${limitsChip(st, () => toggle("limits"))}
           ${speedMode(st)}
           ${battery(mcu)}
@@ -160,7 +163,50 @@ function control(st) {
     ${c.ai_hold_s && html`<span class="dim">AI held ${Math.ceil(c.ai_hold_s)} s</span>`}</span>`;
 }
 
-const SPEEDS = [["slow", "Slow"], ["medium", "Med"], ["fast", "Fast"]];
+const WHO_SHORT = { estop: "E-STOP", rc: "RC", stick: "Sticks", ai: "AI", task: "Robot", ready: "Console", idle: "Nobody" };
+const STEP_TIP = { done: "done", now: "now", retry: "trying again", fail: "stopped here", next: "to come" };
+
+/** h:mm:ss or m:ss. @param {number} s */
+const hms = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}` : mmss(s));
+
+/** The mission strip (Dec 14, Fernando; progress.py; mockup https://claude.ai/artifact/247An4DW8uScdLydPSyrSf): who
+ *  drives, the mission, its steps (green done, blue now, orange a retry, red where it stopped), the loop back and its
+ *  count, what it is doing in words, a count and how long it has run. An ending stays until dismissed (×) or something
+ *  new starts. Click: the mission's page. @param {any} st @param {string} gone @param {(k: string) => void} setGone */
+function missionStrip(st, gone, setGone) {
+  const c = st.control || {};
+  let m = st.strip;
+  if (m.ended && m.ended.key === gone) {
+    m = { mission: st.mission, name: st.mission === "MANUAL" ? "Ready" : missionName(st.mission), page: "home",
+          steps: [], loop: null, now: st.task, count: "", frac: null, elapsed_s: null, ended: null };
+  }
+  const ladder = (c.ladder || []).map((/** @type {any} */ x, /** @type {number} */ i) =>
+    `${i + 1}. ${x.label}${x.id === c.who ? "  ◀ now" : ""}`).join("\n");
+  const steps = (m.steps || []).map((/** @type {any} */ s) => `${s.label}: ${STEP_TIP[/** @type {keyof typeof STEP_TIP} */ (s.state)] ?? s.state}`).join("\n");
+  const tip = `${m.now || ""}${steps ? `\n\n${m.name}'s steps:\n${steps}` : ""}${m.loop ? `\nLooped back ${m.loop.n} times` : ""}` +
+    `\n\nWho drives: ${c.text || "?"}\n${ladder}` +
+    (c.ai_hold_s ? `\nA person took over: the AI waits ${c.ai_hold_s} s more.` : "") + `\n\nClick: ${m.name}'s page`;
+  const end = m.ended;
+  const go = () => { location.hash = `#${m.page || "home"}`; };
+  return html`<div class=${`sb mstrip${end ? ` end-${end.state}` : ""}`} title=${tip} role="link" tabIndex="0"
+      onClick=${go} onKeyDown=${(/** @type {KeyboardEvent} */ e) => e.key === "Enter" && go()}>
+    <span class=${`who ${WHO_CLS[/** @type {keyof typeof WHO_CLS} */ (c.who)] ?? ""}`}>${WHO_SHORT[/** @type {keyof typeof WHO_SHORT} */ (c.who)] ?? c.who ?? "?"}</span>
+    <b class="mname">${m.name}</b>
+    ${m.steps?.length ? html`<span class="msteps">${m.steps.map((/** @type {any} */ s) =>
+      html`<span class=${`mstep ${s.state}`}><i></i><small>${s.label}</small></span>`)}</span>` : null}
+    ${m.loop && html`<span class=${`mloop${m.loop.lit ? " lit" : ""}`} title="Loops back after each one">
+      <svg width="16" height="14" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 4v4a5 5 0 0 1-5 5H5"></path><path d="M8 10l-3 3 3 3"></path></svg>×${m.loop.n}</span>`}
+    ${!m.steps?.length && m.frac != null && html`<span class="bar"><div style=${`width: ${Math.round(m.frac * 100)}%`}></div></span>`}
+    <span class="mnow">${m.now || ""}</span>
+    ${m.count && html`<span class="dim">${m.count}</span>`}
+    ${c.ai_hold_s && html`<span class="dim">AI held ${Math.ceil(c.ai_hold_s)} s</span>`}
+    ${m.elapsed_s != null && !end && html`<span class="mono dim">${hms(m.elapsed_s)}</span>`}
+    ${end && html`<button class="btn small x" title="Dismiss" onClick=${(/** @type {Event} */ e) => { e.stopPropagation(); setGone(end.key); }}>×</button>`}
+  </div>`;
+}
+
+// crawl (Dec 14, Fernando: "a super slow mode for testing"): the console's only; it holds whatever the radio says
+const SPEEDS = [["crawl", "Crawl"], ["slow", "Slow"], ["medium", "Med"], ["fast", "Fast"]];
 
 /** The speed mode (Dec 1): slow / medium / fast for all driving. The radio's switch C sets it while the radio is
  *  linked (the buttons grey out and say so); otherwise these do. @param {any} st */
@@ -168,15 +214,16 @@ function speedMode(st) {
   const sp = st?.speed;
   if (!sp) return null;
   const radio = sp.source === "radio";
-  const tip = (/** @type {string} */ m) => radio
-    ? `The radio's switch C sets the speed while the radio is linked (up slow, middle medium, down fast)`
-    : `${m}: up to ${sp.caps?.[m] ?? "?"} m/s${sp.turns_deg?.[m] ? `, ${sp.turns_deg[m]}°/s` : ""}${m === "slow" ? ", gentle starts and stops" : ""}. Every driver obeys it: sticks, RC, navigation, the AI.`;
+  const tip = (/** @type {string} */ m) => radio && m !== "crawl"
+    ? `The radio's switch C sets the speed while the radio is linked (up slow, middle medium, down fast); Crawl still works from here`
+    : `${m === "crawl" ? "Crawl (super slow, for testing; held whatever the radio says)" : m}: up to ${sp.caps?.[m] ?? "?"} m/s${sp.turns_deg?.[m] ? `, ${sp.turns_deg[m]}°/s` : ""}` +
+      `${sp.arms?.[m] != null ? `, the arm at ${Math.round(sp.arms[m] * 100)}% of its servos' speed` : ""}${m === "slow" || m === "crawl" ? ", gentle starts and stops" : ""}. Every driver obeys it: sticks, RC, navigation, tasks, the AI.`;
   return html`<span class="sb" title=${radio ? "Set by the radio's switch C" : "The speed mode: every way of driving obeys it"}>
     <${Icon} name="gauge" size=${18} />
     <span class="seg" style="margin: 0; flex: none">${SPEEDS.map(([m, label]) => html`<button
       class=${`btn small${sp.mode === m ? " on" : ""}`} style="flex: none; padding: 3px 9px; overflow: visible"
-      disabled=${radio && sp.mode !== m} title=${tip(m)}
-      onClick=${() => !radio && sp.mode !== m && act("speed", { mode: m })}>${label}</button>`)}</span>
+      disabled=${radio && sp.mode !== m && m !== "crawl"} title=${tip(m)}
+      onClick=${() => (!radio || m === "crawl") && sp.mode !== m && act("speed", { mode: m })}>${label}</button>`)}</span>
     ${radio && html`<span class="dim" title="Switch C on the TX15">radio</span>`}
     ${!sp.known && html`<span class="dim" title="The mode manager hasn't reported yet">?</span>`}</span>`;
 }
@@ -257,9 +304,14 @@ function teensyRack(st, toggle) {
   const link = worst(st, ["mcu_link", "firmware", "faults"]);
   const estop = mcu?.mode === "ESTOP";
   const hd = !mcu ? "no link" : `${mcu.mode} · ${mcu.profile}${mcu.sync_rtt_ms != null ? ` · sync ${mcu.sync_rtt_ms.toFixed(1)} ms` : ""}`;
+  // the watchdogs (Dec 14: was a guards row): the MCU stops the base 0.5 s after its last command, the motors after
+  // their own timeout; a silent MCU or a fault turns this icon red
+  const faults = (mcu?.faults || []).map((/** @type {any} */ f) => f.name);
+  const wd = !mcu ? "no MCU" : mcu.age > 1 ? `MCU silent ${mcu.age.toFixed(0)} s` : faults.length ? faults.join(", ") : "link, MCU, motors ok";
+  const mcuState = mcu && mcu.age > 1 ? "fail" : link.state;
   return html`<div class="rack"><div class="hd"><b>Teensy 4.1</b><span title=${mcu?.mode_hint || ""}>${hd}</span></div>
     <div class="icons">
-      <${Ic} name="mcu" label="MCU" state=${link.state} tip=${`The MCU link, its firmware and faults${link.detail ? `\n${link.detail}` : ": ok"}\nClick: Preflight`} href="#preflight" />
+      <${Ic} name="mcu" label="MCU" state=${mcuState} tip=${`The MCU link, its firmware and faults${link.detail ? `\n${link.detail}` : ": ok"}\nWatchdogs: ${wd} (the MCU stops the base 0.5 s after its last command; the motors after their own timeout)\nClick: Preflight`} href="#preflight" />
       <${Ic} name="motor" label="Motors" ...${rowIc(st, "drive", "The drive motors (CAN)")} href="#motors" />
       <${Ic} name="imu" label="IMU" ...${rowIc(st, "imu", "The IMU (BNO085)")} href="#imu" />
       <${Ic} name="rc" label="RC" ...${rowIc(st, "rc", "The RC receiver")} href="#rc" />
@@ -316,6 +368,11 @@ function computerRacks(st, toggle) {
     put(hostOf(hosts, ["height_map"]), html`<${Ic} name="height" label="Height" state=${floor.blind ? "warn" : "ok"}
       tip=${`The height map (floor camera): ${floor.blind ? `blind: ${floor.blind}` : "sees the floor"}. Click: Cameras`} href="#cameras" />`);
   }
+  if (st.vio) {                                       // design.md 4.15: only with the VIO pair (vio:=true)
+    const v = st.vio;
+    put(hostOf(hosts, ["vio"]), html`<${Ic} name="vio" label="VIO" state=${v.state === "OK" ? "ok" : v.state === "OFF" ? "na" : v.state === "LOST" ? "fail" : "warn"}
+      tip=${`Stereo VIO (OpenVINS): ${v.state}${v.why ? ` (${v.why})` : ""}${v.fused ? ", fused into the odometry" : ""}. Click: VIO`} href="#vio" />`);
+  }
   if (row(st, "arm")) put(hostOf(hosts, ["arm"]), html`<${Ic} name="arm" label="Arm" ...${rowIc(st, "arm", "The arm")} href="#arm" />`);
   put(hostOf(hosts, ["face"]), html`<${Ic} name="face" label="Face" state=${caps.face ? "ok" : "na"}
     tip=${caps.face ? "The face is running. Click: Face" : "The face is off. Click: Face"} href="#face" />`);
@@ -325,12 +382,13 @@ function computerRacks(st, toggle) {
     tip=${lease ? "An AI client holds the lease (it may drive)" : "No AI client holds a lease"} href="#settings" />`);
   const robotHost = hosts.find((/** @type {any} */ h) => h.role === "robot");
   const pcHost = hosts.find((/** @type {any} */ h) => h.role === "pc");
+  // Dec 14 (Fernando: vertical room): each computer's CPU in its rack's header line, not a line of its own
   return html`
-    <div class="rack"><div class="hd"><b>Robot computer${robotHost ? ` · ${robotHost.host}` : ""}</b>${keepsUp(robotHost, st)}</div>
-      <div class="icons">${icons.robot}</div>${cpuLine(robotHost, st)}</div>
+    <div class="rack"><div class="hd"><b>Robot computer${robotHost ? ` · ${robotHost.host}` : ""}</b>${robotHost ? cpuLine(robotHost, st) : keepsUp(robotHost, st)}</div>
+      <div class="icons">${icons.robot}</div></div>
     <div class="rack"><div class="hd"><b>Main PC${pcHost ? ` · ${pcHost.host}` : ""}</b>
-      <span>${pcHost ? keepsUpText(pcHost) : html`<span class="dim" title="Start ros/tools/pc_agent.sh on the main PC (same ROS domain) to see it here and run SLAM on it">no agent</span>`}</span></div>
-      <div class="icons">${icons.pc}</div>${pcHost && cpuLine(pcHost, null)}</div>`;
+      ${pcHost ? cpuLine(pcHost, null) : html`<span><span class="dim" title="Start ros/tools/pc_agent.sh on the main PC (same ROS domain) to see it here and run SLAM on it">no agent</span></span>`}</div>
+      <div class="icons">${icons.pc}</div></div>`;
 }
 
 /** @param {any} h */
@@ -347,19 +405,21 @@ function keepsUp(h, st) {
   return html`<span class="dim" title="No host_agent on the robot computer: the load average only">${s?.load != null ? `load ${s.load}` : ""}</span>`;
 }
 
-/** A computer's CPU: busy %, slack, the busiest core, temperature; click: System. @param {any} h @param {any} st */
+/** A computer's CPU in its rack's header (Dec 14): busy %, slack, host_agent's verdict, the busiest core and
+ *  temperature (cut first when narrow); click: System. @param {any} h @param {any} st */
 function cpuLine(h, st) {
   if (!h) {
     const s = st?.sys;
-    return s?.temp_c != null ? html`<div class="load dim">${s.temp_c} °C</div>` : null;
+    return s?.temp_c != null ? html`<span class="dim">${s.temp_c} °C</span>` : null;
   }
   const k = h.keeps_up || {};
   const pct = h.cpu_pct ?? 0;
   const col = k.state === "ok" ? "var(--green)" : k.state === "busy" ? "var(--orange)" : k.state === "over" ? "var(--red)" : "var(--dim)";
   const top = (h.modules || []).slice(0, 5).map((/** @type {any} */ m) => `${m.label} ${m.cpu_pct}%`).join(", ");
-  return html`<a class="load" href="#system" title=${`${h.cpus} cores, memory ${h.mem_used_pct ?? "?"}% used\nBusiest here (100% = one core): ${top || "none seen"}\nClick: System`}>
+  return html`<a class="load" href="#system" title=${`${k.text || ""}\n${h.cpus} cores, memory ${h.mem_used_pct ?? "?"}% used\nBusiest here (100% = one core): ${top || "none seen"}\nClick: System`}>
     <span class="k">CPU</span><span class="bar"><i style=${`width: ${Math.min(100, pct)}%; background: ${col}`}></i></span>
     <span class="mono">${h.cpu_pct == null ? "…" : `${Math.round(pct)}% · ${k.slack_pct}% slack`}</span>
+    ${keepsUpText(h)}
     <span class="dim">${k.top_core != null ? `core ${k.top_core}%` : ""}${h.temp_c != null ? ` · ${h.temp_c} °C` : ""}</span></a>`;
 }
 
@@ -402,8 +462,6 @@ function protections(st, schema) {
     : ls.cap == null ? `clear${lsWhy ? ` · ${lsWhy}` : ""}`
       : `${lsNow ? "slowing to" : "caps"} ${ls.cap.toFixed(2)} m/s · ${lsWhy}`;
   const lsCls = !ls ? "" : ls.on === false ? "err" : ls.cap == null ? "ok" : "warn";
-  const mcuOk = st.mcu && st.mcu.age <= 1;
-  const faults = (st.mcu?.faults || []).map((/** @type {any} */ f) => f.name);
   const off = gr?.state === "warn" || tr?.enabled === false || ls?.on === false;
   return html`<div class="rack prot-rack"><div class="hd"><b>Guards and protections</b>
       <span class=${off ? "warn" : ""}>${off ? "not all on" : "all on"}</span></div>
@@ -420,10 +478,11 @@ function protections(st, schema) {
       <span title="loc_monitor: the robot drives itself slower while SLAM is late or correcting a lot (navigation, tasks, the AI; never the sticks or the RC)"><span class=${`dot ${lsCls}`}></span>SLAM speed</span>
       <span class="dim" title=${ls ? `source ${ls.source}; lateness ${ls.latency_s ?? "–"} s; largest correction ${ls.correction_m != null ? Math.round(ls.correction_m * 100) : "–"} cm` : ""}>${lsText}</span>
       <${Switch} schema=${schema} k="nav.slam_speed" what="The SLAM speed guard" />
+      ${st.vio ? html`<span title="omni_vio: the stereo cameras' odometry into the EKF while healthy (and 1.5 m for the SLAM speed guard instead of 0.6)"><span class=${`dot ${st.vio.enabled === false ? "err" : st.vio.fused ? "ok" : "warn"}`}></span>VIO odometry</span>
+      <span class="dim">${st.vio.enabled === false ? `OFF · ${st.vio.state}` : st.vio.fused ? "fused" : `not fused · ${st.vio.state}${st.vio.why ? `: ${st.vio.why}` : ""}`}</span>
+      <${Switch} schema=${schema} k="nav.vio" what="VIO odometry" />` : null}
       <span><span class=${`dot ${!loc || loc.state === "na" ? "" : loc.state === "ok" ? "ok" : loc.state === "warn" ? "warn" : "err"}`}></span>Localization</span>
       <span class="dim">${st.localization ? `${st.localization.level}${st.localization.sigma_xy != null ? ` · ±${Math.round(st.localization.sigma_xy * 100)} cm` : ""}` : "no word"}</span><span></span>
-      <span title="The MCU stops the base by itself 0.5 s after its last command; the motors after their own timeout"><span class=${`dot ${mcuOk && !faults.length ? "ok" : "err"}`}></span>Watchdogs</span>
-      <span class="dim">${!st.mcu ? "no MCU" : !mcuOk ? `MCU silent ${st.mcu.age.toFixed(0)} s` : faults.length ? faults.join(", ") : "link, MCU, motors ok"}</span><span></span>
     </div></div>`;
 }
 
@@ -491,7 +550,8 @@ function powerTip(st) {
   const p = st.power;
   if (!p) return "Voltages, currents and temperatures: no word from the MCU";
   const t = Math.max(0, ...(p.motor_temp || []));
-  return `Pack ${fx(p.v)} V${p.i_bus != null ? `, ${fx(p.i_bus)} A` : ""}; motors ${fx(p.motor_a_sum)} A in all` +
+  const rails = p.rail_12 ? `; 12 V rail ${fx(p.rail_12.v)} V, 19 V rail ${fx(p.rail_19?.v)} V` : "";
+  return `Pack ${fx(p.v)} V${p.i_bus != null ? `, ${fx(p.i_bus)} A` : ""}${rails}; motors ${fx(p.motor_a_sum)} A in all` +
     `${(p.motor_temp || []).length ? `, hottest ${t} °C` : ""}. Click: every reading`;
 }
 
@@ -501,10 +561,17 @@ function powerPop(st) {
   if (!p) return html`<h3>Power</h3><p class="dim">No word from the MCU.</p>`;
   const hot = (/** @type {number} */ c) => (c >= 70 ? "err" : c >= 55 ? "warn" : "");
   const bat = row(st, "battery");
+  // Dec 14 (protocol 13): the INA3221's CH2 (12 V, the arm) and CH3 (19 V, the computer); 0 V = off or not measured
+  const rail = (/** @type {any} */ r) =>
+    !r ? html`<span class="dim">no word from the MCU</span>`
+      : r.v < 0.5 ? html`<span class="dim">off or not measured (${fx(r.v, 2)} V)</span>`
+      : `${fx(r.v, 2)} V · ${fx(r.i, 2)} A · ${fx(r.v * r.i, 1)} W`;
   return html`<h3>Power: voltages, currents, temperatures</h3>
     <div class="kv">
       <span class="k">pack</span><span class="mono">${fx(p.v, 2)} V${st.mcu?.battery_pct != null ? html` <span class="dim">(${st.mcu.battery_pct}%)</span>` : ""}</span>
       <span class="k">pack current</span><span class="mono">${p.i_bus != null ? `${fx(p.i_bus, 2)} A · ${fx(p.w, 0)} W` : html`<span class="dim">not measured (the firmware's INA reports 0)</span>`}</span>
+      <span class="k">12 V rail (arm)</span><span class="mono">${rail(p.rail_12)}</span>
+      <span class="k">19 V rail (computer)</span><span class="mono">${rail(p.rail_19)}</span>
       <span class="k">motors, in all</span><span class="mono">${fx(p.motor_a_sum, 2)} A</span>
     </div>
     <table class="params" style="margin-top: 8px"><thead><tr><td></td><td class="dim">current</td><td class="dim">winding</td><td class="dim">driver</td></tr></thead><tbody>

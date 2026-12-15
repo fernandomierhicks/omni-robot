@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 
 namespace omni {
@@ -78,8 +79,11 @@ std::vector<Message> HostLink::feed(const uint8_t* data, size_t n, int64_t t_hos
             std::memcpy(&m.imu, body, len);
             m.t_host = sync.to_host_s((int64_t)m.imu.t_mcu_us);
             ++stats.imus;
-        } else if (type == fw::MSG_INFO && len == sizeof(fw::InfoBody)) {
+        } else if (type == fw::MSG_INFO && len <= sizeof(fw::InfoBody) && len >= offsetof(fw::InfoBody, v_12)) {
+            // an older MCU's shorter INFO (protocol 12: 52 bytes) is read too, the rest 0: its protocol field is what
+            // tells the operator to flash it (mcu_link's mismatch check), it never arms
             m.kind = Message::INFO;
+            std::memset(&m.info, 0, sizeof m.info);
             std::memcpy(&m.info, body, len);
             m.t_host = sync.to_host_s((int64_t)m.info.t_mcu_us);
             info = m.info;

@@ -20,7 +20,8 @@ Two printed parts and three layers of screws, each with one job:
   3. tower -> floor 2: six M3 x 35 from the tower's top (counterbored) the whole height down into floor 2's 10 mm plate (Ø2.9, 8.5 mm of
      thread): four in the columns outside the base, two at the rear behind it, each with a straight driver path with the arm on.
 Order: camera on bracket; bracket into the tower (upside down on the bench); the arm on the tower; the module onto the robot (six screws).
-The front fins' floor screws are their own (driven before the module goes on; the plate overhangs them).
+The front fins' floor screws are their own; the plate overhangs them, with a Ø7.5 hole over each (Dec 12): with the arm at 'high' they
+are driven from above with the module on, so floor 2 comes off with everything on it.
 Nominal CAD; nothing printed or load-tested.
 """
 import math
@@ -66,7 +67,13 @@ TOWER = dict(x=(102.0, 206.0), half_w=56.0, under=205.0, r_plan=6.0,   # the pla
 BRACKET = dict(x0=158.0, z0=189.0, top=211.0, half_w=45.5, clr=0.2,    # back face x, bottom, top (the nest's roof), half width; the nest's
              front_t=4.0, tunnel_d=7.6,                                # clearance; the camera screws' plate (along the view) and head tunnels
              screws=((165.0, 33.0), (165.0, -33.0), (176.0, 33.0), (176.0, -33.0)), screw_l=14.0)   # the four M3 x 14 down into it
-LEAD_Y = 72.5                                                          # the camera lead runs back outside the columns at y -LEAD_Y
+# Dec 12 (Fernando: "tweak the arm mount so I can access the fasteners that attach the top deck to the front fins. I want to be able to
+# take out the top deck with everything attached to it"): the plate overhangs the front fins' four floor screws (x 194 / 202, y +-49 /
+# +-55); a hole through it over each, wide enough for the M3 pan head (Ø6.5) to come out with the driver. Nothing else is over them: the
+# SO-101's base, the camera, its bracket, plug and lead clear a Ø9 column; the arm's links do only at stow (at 'high', 'predrop' and
+# 'drop' all four columns are clear: move the arm to 'high' first)
+FIN_ACCESS_D = 7.5
+LEAD_Y = 72.5                                                         # the camera lead runs back outside the columns at y -LEAD_Y
 LEAD_END_X = TOWER['x'][0]
 
 
@@ -94,6 +101,14 @@ def tower_plan():
 def floor_screws():
     T = TOWER
     return [(x, s * y) for x, y in T['cols'] for s in (1, -1)] + list(T['rear_screws'])
+
+
+def fin_access_pts():
+    """Dec 12: the front fins' floor-2 screws (fins.floor_pts) under the tower's plan: an access hole through the plate over each"""
+    import fins as F
+    tp = tower_plan()
+    pts = [p for _, kind, side in F.FINS for p in F.floor_pts(kind, side)]
+    return [(float(x), float(y)) for x, y in pts if tp.buffer(FIN_ACCESS_D / 2).contains(Point(x, y))]
 
 
 def bracket_profile():
@@ -190,6 +205,8 @@ def build_tower(mount):
         t = t - cyl(T['cb'][0] / 2, PLATE_TOP - zh + 0.5, (x, y, zh + (PLATE_TOP - zh + 0.5) / 2))
         hw.append(H.pan((x, y, zh), (0, 0, -1), T['screw_l'], 'bolt_riser_floor'))
     t = t - B.prism(base_slots(), BASE_Z, PLATE_TOP + 1.0)              # Dec 6: the base's locating slots
+    for x, y in fin_access_pts():                                      # Dec 12: the driver (and the head) down to the fins' floor screws
+        t = t - cyl(FIN_ACCESS_D / 2, PLATE_TOP - Z_FLOOR + 2.0, (x, y, (PLATE_TOP + Z_FLOOR) / 2))
     for x, y in BASE_HOLES:                                            # the SO-101's base: M3 x 25 pan heads into Ø2.9 pilots (hardware.relieve keeps 10 mm)
         t = t - cyl(M3_PILOT / 2, BASE_Z - T['under'] + 2.0, (x, y, (BASE_Z + T['under']) / 2))
         hw.append(H.pan((x, y, BASE_HEAD_Z), (0, 0, -1), BASE_SCREW_L[x], 'bolt_so101_base'))

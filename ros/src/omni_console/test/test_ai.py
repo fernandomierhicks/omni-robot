@@ -94,6 +94,24 @@ def test_another_session_cant_take_a_live_lease():
     assert c.command("ai_lease", dict(session="other", ttl_s=3)).ok
 
 
+def test_an_idle_session_gives_its_lease_to_a_new_one():
+    """Dec 14 (Fernando): an old session's server left running renews forever; idle AI_IDLE s (renewals don't count),
+    a new session takes the lease and the old one's renewals are refused."""
+    from omni_console.console_defs import AI_IDLE
+    c = ready()
+    for _ in range(int(AI_IDLE / 600) - 1):                          # renewing, and using it now and then
+        c.now += 600
+        lease(c)
+    assert ai(c, "find", color="red").data.get("error") != "no_lease"
+    c.now += AI_IDLE - 1
+    lease(c)
+    assert c.command("ai_lease", dict(session="new", ttl_s=3)).data["error"] == "owner_conflict"
+    c.now += 2
+    lease(c)                                                          # renewed only: idle AI_IDLE + 1 s
+    assert c.command("ai_lease", dict(session="new", ttl_s=3)).ok
+    assert c.command("ai_lease", dict(session=S, ttl_s=3)).data["error"] == "owner_conflict"
+
+
 def test_spin_five_times_as_fast_as_allowed():
     c = ready()
     r = ai(c, "move", steps=[{"do": "spin", "turns": 5}], turn_rate="max")

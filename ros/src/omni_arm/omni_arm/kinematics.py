@@ -78,6 +78,12 @@ def seg_dist(p1, q1, p2, q2) -> np.ndarray:
     return np.linalg.norm(p1 + d1 * s[:, None] - (p2 + d2 * t[:, None]), axis=1)
 
 
+def cross3(a, b) -> np.ndarray:
+    """a x b of two 3-vectors: np.cross's arithmetic without its per-call overhead (the IK's inner loop: ~25 us a call,
+    60 % of a straight line's IKs, Dec 9)."""
+    return np.array([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]])
+
+
 def quat_mat(q) -> np.ndarray:
     w, x, y, z = q
     n = math.sqrt(w * w + x * x + y * y + z * z)
@@ -162,6 +168,18 @@ class ArmKinematics:
         wc = c.wrist_cam
         self._cam = tf(None, wc["pos"]) @ tf(quat_mat(wc["cam_quat"]), wc["cam_pos"])
         self.lo, self.hi = c.ranges[:, 0], c.ranges[:, 1]
+        # Dec 8: compliance past the encoders (rad per N m of gravity torque, arm "compliance" by joint name, from a
+        # tag-cube sag fit: omni_calib.arm_calib.apply_to_config). The links hang c x tau past what the servos read:
+        # to_true / to_servo map between the two at the brain's boundary; fk and ik work in true angles
+        comp = c.raw["arm"].get("compliance") or {}
+        self.compliance = np.array([float(comp.get(n, 0.0)) for n in c.joints] + [0.0] * (6 - len(c.joints)))[:6]
+        # and each joint's own error as a function of its angle (harmonics: arm "joint_correction", the cube run's
+        # fit; 0.3-0.5 mm better on poses it never saw, design.md 4.5): true = measured + sum w_i f_i(k_i q)
+        jc = c.raw["arm"].get("joint_correction") or {}
+        self._jc_terms = [((np.sin if f == "sin" else np.cos), float(k)) for f, k in jc.get("terms", [])]
+        self._jc_w = np.array([[float(v) for v in (jc.get("rad") or {}).get(n, [0.0] * len(self._jc_terms))]
+                               for n in c.joints[:5]]).reshape(5, len(self._jc_terms))
+        self.maps_joints = bool(self.compliance.any() or np.any(self._jc_w))
         self._caps = [(cap["body"], np.array(cap["a"]), np.array(cap["b"]), cap["r"]) for cap in c.capsules]
         self.mount = self._fixed[0][:3, 3].copy()
         # self-collision: the moving capsules plus the base's, every pair on bodies that aren't joined
@@ -288,8 +306,8 @@ class ArmKinematics:
             J = np.empty((6, 4))
             for k in range(4):
                 o, z = frames[k]
-                J[:3, k] = np.cross(z, pt - o)
-                J[3:, k] = w * np.cross(z, ap)
+                J[:3, k] = cross3(z, pt - o)
+                J[3:, k] = w * cross3(z, ap)
             dq = -np.linalg.solve(J.T @ J + lam * np.eye(4), J.T @ e)
             step = np.max(np.abs(dq))
             if step > 0.3:
@@ -341,7 +359,7 @@ class ArmKinematics:
         pitch = math.asin(max(-1.0, min(1.0, -float(x[2]))))
         z0 = left - (left @ x) * x
         z0 /= max(1e-9, np.linalg.norm(z0))
-        roll = math.atan2(float(x @ np.cross(z0, z)), float(z0 @ z))
+        roll = math.atan2(float(x @ cross3(z0, z)), float(z0 @ z))
         return pitch, math.remainder(self._roll_sign * (roll - self._roll0), 2 * math.pi)
 
     def _tool_left(self, q):
@@ -543,6 +561,39 @@ class ArmKinematics:
                 out[j] += np.cross(p - o, f) @ z
         return out
 
+    def _sag(self, q, links=None) -> np.ndarray:
+        """true - measured at measured q: the sag (compliance x gravity torque) and the joints' own correction."""
+        q = np.asarray(q, float)
+        q6 = np.zeros(6)
+        n = min(len(q), 6)
+        q6[:n] = q[:n]
+        d = np.zeros(6)
+        if self.compliance.any():
+            d += self.compliance * self.gravity(q6, links=links)
+        if self._jc_terms:
+            d[:5] += sum(w * f(k * q6[:5]) for (f, k), w in zip(self._jc_terms, self._jc_w.T))
+        return np.r_[d, np.zeros(max(0, len(q) - 6))][:len(q)]
+
+    def to_true(self, q_servo, links=None) -> np.ndarray:
+        """The joints' true angles from what the servos read (Dec 8): + compliance x gravity torque, + each joint's own
+        correction (joint_correction). links: what hangs on the arm (gravity()'s; default the arm's own weight). Neither
+        in the config: q as it is."""
+        q = np.array(q_servo, float)
+        if len(q) < 5 or not self.maps_joints:
+            return q
+        return q + self._sag(q, links)
+
+    def to_servo(self, q_true, links=None, iters: int = 6) -> np.ndarray:
+        """What to command for true angles q_true: q + d(q) = q_true by fixed point (d is a fraction of a degree to a
+        degree or so and changes slowly with q, so 6 rounds leave far under 0.001 deg)."""
+        qt = np.array(q_true, float)
+        if len(qt) < 5 or not self.maps_joints:
+            return qt
+        q = qt.copy()
+        for _ in range(iters):
+            q = qt - self._sag(q, links)
+        return q
+
     def inertia_torque(self, q, qdd, links=None) -> np.ndarray:
         """M(q) qdd (6; the jaw's 0): each link a point mass at its centre, no Coriolis (omni_cpp inertia_torque)."""
         frames, T = self.joint_frames(q)
@@ -595,7 +646,7 @@ def gap_at(cfg: ArmConfig, q: float) -> float:
 
 
 def q_for_gap(cfg: ArmConfig, gap: float) -> float:
-    lo, hi = cfg.pads["gripper_closed"], 1.6
+    lo, hi = cfg.pads["gripper_closed"], float(cfg.pads["gripper_open"])     # wide open: the widest asked for
     if gap <= gap_at(cfg, lo):
         return lo
     for _ in range(40):

@@ -138,11 +138,16 @@ def test_the_reach_band_overlaps_the_cameras_floor(kin):
     """Where the pen works: the arm's grasp band (hover and a fingers-down descent) on the centreline must reach past
     where the D435 starts to see the floor (view_near less its 5 cm margin), or nothing it sees can be picked. It is
     thin: 0.26-0.365 m against the floor from 0.311 m, ~5 cm (on the robot the base looks from 10 cm back and creeps in;
-    the pen can't)."""
-    t = TidyTask(kin, fixed_base=True)
-    lo, hi = t.reach_band()
-    floor_from = t.p.view_near - 0.05
+    the pen can't). The planned grasps (grasp.py, Dec 9: tilted, or held higher up) reach farther: 0.395 m, twice the
+    band past the camera's floor."""
+    box = TidyTask(kin, fixed_base=True, params=None)
+    box.p.planner = False
+    lo, hi = box.reach_band()
+    floor_from = box.p.view_near - 0.05
     assert lo < floor_from < hi and 0.04 < hi - floor_from < 0.07, (lo, hi, floor_from)
+    t = TidyTask(kin, fixed_base=True)
+    lo2, hi2 = t.reach_band()
+    assert lo2 == pytest.approx(lo) and hi2 > hi + 0.02, (lo2, hi2, hi)
 
 
 def test_the_robot_task_is_unchanged(kin):

@@ -55,8 +55,10 @@ class Params:
         setter = (lambda v: setattr(live, attr or name, bool(v))) if live is not None else None
         return self._declare(name, bool(default), text, live is None, None, setter)
 
-    def text(self, name, default: str, text):
-        return self._declare(name, default, text, True)
+    def text(self, name, default: str, text, live=None, attr=None):
+        """A string, read-only, or live=obj: a set writes obj.<attr> (the objects page's models and label lists)."""
+        setter = (lambda v: setattr(live, attr or name, str(v))) if live is not None else None
+        return self._declare(name, default, text, live is None, None, setter)
 
     def array(self, name, default: list, text):
         return self._declare(name, default, text, True)

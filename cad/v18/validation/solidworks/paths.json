@@ -1,14 +1,14 @@
 {
- "components": 1134,
+ "components": 1127,
  "top_level": 14,
- "files": 323,
+ "files": 318,
  "file_kinds": {
   ".SLDASM": 36,
-  ".SLDPRT": 287
+  ".SLDPRT": 282
  },
  "outside_v17": [],
  "suppressed": 0,
- "lightweight": 1130,
+ "lightweight": 1123,
  "hidden": 0,
  "pass": true
 }

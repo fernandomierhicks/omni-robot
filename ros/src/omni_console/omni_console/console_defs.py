@@ -9,11 +9,12 @@ from dataclasses import dataclass
 
 VERSION = "0.4.0"                 # the console protocol: the page warns when it differs from the robot's
 MISSIONS = ("IDLE", "MANUAL", "GOTO", "EXPLORE", "PATROL", "CATCH", "THROWER", "FOLLOW", "PROGRAM", "CALIBRATE",
-            "TIDY", "FETCH", "MESSAGE", "TOWER", "DANCE", "GOALIE", "MOTORS")
+            "TIDY", "FETCH", "MESSAGE", "TOWER", "DANCE", "GOALIE", "MOTORS", "OBJECT")
 MODE_OF = {"IDLE": "IDLE", "MANUAL": "TELEOP", "GOTO": "TELEOP", "EXPLORE": "TELEOP", "PATROL": "TELEOP",
            "CATCH": "CATCH", "THROWER": "THROWER", "FOLLOW": "TELEOP", "PROGRAM": "TELEOP",
            "CALIBRATE": "TELEOP", "TIDY": "PICK", "FETCH": "PICK", "MESSAGE": "TELEOP", "TOWER": "PICK",
-           "DANCE": "TELEOP", "GOALIE": "TELEOP", "MOTORS": "WHEELS"}   # mission -> mode_manager mode (FETCH switches)
+           "DANCE": "TELEOP", "GOALIE": "TELEOP", "MOTORS": "WHEELS", "OBJECT": "PICK"}   # mission -> mode_manager mode
+                                    # (FETCH and OBJECT switch; OBJECT: picking a thing a camera named, console_objects)
 N_WHEELS = 4                       # the drive motors, in the firmware's order: the kinematics' FL, RL, RR, FR
 WHEEL_NAMES = ("front-left", "rear-left", "rear-right", "front-right")   # (cad/v16 base.py NAMES, 45 / 135 / 225 / 315 deg)
 WHEEL_SHORT = ("FL", "RL", "RR", "FR")
@@ -101,14 +102,15 @@ VERBS = ("ping", "schema", "stop", "mission", "goto", "cancel", "set", "place_sa
          "calib_record", "calib_clear", "player_set", "stats", "health", "maint_done", "tidy", "arm", "say", "hear",
          "ai_lease", "move", "find", "pick", "task", "look", "room_save", "room_delete", "tf", "frames",
          "preflight", "tests", "test_record", "activity", "fetch", "message", "tower", "dance", "goalie", "clip",
-         "ai_mission", "motors", "motors_run", "express", "speed", "relocalize", "slam_host")
+         "ai_mission", "motors", "motors_run", "express", "speed", "relocalize", "slam_host",
+         "vio_reset", "objects_set", "object_act")
 CLIP_NAME = re.compile(r"^clip-[0-9]{10,16}\.wav$")   # the supervisor's /api/clip names
-AI_VERBS = ("ai_lease", "move", "find", "pick", "task", "look", "tf", "frames", "ai_mission")   # the AI client's own
+AI_VERBS = ("ai_lease", "move", "find", "pick", "task", "look", "tf", "frames", "ai_mission", "object_act")   # the AI client's own
 AI_MISSIONS = ("fetch", "message", "tower", "dance", "goalie")    # what ai_mission starts (console_fun.py), as a task
 # what a person's command (the page, the voice) takes the robot back from the AI with
 HUMAN_VERBS = ("stop", "mission", "goto", "cancel", "explore", "patrol", "thrower", "fire", "follow", "program_run",
                "calib_start", "calib_mounts_start", "calib_board", "tidy", "arm", "slam_new", "slam_load", "fetch", "message", "tower", "dance", "goalie",
-               "motors", "motors_run")
+               "motors", "motors_run", "object_act")
 HUMAN_HOLD = 10.0                  # s after a person takes over that the AI may not start motion
 # the firmware's profile limits, fw_params_arm.h ADULT_LIMITS / KID_LIMITS: m/s, yaw rad/s, yaw rad/s^2
 FW_LIMITS = {"adult": (3.68, 4.0, 15.0), "kid": (0.8, 2.0, 7.5)}
@@ -117,10 +119,13 @@ FW_LIMITS = {"adult": (3.68, 4.0, 15.0), "kid": (0.8, 2.0, 7.5)}
 # sets it (speed_slow / medium / fast; test_speed_mode checks), shown until mode_manager reports its own. slow is the
 # firmware's kid profile. Dec 5 (Fernando): the one global limit for every driver (the AI, nav goals, sticks, RC; no
 # separate AI cap), nothing above 2 m/s for now; each mode also a turn rate (turn_slow / medium / fast, rad/s). The AI
-# asks for slow / medium / fast per request, never above the mode in force
-SPEED_MODES = ("slow", "medium", "fast")
-SPEED_CAPS = {"slow": 0.8, "medium": 1.4, "fast": 2.0}
-SPEED_TURNS = {"slow": 2.0, "medium": 2.5, "fast": 3.0}
+# asks for slow / medium / fast per request, never above the mode in force. Dec 14 (Fernando): crawl, a super slow
+# mode for testing, the console's only (held whatever the radio's switch says); each mode also an arm speed (arm_*, a
+# fraction of the servos' no-load speed) that caps every arm motion
+SPEED_MODES = ("crawl", "slow", "medium", "fast")
+SPEED_CAPS = {"crawl": 0.3, "slow": 0.8, "medium": 1.4, "fast": 2.0}
+SPEED_TURNS = {"crawl": 0.8, "slow": 2.0, "medium": 2.5, "fast": 3.0}
+SPEED_ARMS = {"crawl": 0.2, "slow": 0.5, "medium": 0.75, "fast": 1.0}
 SPEED_START = "slow"               # mode_manager's start on the robot (robot.yaml speed_mode)
 # Fast mode's nav (design.md 5, world:=course Go To tours and Explore, Nov 27; at every speed since Dec 1, Fernando:
 # "keep navfast and just cap it with 3 different speed limits"): its speeds, under the speed mode's cap, and the robot
@@ -183,6 +188,7 @@ FAST_FULL_PARAMS = {             # (mode_manager's speed_cap went with the speed
                           "FollowPath.vy_max": (2.0, FAST_FULL_SPEED)},
 }
 AI_TTL = (1.0, 10.0)               # s: the AI lease's time to live, its range (omni_mcp renews a 3 s lease every 1 s)
+AI_IDLE = 1800.0                   # s: a lease holder with no command (renewals aside) this long yields to a new session
 AI_TIMEOUT = {"goto": (120.0, 300.0), "pick": (180.0, 180.0), "arm_pose": (30.0, 60.0), "find": (15.0, 15.0),
               "mission": (600.0, 1800.0)}
 AI_MOVE_MAX = 300.0                # s: the longest move (its default deadline: 1.5 x the estimate + 10 s)
@@ -268,7 +274,11 @@ FEATURES = (
     _feature("thrower", "Thrower", "payload", ("catch",), optional=True, mission="THROWER", moves=True,
              hint="Flywheels, tilt and one ball, with the base parked"),
     _feature("cameras", "Cameras", "see", server=True),
-    _feature("vision", "Vision", "see"),
+    # Dec 14: Objects (design.md 4.16): what a camera names, its boxes live, tweaks and timing, right-click actions.
+    # The catch robot's Vision page (its ball track, a camera preview) is shown only with the catch code running
+    _feature("objects", "Objects", "see", hint="What the cameras name (YOLO): live boxes, settings, timing; right-click "
+             "a thing to go beside it, follow or pick it (design.md 4.16)"),
+    _feature("vision", "Vision", "see", ("catch",), optional=True, hint="The catch robot's ball track and a camera"),
     _feature("preflight", "Preflight", "test", hint="Automatic checks, nothing moves"),
     _feature("bringup", "Bring-up", "test", hint="Guided checks on the real robot (design.md 8)"),
     _feature("calibrate", "Calibrate", "test", mission="CALIBRATE", moves=True, base=True),
@@ -280,6 +290,8 @@ FEATURES = (
     _feature("lidar", "Lidar", "see", hint="The lidar from its serial port: model, health, scan modes, live turns",
              server=True),
     _feature("imu", "IMU", "see", hint="The BNO085 as the robot sees it (/imu): a box that turns with it, live charts"),
+    _feature("vio", "VIO", "see", hint="The stereo visual-inertial odometry (OpenVINS): its tracks, health, speed "
+             "against the wheels and SLAM, drift, timing (design.md 4.15; only with the VIO pair)"),
     _feature("faults", "Faults", "test", ("sim",), optional=True, hint="Break the sim robot on purpose"),
     _feature("face", "Face", "robot", needs=("face",)),
     _feature("health", "Health", "robot"),
@@ -364,6 +376,12 @@ SETTINGS = (
             hint="The robot drives itself slower while SLAM is late or correcting it a lot (navigation, tasks, the AI; "
                  "never the sticks or the RC): 0.6 m of odometry alone over SLAM's lateness, lower for big corrections, "
                  "never under 0.3 m/s. Off: it still shows what it would cap, without capping."),
+    # design.md 4.15 (proposal, Dec 10): omni_vio's velocity into the EKF (/vio/enable, latched; the vio_monitor's gate)
+    Setting("nav.vio", ("settings", "vio"), "VIO odometry", True,
+            hint="While the stereo cameras' visual-inertial odometry is healthy, its velocity goes into the robot's "
+                 "odometry (the EKF) beside the wheels, and the SLAM speed guard allows 1.5 m on odometry instead of "
+                 "0.6. Off: VIO still runs and shows on its page and the Map, without steering anything. Only with "
+                 "the VIO pair (vio:=true)."),
     # traction control (Dec 1, omni_cpp traction.hpp in mcu_link: these set its traction_* parameters, all driving). Tab
     # 'settings': Robot > Settings' Driving aids, with the guard, the D435's obstacles and the mood's pace (Dec 2)
     Setting("traction.on", ("settings",), "Traction control", True,
@@ -380,12 +398,13 @@ SETTINGS = (
             "The gentlest it ever makes a start, however much it slips (the firmware's own: 2.8-4.3, 1.5 in Slow)."),
     Setting("traction.recover", ("settings",), "Recovery", 2.0, "m/s² per s", 0.5, 10.0, 0.5,
             "How fast the acceleration comes back after a slip (it holds 0.3 s first)."),
-    Setting("rec.profile", ("settings",), "Flight recorder", "auto", options=("auto", "mcu", "pose", "medium", "lean", "full"),
+    Setting("rec.profile", ("settings",), "Flight recorder", "auto", options=("auto", "mcu", "pose", "medium", "lean", "full", "vio"),
             hint="What ● Rec records beside the MCU's black box (every byte to and from the MCU, always). mcu: nothing "
                  "more (free); pose: SLAM's pose and what localization, the guard and the limits said (light: the "
                  "odometry calibration needs it); medium: navigation, driving and the console without /tf, /odom and "
-                 "the raw scan; lean: with them; full: every topic but pictures (too much for a Pi 4). auto: pose on a "
-                 "Pi, full elsewhere."),
+                 "the raw scan; lean: with them; full: every topic but pictures (too much for a Pi 4); vio: the VIO "
+                 "pair's pictures, the IMUs, odometry, SLAM and VIO's own (to replay VIO offline; ~10 MB/s). auto: pose "
+                 "on a Pi, full elsewhere."),
     Setting("motors.max_speed", ("motors",), "Top wheel speed", WHEEL_TEST_MAX, "rad/s", 0.5, WHEEL_TEST_MAX, 0.5,
             "Wheel speed at full stick (1 rad/s is about 10 rpm). The top is the firmware's cap, 0.95 of the motor's "
             "own no-load speed (the arm robot's AK40-10: 37.2 rad/s, 355 rpm; it tops out at ~38.5 on 24 V); lower "

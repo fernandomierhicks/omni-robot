@@ -101,6 +101,9 @@ class LocMonitor(Node):
                                "(/localization/speed_cap)", live=self, attr="speed_on")
         sc.odom_only_m = p.number("odom_only_m", sc.odom_only_m, "m the robot may drive on odometry alone: the cap is "
                                   "this over SLAM's lateness", (0.1, 5.0), live=sc, attr="odom_only_m")
+        sc.vio_odom_m = p.number("vio_odom_only_m", sc.vio_odom_m, "m the robot may drive on odometry alone while "
+                                 "omni_vio's velocity is fused into the EKF (design.md 4.15)", (0.1, 10.0), live=sc,
+                                 attr="vio_odom_m")
         sc.latency_window_s = p.number("latency_window_s", sc.latency_window_s, "s: the worst lateness over this counts",
                                        (0.2, 30.0), live=sc, attr="latency_window_s")
         sc.stale_m = p.number("stale_m", sc.stale_m, "m driven past the last correction's scan with no newer one: SLAM "
@@ -154,6 +157,8 @@ class LocMonitor(Node):
         self.create_subscription(Bool, "/localization/speed_cap/enable",
                                  lambda m: setattr(self, "speed_enable", bool(m.data)), latched)
         self.p_cap = self.create_publisher(Float32, "/localization/speed_cap", 5)
+        # Dec 10 (design.md 4.15): VIO fused into the EKF raises odometry's budget (locspeed.LocSpeed.vio)
+        self.create_subscription(String, "/vio/status", self.on_vio, 2)
         self.p_speed = self.create_publisher(String, "/localization/speed", 2)
         self.t_arbiter = None
         self.create_timer(0.5, self.on_health_tick)
@@ -229,6 +234,12 @@ class LocMonitor(Node):
             return
         self.speed.set_source(src)
         self.t_arbiter = self.now_s()
+
+    def on_vio(self, m: String):
+        try:
+            self.speed.vio(self.now_s(), bool(json.loads(m.data).get("fused")))
+        except (ValueError, AttributeError):
+            pass
 
     def on_speed_tick(self):
         t = self.now_s()

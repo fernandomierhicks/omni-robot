@@ -16,12 +16,13 @@ import time
 import pygame
 
 from feetech import (
-    DEFAULT_BAUD,
     SO101_JOINTS,
     TICKS,
     FeetechBus,
     ServoStatus,
     find_esp_port,
+    find_servo_port,
+    link_baud,
     ticks_to_deg,
 )
 
@@ -158,9 +159,10 @@ class ArmGui:
             return
         self.port_name = port
         try:
-            self.bus = FeetechBus.open(port, DEFAULT_BAUD)
+            kind = (find_servo_port(port) or (port, "esp8266"))[1]
+            self.bus = FeetechBus.open(port, link_baud(kind))
             time.sleep(0.25)
-            self.bridge_ok = self.bus.probe_bridge()
+            self.bridge_ok = kind == "waveshare" or self.bus.probe_bridge()   # the adapter has no handshake
             self.scan_and_sync()
         except Exception as exc:
             self.bus = None

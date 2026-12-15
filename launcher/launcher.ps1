@@ -130,6 +130,8 @@ function Step-Args {
     $map = $(if (Test-Path (Join-Path $Repo "ros\maps\home_loc.posegraph")) { "home_loc" } else { "home" })
     return [ordered]@{ robot = "final"; busy = [bool]$S.busy; world = "home"; map = $map; clutter = (Clutter)
                        person = $false; kid = $false; terrain = $false; props = $false
+                       vio = $false                                     # design.md 4.15: the stereo VIO pair (off: no cameras yet)
+                       detect = "auto"                                  # design.md 4.16: YOLO on the D435 (the Objects page)
                        viewer = $true; foxglove = $false; fast = $true; firmware = $true }
 }
 

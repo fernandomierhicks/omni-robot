@@ -203,12 +203,12 @@ function onScan(m) {
 /** Listen to one of the robot's JSON topics while a tab is open (and again after a reconnect): the heavier ones
  *  (/console/camera) are only produced while someone listens.
  *  @param {string} name @param {(d: any) => void} cb */
-export function useTopic(name, cb) {
+export function useTopic(name, cb) {                 // name "": not subscribed
   const ref = useRef(cb);
   ref.current = cb;
   const s = useStore("conn");
   useEffect(() => {
-    if (!ros || s.conn !== "open") return undefined;
+    if (!ros || s.conn !== "open" || !name) return undefined;
     const t = new ROSLIB.Topic({ ros, name, messageType: "std_msgs/msg/String", queue_length: 1 });
     t.subscribe((/** @type {any} */ m) => { try { ref.current(JSON.parse(m.data)); } catch { /* a bad frame */ } });
     return () => t.unsubscribe();

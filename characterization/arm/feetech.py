@@ -21,6 +21,7 @@ INST_SYNC_WRITE = 0x83
 BROADCAST_ID = 0xFE
 TICKS = 4096
 DEFAULT_BAUD = 921_600  # CP2102 USB link rate; ESP8266 talks 1,000,000 bps to the ST3215 bus
+WAVESHARE_BAUD = 1_000_000  # the Waveshare Bus Servo Adapter (CH343) is the bus itself: the servos' own rate
 
 REG_ID = (5, 1)
 REG_MIN_LIMIT = (9, 2)
@@ -150,14 +151,42 @@ class Parser:
             out.append(Packet(sid=sid, code=code, params=params))
 
 
-def find_esp_port() -> str | None:
-    """Prefer CP210x (NodeMCU Amica) or any USB-UART COM port."""
+def port_kind(desc: str, hwid: str) -> str | None:
+    """'waveshare': a direct bus adapter (Waveshare Bus Servo Adapter, CH343, 1 Mbps, no handshake);
+    'esp8266': the NodeMCU bridge (CP210x or CH340, 921,600 bps, '?BRIDGE' handshake); None: neither."""
+    desc, hwid = desc.lower(), hwid.lower()
+    if "ch343" in desc or "1a86:55d3" in hwid:
+        return "waveshare"
+    if "cp210" in desc or "10c4:ea60" in hwid or "ch340" in desc:
+        return "esp8266"
+    return None
+
+
+def find_servo_port(device: str | None = None) -> tuple[str, str] | None:
+    """(device, kind) of the arm's servo link: the Waveshare adapter first (Dec 11), else the ESP8266 bridge.
+    With `device` given, only its kind (an unknown chip counts as the bridge, the old behaviour)."""
     ports = list(serial.tools.list_ports.comports())
-    for p in ports:
-        desc = (p.description or "").lower()
-        hwid = (p.hwid or "").lower()
-        if "cp210" in desc or "10c4:ea60" in hwid or "ch340" in desc:
-            return p.device
+    if device is not None:
+        p = next((p for p in ports if p.device.lower() == device.lower()), None)
+        return device, (port_kind(p.description or "", p.hwid or "") if p else None) or "esp8266"
+    kinds = [(p.device, port_kind(p.description or "", p.hwid or "")) for p in ports]
+    for want in ("waveshare", "esp8266"):
+        for dev, kind in kinds:
+            if kind == want:
+                return dev, kind
+    return None
+
+
+def link_baud(kind: str) -> int:
+    return WAVESHARE_BAUD if kind == "waveshare" else DEFAULT_BAUD
+
+
+def find_esp_port() -> str | None:
+    """The servo link's COM port (the Waveshare adapter or the ESP8266 bridge), else the first COM port."""
+    found = find_servo_port()
+    if found:
+        return found[0]
+    ports = list(serial.tools.list_ports.comports())
     return ports[0].device if ports else None
 
 

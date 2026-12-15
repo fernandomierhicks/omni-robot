@@ -28,7 +28,10 @@ ros/
 │   │                        times, ScanClock); camera_time.py: frames stamped from the MCU's trigger;
 │   │                        image_preview: a small, slow JPEG copy of a camera for the console; people:
 │   │                        people from the lidar + the forward camera (people_vision.py: YOLOX on onnxruntime,
-│   │                        fusion, tracks; front_cam:=imx662; models: tools/fetch_models.py) on /people   → robot
+│   │                        fusion, tracks; front_cam:=imx662; models: tools/fetch_models.py) on /people;
+│   │                        objects: YOLO (Open Images V7 + COCO, no training) on a camera, placed and
+│   │                        tracked, on /objects/<camera> (objects.py, detect_link.py: the PC's GPU;
+│   │                        detect:=auto in the arm step; tools/detect/README.md, design.md 4.16)        → robot
 │   ├── omni_mcu/          ← mcu_link + protocol.py (no ROS): the MCU link, odometry, IMU; clock_sync.py: the
 │   │                        MCU clock map from the SYNC_OUT pulses (gpio_edges.py) or the echo         → robot
 │   ├── omni_cpp/          ← the robot's always-on nodes in C++ (the only implementation since Nov 7): mcu_link
@@ -59,6 +62,8 @@ ros/
 ├── foxglove/omni_layout.json   ← Foxglove layout: 3D (map, scan, true house, robot), status, a Teleop panel
 ├── tools/mujoco_view.py        ← MuJoCo's 3D view of the ROS sim, drawn on Windows (the bridge starts it)
 ├── tools/joystick_sender.py    ← Windows side of the joystick relay (Extreme 3D; the 3Dconnexion is ignored)
+├── tools/detect/               ← the objects node's PC side on Windows (the omni-detect venv): export_models.py
+│                                 (Ultralytics -> ONNX), detect_server.py (the GPU, DirectML; README.md)
 ├── tools/console_smoke.py      ← the operator console checked end to end in Edge (Playwright)
 ├── tools/pi_console.py         ← the robot computer's console page driven step by step in Edge (open, click, text, shot, errors)
 ├── tools/pi_robust.py          ← the robot computer's console: start/stop cycles and node kills, checked for leftovers

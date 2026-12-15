@@ -3,6 +3,7 @@ import { html, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { useGate } from "../features.js";
 import { MapView } from "../mapview.js";
 import { act, useStore } from "../ros.js";
+import { MissionPanel } from "../mission.js";
 import { Gate, Banner, DrivingPicker, HelpBox, SettingsForm } from "../ui.js";
 
 export function ExploreTab() {
@@ -54,10 +55,11 @@ export function ExploreTab() {
       <p class="dim" style="font-size: 12px">SLAM: ${slam.mode ? `${slam.mode}${slam.map ? ` on '${slam.map}'` : ""}` : slam.busy ? "starting..." : "not running"}</p>
       <${SettingsForm} tab="explore" />
     </div>
-    <div class="main">
-      <${MapView} marks=${marks}
+    <div class="main mapcol">
+      <${MissionPanel} missions=${["EXPLORE"]} compact />
+      <div class="mapbox"><${MapView} marks=${marks}
         hint=${exploring ? "Exploring: the map follows the robot (Fit shows all of it)" : "The map being made appears here"}
-        empty=${nav ? "Waiting for the robot's position..." : "Start 'Arm robot' to explore."} />
+        empty=${nav ? "Waiting for the robot's position..." : "Start 'Arm robot' to explore."} /></div>
     </div>
   </div>`;
 }

@@ -362,6 +362,13 @@ class SimParams:
     # on the nose under the lidar, 20 deg up, 90 x 58 deg (imx662_cam.py: tags, people, the room; the bridge's
     # front_cam:=imx662 renders it for omni_perception's people node); "none" = every earlier result
     front_camera: str = "none"
+    # Dec 10 (design.md 4.15, proposal): a forward global-shutter stereo pair for visual-inertial odometry, "ov9782" =
+    # two OV9782s on the nose with the camera module's own IMU (vio_cam.py; the bridge's vio:=true, omni_vio running
+    # OpenVINS); "none" = every earlier result
+    vio_stereo: str = "none"
+    # Dec 10: the home's walls, wood, fabric, tile and counters textured (home_textures.py) for the cameras: plain colours
+    # starve a feature tracker. False = every earlier result (the D435's colour finds were tuned on the plain home)
+    home_textures: bool = False
 
     # --- payload (design.md 15): what rides on the payload plate ------------------
     payload: str = "catch"             # "catch": the tilting catch / launch module; "arm": an SO-101 arm in its place
@@ -485,6 +492,10 @@ class SimParams:
             raise ValueError(f"front_camera {self.front_camera!r}: 'none' or 'imx662'")
         if self.front_camera != "none" and self.depth_camera != "d435" and not self.d435_box:
             raise ValueError("front_camera sits beside the D435: the arm robot (depth_camera='d435' or d435_box)")
+        if self.vio_stereo not in ("none", "ov9782"):
+            raise ValueError(f"vio_stereo {self.vio_stereo!r}: 'none' or 'ov9782'")
+        if self.vio_stereo != "none" and self.depth_camera != "d435" and not self.d435_box:
+            raise ValueError("vio_stereo sits beside the D435: the arm robot (depth_camera='d435' or d435_box)")
         if self.pod_pivot is not None and (self.suspension != "pod" or self.swing != "none" or self.is_swerve
                                            or self.n_wheels != 4):
             raise ValueError("pod_pivot needs suspension='pod' on the four-wheel X base (no swing, no swerve)")

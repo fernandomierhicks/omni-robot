@@ -1,6 +1,6 @@
 """The arm <-> D435 touch target (Dec 8): one white PLA print that lies on the floor in front of the arm. The camera
 measures it (its tags in the colour, its flat tops and faces in the depth) and the arm touches it (the fixed fingertip
-seated in a cone socket on each of its three posts), so camera and arm are tied to the same physical thing with no
+seated in a cone socket on each of its four posts), so camera and arm are tied to the same physical thing with no
 model of either in between. Fernando (Dec 8): "3d print something ... a known surface at a known distance and we can
 calibrate both systems"; floor heights and distances too.
 
@@ -9,13 +9,13 @@ calibrate both systems"; floor heights and distances too.
 The target (its frame: the plate's bottom face, centred; x away from the camera when it lies in front of the arm, y left,
 z up; mm):
   * a plate 170 x 120 x 5;
-  * three posts 26 x 26 of different heights (tops at z 20, 35 and 50: the depth's heights and range checked at three
+  * four posts 26 x 26 of different heights (tops at z 15, 20, 35 and 50: the depth's heights and range checked at four
     levels), each with a 90 deg cone socket in its top (16 mm across, the apex 8 mm down): the fixed finger's tip,
     straight down, sits in it at one point (SEAT, from the official finger's mesh: its tip is a 3.7 x 2.5 mm flat
     that meets the cone's wall 1-2 mm up);
   * the tag cube's three tags (tag36h11 ids 101-103, 30 mm; the tag sheet has a spare set) on paper in 0.4 mm recesses
-    on the plate's top, each with its top edge (the notch) away from the camera: the cube and the target are never in
-    view together;
+    on the plate's top, each with its top edge (the notch) toward the camera (TAG_TOP; as Fernando glued them, Dec 8):
+    the cube and the target are never in view together;
   * labels engraved 0.4 mm: each post's height, each tag's id, CAMERA at the near edge.
 Print: the plate's bottom on the bed, no supports (the sockets open upward; their 45 deg walls face up). 0.4 mm chamfer
 round the bed face. White PLA (the depth sees it best).
@@ -44,9 +44,16 @@ POST = 26.0
 POSTS = {"P20": (-66.0, 36.0, 20.0),      # name: x, y, top z (the floor at z 0); P20 near but to the side:
          # straight in front of the tags it hid a third of tag 103 from the pen camera (Dec 8)
          "P35": (66.0, 36.0, 35.0),
-         "P50": (66.0, -36.0, 50.0)}
+         "P50": (66.0, -36.0, 50.0),
+         # Dec 8: a fourth, the lowest (apex 7 mm up, nearer the grasps' height), in the free near corner. Not lower: the
+         # moving jaw, 0-20 deg open, hangs beside the post only 0.1-2 mm above the apex (its mesh), so an apex under
+         # ~6 mm would put it on the plate unless opened past 30 deg
+         "P15": (-66.0, -36.0, 15.0)}
 CONE_D, CONE_H = 16.0, 8.0               # the socket: 90 deg, 16 across at the top, the apex 8 down
 TAGS = {103: (-25.0, 0.0), 101: (20.0, 30.0), 102: (20.0, -30.0)}   # each tag's centre on the plate's top
+# each tag's top edge: -1 toward the camera (-x; the printed target's tags were glued so, Dec 8: the first look fitted
+# 95 px with them drawn the other way, 0.55 px turned), +1 away from it (the drawing before)
+TAG_TOP = -1
 BED_CHAMFER = 0.4
 LABEL_H, LABEL_D = 4.0, 0.4
 FINGER = CUBE_DIR / "reference" / "wrist_roll_follower_so101_v1.stl"
@@ -66,7 +73,7 @@ def build(labels: bool = True):
         body -= Box(RECESS, RECESS, RECESS_D + 0.01, align=(Align.CENTER, Align.CENTER, Align.MIN)).moved(
             Location((x, y, Z - RECESS_D)))
         body -= Box(1.6, 1.6, RECESS_D + 0.01, align=(Align.CENTER, Align.CENTER, Align.MIN)).moved(   # the top's notch
-            Location((x + RECESS / 2 + 0.8 - 0.01, y, Z - RECESS_D)))
+            Location((x + TAG_TOP * (RECESS / 2 + 0.8 - 0.01), y, Z - RECESS_D)))
     if not labels:
         return body
     labels = {"CAMERA": (-PLATE[0] / 2 + 5.0, 0.0, 90.0)}
@@ -83,8 +90,8 @@ def build(labels: bool = True):
 
 def tag_pose(x, y) -> np.ndarray:
     """T_target_tag (m): the solver's tag frame (z out of the face, x right, y up as the image is read), its top edge
-    toward +x (away from the camera), the paper's face RECESS_D - PAPER below the plate's top."""
-    n, up = np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0])
+    toward TAG_TOP * x (-1: toward the camera), the paper's face RECESS_D - PAPER below the plate's top."""
+    n, up = np.array([0.0, 0.0, 1.0]), np.array([float(TAG_TOP), 0.0, 0.0])
     M = np.eye(4)
     M[:3, 0], M[:3, 1], M[:3, 2] = np.cross(up, n), up, n
     M[:3, 3] = np.array([x, y, PLATE[2] - (RECESS_D - PAPER)]) / 1000.0

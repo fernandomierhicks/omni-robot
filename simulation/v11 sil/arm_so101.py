@@ -74,7 +74,9 @@ PAD_FRICTION = 1.1                             # TPU on a toy's plastic (est)
 # SO-101's own wrist mount looks along the fingers, through them for this): position in the gripper frame, the point
 # it looks at, vertical field of view, image size
 WRIST_CAM = dict(pos=(-0.030, 0.040, -0.060), look=(0.0, 0.0, -0.190), fovy_deg=60.0, width=640, height=480)
-GRIPPER_OPEN, GRIPPER_CLOSED = 1.0, -0.17      # rad: the joint at "wide open" and at its closed stop
+# rad: the joint at "wide open" and at its closed stop. Wide open is 97 deg, 3 under the joint's 100 deg limit: the
+# bench SO-101's jaw opens freely to 99 deg with no current rise (Dec 8); 1.0 (57 deg) was only half the jaw.
+GRIPPER_OPEN, GRIPPER_CLOSED = 1.69, -0.17
 # what the wrist camera sees of the gripper itself: the official meshes cut into slabs, each slab's bounding box
 # (gripper frame: z0, z1, x0, x1, y0, y1; the jaw in its own frame: y0, y1, x0, x1, z0, z1), measured once on the
 # meshes (the robot's code masks these pixels out of the wrist image)

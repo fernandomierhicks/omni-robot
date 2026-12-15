@@ -40,6 +40,7 @@ export function CalibrateTab() {
       <${ArmLoad} st=${st} />
       <${Launcher} cal=${cal} st=${st} run=${run} />
       <${Latency} res=${res.camera_latency} run=${run} />
+      <${StereoImu} st=${st} />
     </div>
     <div class="card"><${SettingsForm} tab="calibrate" /></div>
   </div>`;
@@ -154,5 +155,25 @@ function Latency({ res, run }) {
     <div class="row"><input type="number" step="1" value=${v} onInput=${(/** @type {any} */ e) => setV(e.currentTarget.value)} /> ms
       <button class="btn small primary" disabled=${v === ""} onClick=${() => run("calib_record", { proc: "camera_latency", value: parseFloat(v) }).then(() => setV(""))}>Record</button></div>
     ${last && html`<div class="result"><span class="dim">${clock(last.t)}:</span> ${last.summary} <span class="dim">(the sim assumes 50 ms)</span></div>`}
+  </div>`;
+}
+
+/** The VIO pair's calibration (design.md 4.15, proposal): what it will take once the cameras exist. In the sim the pair
+ *  and its IMU are exact (the frames come from the model), and OpenVINS refines the camera-IMU extrinsics and time
+ *  offset online (vio_monitor's calib_extrinsics / calib_timeoffset). @param {{st: any}} p */
+function StereoImu({ st }) {
+  const v = st?.vio;
+  return html`<div class="card">
+    <h2>VIO: stereo + IMU</h2>
+    <p class="dim">${v ? html`VIO is <b>${v.state}</b> on <span class="mono">${(v.cameras || []).join(", ")}</span> with
+      <span class="mono">${v.imu_topic || v.imu}</span>. OpenVINS refines the camera-IMU mount and time offset while it runs.`
+      : "VIO isn't running (only with the VIO pair: vio:=true; no cameras on the robot yet)."}</p>
+    <ol style="font-size: 13px; line-height: 1.6; margin: 6px 0 0 18px; padding: 0">
+      <li>Fix the pair on its holder; hold a printed checkerboard in view of both cameras at many angles and distances.</li>
+      <li>Record with the flight recorder's <b>vio</b> profile (Settings › Flight recorder), then move the robot by hand
+        in front of the board: turns on every axis, for the IMU.</li>
+      <li>Fit offline: <span class="mono">omni_calib</span>'s stereo calibration (both cameras and their baseline) and
+        camera-IMU rotation and time offset (<span class="mono">temporal.py</span>); the results go into the robot's
+        frames, which vio_monitor turns into OpenVINS's configuration.</li></ol>
   </div>`;
 }

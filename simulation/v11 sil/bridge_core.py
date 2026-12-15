@@ -97,6 +97,11 @@ class CoreConfig:
     # design.md 4.12 (proposal): the forward IMX662 on the arm robot's nose ("imx662"; the bridge renders it on
     # /front_cam/image_raw for omni_perception's people node) or none
     front_cam: str = "none"
+    # design.md 4.15 (proposal, Dec 10): the VIO stereo pair and its IMU on the arm robot's nose ("ov9782"; the bridge's
+    # vio:=true streams them for omni_vio) or none
+    vio_stereo: str = "none"
+    # Dec 10: the home's surfaces textured for the cameras (home_textures.py; on with the VIO pair by default)
+    textures: bool = False
     # the Launcher's live world (sim_world.World): the person, the clutter ("off", "toys", "all" = toys and larger
     # obstacles) and the house's thrower switched on and off while the sim runs
     live_world: bool = False
@@ -179,13 +184,15 @@ def arm_kw(c: CoreConfig) -> dict:
         raise ValueError(f"front_cam {c.front_cam!r}: 'none' or 'imx662'")
     if c.arm_model not in ("simple", "detailed"):
         raise ValueError(f"arm_model {c.arm_model!r}: 'simple' or 'detailed'")
+    if c.vio_stereo not in ("none", "ov9782"):
+        raise ValueError(f"vio_stereo {c.vio_stereo!r}: 'none' or 'ov9782'")
     return dict(arm_robot(c.arm_camera), floor_objects=toy_objects(c), front_camera=c.front_cam,
-                arm_model=c.arm_model, arm_seed=c.seed)
+                vio_stereo=c.vio_stereo, arm_model=c.arm_model, arm_seed=c.seed)
 
 
 MODEL_FIELDS = ("base", "assist", "wheel_model", "seed", "person", "payload", "objects", "n_objects", "live_world",
                 "terrain", "arm_camera", "props", "front_cam", "arm_model", "world", "home_doors", "air",
-                "home_furniture")
+                "home_furniture", "vio_stereo", "textures")
 
 
 def model_params(c: CoreConfig):
@@ -213,6 +220,8 @@ def model_params(c: CoreConfig):
     if c.world == "home":
         kw["home_doors"] = tuple(tuple(x) for x in c.home_doors)
         kw["home_furniture"] = int(c.home_furniture)
+        if c.textures:
+            kw["home_textures"] = True
     p = house.house_params(base, assist=c.assist, wheel_model=c.wheel_model, course=c.terrain, world=c.world, **kw)
     if c.payload == "arm":
         from robot_export import study_from_env      # OMNI_SIM_STUDY (the Nov 1 motor study); unset: p as is

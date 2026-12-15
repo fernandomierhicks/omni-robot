@@ -26,8 +26,8 @@ from __future__ import annotations
 
 import math
 
-FUN_MISSIONS = ("FETCH", "MESSAGE", "TOWER", "DANCE", "GOALIE")
-MODES_OK = {"FETCH": ("PICK", "TELEOP")}            # missions that switch the mode manager's mode as they go
+FUN_MISSIONS = ("FETCH", "MESSAGE", "TOWER", "DANCE", "GOALIE", "OBJECT")   # OBJECT: console_objects' pick
+MODES_OK = {"FETCH": ("PICK", "TELEOP"), "OBJECT": ("PICK", "TELEOP")}   # missions that switch the mode as they go
 LOOK_W = 0.7                                         # rad/s: a look round's turn (people and finds need still-ish frames)
 FIND_LOOKS = 4                                       # quarter turns a fetch looks in before it gives up
 FETCH_MIN_SCORE = 0.4                                # a find lists near misses too (color_vision.find): the right colour
@@ -116,7 +116,8 @@ class FunMixin:
             if self.goalie is not None:
                 ev.update(self.goalie.summary())
             if self.fun is not None:
-                ev.update({k: self.fun[k] for k in ("what", "text", "phase") if k in self.fun})
+                ev.update({k: self.fun[k] for k in ("what", "text", "phase", "camera", "cand", "stages", "in_bin")
+                           if k in self.fun})
                 if self.fun.get("kind") == "tower":
                     ev["tower"] = ((self.arm or {}).get("tidy") or {}).get("tower")
             self.ai_book.finish(t, "SUCCEEDED" if ok else "FAILED", self.wall_time(), text,
@@ -334,6 +335,8 @@ class FunMixin:
             return []
         if f["kind"] == "message":
             return self._message_tick(now)
+        if f["kind"] == "object":
+            return self.objects_tick(now)
         if f["kind"] == "fetch":
             if f["phase"] == "find" and now - f["t_phase"] > 20.0:
                 return self._fun_end(False, "Fetch: the find didn't answer")
@@ -422,8 +425,10 @@ class FunMixin:
     def fun_on_arm(self, s: dict, was) -> list:
         """omni_arm's /arm/state for FETCH and TOWER: a find's answer, the tidy's end."""
         f = self.fun
-        if f is None or self.mission not in ("FETCH", "TOWER"):
+        if f is None or self.mission not in ("FETCH", "TOWER", "OBJECT"):
             return []
+        if f["kind"] == "object":
+            return self.objects_on_arm(s, was)
         t = s.get("tidy") or {}
         ended = was is not None and was.get("tidy_on") and not s.get("tidy_on")
         if f["kind"] == "tower":
@@ -487,6 +492,8 @@ class FunMixin:
         f = self.fun
         if f is None:
             return []
+        if f["kind"] == "object":
+            return self.objects_nav_done(ok, why)
         if f["kind"] == "message":
             if f["phase"] == "go":
                 if not ok:

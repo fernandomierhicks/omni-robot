@@ -1041,6 +1041,9 @@ def test_the_arm_page_finds_picks_one_object_holds_it_then_bins_or_puts_it_down(
     c.now = 106.0
     r = c.command("arm", {"do": "scene"})
     assert r.ok and r.data["rows"] == 2
+    r = c.command("arm", {"do": "scene", "since": 1.0})                               # the page has it: not again
+    assert r.ok and r.data == dict(same=True, t=1.0) and r.effects == (("arm", {"verb": "scene"}),)
+    assert c.command("arm", {"do": "scene", "since": 0.5}).data["rows"] == 2           # a newer one: sent
     c.on_arm_state(dict(arm, tidy=None), 109.0)
     assert not c.command("arm", {"do": "scene"}).ok                                    # stale: asked again
     assert c.command("arm", {"do": "view", "mode": "depth"}).effects == (

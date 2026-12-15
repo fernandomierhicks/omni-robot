@@ -21,9 +21,10 @@ Subscribes /arm/request             std_msgs/String JSON {"verb": ...} from the 
                                       place {x, y, z | ahead, frame: odom | base}   put the held object down: at
                                                                     (x, y), its bottom at z, or ahead of the base (PICK)
                                       view {mode: color | depth, ttl}   the Arm page's picture: /arm/view_image at
-                                                                    3 Hz for ttl s (<= 30; the page renews it)
-                                      scene                         one /arm/scene (the depth as points, the find's
-                                                                    objects; arm_view.py), within a few frames
+                                                                    6 Hz for ttl s (<= 30; the page renews it)
+                                      scene                         /arm/scene (the depth and colour, the find's
+                                                                    objects; arm_view.py) for each new depth frame
+                                                                    (<= 6 Hz) for 2 s: the page renews it (Dec 8)
                                       find {id, color, shape, max_range}   the floor's candidates by colour and shape
                                                                     (color_vision.py): the answer is /arm/state's
                                                                     "found", the picture /arm/find_image
@@ -102,6 +103,7 @@ from nav_msgs.msg import Odometry
 from omni_interfaces.msg import ArmHardware, ArmMotion, ArmServoState
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
+from rclpy.event_handler import SubscriptionEventCallbacks
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import CameraInfo, Image, JointState
@@ -116,7 +118,7 @@ from omni_arm.brain_core import HEALTH_GRACE, MotionSync, state_from_joints
 from omni_arm.floor_vision import DepthFrame, decode_depth
 from omni_arm.jaw_grip import JawCal, JawGrip
 from omni_arm.kinematics import ArmConfig, ArmKinematics, config_path
-from omni_arm.manual import ArmManual, describe, show_poses
+from omni_arm.manual import TEACHABLE, ArmManual, describe, load_taught, save_taught, show_poses
 from omni_arm.manual import Plan as ManualPlan
 from omni_arm.pick import MJ_TO_OPTICAL, Inputs, TidyTask, camera_view, wrist_frame
 
@@ -132,6 +134,8 @@ def _pose(m: Odometry) -> tuple:
     p = m.pose.pose
     return (p.position.x, p.position.y, _yaw(p.orientation))
 
+
+CAM_SILENT = 10.0        # s: a look waiting this long for a depth frame says so (arm_brain's camera requests)
 
 class ArmBrain(Node):
     def __init__(self):
@@ -156,6 +160,13 @@ class ArmBrain(Node):
                                   "omni_calib's results store (every arm load calibration run is kept)")
         poses_path = p.text("poses_path", os.path.join(state, "arm_poses.json"), "the saved arm poses (the Arm page's)")
         cfg = ArmConfig(config_path(config))
+        # Dec 14 (Fernando: the CAD's stow is not where the real arm folds): the arm's own poses taught on this robot
+        # (teach_pose: where the arm is), over the config's; no rebuild
+        self.named_path = p.text("named_poses_path", os.path.join(state, "arm_named_poses.json"),
+                                 "the arm's own poses taught on this robot (stow, high, predrop, drop), over the config's")
+        self.taught = load_taught(self.named_path)
+        for k, q in self.taught.items():
+            cfg.poses[k] = list(q)
         floor_z = p.number("floor_z", 0.0, "m, base_link: the lowest any link may reach (0: the floor under the robot, "
                            "the arm clamped on a bench: the table top, 0.22 with its adapter on the table)", (-0.05, 0.6))
         for k in cfg.keep_out:
@@ -166,6 +177,19 @@ class ArmBrain(Node):
         self.cfg = self.kin.cfg
         self.fixed_base = p.flag("fixed_base", False, "the arm off the robot (the play pen): a tidy picks only what it "
                                  "reaches from where it stands and never drives the base")
+        self.grip_mid = p.number("grip_mid", 0.0, "a grasp's tool point (6 mm over the fingertips) at least this "
+                                 "fraction of the thing's top up: its middle height (0.5); 0 the fingertips 5 mm over the "
+                                 "floor (pick.PickParams.grip_mid)", (0.0, 1.0))
+        self.close_across = p.flag("close_across", False, "a pick's jaw closes along the robot's left-right only "
+                                   "(base_link y), fingers straight down (pick.PickParams.close_across)")
+        self.standoff = p.number("standoff", 0.0, "m: > 0, a pick brings the thing this far straight ahead of the depth "
+                                 "camera and looks and grasps from there, no creep, 0 the config's sweet spot "
+                                 "(pick.PickParams.standoff)", (0.0, 0.5))
+        self.far_top = p.number("far_top", 0.0, "m per m^2: a tidy's look follows a detection only when its top is over "
+                                "6 mm + this x r^2 (r m from the camera): far floor noise isn't a thing "
+                                "(pick.PickParams.far_top)", (0.0, 0.05))
+        self.far_px = p.number("far_px", 0.0, "px: ... and it is this many of the depth image's pixels wide at its "
+                               "range (pick.PickParams.far_px)", (0.0, 10.0))
         jaw_path = p.text("jaw_cal_path", "", "the jaw's own calibration (omni_arm.jaw_grip, characterization/arm/pen.py "
                           "jaw): where it closes on nothing and its grip current, \"\" = the CAD jaw model's gap")
         self.jaw_cal = JawCal.load(os.path.expanduser(jaw_path)) if jaw_path else None
@@ -188,12 +212,17 @@ class ArmBrain(Node):
         self.K_depth = self.K_wrist = None
         self.q_hist = deque(maxlen=200)
         self.want = {"depth": False, "wrist": False}
+        self.want_t = {"depth": -math.inf, "wrist": -math.inf}      # the last camera request (each kind)
+        self.want_t0 = {"depth": -math.inf, "wrist": -math.inf}     # when the task began wanting it
+        self.cam_silent_said = False
         self.events = deque(maxlen=12)
         self.n_ev = self.n_task_ev = 0
         self.traj_goal = None
         self.hw: ArmHardware | None = None
         self.t_hw = -math.inf
-        self.t_healthy = -math.inf
+        self.hw_stamp = 0.0                    # /arm/hw's stamp (the driver's clock)
+        self.t_healthy = -math.inf             # the joint state's stamp when the driver was last healthy
+        self.n_unhealthy = 0                   # joint states since
         self.connected = False
         self.estop = False                     # the driver says the e-stop is pressed: nothing moves
         self.motion_id = 0
@@ -216,12 +245,14 @@ class ArmBrain(Node):
         self.p_motion = self.create_publisher(ArmMotion, "/arm/motion", 10)
         self.p_find = self.create_publisher(Image, "/arm/find_image", 2)
         # the Arm page's view (Dec 7, arm_view.py): the annotated camera while the page asks (view: a keep-alive) and
-        # the scene (the depth as points, the objects as boxes) once per request; their inputs only meanwhile, in
+        # the scene (the depth and colour, the objects as boxes) for each new frame while asked (a keep-alive, Dec 8;
+        # once per request before); their inputs only meanwhile, in
         # their own callback group so the drawing never holds up the task's cycle
         self.p_view = self.create_publisher(Image, "/arm/view_image", 2)
         self.p_scene = self.create_publisher(String, "/arm/scene", 2)
         self.view_group = MutuallyExclusiveCallbackGroup()
         self.view_until, self.view_mode, self.scene_due = -math.inf, "color", False
+        self.scene_until, self.scene_stamp = -math.inf, None
         self.view_subs: list = []
         self.v_depth = self.v_color = self.v_pose = None
         self._view_timer = None
@@ -230,6 +261,12 @@ class ArmBrain(Node):
         self.p_camreq = self.create_publisher(String, "/arm/camera_request", 10)
         self.create_subscription(String, "/arm/request", self.on_request, 10)
         self.create_subscription(ArmHardware, "/arm/hw", self.on_hw, 10)
+        # the speed mode's arm speed (Dec 14, Fernando: "tie arm speeds to speed limits too. super slow = 20% arm
+        # speed"): mode_manager's /speed_mode "arm", a fraction of the servos' no-load speed, caps every motion sent
+        # (play(), the task's through MotionSync) but the load calibration's sweeps and an external trajectory's
+        self.arm_frac: float | None = None                 # None: no word from mode_manager, no cap
+        self.create_subscription(String, "/speed_mode", self.on_speed_mode,
+                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_timer(1.0, self.publish_state)
         self.T_depth = np.eye(4)
         c = self.cfg.cameras[0]
@@ -253,6 +290,41 @@ class ArmBrain(Node):
     def now(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
 
+    def _teach(self, name: str, q):
+        """One of the arm's own poses is where the arm is now (measured: the real arm over the CAD), kept in
+        named_poses_path and used from the next task on. The model's verdict on it is said, never a refusal."""
+        if name not in TEACHABLE:
+            self.event(f"teach: one of {', '.join(TEACHABLE)}")
+            return
+        if self.tidy_on or self.starting:
+            self.event("teach: not while a task runs")
+            return
+        q = [round(float(v), 5) for v in q]
+        self.taught[name] = q
+        try:
+            save_taught(self.named_path, self.taught)
+        except OSError as e:
+            self.event(f"teach {name}: not saved ({e})")
+            return
+        self.cfg.poses[name] = list(q)
+        self.kin._tidy_poses = None                   # the tasks' poses worked out again (pick.TidyTask.poses)
+        self.task = self._new_task() if self.task.state in ("IDLE", "DONE") else self.task
+        if name in self.manual.named:
+            self.manual.named[name] = np.asarray(q, float)
+        ok, why = self.kin.clear(np.asarray(q, float))
+        self.event(f"taught {name}: " + ", ".join(f"{math.degrees(v):.1f}" for v in q) + " deg"
+                   + ("" if ok else f" (the model says it hits the {why}: the real arm wins)"))
+        self.model_due = True
+        self.publish_state()
+
+    def _sub(self, *args, **kw):
+        """A subscription this node destroys at run time (a task's, a find's, the view's): without the default QoS event
+        handlers. Dec 14, on the robot: rclpy Jazzy's multi-threaded executor added a just-destroyed subscription's
+        event handler to its wait set on the other thread (InvalidHandle, unguarded there) and the brain died after a
+        tidy ended; subscriptions themselves it skips."""
+        return self.create_subscription(*args, event_callbacks=SubscriptionEventCallbacks(use_default_callbacks=False),
+                                        **kw)
+
     def event(self, text: str):
         self.n_ev += 1
         self.events.append(dict(n=self.n_ev, t=round(self.now(), 2), text=text))
@@ -264,8 +336,11 @@ class ArmBrain(Node):
 
     # -- the driver ------------------------------------------------------------------------------------------------
     def on_hw(self, m: ArmHardware):
+        if len(m.position) >= 5 and self.kin.maps_joints:   # the brain works in true angles (Dec 8: sag, joint corr.)
+            m.position = [float(v) for v in self.kin.to_true(m.position)]
         was = self.connected
         self.hw, self.t_hw, self.connected = m, self.now(), bool(m.connected)
+        self.hw_stamp = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
         if self.connected and not was:
             self.goal = np.array(m.position)
             self.motion, self.source = None, "hold"
@@ -316,11 +391,33 @@ class ArmBrain(Node):
         m.id = self.motion_id
         m.command, m.interpolation, m.guard = command, interpolation, guard
         m.times = [float(t) for t in times]
-        m.waypoints = [float(v) for w in waypoints for v in w]
+        # every goal leaves here: true angles to what the servos must read once the links sag (identity without
+        # compliance in the config; Dec 8)
+        m.waypoints = [float(v) for w in waypoints for v in self.kin.to_servo(w)]
         self.p_motion.publish(m)
 
+    def on_speed_mode(self, m: String):
+        """mode_manager's /speed_mode: its arm speed caps every motion from now on."""
+        try:
+            frac = json.loads(m.data).get("arm")
+        except (ValueError, AttributeError):
+            return
+        if frac is None:
+            return
+        frac = float(frac)
+        if frac != self.arm_frac:
+            self.event(f"arm speed capped at {100 * frac:.0f}% (the speed mode)")
+        self.arm_frac = frac
+        self.sync.vmax = self.vmax()
+
+    def vmax(self) -> float | None:
+        """The joints' top speed now (rad/s): the speed mode's share of the servos' no-load speed; None: no cap."""
+        return None if self.arm_frac is None else float(self.cfg.servos["speed"]) * self.arm_frac
+
     def play(self, motion, linear: bool = False):
-        """A pose / jog / gripper / manual motion: sent whole; the source goes back to hold when it ends."""
+        """A pose / jog / gripper / manual motion: sent whole, slowed to the speed mode's arm speed (in place); the
+        source goes back to hold when it ends."""
+        mo.cap_speed(motion, self.vmax())
         self.motion, self.source = motion, "pose"
         self.send(ArmMotion.MOVE, motion.t, motion.q, ArmMotion.LINEAR if linear else ArmMotion.QUINTIC)
         self._after(motion.t_end - self.now() + 0.05, lambda m=motion: self._motion_ended(m))
@@ -362,7 +459,8 @@ class ArmBrain(Node):
     def _listen(self):
         """The tidy's inputs, only while it runs: nothing here wakes the brain when the arm is idle."""
         info_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        ci = self.create_subscription
+        self.n_unhealthy = 0
+        ci = self._sub
         self.subs = [
             ci(Odometry, self.odom_topic, self.on_odom, 20),
             ci(Image, self.depth_topic, self.on_depth, 2),
@@ -372,14 +470,19 @@ class ArmBrain(Node):
             ci(JointState, "/arm/joint_states", self.on_joints, 10),
         ]
         if self.jaw_cal is not None:                     # the jaw's current: something in the fingers (jaw_grip)
-            self.subs.append(ci(ArmServoState, "/arm/servo", self.on_servo, 10))
+            self.subs.append(ci(ArmServoState, "/arm/servo", self.on_jaw_servo, 10))
 
     def _new_task(self) -> TidyTask:
         task = TidyTask(self.kin, fixed_base=self.fixed_base)
+        task.p.grip_mid, task.p.close_across = self.grip_mid, self.close_across
+        task.set_standoff(self.standoff)
+        task.p.far_top, task.p.far_px = self.far_top, self.far_px
         task.jaw = JawGrip(self.jaw_cal) if self.jaw_cal is not None else None
         return task
 
-    def on_servo(self, m: ArmServoState):
+    def on_jaw_servo(self, m: ArmServoState):
+        """The servos' currents for the tidy's grip (jaw_grip). Named apart from the load calibration's on_servo: it
+        once shared that name, the later def won, and the tidy never had a current (Dec 14, the robot's grasps)."""
         if len(m.current) == 6:
             self.servo_current = (self.now(), np.array(m.current))
 
@@ -518,9 +621,18 @@ class ArmBrain(Node):
             return
         t = self.now()
         hw = self.hw
-        if hw is not None and hw.ok and t - self.t_hw < 0.5:            # /arm/hw's health, 5 Hz
-            self.t_healthy = t
-        if t - self.t_healthy > self.health_grace:
+        # /arm/hw's health (5 Hz), judged on the driver's clock: both messages are its stamps, so the brain's own
+        # stalls (a step can take 0.6 s on the Pi) don't count as the servos'. Unstamped: this clock. And for as many
+        # joint states as the grace holds at the driver's 50 Hz: after a stall the queued /arm/hw catches up within a
+        # message or two. (Dec 14's "servo feedback unhealthy (missing [])" on the robot was real: the wrist roll
+        # stalled at stow, overload bit 32.)
+        tj = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        tj, th = (tj, self.hw_stamp) if tj > 0 and self.hw_stamp > 0 else (t, self.t_hw)
+        if hw is not None and hw.ok and tj - th < 0.5:
+            self.t_healthy, self.n_unhealthy = tj, 0
+        else:
+            self.n_unhealthy += 1
+        if tj - self.t_healthy > self.health_grace and self.n_unhealthy > max(3, int(self.health_grace * 50)):
             # a servo silent or reporting an error (or no word from the driver): hold where commanded, stop the base
             self.task.state, self.task.done_reason = "DONE", "servo feedback"
             self._end_tidy()
@@ -530,17 +642,35 @@ class ArmBrain(Node):
             self.event(f"tidy stopped: servo feedback unhealthy (missing {list(hw.missing) if hw else '?'}); holding")
             self.publish_state()
             return
-        q = np.array(m.position)
+        q = self.kin.to_true(m.position)
         self.q_hist.append((t, q.copy()))
         st = state_from_joints(t, q, m.velocity, m.effort)
         if self.servo_current is not None and t - self.servo_current[0] < 0.1:
             st.current = self.servo_current[1]
+        t_step = time.monotonic()
         out = self.task.step(t, Inputs(self.pose or (0.0, 0.0, 0.0), st, self.depth, self.wrist))
-        self._sync_goal(t)
+        took = time.monotonic() - t_step
+        if took > 0.3:                          # the task's cycle is the driver's 50 Hz: a long step stalls the brain
+            self.get_logger().warn(f"tidy step took {took:.2f} s ({self.task.state})", throttle_duration_sec=2.0)
+        self._sync_goal(self.now())             # now, after the step: a long step's new motion starts from here
         for kind, want in (("depth", out.want_depth), ("wrist", out.want_wrist)):
             if want and not self.want[kind]:
                 self.p_camreq.publish(String(data=kind))
+                self.want_t[kind] = self.want_t0[kind] = t
             self.want[kind] = want
+        # a look waiting on the depth camera (Dec 14: the D435 put to sleep under a running tidy, and LOOK waited for
+        # a frame for ever): ask again every 2 s, and say so once it has been silent CAM_SILENT s
+        d_t = self.depth.t if self.depth is not None else -math.inf
+        if self.want["depth"] and d_t < self.want_t0["depth"]:
+            if t - self.want_t["depth"] > 2.0:
+                self.p_camreq.publish(String(data="depth"))
+                self.want_t["depth"] = t
+            if t - self.want_t0["depth"] > CAM_SILENT and not self.cam_silent_said:
+                self.cam_silent_said = True
+                self.event(f"tidy: no depth frame for {CAM_SILENT:.0f} s ({self.task.state}): is the D435 asleep or "
+                           "unplugged? waiting")
+        elif self.want["depth"]:
+            self.cam_silent_said = False
         tw = Twist()
         if out.twist is not None:
             tw.linear.x, tw.linear.y, tw.angular.z = map(float, out.twist)
@@ -551,7 +681,9 @@ class ArmBrain(Node):
         if self.task.state == "DONE":
             self._end_tidy()
             tk = self.task
-            self.event(f"tidy done: {tk.picked} picked, {tk.failed} not ({tk.done_reason})" if tk.mode == "tidy" else
+            self.event(f"tidy done: {tk.picked} picked, {tk.failed} not"
+                       + (f", {tk.unreached} out of reach" if tk.unreached else "")
+                       + f" ({tk.done_reason})" if tk.mode == "tidy" else
                        f"{tk.mode} done: {tk.outcome or tk.done_reason}"
                        + (f", holding object {tk.held['id']}" if tk.held is not None else ""))
             self.publish_state()
@@ -585,8 +717,8 @@ class ArmBrain(Node):
             return
         if not self.find_subs:
             info_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-            ci = self.create_subscription
-            self.find_subs = [ci(Image, self.color_topic, self.on_color, 2)]
+            ci = self._sub
+            self.find_subs =[ci(Image, self.color_topic, self.on_color, 2)]
             if not self.subs:                  # the tidy's own subscriptions bring the pose and the depth otherwise
                 self.find_subs += [
                     ci(Odometry, self.odom_topic, self.on_odom, 20),
@@ -709,12 +841,12 @@ class ArmBrain(Node):
         elif verb == "gripper":
             if self.tidy_on:
                 return
-            gap = float(a.get("gap", 0.0))
+            gap = None if a.get("open") else float(a.get("gap", 0.0))     # open: wide open (gripper_open)
             plan = self.manual.gripper(gap, here, t, self.manual.speed(a) if "speed" in a else mo.SPEED_FRAC)
             if not plan.ok:
                 self.event(f"gripper: refused, {plan.why}")
                 return
-            if self.task.held is not None and gap > self.task.held["width"]:
+            if self.task.held is not None and (gap is None or gap > self.task.held["width"]):
                 self.task.held = None                    # opened by hand: let go
             self.play_plan(plan)
         elif verb in ("goto", "preview"):
@@ -745,6 +877,8 @@ class ArmBrain(Node):
                 self.publish_state()
                 return
             self.play_plan(plan)
+        elif verb == "teach_pose":
+            self._teach(str(a.get("name", "")).strip(), q)
         elif verb == "save_pose":
             name = str(a.get("name", "")).strip()
             why = self.manual.save(name, q)               # where the arm is: moved by hand with the torque off too
@@ -850,7 +984,7 @@ class ArmBrain(Node):
                 self.event(f"arm load calibration: {e}")
                 return
             self.cal_until = -math.inf
-            self.cal_sub = self.create_subscription(ArmServoState, "/arm/servo", self.on_servo, 10)
+            self.cal_sub = self._sub(ArmServoState, "/arm/servo", self.on_servo, 10)
             self.event(f"arm load calibration: {len(self.cal.steps)} steps")
             self.publish_state()
         elif verb == "cal_input":
@@ -1020,7 +1154,8 @@ class ArmBrain(Node):
         return res
 
     # -- the Arm page's view (arm_view.py) -------------------------------------------------------------------------
-    VIEW_HZ = 3.0
+    VIEW_HZ = 6.0                                        # Dec 8: 3 Hz looked choppy (the D435 gives 15)
+    SCENE_TTL = 2.0                                      # s: scenes keep coming this long after the page's last ask
 
     def _view_request(self, verb: str, a: dict):
         now = time.monotonic()
@@ -1029,9 +1164,10 @@ class ArmBrain(Node):
             self.view_until = now + min(30.0, max(1.0, float(a.get("ttl", 10.0))))
         else:
             self.scene_due = True
+            self.scene_until = now + self.SCENE_TTL
             self.view_until = max(self.view_until, now + 3.0)
         if not self.view_subs:
-            g, ci = self.view_group, self.create_subscription
+            g, ci = self.view_group, self._sub
             info_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.view_subs = [
                 ci(Image, self.depth_topic, lambda m: setattr(self, "v_depth", m), 2, callback_group=g),
@@ -1074,8 +1210,8 @@ class ArmBrain(Node):
         if self.hw is not None and len(self.hw.position) == 6:
             tool = [float(v) for v in self.kin.pose(np.array(self.hw.position))[0]]
         try:
-            if self.scene_due:
-                self.scene_due = False
+            if self.scene_due or (now <= self.scene_until and m.header.stamp != self.scene_stamp):
+                self.scene_due, self.scene_stamp = False, m.header.stamp
                 tid = (task or {}).get("target") or {}
                 sc = av.scene(frame, rgb, self.finder.result, pose, self.now(), target_id=tid.get("id"))
                 sc.update(tool=tool, task=None if task is None else dict(state=task["state"], mode=task.get("mode"),
@@ -1100,7 +1236,8 @@ class ArmBrain(Node):
         s = dict(connected=bool(up), source=self.source, port=self.hw.port if self.hw is not None else "",
                  tidy=self.task.status() if (self.tidy_on or self.task.state != "IDLE") else None,
                  tidy_on=self.tidy_on, events=list(self.events), found=self.finder.result,
-                 cal=self.cal.status() if self.cal is not None else None, cal_last=self.cal_last)
+                 cal=self.cal.status() if self.cal is not None else None, cal_last=self.cal_last,
+                 speed_cap=self.arm_frac)
         if self.fixed_base:                            # the pen: where a 3 cm cube has a grasp (base_link x, m)
             s["fixed_base"] = dict(reach_x=self.task.reach_band())
         man = dict(preview=self.preview.public(self.kin) if self.preview is not None else None,

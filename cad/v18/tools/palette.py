@@ -5,8 +5,9 @@ where there is one, written to STEP as sRGB (step_colour.py). cad/v18 README "Fi
     colour(name)   -> its (r, g, b) or None
 
     Jade White   the deck (four pieces + key), second floor, bin deck, the SO-101's printed parts, face frame / crown / speaker cover, brackets,
-                 posts, spacers, e-stop and switch housings, battery clips, roller cores and sleeves
-    Dark Gray    the suspension (fork halves, hangers, beam + pin + lug, towers, rings, 6804 retainer) and the five fins
+                 posts, spacers, e-stop housing, battery clips, roller cores and sleeves
+    Dark Gray    the suspension (fork halves, hangers, beam + pin + lug, towers, rings, 6804 retainer), the five fins and the switch housing
+                 (Dec 8)
     Orange       bumper, bin, lidar pedestal, arm tower with the D435 bracket
     Black        wheel hubs, wheel cartridges (cup + cap)
     TPU gray     roller treads (Gray #8e9089: Fernando's TPU, a little darker than Silver #a6a9aa)
@@ -39,13 +40,14 @@ RULES = (
     ('bin', 'orange'),                                                 # the bin
     ('bumper', 'orange'), ('pedestal', 'orange'),                      # the base's orange: the four bumper quarters and the lidar pedestal
     ('support', 'gray'),                                               # the five fins (support_front_L / R, support_side_L / R, support_spine)
+    ('key_fin', 'gray'),                                               # Dec 9: the glue-in keys on the fins' tops (with the fins)
     ('rx_deck', 'white'),                                              # the pod study's stand-in for the deck
     ('pod_', 'gray'), ('rx_', 'gray'),                                 # the suspension: fork halves, retainer; hangers, beam, pin, lug, towers, rings
     ('wheel_hub', 'black'), ('wheel_cartridge', 'black'),              # the wheel's hub and its bearing cartridge (cup + cap)
     ('roller_core', 'white'), ('roller_sleeve', 'white'),              # under the TPU
     ('roller_tread', 'tpu'),
     ('bracket', 'white'), ('post_', 'white'), ('spacer_', 'white'),    # brackets, clips, posts and spacers on the floors
-    ('housing_estop', 'white'), ('housing_switch', 'white'),
+    ('housing_estop', 'white'), ('housing_switch', 'gray'),           # Dec 8 (Fernando): the floor-1 rocker stand in Dark Gray
 )
 
 

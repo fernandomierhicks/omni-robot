@@ -34,7 +34,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REQ = struct.Struct("<4sBI")            # b"RNDQ", kind index, nq; then qpos float64
 RESP = struct.Struct("<4sBIII")         # b"RNDA", dtype index, h, w, channels; then the array
-KINDS = ("depth", "albedo", "wrist", "color")
+KINDS = ("depth", "albedo", "wrist", "color", "vio_left", "vio_right")    # vio_*: vio_cam's pair (Dec 10), grey
+VIO_KINDS = ("vio_left", "vio_right")   # these also send the mocap bodies (the people walking past: VIO's movers)
 DTYPES = (np.float32, np.float64, np.uint8)
 PORT = int(os.environ.get("OMNI_RENDER_PORT", 9881))
 
@@ -102,13 +103,16 @@ class RenderLink:
             self.failed = str(e)
             self.log(f"cameras: Windows render server not available ({e}); rendering here")
 
-    def raw(self, kind: str, qpos) -> np.ndarray:
+    def raw(self, kind: str, qpos, mocap=None) -> np.ndarray:
         if not self.ready:
             raise ValueError("render link not ready")
         w = time.perf_counter()
         q = np.ascontiguousarray(qpos, np.float64)
+        extra = b""
+        if kind in VIO_KINDS:                           # (mocap_pos, mocap_quat)
+            extra = b"".join(np.ascontiguousarray(a, np.float64).tobytes() for a in mocap)
         try:
-            self.conn.sendall(REQ.pack(b"RNDQ", KINDS.index(kind), len(q)) + q.tobytes())
+            self.conn.sendall(REQ.pack(b"RNDQ", KINDS.index(kind), len(q)) + q.tobytes() + extra)
             magic, dt, h, wd, ch = RESP.unpack(_recv(self.conn, RESP.size))
             if magic != b"RNDA":
                 raise ConnectionError("bad render reply")
@@ -177,12 +181,20 @@ def serve(host: str, port: int):
         raise
     print(f"serving {gl}", flush=True)
     n, t0 = 0, time.perf_counter()
+    vio = None
     while True:
         magic, k, nq = REQ.unpack(_recv(s, REQ.size))
         if magic != b"RNDQ":
             raise ConnectionError("bad request")
         q = np.frombuffer(_recv(s, 8 * nq), np.float64)
-        a = np.ascontiguousarray(cams.raw(KINDS[k], q))
+        if KINDS[k] in VIO_KINDS:
+            mc = np.frombuffer(_recv(s, 8 * 7 * m.nmocap), np.float64)
+            if vio is None:
+                from vio_cam import VioRenders
+                vio = VioRenders(m, d)
+            a = vio.raw(KINDS[k], q, (mc[:3 * m.nmocap].reshape(-1, 3), mc[3 * m.nmocap:].reshape(-1, 4)))
+        else:
+            a = np.ascontiguousarray(cams.raw(KINDS[k], q))
         dt = next(i for i, t in enumerate(DTYPES) if a.dtype == t)
         s.sendall(RESP.pack(b"RNDA", dt, a.shape[0], a.shape[1], a.shape[2] if a.ndim == 3 else 0) + a.tobytes())
         n += 1

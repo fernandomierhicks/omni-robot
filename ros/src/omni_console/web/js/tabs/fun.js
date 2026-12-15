@@ -5,6 +5,7 @@
 import { html, useRef, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { useGate } from "../features.js";
 import { act, useStore } from "../ros.js";
+import { MissionPanel, missionShown } from "../mission.js";
 import { Gate, Banner, HelpBox, SettingsForm } from "../ui.js";
 import { WRIST } from "./arm.js";
 import { mainCamera } from "./home.js";
@@ -14,10 +15,12 @@ const COLOURS = [["red", "#e53935"], ["orange", "#fb8c00"], ["yellow", "#fdd835"
   ["blue", "#1e88e5"], ["purple", "#8e24aa"], ["pink", "#ec407a"], ["any", "transparent"]];
 const SHAPES = [["any", "any shape"], ["square", "square"], ["round", "round"], ["long", "long"]];
 
-/** The running mission's line, its Stop. @param {{mission: string, idle: string}} p */
+/** The running mission's line, its Stop; the mission panel (mission.js) where the mission has steps and while its
+ * ending shows. @param {{mission: string, idle: string}} p */
 function Running({ mission, idle }) {
   const s = useStore("status");
   const st = s.status;
+  if (st?.strip?.steps?.length && missionShown(st, [mission])) return html`<${MissionPanel} missions=${[mission]} />`;
   const on = st?.mission === mission;
   return html`<div class="card">
     <h2>${on ? st.task : idle} ${on && html`<span class="badge green" style="margin-left: 6px">running</span>`}</h2>

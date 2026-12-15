@@ -70,6 +70,83 @@ the goal (the servos' own droop, ~1 deg at P 16), frozen while an outside torque
 motions): the servos raw, no reflex, no trim. The model comes from **Calibrate › Arm: load and gravity**
 (`omni_calib/arm_load.py`, its README item 10); the driver rereads `load_calibration` when the file changes.
 
+**Speed and the jaw (Dec 8).** Every move a task plays (tidy, fetch, place, tower) and every manual move without a
+speed of its own is capped at `motion.SPEED_FRAC` = 25% of the servos' no-load speed (`manual.SPEED_DEFAULT` is the
+same value). Before, tasks ran at 50%, and the swing up to the high pose was much faster than anything else. Picks
+and places open the jaw all the way (`PickParams.open_full`, the config's `gripper_open`) to grasp and to let go,
+not just the object's width + 3 cm. A task's straight tool lines (down to a grasp, the lift, a place's descent, the
+slide and rise after letting go) play as one smooth profile each (`TidyTask._line`: `motion.timed_line` and the driver's
+LINEAR, as manual nudges do), peaking at `PickParams.line_speed` = 4 cm/s. Before, each 5 mm waypoint got its own
+quintic: the arm stopped every 5 mm (move-stop-move). Joint-space moves still stop at their via poses (high, ready).
+Wide open is `gripper_open` = 1.69 rad (97°; v11 `arm_so101.GRIPPER_OPEN`). The bench SO-101's jaw opened freely
+to 99° with no current rise, so 97° keeps 3° under the joint's 100° limit. The old 1.0 rad (57°) was only half the jaw.
+The `gripper` verb's `open: true` goes there; the Arm page's Open buttons use it, and they used to stop at 70 mm (43°).
+The Arm page's 3D view (Dec 8): `arm_view.scene()` format 2 sends the depth itself (uint16 mm, the half-resolution
+grid whole: 76,800 points, against the 4,800 of before), its K and pose, and the colour as a JPEG. While the page
+asks (a 2 s keep-alive), arm_node sends one for each new depth frame, up to `VIEW_HZ` = 6. The page joins neighbouring
+points into a surface where their depths are close, paints it with the colour picture in WebGL, and lets the arm hide
+it. `arm_view.decode()` does the page's arithmetic for the tests.
+A manual tool pose may carry `into` (m), which puts the point that far inside the jaw. The tool point (the fixed
+finger's face) stops short of the point along the opening, so the fingers come down on either side of what is there
+and Close takes it, instead of the fixed finger landing on it. The page sets it to half a selected object's width
++ 8 mm, the pick's side clearance.
+
+**The grasp planner (Dec 9; `grasp.py`, `PickParams.planner`, on by default).** The pick used to see a thing as its
+footprint's oriented box: fingers straight down, closing across the short side at the box's middle (the box grasp,
+`TidyTask._grasp_for`). Now the close look (CHECK) keeps the depth's points round the thing, and `grasp.plan` scores
+the grasps the arm can make on them:
+- the scene: a 2.5 mm height map of the thing (its far side, hidden from the camera, filled by a half turn of what is
+  seen about its middle, into unseen cells only) and of its neighbours;
+- planar grasps, every closing line (15° apart, and the one level across the arm's plane) through every 5 mm strip:
+  the contacts' outline normals against the line (a pinched corner slips: under 0.8 not tried), the pad's contact, the
+  centre of mass off the strip, the width, the fingers' room from the neighbours and from the thing's own other parts
+  beside the strip (an L's other bar); the jaw opens wide only when that room allows;
+- arm grasps for the best of those: fingers straight down, or tilted 75/60/45° closing level across the arm's plane
+  (all a five-joint arm can do). Checked against the IK, the keep-outs and floor, the arm's capsules against the
+  neighbours along the whole approach, and the fingers beside the thing. A thing taller than `palm_clear` (45 mm, est)
+  over the fingertips is held higher up. A thing tall enough is also tried held higher up its side (farther reach);
+- the best one's hover and straight line in are checked (`with_line`).
+
+Tilted grasps and grips higher up reach farther: on the pen, a 40 mm cube at 0.48 m (straight-down reach ~0.45 m);
+the box grasp's band there is 0.26–0.365 m, the planner's 0.26–0.395 m. On the robot's higher mount, ~0.38 → 0.40 m.
+A cheap exact bound (`grasp.reachable`: the wrist's axis against the two links' reach whatever the pan) skips
+hopeless IKs (each costs ~60 ms). A plan takes 25–200 ms on the robot's arm and 0.5–1.3 s on the pen's (mostly the
+straight line's IKs, which the box grasp also paid at DESCEND).
+
+In the task: lines in, up and down follow the grasp's own fingers (`_fingers`: straight down with the yaw, tilted with
+the roll kept). A put-down of a thing held tilted keeps the grip as taken, turned to the arm's plane at the place
+(`_place_tilted`). A miss is remembered relative to the thing's middle, so the next plan scores a different grasp first
+(`tried`). The wrist camera's box fit moves a planned grasp only on a box-like thing (an L's box middle moved it off
+its bar in the sim), and only up to `refine_planned_max` (8 mm: on a 40 mm ball it put the middle 13 mm off where the
+close look had it within 3 mm, and the fixed finger pushed the ball away). With the planner, footprint boxes up to `plan_width` (10 cm) are looked at, and a thing with no
+grasp is skipped as too big. No points, or no grasp passes: the box grasp, as before. A tower's blocks always get the
+box grasp (square grips), never tilted. `kinematics.cross3` replaced `np.cross` in the IK's inner loop (same
+arithmetic, about half the time).
+
+Sim comparison (`simulation/v11 sil/studies/grasp_bench.py`, `results/grasp_bench.md`; 11 things incl. an L, a mug and
+a hammer, alone and 12–25 mm beside a 40 mm cube, 3 seeds, the arm's links touching the things): in the bin 63/66
+(95%) planned against 58/66 (88%) with the box grasp, 57 s against 63 s a run. The planner's three were all dropped
+beside the bin after a good pick (a mug, a cap: the bin's matter, design.md 7); the box grasp's grasps failed three
+times (a 40 mm cube beside another, twice, after four tries; a ball pushed away) and five dropped beside the bin.
+
+**Things side by side (Dec 9, found by the grasp bench).** `FloorMap` folded a thing 5 cm from another into it (any
+detection within 6 cm refined the nearest known object), and after a pick kept out every detection within 6 cm of the
+picked one: the second of two neighbours was never picked, whichever grasp (the tidy searched the room until its
+timeout). Now each known object takes one detection a look (nearest pairs first), a picked one keeps out only its own
+footprint, and the close look's other detections join the map (the target's first, so they can't refine it). The
+close look (CHECK) takes a detection for the target only if it is nearer the target than any other known thing (Dec
+10, the bench: a thin piece knocked over by the first grasp, and the retry grasped the ball 6 cm away as it).
+
+**The tag cube's joint correction (Dec 8; design.md 4.5).** A `robot_arm*.json` may carry `arm.joint_correction`
+(each joint's error as weights on sin q, cos q of its measured angle, the tag-cube fit's) and `arm.compliance` (a sag,
+rad per N m of gravity torque; tagcal installs none). `ArmKinematics.to_true` / `to_servo` map between what the
+servos read and the true angles that fk, ik and every plan use. `arm_brain` applies them at its boundary:
+`/arm/hw` and `/arm/joint_states` in, every `/arm/motion` out. `/arm/servo`'s goal therefore stays in servo angles.
+Without either key, both maps are the identity.
+- **Open:** these maps sit on top of the driver's own (the load model's `zero` and `compliance` above). On the
+  bench both are 0 (Dec 8), so only one map applies. A load calibration that sets them and a tag-cube fit (made on
+  the raw encoders) would have to be reconciled first.
+
 **By hand from a computer (Dec 4; the console's Payload › Arm page, `manual.py`).** The page draws the arm in 3D from
 arm_node's model (`/arm/state` `model`, sent once and kept by the console) with the robot's keep-outs, the measured
 joints at 5 Hz, and a goal's path. A goal is a **tool pose** (x, y, z of the tool point, the fixed finger's inner face
@@ -82,11 +159,27 @@ never clipped. **Nudges** move the tool in straight lines (robot or tool axes, 1
 bent at a singularity. **Show poses** (Dec 5, `manual.SHOW_POSES`, offered where clear): zero (the calibration's),
 look left / right / up / down. **Dance** (`gestures.DANCES`, verb `dance`): planned to its start pose, then a 10 s
 routine checked whole like a gesture (clear on the robot and on a bench). The page draws the arm from cad/v17's real
-parts (`ros/tools/arm_web_mesh.py` -> the console's `web/models/so101.json`). A **speed** slider (the page keeps it; 20% to start, the tidy's 50%). **Teach by hand**: Torque
+parts (`ros/tools/arm_web_mesh.py` -> the console's `web/models/so101.json`). A **speed** slider (the page keeps it; 20% to start; tasks and manual moves default to 25%, `motion.SPEED_FRAC`). **Teach by hand**: Torque
 off (hold the arm), put it there, Hold, Save current. Verbs: `/arm/request` `goto`, `preview`, `nudge`, `save_pose`,
 `delete_pose`, `model` (arm_brain's docstring). **The e-stop** (Dec 4: a signal to the Teensy only, the arm's 12 V
 stays on): `arm_driver` sees the MCU's mode ESTOP on `/mcu/state`, stops the motion, holds where it is and refuses MOVEs
 until it clears (`/arm/hw` `estop`); arm_brain ends a tidy or calibration and refuses moves; the page shows it.
+
+**Taught poses (Dec 14, Fernando: the CAD's stow is not where the real arm folds).** `teach_pose {name}` (the Arm
+page's Teach beside the arm's own poses; stow, high, predrop, drop) makes where the arm is now that pose on this robot:
+`arm_brain` keeps it in `named_poses_path` (`~/.omni/arm_named_poses.json`) and lays it over `robot_arm*.json`'s at
+every start; the tasks' poses are worked out again from the next task. A pose the model thinks collides is still taught
+(the event says so: the real arm wins). Driving needs the arm stowed: `mode_manager`'s `arm_out_blocks`.
+
+**Asleep on the robot (Dec 14, the Pi's CPU: an idle arm cost ~17% of a core, plus the D435).** `hardware.launch.py`
+on the robot (an MCU found) gives `arm_driver` `awake_topic:=/arm/awake` and the `realsense` node `wake_topic:=/arm/awake`
+(the arm brings the D435, colour registered, even without `depth:=true`). The console publishes `/arm/awake` (latched):
+true while the Arm page's **Wake arm** holds it (driving refused, Nav2 paused through its lifecycle manager, slam_toolbox's
+`pause_new_measurements`), during Tidy / Fetch / Tower / an object pick (full power, nothing paused), and for 60 s after any
+`/arm/request` that needs the camera (the AI's find / look / pick). Asleep, the driver runs its bus at `sleep_rate` (2 Hz)
+with the torque on, holding where it is, without the IMU and with the e-stop from `/mcu/state_10hz`; any `/arm/motion`
+wakes it at once and it sleeps again `sleep_after` s after the arm stopped (`/arm/hw` `asleep`). The camera is closed
+(only its depth streams asleep with `depth:=true`, for the height map). The sim and the bench (`mcu:=none`) stay awake.
 
 **What the arm sees, and picking from the page (Dec 7, on the bench pen).** `/arm/request` `view {mode: color|depth,
 ttl ≤ 30 s}` and `scene`: while asked (the page renews them), arm_node takes the depth camera's frames at 3 Hz

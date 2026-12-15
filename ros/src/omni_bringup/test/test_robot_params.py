@@ -38,6 +38,10 @@ NODES = {
     "omni_console": SRC / "omni_console" / "omni_console" / "mission_node.py",
     "image_preview": SRC / "omni_perception" / "omni_perception" / "image_preview.py",
     "people": SRC / "omni_perception" / "omni_perception" / "people_node.py",
+    "objects_d435": SRC / "omni_perception" / "omni_perception" / "objects_node.py",
+    "objects_front": SRC / "omni_perception" / "omni_perception" / "objects_node.py",
+    "vio_monitor": SRC / "omni_vio" / "omni_vio" / "vio_node.py",
+    "vio_view": SRC / "omni_vio" / "omni_vio" / "view_node.py",
 }
 NUM = r"(-?[0-9.eE+-]+|[A-Z_]+|c\.[a-z_]+)"
 

@@ -41,6 +41,10 @@ MODULES = (
     ("arm", "Arm", ("arm_node",)),
     ("arm", "Arm", ("arm_driver",)),
     ("people", "People", ("people_node",)),
+    ("objects", "Objects (YOLO)", ("omni_perception/objects",)),    # design.md 4.16: one per camera
+    ("vio", "VIO", ("run_subscribe_msckf",)),          # design.md 4.15: OpenVINS, and omni_vio's monitor
+    ("vio", "VIO", ("vio_monitor",)),
+    ("vio", "VIO", ("vio_view",)),
     ("face", "Face", ("face_node",)),
     ("voice", "Voice", ("omni_face", "brain")),
     ("ai", "AI (MCP)", ("omni_mcp",)),

@@ -427,7 +427,9 @@ SVC_POD = ('pod removal (v15: the pod drops out downward): unplug the XT30 at th
 SVC_ARM = 'arm module removal: unplug at the module'
 SVC_DECK = 'bin deck lift: unplug at the computer, or 150 mm slack'
 SVC_F1 = 'first floor: reached between the fins through the lidar layer, or with the second floor lifted (unplug at the slot\'s top first)'
-MOTOR_SOCKET = {'FL': 'blk_m1', 'FR': 'blk_m2', 'RL': 'blk_m3', 'RR': 'blk_m4'}
+MOTOR_SOCKET = {'FL': 'blk_m1', 'FR': 'blk_m2', 'RL': 'blk_m3', 'RR': 'blk_m4'}   # the XT30 block's old sockets (gone Dec 11)
+WAGO_BUS = ('Dec 11 (Fernando): the XT30 block is gone; the 6S bus is joined with WAGO connectors (or other), not drawn: this lead is '
+            'listed, not routed')
 CONNECTIONS = [
     # power, first floor (Dec 4, Fernando: no anti-spark module; the rocker switches the pack itself, on floor 1 by the INA226): the pack ->
     # the rocker (+ wire; the - wire runs on beside it) -> the 30 A inline fuse -> the INA226's shunt (high side) -> the XT30 block -> drives
@@ -441,21 +443,21 @@ CONNECTIONS = [
     dict(id='SW_CS', a='sw_out', b='cs_in', sig="6S switched, through the 30 A inline blade fuse (its holder in this lead), to the INA226's "
          'IN+ pad (soldered); the - wire alongside', conn='4.8 mm receptacle / soldered pad', lead='pair12', awg=12, amps=30.0, route=True,
          survive=SVC_F1, inline=[dict(kind='fuse', pref=0.5, lo=20.0, hi=-20.0, zmax=148.0)]),
-    dict(id='CS_BLK', a='cs_out', b='blk_in', sig="6S metered: the INA226's IN- pad (soldered) to the block's bus in (XT60); the - wire "
-         'alongside', conn='soldered pad / XT60', lead='pair12', awg=12, amps=30.0, route=True, survive=SVC_F1),
+    dict(id='CS_BLK', a='cs_out', b=None, sig="6S metered: the INA226's IN- pad (soldered) to the block's bus in (XT60); the - wire "
+         'alongside', conn='soldered pad / WAGO', lead='pair12', awg=12, amps=30.0, route=False, survive=WAGO_BUS),
     dict(id='BAL', a='battery', b=None, sig='6S balance lead (charging only)', conn='JST XH 7P', lead=None, awg=22, amps=0.0, route=False,
          survive="stays with the pack; its XH7 tucked against the pack's front end"),
-] + [dict(id=f'M_{n}', a=f'motor_{n}', b=MOTOR_SOCKET[n], sig='drive bus 6S + CAN1 in / out (the chain runs through every drive lead)',
-          conn='XT30(2+2)-F at the motor / XT30 + XH4 at the block', lead='motor', awg=18, amps=7.3, route=True, survive=SVC_POD)
+] + [dict(id=f'M_{n}', a=f'motor_{n}', b=None, sig='drive bus 6S + CAN1 in / out (the chain runs through every drive lead)',
+          conn='XT30(2+2)-F at the motor / WAGO', lead='motor', awg=18, amps=7.3, route=False, survive=SVC_POD + '. ' + WAGO_BUS)
      for n in ('FR', 'FL', 'RR', 'RL')] + [
-    dict(id='BLK_12', a='c12v_in', b='blk_12', sig="6S to the 12 V converter: its own input pigtail, trimmed, an XT30 crimped on, plugged "
-         "into the block (Dec 4)", conn='XT30 at the block', lead='pair18', awg=18, amps=6.0, route=True, survive=SVC_F1),
+    dict(id='BLK_12', a='c12v_in', b=None, sig="6S to the 12 V converter: its own input pigtail, trimmed, an XT30 crimped on, plugged "
+         "into the block (Dec 4)", conn='WAGO', lead='pair18', awg=18, amps=6.0, route=False, survive=WAGO_BUS),
     # Dec 3 (Fernando): no 5 V converter (an inline 5 V buck in each 5 V load's lead): BLK_5 and C5_OUT gone, the block's '5' XT30 a spare
-    dict(id='BLK_19', a='c19v_in', b='blk_19', sig="6S to the 19 V converter (on the deck, right lens): its input pigtail, trimmed, an "
-         "XT30 crimped on (Dec 4)", conn='XT30 at the block', lead='pair18', awg=18, amps=4.5, route=True, survive=SVC_F1),
-    dict(id='SIG_DOWN', a='blk_can', b='carrier_J6', sig="CAN1 H / L: the carrier (U2's 120 ohm is this end of the chain) to the drives' "
-         'chain at the block (Dec 4: its own lead; the INA226 has its own)', conn='XH2 both ends', lead='can', awg=26, amps=0.1, route=True,
-         survive=SVC_F1),
+    dict(id='BLK_19', a='c19v_in', b=None, sig="6S to the 19 V converter (on the deck, right lens): its input pigtail, trimmed, an "
+         "XT30 crimped on (Dec 4)", conn='WAGO', lead='pair18', awg=18, amps=4.5, route=False, survive=WAGO_BUS),
+    dict(id='SIG_DOWN', a='carrier_J6', b=None, sig="CAN1 H / L: the carrier (U2's 120 ohm is this end of the chain) to the drives' "
+         'chain at the block (Dec 4: its own lead; the INA226 has its own)', conn='XH2 / spliced into the drives\' CAN chain', lead='can', awg=26, amps=0.1, route=False,
+         survive=WAGO_BUS),
     dict(id='I2C_226', a='cs_sig', b='carrier_J21', sig="I2C to the INA226 (robot total current, the pack's voltage): its 6-pin header "
          '(Dupont 1 x 6) to J21', conn='Dupont 1 x 6 / XH4', lead='i2c4', awg=26, amps=0.01, route=True, survive=SVC_F1),
     dict(id='ESTOP', a='estop', b='carrier_J19', sig="the e-stop's NC contact (Dec 4: a signal only; the Teensy reads it and stops the drives "

@@ -15,8 +15,9 @@ OpenCV's SGBM: VERIFY its rate on the Orin) gives a depth image in the left came
   5  each object: its middle (across the view the footprint's, along it its top's: a ball's far side is hidden),
      its height (95th percentile), its footprint's long and short sides and yaw (PCA of the top-down points), the
      number of points behind it
-FloorMap keeps them in the odom frame over many looks: a detection within 6 cm of a known object refines it, a known
-object the camera should see (in view, in range) but doesn't is dropped after misses, picked ones are kept out.
+FloorMap keeps them in the odom frame over many looks: a detection within 6 cm of a known object refines it (one
+detection per object a look, nearest first), a known object the camera should see (in view, in range) but doesn't is
+dropped after misses, and a picked one's footprint is kept out (not 6 cm round it: a neighbour stays pickable).
 """
 
 from __future__ import annotations
@@ -345,16 +346,20 @@ class FloorMap:
     def update(self, t: float, dets_odom: list, in_view=None):
         """in_view(x, y) -> bool: whether this look should have seen a known object (for dropping it)."""
         used = set()
-        for d in dets_odom:
-            best, bd = None, self.merge
-            for o in self.tracked:
-                if o.status in ("picked", "gone"):
-                    continue
-                dist = math.hypot(o.det.x - d.x, o.det.y - d.y)
-                if dist < bd:
-                    best, bd = o, dist
+        # nearest pairs first, each known object refined by one detection a look: two things side by side stay two
+        # (Dec 9: a cube 5 cm from another was folded into it, and never picked)
+        pairs = sorted(((math.hypot(o.det.x - d.x, o.det.y - d.y), i, o) for i, d in enumerate(dets_odom)
+                        for o in self.tracked if o.status not in ("picked", "gone")), key=lambda p: p[0])
+        match = {}
+        for dist, i, o in pairs:
+            if dist < self.merge and i not in match and o.id not in {m.id for m in match.values()}:
+                match[i] = o
+        for i, d in enumerate(dets_odom):
+            best = match.get(i)
             if best is None:
-                if any(o.status == "picked" and math.hypot(o.det.x - d.x, o.det.y - d.y) < self.merge
+                # a picked object's leftover is inside its own footprint; a neighbour beside it is not
+                if any(math.hypot(o.det.x - d.x, o.det.y - d.y) < min(self.merge, 0.5 * max(o.det.length,
+                                                                                             o.det.width) + 0.005)
                        for o in self.tracked if o.status == "picked"):
                     continue
                 self.tracked.append(Tracked(self._next, d, t_seen=t))

@@ -36,6 +36,13 @@ class NavBringup:
         self.t_retry = now                   # no reset sooner than RETRY_S after the console starts
         self.t_active = None
         self.resets = 0
+        self.paused = False                  # Dec 14: paused on purpose (the arm awake): no reset, said so
+
+    def set_paused(self, paused: bool, now: float):
+        """The console paused Nav2 (the arm woken) or resumed it: a paused Nav2 is never reset; a resumed one gets
+        RETRY_S to come back before it counts as stalled."""
+        self.paused = paused
+        self.t_step = self.t_retry = now
 
     def feed(self, msg: str, now: float):
         """One lifecycle_manager_navigation log line."""
@@ -68,7 +75,7 @@ class NavBringup:
 
     def should_reset(self, now: float, up: bool, active: bool, in_map: bool) -> bool:
         """A failed or stalled bring-up, the map frame there, the last reset RETRY_S ago: reset and start it again."""
-        if not up or active or not in_map or now - self.t_retry < RETRY_S:
+        if not up or active or not in_map or self.paused or now - self.t_retry < RETRY_S:
             return False
         return self.failed or now - self.t_step > STALL_S
 
@@ -89,6 +96,8 @@ class NavBringup:
             self.t_active = self.t_active or now
             return dict(d, state="active", done=self.total(), text="Nav2 is active: Go To, Patrol and Explore can run")
         self.t_active = None
+        if self.paused:
+            return dict(d, state="paused", text="Nav2 and SLAM are paused while the arm is awake (Arm page: Sleep arm)")
         if not in_map:
             return dict(d, state="waiting", text="Nav2 waits for the map frame (load a map; SLAM is starting)")
         if self.failed:

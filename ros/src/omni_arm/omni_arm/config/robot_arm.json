@@ -355,7 +355,7 @@
    ],
    "fingertip_below_tool": 0.006,
    "gripper_closed": -0.17,
-   "gripper_open": 1.0
+   "gripper_open": 1.69
   },
   "wrist_cam": {
    "body": "arm_gripper",

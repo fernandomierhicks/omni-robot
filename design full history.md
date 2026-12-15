@@ -5892,3 +5892,7 @@ Section 4.5, the two bullets before (the first was wrong: the fingers are white,
 "**The fingers are invisible to the depth (Dec 7):** the D435 gets no depth off the SO-101's black PLA fingers (black holes where the model puts them; the plate around them measures). So the depth can't check the hand directly. Fitting the arm in the depth (`omni_arm.grip_fit`, `arm-pen gripcal`) needs the white tag cube in the jaw or light-coloured fingers. On the bare hand's edges x looked 5–8 mm short (the depth puts the hand nearer the robot than the encoders do), matching a pick that lands short of the object's middle: unconfirmed."
 
 "**Open:** the depth's own scale (`d435_optics.py depthcheck`), `gripcal --cube`, and a touch test for millimetre accuracy."
+
+## December 8, 2026 — design.md text replaced by the joint correction
+
+Section 4.5, the bullet before: "**It installs the fit without sag,** because omni_arm applies none: the sag fit used without sag missed by 7 mm. Applying the sag in omni_arm is open."

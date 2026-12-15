@@ -4,7 +4,17 @@ Bench controller for 6 Feetech ST3215/STS3215 smart servos (SO-101 arm) using an
 
 Run Python tools with the sim venv (`C:\Users\ferna\.venvs\omni-robot-sim\Scripts\python.exe`, `pyserial` + `pygame`; note that this venv has no `tkinter`).
 
-## Wiring
+## The servo link: the Waveshare adapter (Dec 11), or the ESP8266 bridge
+
+Since Dec 11 the arm hangs on a **Waveshare Bus Servo Adapter** (CH343, `COM10` on this PC, VID:PID `1a86:55d3`): the
+USB serial is the servo bus itself, at 1,000,000 bps, with no handshake and no echo of the PC's own packets. The
+servos' 12 V goes into the adapter's DC jack. `tcp_bridge.py`, `bench_calibrate.py` and `servo_gui.py` find the link
+themselves (`feetech.find_servo_port`): the Waveshare adapter when one is plugged in, else the ESP8266 bridge below
+(CP2102, 921,600 bps, `?BRIDGE` check). `--port COMx` picks one; `tcp_bridge.py --adapter waveshare|esp8266` overrides
+the guess from the chip. Everything above the relay (`tcp:127.0.0.1:5770`, arm_driver, the console) is unchanged.
+First probe, Dec 11: all six ids answer, 12.0–12.2 V, 21–24 °C; ghost ids 20 / 77 / 200 silent (no echo).
+
+## The ESP8266 bridge's wiring (Dec 5 – Dec 10)
 
 ST3215 TTL logic accepts 2.0–5.0 V (`V_IH`) and works directly with ESP8266 3.3 V GPIO.
 
@@ -25,18 +35,21 @@ Note: NodeMCU `D4` (`GPIO2`) has an onboard pull-up and must stay high/idle at b
 | `feetech.py` | Minimal Feetech STS3215/ST3215 packet codec & `FeetechBus` (`PING`, `READ`, `WRITE`, `SYNC_WRITE`, `SYNC_READ`) |
 | `servo_gui.py` | 6-slider `pygame` GUI for SO-101 IDs 1–6 (`shoulder_pan` .. `gripper`), plus **Setup / Cal** mode (`Tab`): scan `0–252`, assign servo IDs, zero current pose to `2048`, record min/max limits, toggle `drive_mode`, write EEPROM limits, and export `so101_calibration.json` |
 | `test_arm_bridge.py` | Protocol & `FeetechBus` unit tests |
-| `tcp_bridge.py` | The bridge as a TCP servo bus (`127.0.0.1:5770`) for the robot's own `arm_driver` in WSL; `--probe` checks the bridge, pings 1–6 and reads the supply |
+| `tcp_bridge.py` | The servo link (the Waveshare adapter, else the bridge) as a TCP servo bus (`127.0.0.1:5770`) for the robot's own `arm_driver` in WSL; `--probe` checks the link, pings 1–6 and reads the supply |
 | `bench_calibrate.py` | `so101_calibration.json` in the robot's convention (see below); without `--zero`, read-only angles |
 | `bench_steps.json`, `arm_bench.cmd` | The arm bench: the console's Arm page drives this arm through the robot's arm stack |
 | `d435_bridge.py`, `arm_pen.cmd`, `pen.py` | The arm pen (Dec 6): the D435 on Windows as a TCP stream (`--probe`: the camera and its mount), the pen's launcher, its find / pick / trials terminal |
 | `tagcal.py`, `tagcal_depth.py`, `tag_cube/` | The arm + camera calibration from the tag cube on the finger; the depth checked against the colour on the same cube (Dec 8) |
+| `joint_error_study.py` | Richer joint models (sag, per-joint harmonics) scored on poses each never saw: which one tagcal installs (Dec 8) |
+| `wrist_optics.py`, `wrist_cam_nominal.json` | The wrist camera (Dec 11: a cheap 640 x 480 USB module, hand-slid focus, on the official SO-101 hex-nut wrist mount): its board (`board`, 12.7 mm squares), a focusing window (`focus`); the mount's pose on the gripper from the official STL placed on the wrist roll's nut recesses (the calibration's prior: ~7 cm out beside the wrist servo, 25° in toward the fingers, the object ~19 cm away at the close look) |
 | `cal_target/`, `target_cal.py` | The touch target (Dec 8): a print the camera sees and the fingertip touches; the depth camera fitted to the touches (`pen.py target`) |
 
 ## The arm bench: the console's Arm page on this arm (Dec 5)
 
 ```
 console page (localhost:8090, Arm) -> mission_node -> arm_brain (plans, checks) -> arm_driver (50 Hz, C++)
-  -> tcp:127.0.0.1:5770 -> tcp_bridge.py (Windows) -> COM14 -> ESP8266 -> servos
+  -> tcp:127.0.0.1:5770 -> tcp_bridge.py (Windows) -> COM10 -> Waveshare adapter -> servos
+                                                     (until Dec 10: COM14 -> ESP8266 -> servos)
 ```
 
 `ros/omni.sh arm-bench` runs its own console (page 8090, rosbridge 9092, ROS domain 42, state `~/.omni_armbench`), so it
@@ -352,6 +365,8 @@ The scheme, in order:
    at 5, 20, 35 and 50 mm for the depth, and a cone socket in each post for the fixed fingertip. Run it in the
    session's order:
    - `ros/omni.sh arm-pen target new` starts a session in `~/omni_data/pen/target_<stamp>/`.
+   - **`arm_target.cmd`** (double-click) runs the whole thing in one window: a new session or the latest, `place`
+     rounds, then `solve --apply`.
    - Lay the target flat ahead, its CAMERA edge toward the arm, with its middle at x 0.34–0.36 m (farther, the far posts are out of reach), turned 0–25°. Then run
      `ros/omni.sh arm-pen target place`, which does the following:
      - The arm goes high, opens its jaw and looks: tags and depth. It prints where the config's camera puts the target.
@@ -407,6 +422,101 @@ The scheme, in order:
     | Tags vs depth | 3.0 mm | 5.0 mm |
 
   - Passed. On the cube, the depth's own noise is now the largest term: the cube is 4 cm, at 16–30 cm from the D435.
+- **`--low` (tagcal and cubecheck): the cube down at the floor grasps.** The cube runs never went where a pick
+  grasps, because the config's floor kept them above the plate. With the plate gone, the D435 sees nothing under the
+  reach: no surface at x 0.30–0.54 m down to 10–30 cm below the old plate.
+  - **How it works:** `--low` swaps in `tagcal.low_config` for the run, with the floor keep-out at −6 cm and the stand
+    kept as a box behind x 0.30. A third of the poses aim at the grasps (fingers 60–100° down, the tool at x
+    0.30–0.42, y ±0.08, down to 3 cm under the old floor).
+  - **Afterwards:** it puts the pen's config back, first thing in cleanup and again at exit.
+  - **The plan:** 90 poses, 30 low, with the cube down to 34 mm below the old floor.
+  - **The low run** (`tagcal_20261208_103516`, 89 poses, 84 views used): passed and installed. rms 1.42 px without
+    sag (1.30 with), tool sigma 0.69 mm. The zeros moved under 0.7° from the morning's run.
+    - **The cube went less low than planned:** its centre reached 12 mm under the old floor, not 34 mm. The
+      deepest poses were refused or out of the camera's view.
+    - **Model, tags and depth by cube height** (medians, in-sample):
+
+      | Cube centre | Poses | Model vs tags | Model vs depth | Tags vs depth |
+      | --- | --- | --- | --- | --- |
+      | Under the old floor | 8 | 0.7 mm | 3.0 mm | 2.8 mm |
+      | 0–5 cm | 40 | 0.8 mm | 2.5 mm | 2.3 mm |
+      | Above 5 cm | 37 | 1.8 mm | 2.7 mm | 2.2 mm |
+
+  - **The live check after it** (`cubecheck_20261208_105036`, 12 fresh poses, 4 aimed low): passed.
+
+    | Pair | Median | 90% within |
+    | --- | --- | --- |
+    | Commanded vs tags | 1.2 mm | 2.0 mm |
+    | Commanded vs depth | 2.1 mm | 3.2 mm |
+    | Measured vs tags | 1.1 mm | 1.8 mm |
+    | Measured vs depth | 1.8 mm | 3.3 mm |
+    | Tags vs depth | 1.5 mm | 3.3 mm |
+
+    Its single pose below the old floor: 0.8 mm to the tags, 3.1 mm to the depth.
+  - **Two fixes got it running:**
+    - **A restarted arm_node answers nothing for its first 40–60 s.** Its first state works out
+      `pick.reach_band`, about 0.5 s for each of 100 x positions (py-spy). It also numbers its events from 1
+      again. `pen.restart_stack` now waits up to 180 s, re-sends `hold` until a new `holding` event comes back
+      (events matched by number and time), and makes a new publisher every third try.
+    - **The exit hook put the pre-run config back over the install** (the first low run's calibration was undone
+      this way). `put_back` now runs once, then disarms.
+  - **Earlier tries:** the first (`tagcal_20261208_090646`) was cut short when the arm was switched off. Its
+    interrupt left the low copy in place; the config was restored by hand, and the cleanup is fixed.
+
+**Dec 8 afternoon: what limits the cube runs, and the joint correction.**
+- **The error budget** (the low run and its live checks):
+
+  | Source | Measured | At the cube |
+  | --- | --- | --- |
+  | Tag corners on a still arm, frame to frame | 0.24 px rms (1,700 corners) | ~0.1 mm across, ~0.3 mm along the view (est) |
+  | Servo stop: measured minus commanded | median ~1 encoder count (0.08–0.11°), 90% within 0.2–0.25° | ~0.5–0.8 mm on a commanded pose |
+  | Encoder resolution | 0.088° | ~0.15 mm |
+  | The arm model (the fit's residual) | 0.97 px per view (median) against 0.24 px of jitter | ~1 mm |
+  | Tags vs depth (no arm involved) | 1.5–3 mm (median) | the floor of the three-way check |
+
+  The camera is not the limit. Most of the fit's residual was the arm doing something the model didn't describe.
+- **`joint_error_study.py`** fits richer models of the joints and scores each on poses it never saw: 5-fold within
+  a session, the session's live check, and one session's fit on the other session's poses. The cube centre
+  against its tags (median mm):
+
+  | Model | Held out (low run / morning) | Its live check | Fit on the other session: its poses, its live check (low / morning) |
+  | --- | --- | --- | --- |
+  | Plain (what was installed) | 0.87 / 0.96 | 1.09 / 1.38 | 1.14, 1.02 / 1.02, 1.62 |
+  | + sag | 0.76 / 0.84 | 0.58 / 1.11 | 1.12, 0.87 / 1.00, 1.10 |
+  | **+ each joint's sin q, cos q** | **0.56 / 0.71** | **0.48 / 0.94** | **0.90, 0.92 / 0.82, 0.88** |
+  | + the 2x harmonics too | 0.54 / 0.77 | 0.50 / 1.05 | 0.84, 0.85 / 0.87, 1.05 |
+  | + sag and 1x, 2x | 0.51 / 0.72 | 0.47 / 1.26 | 1.14, 1.05 / 0.92, 1.02 |
+
+  - **The 1x terms win steadily,** 0.3–0.5 mm better than the plain fit everywhere, also across sessions. The sag
+    adds nothing over them: a 1x term takes up the sag's shape. The 2x terms fit noise. Their weights differ between
+    sessions because they trade with the zeros and links; the predictions are what the poses pin. Pan's terms repeat
+    (sin +0.9°, sin 2x −0.45°), so pan's encoder is likely non-linear (unconfirmed).
+  - **Installed since Dec 8:** `tagcal.solve` fits `INSTALL_BASIS` (`omni_calib.arm_calib.harmonics(1)`, the solver's
+    new `joint_basis`). `apply_to_config` writes the weights as `arm.joint_correction`.
+    - omni_arm maps the servos' angles to true ones with it (`ArmKinematics.to_true` / `to_servo`; also
+      `arm.compliance`, a sag, if a config has one).
+    - arm_brain applies the maps at its boundary: `/arm/hw` and `/arm/joint_states` in, every `/arm/motion` out.
+    - Without either key, nothing changes.
+  - **Reinstalled on the low run** (`tagcal_20261208_103516`): 1.16 px (1.42 plain), the cube 0.5 mm from its tags
+    (calibrated vs tags, in-sample).
+  - **Live check after it** (`cubecheck_20261208_124622`, 12 fresh poses, 4 aimed low): passed.
+
+    | Pair | Before (10:50, plain) | After (joint correction) |
+    | --- | --- | --- |
+    | Measured vs tags | 1.1 mm | 0.7 mm |
+    | Commanded vs tags | 1.2 mm | 1.3 mm |
+    | Measured vs depth | 1.8 mm | 2.5 mm |
+    | Tags vs depth | 1.5 mm | 3.0 mm |
+
+    The model now knows where the arm is better. Where it goes on command is now limited by the servos' stop (~1
+    count). The depth's spread on these 12 poses (tags vs depth 3.0 mm) is the depth, not the arm.
+- **Gotchas found on the way:**
+  - **Old session configs carry a stale `arm.compliance`.** The morning's first install (the sag fit) left it
+    behind, and nothing read it until now. `tagcal.as_run` drops it when re-analysing a session.
+  - **`/arm/servo`'s goal is in servo angles.** pen.py compares it with `servo_rad(q)` (`goto_settled`). Comparing
+    it with the true angles skipped every pose once the correction was installed.
+  - **Stop pen.py with an interrupt (`stopmine`), never by killing its wrapper.** A kill skips its cleanup and
+    leaves the low copy installed. It happened once and was restored from the live check's `config.json`.
 
 **Where things can be picked: a thin strip.** The fingers-down grasp reaches x 0.26–0.365 m (base_link, the robot's
 centre; the pan axis is at x 0.179) and the D435 sees the floor from x 0.311 m. So objects go **x 0.32–0.36 m**, i.e.

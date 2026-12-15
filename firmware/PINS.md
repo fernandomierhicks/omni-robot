@@ -19,7 +19,7 @@ Generated from `lib/omni_fw/board_teensy41.h` by `sil/build_sil.py --pins` (the 
 | 14 | Serial3 TX: RoboClaw (feed motors) |
 | 15 | Serial3 RX: RoboClaw (feed motors) |
 | 17 | Serial4 TX (half duplex): STS3250 tilt servo bus |
-| 18 | I2C0 SDA: INA3221 (CH1: battery voltage and current) |
+| 18 | I2C0 SDA: INA3221 (CH1 battery, CH2 12 V rail, CH3 19 V rail) |
 | 19 | I2C0 SCL: INA3221 |
 | 22 | CAN1 TX: DM-2325 x4 |
 | 23 | CAN1 RX: DM-2325 x4 |

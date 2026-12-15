@@ -201,3 +201,12 @@ def test_set_id_and_zero_here():
     assert regs[REG_MIN_LIMIT[0]] == 900
     assert regs[REG_MAX_LIMIT[0]] == 3100
 
+
+
+def test_port_kind_tells_the_waveshare_adapter_from_the_esp8266_bridge():
+    from feetech import DEFAULT_BAUD, WAVESHARE_BAUD, link_baud, port_kind
+    assert port_kind("USB-Enhanced-SERIAL CH343 (COM10)", r"USB VID:PID=1A86:55D3 SER=5C93152972") == "waveshare"
+    assert port_kind("Silicon Labs CP210x USB to UART Bridge (COM14)", "USB VID:PID=10C4:EA60") == "esp8266"
+    assert port_kind("Standard Serial over Bluetooth link (COM3)", "BTHENUM") is None
+    assert link_baud("waveshare") == WAVESHARE_BAUD == 1_000_000
+    assert link_baud("esp8266") == DEFAULT_BAUD

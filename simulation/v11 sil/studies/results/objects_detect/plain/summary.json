@@ -1,0 +1,53 @@
+{
+ "yolov8s-oiv7/d435": {
+  "frames": 20,
+  "with_person_box": 0,
+  "person_place_err_median_m": null,
+  "ms_median": 73.0,
+  "boxes": 3,
+  "labels": {
+   "Flag": 2,
+   "Ball": 1
+  }
+ },
+ "yolov8s-oiv7/front": {
+  "frames": 20,
+  "with_person_box": 5,
+  "person_place_err_median_m": 0.22,
+  "ms_median": 71.7,
+  "boxes": 8,
+  "labels": {
+   "Person": 5,
+   "Lamp": 2,
+   "Balloon": 1
+  }
+ },
+ "yolo11s/d435": {
+  "frames": 20,
+  "with_person_box": 0,
+  "person_place_err_median_m": null,
+  "ms_median": 54.5,
+  "boxes": 6,
+  "labels": {
+   "kite": 2,
+   "airplane": 2,
+   "sports ball": 1,
+   "dining table": 1
+  }
+ },
+ "yolo11s/front": {
+  "frames": 20,
+  "with_person_box": 9,
+  "person_place_err_median_m": null,
+  "ms_median": 55.8,
+  "boxes": 25,
+  "labels": {
+   "person": 9,
+   "airplane": 7,
+   "sports ball": 5,
+   "umbrella": 2,
+   "traffic light": 1,
+   "stop sign": 1
+  }
+ }
+}

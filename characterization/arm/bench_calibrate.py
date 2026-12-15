@@ -12,7 +12,8 @@ sim's convention instead:
              larger side; the planner also clamps to the model's limits) and drive_mode 0
     (none)   read only: each joint's ticks and its angle under the JSON, to check the zero and the directions
 
-Uses COM14 directly: close tcp_bridge.py and servo_gui.py first. Directions: start the arm bench, Torque off on the
+Uses the servo link directly (the Waveshare adapter, else the ESP8266 bridge): close tcp_bridge.py and servo_gui.py
+first. Directions: start the arm bench, Torque off on the
 Arm page, move each joint by hand and compare the page's drawing; a joint that turns the wrong way gets
 "drive_mode": 1 in the JSON (then restart the bench).
 
@@ -26,7 +27,7 @@ import json
 import math
 from pathlib import Path
 
-from feetech import REG_TORQUE_ENABLE, SO101_JOINTS, TICKS, FeetechBus, find_esp_port
+from feetech import REG_TORQUE_ENABLE, SO101_JOINTS, TICKS, FeetechBus, find_servo_port, link_baud
 from tcp_bridge import open_serial, probe_bridge
 
 HERE = Path(__file__).resolve().parent
@@ -58,9 +59,10 @@ def main() -> None:
     ap.add_argument("--port", default=None)
     ap.add_argument("--zero", action="store_true", help="the arm is in the zero pose: zero every servo here, write the JSON")
     a = ap.parse_args()
-    ser = open_serial(a.port or find_esp_port() or "COM14", 921_600)
-    if not probe_bridge(ser):
-        raise SystemExit("the ESP8266 bridge doesn't answer (another program has COM14? reflash?)")
+    device, kind = find_servo_port(a.port) or (a.port or "COM14", "esp8266")
+    ser = open_serial(device, link_baud(kind))
+    if kind != "waveshare" and not probe_bridge(ser):
+        raise SystemExit(f"the ESP8266 bridge doesn't answer (another program has {device}? reflash?)")
     bus = FeetechBus(ser, timeout_s=0.03)
     missing = [sid for sid, _ in SO101_JOINTS if not bus.ping(sid, timeout_s=0.03)]
     if missing:

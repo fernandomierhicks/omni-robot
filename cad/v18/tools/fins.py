@@ -111,6 +111,8 @@ TIE_SIDE = dict(bar_max=12.0, pitch=10.5, z_margin=3.0)   # v18: the side fins' 
 # Dec 3 (Fernando: "add lego like features, shallow recesses / pegs between fins and lower + upper deck, for easy alignment"): the lower deck
 # already has them (FOOT_KEY, v17); the floor gets shallow keys on its underside (it prints top down, so they grow up) into pockets in each
 # fin's top (FLANGE_KEY: the fin's top less `inset` each side, `end` short of each floor screw's keep, `h` tall, pockets `depth`, `clr` a side)
+# Dec 9 (Fernando): floor 2 prints top up, so the keys left it: glue-in keys (upper.GLUE_KEY, key_fin_*) in these pockets, pockets in the
+# floor. The fins are printed (Dec 7) and frozen: these pockets stay as they are
 FLANGE_KEY = dict(h=2.0, inset=2.0, screw_keep=5.0, clr=0.15, depth=2.2, min_len=10.0)
 SPINE = dict(bearing=180.0, top=(44.0, 336.0),   # Nov 15 evening: from u 44 (was 50; the lidar's body is at u 38), so its nose reaches the deck as a foot
  web_from=54.3)   # web_from: no web in the

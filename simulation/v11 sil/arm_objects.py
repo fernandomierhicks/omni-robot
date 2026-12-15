@@ -2,7 +2,10 @@
 
 Each object is a free body: kind "box" (size = full x, y, z), "cylinder" (lying along its x: size = (length, d, d)),
 "puck" (a cylinder standing on its end: size = (d, d, h)), "sphere" (size = (d, d, d)), at (x, y) on the floor in the
-world frame, turned yaw deg. Contacts: the floor, walls,
+world frame, turned yaw deg. Shapes of more than one part (Dec 9, the grasp planner's study: studies/grasp_bench.py):
+"ell" (two 20 mm bars at a right angle: size = the L's (x, y, z)), "mug" (a cup with a handle on its +x side: size =
+(d, d, h)), "hammer" (a 14 mm handle along x with a head at its +x end: size = (length, head's width, head's height);
+its centre of mass toward the head). Contacts: the floor, walls,
 the robot's structure (bumper, bin) and each other (bit 1), and the arm's finger pads (bit 8: conaffinity 9). The
 wheels' rollers only touch the floor, so the robot could drive through an object below the bumper (bottom ~50 mm):
 the pick task stops short of them. Stiff contacts (solref 4 ms) so a grasped toy doesn't sink into the pads.
@@ -17,7 +20,7 @@ import math
 
 import numpy as np
 
-KINDS = ("box", "cylinder", "puck", "sphere")
+KINDS = ("box", "cylinder", "puck", "sphere", "ell", "mug", "hammer")
 CONTYPE, CONAFFINITY = 1, 9
 PARKED_X = 30.0                   # m: an object this far out is parked (sim_world.World): no contacts, no weight
 
@@ -43,6 +46,10 @@ CATALOG = {
     "basket": ("puck", (0.45, 0.45, 0.35), (0.85, 0.85, 0.8, 1), 1.5),         # a laundry basket
     "stool": ("puck", (0.32, 0.32, 0.45), (0.45, 0.3, 0.2, 1), 3.0),
     "ball_big": ("sphere", (0.22, 0.22, 0.22), (0.9, 0.2, 0.25, 1), 0.3),      # a play ball
+    # shapes a footprint's box misreads (Dec 9; est sizes and masses): an L-shaped toy, a plastic mug, a toy hammer
+    "ell": ("ell", (0.08, 0.06, 0.025), (0.2, 0.6, 0.85, 1), 0.030),
+    "mug": ("mug", (0.05, 0.05, 0.06), (0.9, 0.85, 0.7, 1), 0.080),
+    "hammer": ("hammer", (0.13, 0.04, 0.025), (0.8, 0.3, 0.1, 1), 0.060),
 }
 SETS = {
     "toys": ("cube30", "cube40", "brick", "crayon", "ball40", "block"),
@@ -53,6 +60,7 @@ SETS = {
     "colours": ("cube40_purple", "block", "cube30", "cube40", "ball40", "crayon"),
     # building blocks for the Block tower (studies/arm_carry.py): 40 mm cubes in two colours
     "blocks": ("cube40", "cube40_purple", "cube40", "cube40_purple"),
+    "shapes": ("ell", "mug", "hammer"),
 }
 EXACT = ("colours", "blocks")               # sets taken in order (each thing once), not drawn at random
 
@@ -98,7 +106,30 @@ def floor_height(p, xy) -> float:
 
 def height(o) -> float:
     kind, size = o[0], o[1]
-    return size[2] if kind in ("box", "puck") else size[1]
+    return size[2] if kind in ("box", "puck", "ell", "mug", "hammer") else size[1]
+
+
+def _parts(kind: str, size) -> tuple:
+    """(geoms' MuJoCo attributes (type, size, pos, quat), the centre of mass (body frame)) of a shape: its middle at the
+    body's origin, half its height up."""
+    L, W, H = size
+    if kind == "ell":                                   # bars 20 mm wide: along x on the -y side, along y on the +x side
+        a, b = (L * 0.02, 0.02 * W)
+        parts = ((f'type="box" size="{L / 2:.5g} 0.01 {H / 2:.5g}"', (0.0, -W / 2 + 0.01, 0.0), None),
+                 (f'type="box" size="0.01 {W / 2:.5g} {H / 2:.5g}"', (L / 2 - 0.01, 0.0, 0.0), None))
+        com = ((b * (L / 2 - 0.01)) / (a + b), (a * (-W / 2 + 0.01)) / (a + b), 0.0)
+        return parts, com
+    if kind == "mug":                                   # the cup, a handle on its +x side half way up
+        parts = ((f'type="cylinder" size="{L / 2:.5g} {H / 2:.5g}"', (0.0, 0.0, 0.0), None),
+                 (f'type="box" size="0.005 0.005 {0.3 * H:.5g}"', (L / 2 + 0.005, 0.0, 0.0), None))
+        return parts, (0.0, 0.0, -0.1 * H)
+    if kind == "hammer":                                # a 14 mm handle on the floor, a 25 mm head at the +x end
+        hl = L - 0.025
+        parts = ((f'type="cylinder" size="0.007 {hl / 2:.5g}"', (-L / 2 + hl / 2, 0.0, -H / 2 + 0.007),
+                  "0.7071068 0 0.7071068 0"),
+                 (f'type="box" size="0.0125 {W / 2:.5g} {H / 2:.5g}"', (L / 2 - 0.0125, 0.0, 0.0), None))
+        return parts, (0.25 * L, 0.0, 0.0)              # most of its mass in the head
+    raise ValueError(kind)
 
 
 def world_xml(p) -> str:
@@ -121,6 +152,17 @@ def world_xml(p) -> str:
         ct, ca = (0, 0) if parked else (CONTYPE, CONAFFINITY)
         gc = ' gravcomp="1"' if parked else ""
         z0 = floor_height(p, (x, y))                    # on a rug or a raised floor (the home's family room)
+        if kind in ("ell", "mug", "hammer"):
+            parts, com = _parts(kind, size)
+            geoms = "".join(
+                f'<geom name="{f"obj{k}" if n == 0 else f"obj{k}_{n}"}" {g} pos="{px:.5g} {py:.5g} {pz:.5g}"' + (f' quat="{qt}"' if qt else "")
+                + f' contype="{ct}" conaffinity="{ca}" condim="4" friction="0.8 0.01 0.0002" solref="0.004 1" '
+                f'solimp="0.95 0.99 0.001" density="0" rgba="{" ".join(f"{c:.3g}" for c in rgba)}"/>'
+                for n, (g, (px, py, pz), qt) in enumerate(parts))
+            out.append(f'<body name="obj{k}" pos="{x:.5g} {y:.5g} {z0 + h / 2 + 0.0005:.5g}" quat="{math.cos(a):.7g} 0 0 {math.sin(a):.7g}"{gc}>'
+                       f'<freejoint name="obj{k}"/><inertial pos="{com[0]:.5g} {com[1]:.5g} {com[2]:.5g}" mass="{kg:.5g}" '
+                       f'diaginertia="{inertia:.3g} {inertia:.3g} {inertia:.3g}"/>{geoms}</body>')
+            continue
         out.append(f'<body name="obj{k}" pos="{x:.5g} {y:.5g} {z0 + h / 2 + 0.0005:.5g}" quat="{math.cos(a):.7g} 0 0 {math.sin(a):.7g}"{gc}>'
                    f'<freejoint name="obj{k}"/><inertial pos="0 0 0" mass="{kg:.5g}" diaginertia="{inertia:.3g} {inertia:.3g} {inertia:.3g}"/>'
                    f'<geom name="obj{k}" {geom} contype="{ct}" conaffinity="{ca}" condim="4" friction="0.8 0.01 0.0002" '

@@ -676,11 +676,13 @@ void Firmware::send_info(const FwHwInputs& in) {
     b.rc_manual = !in.rc_ok || in.rc[RC_DIRECT_CH] <= -0.5f ? 0 : (in.rc[RC_DIRECT_CH] > 0.5f ? 2 : 1);
     for (int i = 0; i < 8; ++i) b.rc[i] = rc_permille(in.rc[i]);
     b.i_bus = in.i_bus;
+    b.v_12 = in.v_12, b.i_12 = in.i_12;
+    b.v_19 = in.v_19, b.i_19 = in.i_19;
     for (int i = 0; i < prm::N_WHEELS && i < 4; ++i) {
         b.dm_t_rotor[i] = fb_[i].t_rotor;
         b.dm_t_mos[i] = fb_[i].t_mos;
     }
-    uint8_t buf[80];
+    uint8_t buf[96];
     size_t n = frame_encode(MSG_INFO, seq_info_++, &b, sizeof(b), buf, sizeof(buf));
     push_tx(buf, n);
 }

@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>omni_vio</name>
+  <version>0.1.0</version>
+  <description>omni-robot (design.md 4.15, proposal): stereo visual-inertial odometry. OpenVINS (rpng/open_vins, GPL-3,
+    built apart in ~/ov_ws by ros/tools/vio_build.sh) runs on the VIO stereo pair and its IMU as a black box; vio_monitor
+    writes its config from TF and camera_info, supervises it, judges its health, gates its velocity into the EKF and
+    scores its drift against SLAM and the wheels. ROS-free cores: frames, config, monitor.</description>
+  <maintainer email="fernandomierhicks@gmail.com">Fernando</maintainer>
+  <license>Proprietary</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>omni_params</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>sensor_msgs_py</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

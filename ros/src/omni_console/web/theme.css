@@ -76,7 +76,21 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--dim); font-weight: 600; t
 .side { overflow-y: auto; padding: 12px 14px 24px; border-right: 1px solid var(--border); }
 .main { position: relative; min-height: 0; min-width: 0; }
 .full { overflow-y: auto; padding: 12px 16px 24px; }
+/* a map page with the mission panel over its map (Explore, Patrol): the panel takes what it needs, the map the rest */
+.mapcol { display: flex; flex-direction: column; }
+.mapcol > .mpanel { flex: none; margin: 8px 12px; gap: 8px; }
+.mapcol > .mapbox { position: relative; flex: 1; min-height: 240px; }
+/* the Arm page (Dec 14, Fernando: "the 3d view should not have scrollbars, should always stay fixed; side panels can
+   have scroll bars"): the view's card fills the height, the panels beside it scroll on their own */
+.armmain { display: flex; gap: 12px; padding: 12px 16px; overflow: hidden; }
+.armmain > .armview { flex: 1 1 520px; min-width: 0; min-height: 0; margin: 0; display: flex; flex-direction: column; }
+.armmain > .armview > h2 { flex: none; }
+.armmain .stage { position: relative; flex: 1; min-height: 320px; }
+.armmain > .armside { flex: 0 1 440px; min-width: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.armmain > .armside > .card { margin: 0; flex: none; }
 @media (max-width: 760px) {
+  .armmain { flex-direction: column; overflow: visible; }
+  .armmain .stage { flex: none; height: 60vh; } .armmain > .armside { overflow: visible; min-width: 0; }
   .cols { grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 1fr); overflow-y: auto; }
   .side { border-right: none; border-bottom: 1px solid var(--border); overflow: visible; }
   .tabbar .brand { display: none; }
@@ -184,6 +198,8 @@ pre.log { margin-top: 8px; background: var(--bg); border: 1px solid var(--border
 .chip.fail { border-color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
 .chip.warn { border-color: var(--orange); }
 .chip.na { color: var(--dim); opacity: .7; }
+button.chip { cursor: pointer; font: inherit; font-size: 12px; }
+button.chip.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, transparent); }
 .mode-card .btn { padding: 9px 16px; }
 .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
 .steps .card { margin: 0; }
@@ -311,6 +327,76 @@ button.sb.chip { cursor: pointer; } button.sb.chip:hover, a.sb.chip:hover { bord
 .badge.green { border-color: var(--green); color: var(--green); }
 .badge.orange { border-color: var(--orange); color: var(--orange); }
 .badge.red { border-color: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 15%, transparent); }
+/* the mission strip (statusbar.js missionStrip, Dec 14): who, the mission, its steps, the loop, what it does, how long */
+.mstrip { flex: 1 1 0; min-width: 160px; overflow: hidden; padding: 1px 6px 1px 2px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; gap: 8px; }
+.mstrip:hover { border-color: var(--blue); }
+.mstrip .who { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 4px; background: var(--bg); }
+.mstrip .who.blue { background: var(--blue); color: var(--white); } .mstrip .who.orange { background: var(--orange); color: #1a1205; }
+.mstrip .who.red { background: var(--red); color: var(--white); } .mstrip .who.green { color: var(--green); }
+.mstrip .mname { flex: none; color: var(--white); font-size: 12.5px; letter-spacing: .04em; text-transform: uppercase; }
+.msteps { display: inline-flex; flex: none; }
+.mstep { position: relative; display: inline-flex; flex-direction: column; align-items: center; width: 40px; }
+.mstep i { position: relative; z-index: 1; width: 8px; height: 8px; margin: 1px 0; border-radius: 50%; border: 1.5px solid #3a3a58; background: var(--surface-2); box-sizing: border-box; }
+.mstep small { max-width: 40px; overflow: hidden; text-overflow: ellipsis; font-size: 9.5px; line-height: 10px; color: var(--dim); }
+.mstep + .mstep::before { content: ""; position: absolute; top: 4px; right: 50%; width: 40px; height: 2px; background: #3a3a58; }
+.mstep.done i { background: var(--green); border-color: var(--green); }
+.mstep.now i, .mstep.retry i, .mstep.fail i { width: 10px; height: 10px; margin: 0; border: none; }
+.mstep.now i { background: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }
+.mstep.retry i { background: var(--orange); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 30%, transparent); }
+.mstep.fail i { background: var(--red); }
+.mstep.now small { color: var(--white); font-weight: 700; } .mstep.retry small { color: var(--orange); font-weight: 700; } .mstep.fail small { color: var(--red); font-weight: 700; }
+.mstep.done + .mstep::before { background: var(--green); }
+.mloop { display: inline-flex; align-items: center; gap: 2px; flex: none; font-size: 11.5px; color: var(--dim); }
+.mloop.lit { color: var(--blue); }
+.mstrip .mnow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.mstrip .bar { display: inline-block; flex: none; width: 80px; }
+.mstrip.end-done { border-color: color-mix(in srgb, var(--green) 60%, transparent); } .mstrip.end-done .mnow { color: var(--green); }
+.mstrip.end-failed { border-color: var(--red); } .mstrip.end-failed .mnow { color: var(--red); }
+.mstrip .x { flex: none; padding: 0 7px; }
+/* the mission panel at the top of a mission's page (mission.js): the strip, large */
+.mpanel { display: flex; flex-direction: column; gap: 14px; }
+.mpanel.end-done { border-color: color-mix(in srgb, var(--green) 60%, transparent); } .mpanel.end-failed { border-color: var(--red); }
+.mpanel .g { color: var(--green); } .mpanel .o { color: var(--orange); }
+.mhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.mhead .mname { color: var(--white); font-weight: 700; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
+.mhead b { color: var(--white); }
+.mbig { padding: 2px 8px 0; }
+.mrow { display: flex; align-items: flex-start; }
+.mnode { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.mpip { width: 44px; height: 44px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  background: var(--surface); border: 2px solid var(--border); font-size: 12px; }
+.mnode .ml { color: var(--dim); font-weight: 600; }
+.mnode .mc { color: var(--dim); font-size: 12px; min-height: 16px; }
+.mnode.done .mpip { background: var(--green); border-color: var(--green); color: var(--bg); } .mnode.done .ml { color: var(--white); }
+.mnode.now .mpip { background: var(--blue); border-color: var(--blue); color: var(--bg); animation: mpulse 1.6s infinite; }
+.mnode.now .ml, .mnode.now .mc { color: var(--blue); } .mnode.now .ml { font-weight: 700; }
+.mnode.retry .mpip { background: var(--orange); border-color: var(--orange); color: var(--bg); animation: mpulse-o 1.6s infinite; }
+.mnode.retry .ml, .mnode.retry .mc { color: var(--orange); } .mnode.retry .ml { font-weight: 700; }
+.mnode.fail .mpip { background: var(--red); border-color: var(--red); color: var(--bg); } .mnode.fail .ml, .mnode.fail .mc { color: var(--red); }
+.mlink { flex: 1; min-width: 12px; height: 3px; margin-top: 21px; background: var(--border); }
+.mlink.done { background: var(--green); }
+@keyframes mpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 12px transparent; } }
+@keyframes mpulse-o { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--orange) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 12px transparent; } }
+.mback { position: relative; color: #3a3a68; margin: -2px 52px 0; }
+.mback.lit { color: var(--blue); }
+.mback svg { display: block; }
+.mback span { position: absolute; left: 0; right: 0; bottom: -2px; text-align: center; font-size: 12px; color: var(--blue); pointer-events: none; }
+.msub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface-2); border-radius: 8px; padding: 8px 12px; font-size: 13px; color: var(--dim); }
+.msub .mt { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+.msub .sep { color: var(--border); } .msub .done { color: var(--green); } .msub .now { color: var(--blue); font-weight: 600; }
+.msub .retry { color: var(--orange); font-weight: 600; }
+.mcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 24px; }
+.mcols h3 { margin-top: 0; }
+.mbigtext { margin: 0 0 6px; font-size: 20px; line-height: 1.3; color: var(--white); }
+.mpanel.end-done .mbigtext, .mnowline.end-done { color: var(--green); } .mpanel.end-failed .mbigtext, .mnowline.end-failed { color: var(--red); }
+.mnowline { margin: 0; font-size: 15px; color: var(--white); }
+.mnext { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.mfeed { display: grid; grid-template-columns: 44px 12px 1fr; gap: 6px 8px; align-items: baseline; font-size: 13px; line-height: 1.35; margin-bottom: 6px; }
+.mfeed .dot { font-size: 10px; color: var(--blue); } .mfeed .dot.ok { color: var(--green); } .mfeed .dot.warn { color: var(--orange); }
+.mfeed .dot.fail { color: var(--red); }
+/* a computer's CPU in its rack's header line (Dec 14) */
+.rack .hd .load { margin: 0; flex: 0 1 auto; min-width: 0; font-size: 11.5px; }
+.rack .hd .load .bar { flex: 0 1 120px; }
 .task { overflow: hidden; text-overflow: ellipsis; min-width: 120px; flex: 1; }
 .task .bar { display: inline-block; width: 80px; vertical-align: middle; margin-left: 8px; }
 .batt { display: inline-block; width: 26px; height: 12px; border: 1.5px solid var(--dim); border-radius: 2px; position: relative; }
@@ -393,7 +479,8 @@ details.group { border-top: 1px solid var(--border); padding: 4px 0; }
 details.group > summary { cursor: pointer; padding: 6px 0; color: var(--white); font-weight: 600; }
 
 /* phones: the status bar keeps one line (control, mode, battery, STOP) */
-@media (max-width: 760px) { .racks { display: none; } .statusbar .task, .statusbar .ticker, .sb.chip.lim .dim { display: none; } .statusbar .line { flex-wrap: wrap; } }
+@media (max-width: 760px) { .racks { display: none; } .statusbar .task, .statusbar .ticker, .sb.chip.lim .dim, .mstep small { display: none; } .mstep { width: 16px; } .mstep + .mstep::before { width: 16px; } .statusbar .line { flex-wrap: wrap; }
+  .mnode { width: 56px; } .mnode .mc { display: none; } .mpip { width: 34px; height: 34px; } .mlink { margin-top: 16px; } .mback { margin: 0 24px; } }
 
 /* the fun pages and Call */
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; border: 1px solid var(--border); vertical-align: middle; }

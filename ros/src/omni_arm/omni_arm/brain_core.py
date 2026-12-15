@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from omni_arm.motion import cap_speed
+
 MOVE, HOLD, RELAX = 0, 1, 2       # omni_interfaces/ArmMotion's commands
 HEALTH_GRACE = 0.5                # s of unhealthy /arm/hw (5 Hz on the robot: two or three in a row) a tidy rides through
 
@@ -39,20 +41,32 @@ def state_from_joints(t: float, q, dq, load) -> ArmState:
 
 class MotionSync:
     """Tell the driver what the task wants: commands() after each task step returns [(command, times, waypoints,
-    linear)] to send (empty: unchanged)."""
+    linear)] to send (empty: unchanged). vmax (rad/s, None: none): the speed mode's arm speed (Dec 14), every new
+    motion slowed to it in place (motion.cap_speed), the task's copy too."""
 
     def __init__(self):
+        self.vmax: float | None = None
         self.reset()
 
     def reset(self):
         self._sent, self._sent_t = None, ()
 
     def commands(self, task, t: float) -> list:
+        """t: now, after the task's step. A new motion that starts before it (planned at the step's start, and the
+        step took long: 5 s planning a grasp on the Pi) is shifted to start now, the task's copy too. Sent as planned,
+        the driver plays it from where it has got to by now: the arm jumps to its end at the servos' full speed (Dec 14,
+        the robot's first tidy swung over the object fast at a 20 % speed setting)."""
         m = task.motion
         if m is not None:
+            if self._sent is not m and m.t and m.t[0] < t:
+                dt = t - m.t[0]
+                m.t = [x + dt for x in m.t]
+            if self._sent is not m:
+                cap_speed(m, self.vmax)
             if self._sent is not m or self._sent_t != tuple(m.t):
                 self._sent, self._sent_t = m, tuple(m.t)
-                return [(MOVE, list(m.t), [np.asarray(q, float) for q in m.q], False)]
+                linear = type(m).__name__ == "Linear"            # motion.Linear (a task's straight tool line)
+                return [(MOVE, list(m.t), [np.asarray(q, float) for q in m.q], linear)]
         elif task.goal is not None:
             key = tuple(np.round(task.goal, 9))
             if self._sent != key:

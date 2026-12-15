@@ -1,6 +1,6 @@
 @echo off
 rem The arm bench: the console's Arm page drives the bench SO-101 through the robot's own arm stack.
-rem   window 1: tcp_bridge.py (COM14 ESP8266 bridge -> tcp:127.0.0.1:5770)
+rem   window 1: tcp_bridge.py  (the Waveshare adapter (COM10), else the ESP8266 bridge -> tcp:127.0.0.1:5770)
 rem   window 2: ros/omni.sh arm-bench in WSL (its console on http://localhost:8090, ROS domain 42)
 rem Close both windows (Ctrl+C) to stop. The servos hold their last goal; relax them from the Arm page first.
 cd /d "%~dp0"

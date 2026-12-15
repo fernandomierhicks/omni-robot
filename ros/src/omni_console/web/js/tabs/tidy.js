@@ -1,10 +1,12 @@
 // @ts-check
 /* Tidy (design.md 11): the arm robot picks up small things from the floor and drops them in its bin. omni_arm's
    arm_node runs it; this page starts and stops it and shows what it's doing. Moving the arm by hand is on the Arm
-   page (the payload workspace); Drive has the short version. */
+   page (the payload workspace); Drive has the short version. The mission panel (mission.js, Dec 14) on top says what it
+   does now, what comes next and what happened; the Tidy card below it shows only while nothing runs. */
 import { html } from "../../vendor/htm-preact-standalone.mjs";
 import { useGate } from "../features.js";
 import { act, useStore } from "../ros.js";
+import { MissionPanel, missionShown } from "../mission.js";
 import { Gate, Banner, HelpBox, SettingsForm } from "../ui.js";
 import { WRIST } from "./arm.js";
 import { streamUrl } from "./vision.js";
@@ -37,8 +39,9 @@ export function TidyTab() {
       <${SettingsForm} tab="tidy" />
     </div>
     <div class="main full">
+      <${MissionPanel} missions=${["TIDY"]} />
       <div class="row" style="align-items: stretch; gap: 10px">
-        <div class="card grow">
+        ${!missionShown(st, ["TIDY"]) && html`<div class="card grow">
           <h2>Tidy ${on && html`<span class="badge green" style="margin-left: 6px">running</span>`}</h2>
           ${t ? html`<div class="kv">
             <span class="k">doing</span><span>${STATES[t.state] || t.state}</span>
@@ -48,7 +51,7 @@ export function TidyTab() {
             <span class="k">now</span><span class="mono">${t.target ? `#${t.target.id} at (${t.target.x}, ${t.target.y}), ${Math.round(t.target.size[0] * 1000)} × ${Math.round(t.target.size[1] * 1000)} mm${t.tries ? `, try ${t.tries + 1}` : ""}` : "–"}</span>
             ${t.reason && html`<span class="k">ended</span><span>${t.reason}</span>`}
           </div>` : html`<p class="dim">${a ? "Not running." : "–"}</p>`}
-        </div>
+        </div>`}
         <div class="card grow">
           <h2>Arm ${a && html`<span class=${a.torque ? "badge green" : "badge"} style="margin-left: 6px">${a.torque ? "torque on" : "limp"}</span>`}
             ${a?.out && html`<span class="badge" style="margin-left: 4px" title="The base is capped">out</span>`}</h2>
@@ -60,12 +63,11 @@ export function TidyTab() {
           </div>` : html`<p class="dim">No arm state.</p>`}
         </div>
       </div>
-      <div class="card" style="max-width: 680px">
+      ${wrist && html`<div class="card" style="max-width: 680px">
         <h2>Wrist camera</h2>
-        ${wrist ? html`<img style="width: 100%; border-radius: 6px; background: var(--map-bg)" alt="wrist camera"
-            src=${streamUrl(host, v.video_port, WRIST)} />`
-          : html`<p class="dim">No wrist camera picture (${v?.video_port ? "no /arm_cam/image_raw" : "web_video_server isn't running"}).</p>`}
-      </div>
+        <img style="width: 100%; border-radius: 6px; background: var(--map-bg)" alt="wrist camera"
+          src=${streamUrl(host, v.video_port, WRIST)} />
+      </div>`}
     </div>
   </div>`;
 }

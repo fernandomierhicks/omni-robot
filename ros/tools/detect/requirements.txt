@@ -1,0 +1,13 @@
+# The PC's detection venv (Windows): C:\Users\ferna\.venvs\omni-detect (design.md 4.16, ros/tools/detect/README.md)
+#   python -m venv C:\Users\ferna\.venvs\omni-detect
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu     (the export only)
+#   pip install -r ros/tools/detect/requirements.txt
+#   pip uninstall -y onnxruntime onnxruntime-directml && pip install onnxruntime-directml
+# The last line matters: ultralytics pulls in the CPU onnxruntime, which shares onnxruntime-directml's package folder
+# and hides DirectML (the GPU) from detect_server.py.
+ultralytics          # export_models.py only (AGPL-3.0; the robot runs the ONNX files without it)
+onnx
+onnxslim
+onnxruntime-directml # detect_server.py: the models on the PC's GPU (DirectML: any DX12 GPU, no CUDA libraries)
+opencv-python-headless
+numpy

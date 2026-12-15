@@ -2,6 +2,7 @@
 import { html, useState } from "../../vendor/htm-preact-standalone.mjs";
 import { MapView } from "../mapview.js";
 import { act, useStore } from "../ros.js";
+import { MissionPanel } from "../mission.js";
 import { Banner, DrivingPicker, HelpBox, SettingsForm, deg } from "../ui.js";
 
 export function PatrolTab() {
@@ -49,13 +50,14 @@ export function PatrolTab() {
         </li>`)}</ul>` : html`<p class="dim">No routes on this map yet.</p>`}
       <${SettingsForm} tab="patrol" />
     </div>
-    <div class="main">
-      <${MapView} goalMode=${editing} route=${route} marks=${marks} zones=${s.schema?.zones} slow=${s.schema?.slow}
+    <div class="main mapcol">
+      <${MissionPanel} missions=${["PATROL"]} compact />
+      <div class="mapbox"><${MapView} goalMode=${editing} route=${route} marks=${marks} zones=${s.schema?.zones} slow=${s.schema?.slow}
         rooms=${s.schema?.rooms}
         onGoal=${(/** @type {any} */ g) => setDraft((draft || []).concat([[g.x, g.y, g.yaw]]))}
         onClear=${() => setDraft((draft || []).slice(0, -1))}
         hint=${editing ? `Click to add point ${draft.length + 1} (drag sets its heading); right-click removes the last` :
-          pat ? `Patrolling '${pat.route}'` : "Press 'New route' to draw one, or Show a saved one"} />
+          pat ? `Patrolling '${pat.route}'` : "Press 'New route' to draw one, or Show a saved one"} /></div>
     </div>
   </div>`;
 }

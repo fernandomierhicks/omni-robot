@@ -2,8 +2,9 @@
 solves.
 
 A session (~/omni_data/pen/target_<stamp>/): the target laid on the floor in front of the arm at a few places; at each
-(`look`) the D435's colour (the tags) and depth; then (`touch P20|P35|P50`) the fixed fingertip seated in a post's cone
-socket and the joints read (/arm/joint_states: what arm_node plans with). Then:
+(`look`) the D435's colour (the tags) and depth; then (`touch`: P15, P20, P35, P50) the fixed fingertip seated in a
+post's cone socket and the joints read (/arm/joint_states, the servos' angles: the config's joint correction maps them
+to the true ones, as arm_node does). Then:
   1  the target in the depth camera: its tags in the colour (a PnP, the colour's own lens) carried into the depth by the
      config's depth <- colour extrinsic, then fitted to the depth's points on its flat faces (point-to-plane ICP on the
      target's mesh); how far apart the two are is the depth-against-colour check on big flat faces;
@@ -40,7 +41,6 @@ from omni_calib.geometry import T, inv  # noqa: E402
 
 GEOM = HERE / "cal_target" / "out" / "cal_target_geometry.json"
 MESH = HERE / "cal_target" / "out" / "cal_target.stl"
-SOCKETS = ("P20", "P35", "P50")
 PASS_MM = 2.0                    # the touches' rms after the fit: applied below this
 FLOOR_CUT = 0.0012               # m: depth points this near the target's bottom plane are the floor, not the target
 # where the picks are: the floor grasps' reach (fingers down, x 0.26-0.365 m) and the D435's floor ahead, 2 cm up
@@ -159,7 +159,9 @@ def _rot(w) -> np.ndarray:
 
 
 def seat_in_base(kin, q, S_G) -> np.ndarray:
-    G = kin.fk(np.asarray(q, float))["arm_gripper"]
+    """The seat point in base_link at the measured joints q (/arm/joint_states: what the servos read): the config's
+    joint correction first (omni_arm to_true, as arm_brain does; Dec 8), then fk."""
+    G = kin.fk(kin.to_true(np.asarray(q, float)))["arm_gripper"]
     return G[:3, :3] @ S_G + G[:3, 3]
 
 
@@ -215,7 +217,7 @@ def analyse(d: Path, tgt: dict | None = None) -> dict:
             pairs.append((p_dep, p_arm, pj.stem, name))
             arm_pts.append(p_arm)
             tgt_pts.append(apex_t)
-        if len(arm_pts) == 3:                                 # the target (so the floor) where the arm found it
+        if len(arm_pts) >= 3:                                 # the target (so the floor) where the arm found it
             Ta = rigid(np.array(tgt_pts), np.array(arm_pts))
             n = Ta[:3, 2]
             row["floor_by_arm"] = dict(z_mm=round(float(Ta[2, 3]) * 1000, 1),
@@ -354,14 +356,14 @@ def synth_session(d: Path, err: np.ndarray, rng,
 
 
 def _ik_seat(kin, p, S_G):
-    """Joints that put the seat point S_G at p with the fingers straight down."""
+    """Measured joints (what the servos would read) that put the seat point S_G at p with the fingers straight down."""
     target = np.asarray(p, float).copy()
     q = None
     for _ in range(6):
         q = kin.ik_pose(target, math.radians(90.0), 0.0, seed=np.r_[np.zeros(5), 0.3])
         if q is None:
             return None
-        q = np.asarray(q, float)
+        q = kin.to_servo(np.asarray(q, float))          # ik gives true angles
         e = seat_in_base(kin, q, S_G) - p
         if np.linalg.norm(e) < 1e-5:
             break

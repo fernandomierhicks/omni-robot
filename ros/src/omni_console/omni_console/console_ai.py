@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from omni_console.console_defs import (AI_MOVE_MAX, AI_TIMEOUT, AI_TTL, ARM_POSES, FAULTS_STOP_AI, FEATURES,
+from omni_console.console_defs import (AI_IDLE, AI_MOVE_MAX, AI_TIMEOUT, AI_TTL,ARM_POSES, FAULTS_STOP_AI, FEATURES,
                                        FIND_SHAPES, FIND_STALE, FW_LIMITS, HUMAN_HOLD, SPEED_MODES, Reply)  # noqa: F401
 
 # the missions that drive the base (FEATURES base, the motor test too): the RC taking the drive (SD or SA) stops them
@@ -159,11 +159,22 @@ class AiMixin:
         if not AI_TTL[0] <= ttl <= AI_TTL[1]:
             return self._err("out_of_limits", f"ai_lease: ttl_s {AI_TTL[0]:g} to {AI_TTL[1]:g}")
         now = self.now
-        if self.ai is not None and self.ai["session"] != sess and now <= self.ai["until"]:
-            return self._err("owner_conflict", f"Another AI session ({self.ai['session'][:8]}) holds the lease")
-        if self.ai is None or self.ai["session"] != sess:
+        old = self.ai
+        if old is not None and old["session"] != sess and now <= old["until"]:
+            idle = now - old.get("used", now)
+            if idle < AI_IDLE or self.ai_book.running() is not None:
+                return self._err("owner_conflict", f"Another AI session ({old['session'][:8]}) holds the lease")
+            # Dec 14 (Fernando): an old session's server left running (its chat closed) renews forever; one idle
+            # AI_IDLE s gives the lease up to a new session, and its renewals are refused from then on
+            self.event("info", f"The AI lease of session {old['session'][:8]} (idle {idle / 60:.0f} min) "
+                               f"went to the new session {sess[:8]}")
+            old = None
+        if old is None or old["session"] != sess:
             self.event("info", f"AI client connected (session {sess[:8]})")
-        self.ai = dict(session=sess, until=now + ttl, ttl=ttl)
+            used = now
+        else:
+            used = old.get("used", now)
+        self.ai = dict(session=sess, until=now + ttl, ttl=ttl, used=used)
         return Reply(True, "lease", dict(session=sess, ttl_s=ttl, owner=self.owner(now)))
 
     def _tier(self, value, kind: str, default):
@@ -221,7 +232,7 @@ class AiMixin:
         if self._arm_out():
             return self._err("arm_out", "The arm is out: stow it first (robot_arm_pose stow); turning with it out "
                                         "hits things")
-        prof = "kid" if self.speed_mode() == "slow" else "adult"
+        prof = "kid" if self.speed_mode() in ("slow", "crawl") else "adult"
         a_fw = FW_LIMITS[prof][2]
         try:            # the speed asked (slow / medium / fast, m/s), never above the speed mode (Dec 5)
             v, v_asked, v_capped = self._tier(a.get("speed"), "speed", self.values["program.speed"])
@@ -282,7 +293,7 @@ class AiMixin:
         timeout = self._timeout(a, "goto")
         # Dec 5 (Fernando): the goal's speed is what the AI asks, slow / medium / fast (or m/s), slow when it says
         # nothing; never above the speed mode in force, the one global limit
-        prof = "kid" if self.speed_mode() == "slow" else "adult"
+        prof = "kid" if self.speed_mode() in ("slow", "crawl") else "adult"
         try:
             v, v_asked, v_capped = self._tier(a.get("speed"), "speed", "slow")
         except ValueError as e:

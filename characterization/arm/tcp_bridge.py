@@ -1,14 +1,17 @@
-"""The ESP8266 servo bridge (COM14) as a TCP servo bus, so the robot's own arm driver can drive the bench SO-101.
+"""The arm's servo link on this PC as a TCP servo bus, so the robot's own arm driver can drive the bench SO-101.
 
 omni_cpp's arm_driver (in WSL) opens its servo bus as `tcp:host:port`, the way it reaches the sim's bus, and speaks
-raw Feetech packets. This relays those bytes, unchanged, between one TCP client and the ESP8266 bridge's USB serial
-(921,600 bps; the bridge talks 1 Mbps half-duplex to the servos and sends their replies back). WSL runs mirrored
-networking, so `tcp:127.0.0.1:5770` in WSL reaches this listener. It listens on 127.0.0.1 only: the arm is not offered
-on the LAN.
+raw Feetech packets. This relays those bytes, unchanged, between one TCP client and the link's USB serial. The link is
+either:
+- the **Waveshare Bus Servo Adapter** (Dec 11; CH343, COM10 here): the bus itself, 1,000,000 bps, no handshake;
+- the **ESP8266 bridge** (Dec 5; CP2102, COM14): 921,600 bps to the PC and a '?BRIDGE' check; it talks 1 Mbps
+  half-duplex to the servos and sends their replies back.
+Without --port it takes the Waveshare adapter when one is plugged in, else the bridge. WSL runs mirrored networking,
+so `tcp:127.0.0.1:5770` in WSL reaches this listener. It listens on 127.0.0.1 only: the arm is not offered on the LAN.
 
 Run (Windows, sim venv):
-    C:\\Users\\ferna\\.venvs\\omni-robot-sim\\Scripts\\python.exe tcp_bridge.py [--port COM14] [--listen 5770]
-    ... tcp_bridge.py --probe        # check the bridge and ping servos 1-6, then exit
+    C:\\Users\\ferna\\.venvs\\omni-robot-sim\\Scripts\\python.exe tcp_bridge.py [--port COM10] [--listen 5770]
+    ... tcp_bridge.py --probe        # check the link and ping servos 1-6, then exit
 
 One client at a time: a new connection replaces the old (the driver reconnects every 2 s when it loses the bus).
 The servos hold their last goal when the link drops; the console's Arm page or Ctrl+C here doesn't relax them.
@@ -23,7 +26,7 @@ import time
 
 import serial
 
-from feetech import DEFAULT_BAUD, SO101_JOINTS, FeetechBus, find_esp_port
+from feetech import SO101_JOINTS, FeetechBus, find_servo_port, link_baud
 
 PROBE = b"?BRIDGE\n"
 PROBE_OK = b"OMNI_ESP8266_BRIDGE_OK"
@@ -141,18 +144,29 @@ class Relay:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", default=None, help="the ESP8266's COM port (default: the CP210x found, else COM14)")
-    ap.add_argument("--baud", type=int, default=DEFAULT_BAUD)
+    ap.add_argument("--port", default=None,
+                    help="the servo link's COM port (default: the Waveshare adapter (CH343) found, else the ESP8266's "
+                         "CP210x, else COM14)")
+    ap.add_argument("--adapter", choices=("auto", "waveshare", "esp8266"), default="auto",
+                    help="waveshare: a direct bus adapter, 1 Mbps, no handshake; esp8266: the bridge (default: by chip)")
+    ap.add_argument("--baud", type=int, default=None, help="default: 1,000,000 (waveshare) or 921,600 (esp8266)")
     ap.add_argument("--listen", type=int, default=5770, help="TCP port on 127.0.0.1 (arm_port:=tcp:127.0.0.1:<this>)")
-    ap.add_argument("--probe", action="store_true", help="check the bridge, ping servos 1-6 and exit")
+    ap.add_argument("--probe", action="store_true", help="check the link, ping servos 1-6 and exit")
     a = ap.parse_args()
-    device = a.port or find_esp_port() or "COM14"
-    ser = open_serial(device, a.baud)
-    ok = probe_bridge(ser)
-    print(f"{device}: ESP8266 bridge {'OK' if ok else 'NOT answering (flash esp8266_bridge?)'}", flush=True)
+    device, kind = find_servo_port(a.port) or (a.port or "COM14", "esp8266")
+    if a.adapter != "auto":
+        kind = a.adapter
+    ser = open_serial(device, a.baud or link_baud(kind))
+    if kind == "waveshare":
+        ok = True
+        print(f"{device}: Waveshare bus adapter, {ser.baudrate:,} bps", flush=True)
+    else:
+        ok = probe_bridge(ser)
+        print(f"{device}: ESP8266 bridge {'OK' if ok else 'NOT answering (flash esp8266_bridge?)'}", flush=True)
     found = ping_all(ser) if ok else []
     names = dict(SO101_JOINTS)
-    print("servos answering: " + (", ".join(f"{s} {names[s]}" for s in found) or "none (12 V on? DATA on D4?)")
+    hint = "the adapter's DC in and jumper on B (USB)?" if kind == "waveshare" else "DATA on D4?"
+    print("servos answering: " + (", ".join(f"{s} {names[s]}" for s in found) or f"none (12 V on? {hint})")
           + (f"; missing {[s for s in names if s not in found]}" if found and len(found) < 6 else ""), flush=True)
     if a.probe:
         ser.close()

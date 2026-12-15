@@ -1,0 +1,20 @@
+{
+  "what": "The wrist camera's nominal pose on the gripper: the official SO-101 hex-nut wrist camera mount, as drawn. Only the calibration's starting guess and prior: the real pose comes from the board fit (wrist_optics.py).",
+  "frame": "the gripper body of the v11 sim / robot_arm.json (fingers along -z, the moving jaw toward +x), metres",
+  "source": {
+    "mount": "TheRobotStudio/SO-ARM100 Optional/SO101_Wrist_Cam_Hex-Nut_Mount_32x32_UVC_Module/stl/SO-ARM101_camera_wrist_mount.stl",
+    "gripper": "STL/SO101/Individual/Wrist_Roll_Follower_SO101.stl (= the sim's wrist_roll_follower_so101_v1 mesh, same frame, mm)",
+    "commit": "141aea7bcac2744d92998e30268c413202a56f96",
+    "placement": "the mount's two M3 holes (8.1 mm apart) on the wrist roll's two hex-nut recesses (8.1 mm apart, axes along the part's y), the tab flat on its side face; the other flip puts the camera past the fingers looking back, and Fernando's photos (Dec 11) show this one",
+    "date": "2026-12-11"
+  },
+  "plate_centre": [0.0025, 0.0724, 0.0047],
+  "axis": [0.0, -0.423, -0.906],
+  "axis_note": "the 32 x 32 module's plate normal: 25 deg off the fingers, tilted in toward them; it crosses the gripper's axis ~5 cm past the fingertips",
+  "cam_pos": [0.0025, 0.0665, -0.0081],
+  "cam_pos_note": "the lens's centre taken 12 mm in front of the plate (est, +/-5 mm: the module's lens length is not measured); the image's roll about the axis is unknown (the module goes on in any of 4 ways): the calibration's coarse stage tries all four",
+  "m2_holes_mm": 27.0,
+  "close_look_range_m": 0.19,
+  "close_look_note": "at the pick's close look (fingertips 8 cm over the object's top) the object is ~19 cm from the lens along its axis, ~14 mm off the gripper's axis: focus there",
+  "sim_estimate_before": {"pos": [-0.030, 0.040, -0.060], "look_at": [0.0, 0.0, -0.190], "note": "arm_so101.WRIST_CAM (est): 4-6 cm off this mount"}
+}
