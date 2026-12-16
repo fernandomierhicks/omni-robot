@@ -66,3 +66,16 @@ cad/v18/solidworks/V18_robot.SLDASM
 cad/v18/step_export/robot_assembly.step
 cad/v18/step_export/electrical/electrical_review.step
 cad/v18/step_export/chassis_mid/v18_mid_base_assembly.step
+# cad/v19 (Dec 16, 2026): build cache, logs and over-GitHub-limit assemblies (162-410 MB); regenerated, they stay in the Dropbox folder
+cad/v19/cache/
+cad/v19/logs/
+cad/v19/step_export/robot_assembly_20.step
+cad/v19/step_export/robot_assembly_30.step
+cad/v19/step_export/tilt/tilt_20.step
+cad/v19/step_export/tilt/tilt_30.step
+cad/v19/step_export/tilt/tilt_blank_20.step
+cad/v19/step_export/tilt/tilt_blank_30.step
+cad/v19/step_export/upper/upper_assembly_20.step
+cad/v19/step_export/upper/upper_assembly_30.step
+# SolidWorks / Office lock files
+~$*

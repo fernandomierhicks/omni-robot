@@ -119,6 +119,13 @@ the robot's software starts by itself (the *Arm robot* step, the default), as it
   `pc_relay` and slam_toolbox `/offload/slam` on the same map at the robot's pose (the map copied over ssh if the PC
   lacks it). The arbiter publishes map -> odom and `/map` from the PC's while it arrives, the robot's own after 1.5 s
   of silence, the PC's again after 5 s steady (`/slam_arbiter/state`). Stopping the agent is safe.
+- **Nav2 and the height map on the main PC** (Dec 15, not yet driven): with the same agent running, Navigation › Run
+  on: Main PC (below SLAM's in its pop-up). On the robot the console (mission_node, `nav_host.py`) runs Nav2 and the
+  height map itself as one job (`omni_bringup nav_stack.launch.py`), so it stops the robot's, then asks the PC's
+  agent (`pc_nav.py`: Nav2's full profile, the height map at full rate, the depth best effort). Never both at once
+  (they share every node name). Back on the robot by itself when the PC goes quiet 18 s (the PC stops its own after
+  10 s without the robot), its job fails, or it isn't running 90 s after the ask; moving it to the PC again is the
+  operator's. Measured parked: the Pi 64 → 43 % busy, with the D435's depth 72 → 46 % (characterization/wifi).
 - **Check › Preflight** checks the robot all the time without moving it (`omni_console/checks.py`); a failing check
   refuses the tasks it would make fail anyway, with its reason. **Check › Bring-up** walks the attended checks of
   design.md 8 and stores each result with the robot's configuration (`~/.omni/bringup.json`, the session log).

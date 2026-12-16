@@ -107,6 +107,7 @@ from omni_console.people import detect as detect_people
 from omni_console.console_objects import OBJ_CAMS
 from omni_console.people import from_tracks
 from omni_console.child_proc import ChildProc
+from omni_console.nav_host import NavHost
 from omni_console.hosts import fresh_hosts
 from omni_console.recorder import Recorder
 from omni_console.trip_log import TripLog
@@ -599,7 +600,15 @@ class MissionNode(Node):
         # SLAM on the PC (Dec 5): the PC's host_agent runs the job the latched request names; a (re)started console asks
         # for none (its SLAM starts on the robot)
         self.p_pc_req = self.create_publisher(String, "/omni/pc/request", LATCHED)
-        self.p_pc_req.publish(String(data=json.dumps(pc_slam_request(False))))
+        # Dec 15: Nav2 and the height map, here (the console runs nav_stack.launch.py: hardware.launch.py's nav_cmd) or
+        # on the PC (nav_host.py); none where the robot step runs Nav2 itself (the sim)
+        nav_cmd = json.loads(P("nav_cmd", "").value or "[]")
+        self.navhost = (NavHost(ChildProc("nav2", nav_cmd, state_dir / "logs" / "nav_stack.log",
+                                          log=lambda m: self.get_logger().warn(m)),
+                                bool(P("nav_depth", False).value), log=self.get_logger().info) if nav_cmd else None)
+        self.core.navhost["movable"] = self.navhost is not None
+        self.pc_req = dict(slam=pc_slam_request(False)["slam"], nav=dict(on=False))   # the one latched request
+        self.p_pc_req.publish(String(data=json.dumps(self.pc_req)))
         self.hosts_t, self.host_reports = {}, {}     # "host/role" -> monotonic time last heard, its last report
         self.arbiter_state = None
         self.create_subscription(String, "/omni/hosts", self.on_hosts, 10)
@@ -1275,6 +1284,10 @@ class MissionNode(Node):
                 if self.slam is not None:
                     self.slam.start(fx[1], fx[2], fx[3], self.on_slam_started, fx[4] if len(fx) > 4 else None)
                     self.send_pc_request(fx[1], fx[2], fx[3])
+            elif kind == "nav_host":                    # Dec 15: Nav2 and the height map to the PC or back
+                if self.navhost is not None:
+                    self.get_logger().info(self.navhost.want(fx[1]))
+                    self.nav_tick()
             elif kind == "slam_save":
                 self.save_map(fx[1])
             elif kind == "initial_pose":
@@ -1581,8 +1594,24 @@ class MissionNode(Node):
     def send_pc_request(self, mode, map_name, pose):
         """The PC's SLAM job (latched /omni/pc/request): the robot's own job while SLAM runs on the PC, else none."""
         on = self.slam is not None and self.slam.host == "pc"
-        self.p_pc_req.publish(String(data=json.dumps(pc_slam_request(on, mode, map_name, pose, self.slam.sim_time
-                                                                     if self.slam else False))))
+        self.pc_req["slam"] = pc_slam_request(on, mode, map_name, pose, self.slam.sim_time if self.slam else False)["slam"]
+        self.p_pc_req.publish(String(data=json.dumps(self.pc_req)))
+
+    def nav_tick(self):
+        """Once a second (Dec 15): where Nav2 and the height map run (nav_host.py), the request to the PC when it
+        changes, and the core's view."""
+        if self.navhost is None:
+            return
+        pc = self.core.pc_agent()
+        for level, text in self.navhost.tick(pc is not None, (pc or {}).get("pc_nav")):
+            self.emit(level, text)
+            if level == "warn" and self.core.mission in NAV_MISSIONS:      # its goal went with the PC's Nav2
+                self.run_effects(self.core._enter("MANUAL", "Navigation moved back to the robot", "warn").effects)
+        req = self.navhost.request()
+        if req != self.pc_req.get("nav"):
+            self.pc_req["nav"] = req
+            self.p_pc_req.publish(String(data=json.dumps(self.pc_req)))
+        self.core.navhost = dict(self.navhost.state(), movable=True)
 
     def on_hosts(self, m: String):
         try:
@@ -1643,6 +1672,7 @@ class MissionNode(Node):
             self.stop_interrupted()
         names = set(self.get_node_names())
         self.update_hosts()
+        self.nav_tick()
         self.check_nav()
         nav = self.nav_active and self.nav.server_is_ready()
         self.core.set_caps(nav=nav, catch="catch_behavior" in names, collision=nav and "collision_monitor" in names,
@@ -2044,6 +2074,8 @@ class MissionNode(Node):
         save_json(self.health_path, self.core.health.saved())
         if self.slam is not None:
             self.slam.shutdown()
+        if self.navhost is not None:                     # its Nav2 ends with the console (a new one starts its own)
+            self.navhost.shutdown()
 
 
 def main():

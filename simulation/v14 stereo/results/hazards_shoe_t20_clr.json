@@ -1,0 +1,111 @@
+{
+ "hazard": "shoe",
+ "tilt": 20,
+ "guard": "Guard(radius=0.229, clearance=0.02, buffer=0.1, latency=0.15, touch=0.05, self_margin=0.01)",
+ "rows": [
+  {
+   "config": "d435_20",
+   "speed": 0.5,
+   "heading": 0.0,
+   "clearance": 0.07365208634733761,
+   "hit_speed": null,
+   "stopped_at": 0.3096122001197954,
+   "t": 10.639999999999862,
+   "stopped": true,
+   "voxels": 38,
+   "hazard": "shoe",
+   "clearing": true
+  },
+  {
+   "config": "d435_20",
+   "speed": 0.5,
+   "heading": 40.0,
+   "clearance": 0.07850847526412102,
+   "hit_speed": null,
+   "stopped_at": 0.3144681726042102,
+   "t": 10.73999999999986,
+   "stopped": true,
+   "voxels": 2264,
+   "hazard": "shoe",
+   "clearing": true
+  },
+  {
+   "config": "d435_20",
+   "speed": 1.0,
+   "heading": 0.0,
+   "clearance": 0.07786847312247575,
+   "hit_speed": null,
+   "stopped_at": 0.31382878093735744,
+   "t": 8.8599999999999,
+   "stopped": true,
+   "voxels": 37,
+   "hazard": "shoe",
+   "clearing": true
+  },
+  {
+   "config": "d435_20",
+   "speed": 1.0,
+   "heading": 40.0,
+   "clearance": 0.029470605464350375,
+   "hit_speed": null,
+   "stopped_at": 0.2654299256595829,
+   "t": 9.019999999999897,
+   "stopped": true,
+   "voxels": 2194,
+   "hazard": "shoe",
+   "clearing": true
+  },
+  {
+   "config": "d435_20",
+   "speed": 1.5,
+   "heading": 0.0,
+   "clearance": 0.05936780150886706,
+   "hit_speed": null,
+   "stopped_at": 0.29532803020111986,
+   "t": 8.39999999999991,
+   "stopped": true,
+   "voxels": 37,
+   "hazard": "shoe",
+   "clearing": true
+  },
+  {
+   "config": "d435_20",
+   "speed": 1.5,
+   "heading": 40.0,
+   "clearance": 0.01924937595386106,
+   "hit_speed": null,
+   "stopped_at": 0.2552089461477052,
+   "t": 8.599999999999905,
+   "stopped": true,
+   "voxels": 2183,
+   "hazard": "shoe",
+   "clearing": true
+  },
+  {
+   "config": "d435_20",
+   "speed": 2.0,
+   "heading": 0.0,
+   "clearance": 0.07304915452038802,
+   "hit_speed": null,
+   "stopped_at": 0.3090093913232388,
+   "t": 8.279999999999912,
+   "stopped": true,
+   "voxels": 40,
+   "hazard": "shoe",
+   "clearing": true
+  },
+  {
+   "config": "d435_20",
+   "speed": 2.0,
+   "heading": 40.0,
+   "clearance": 0.07975822729286702,
+   "hit_speed": null,
+   "stopped_at": 0.31571794823083676,
+   "t": 8.499999999999908,
+   "stopped": true,
+   "voxels": 2148,
+   "hazard": "shoe",
+   "clearing": true
+  }
+ ]
+}

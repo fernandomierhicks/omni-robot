@@ -1,0 +1,836 @@
+{
+ "pivot_mm": [
+  171.86,
+  198.17
+ ],
+ "crank_deg": {
+  "20.0": -162.95,
+  "22.5": -169.13,
+  "25.0": -175.3,
+  "27.5": 178.55,
+  "30.0": 172.4
+ },
+ "stereo_clashes": [],
+ "clashes": [
+  [
+   20.0,
+   "servo",
+   "bracket_d435_tilt",
+   "bolt_d435_camera#10",
+   0.02
+  ],
+  [
+   22.5,
+   "servo",
+   "bracket_d435_tilt",
+   "bolt_d435_camera#10",
+   0.02
+  ],
+  [
+   25.0,
+   "servo",
+   "bracket_d435_tilt",
+   "bolt_d435_camera#10",
+   0.02
+  ],
+  [
+   27.5,
+   "servo",
+   "bracket_d435_tilt",
+   "bolt_d435_camera#10",
+   0.02
+  ],
+  [
+   30.0,
+   "servo",
+   "bracket_d435_tilt",
+   "bolt_d435_camera#10",
+   0.02
+  ],
+  [
+   20.0,
+   "lock",
+   "bracket_d435_tilt",
+   "bolt_d435_camera#10",
+   0.02
+  ],
+  [
+   30.0,
+   "lock",
+   "bracket_d435_tilt",
+   "bolt_d435_camera#10",
+   0.02
+  ]
+ ],
+ "joint_gaps_mm": {
+  "joint_pin_in_slot@20.0": 0.15,
+  "crank~cradle@20.0": 0.5,
+  "joint_nub~stop_window@20.0": 0.0,
+  "joint_thrust~wall@20.0": 0.5,
+  "joint_pin_in_slot@22.5": 0.15,
+  "crank~cradle@22.5": 0.5,
+  "joint_nub~stop_window@22.5": 1.02,
+  "joint_thrust~wall@22.5": 0.5,
+  "joint_pin_in_slot@25.0": 0.15,
+  "crank~cradle@25.0": 0.5,
+  "joint_nub~stop_window@25.0": 1.11,
+  "joint_thrust~wall@25.0": 0.5,
+  "joint_pin_in_slot@27.5": 0.15,
+  "crank~cradle@27.5": 0.5,
+  "joint_nub~stop_window@27.5": 1.02,
+  "joint_thrust~wall@27.5": 0.5,
+  "joint_pin_in_slot@30.0": 0.15,
+  "crank~cradle@30.0": 0.5,
+  "joint_nub~stop_window@30.0": 0.0,
+  "joint_thrust~wall@30.0": 0.5,
+  "lock_wedge_into_nub_mm3@20.0": 0.38,
+  "lock_wedge_into_window_mm3@20.0": 0.43,
+  "lock_wedge_into_nub_mm3@30.0": 0.38,
+  "lock_wedge_into_window_mm3@30.0": 0.43
+ },
+ "moving_min_gap_mm": {
+  "bracket_d435_tilt~riser_arm": [
+   1.0,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_pin~riser_arm": [
+   1.07,
+   30.0,
+   "servo"
+  ],
+  "pin_d435_tilt~riser_arm": [
+   1.14,
+   30.0,
+   "servo"
+  ],
+  "crank_d435_tilt~riser_arm": [
+   1.15,
+   20.0,
+   "servo"
+  ],
+  "d435~riser_arm": [
+   1.15,
+   20.0,
+   "servo"
+  ],
+  "plug_d435~riser_arm": [
+   1.15,
+   20.0,
+   "servo"
+  ],
+  "bolt_d435_camera~riser_arm": [
+   1.35,
+   20.0,
+   "servo"
+  ],
+  "plug_d435~bracket_stereo_R": [
+   1.48,
+   20.0,
+   "servo"
+  ],
+  "plug_d435~cam_stereo_R_pcb": [
+   1.48,
+   20.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~floor2_FL": [
+   1.51,
+   20.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~floor2_FR": [
+   1.51,
+   20.0,
+   "servo"
+  ],
+  "d435~bolt_so101_base": [
+   1.57,
+   20.0,
+   "servo"
+  ],
+  "plug_d435~bolt_stereo_board": [
+   1.83,
+   20.0,
+   "servo"
+  ],
+  "crank_d435_tilt~floor2_FL": [
+   1.9,
+   20.0,
+   "servo"
+  ],
+  "crank_d435_tilt~floor2_FR": [
+   1.9,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_horn~riser_arm": [
+   1.93,
+   20.0,
+   "servo"
+  ],
+  "d435~bolt_floor_fin": [
+   2.09,
+   30.0,
+   "servo"
+  ],
+  "bolt_tilt_pin~servo_tilt": [
+   2.4,
+   20.0,
+   "servo"
+  ],
+  "d435~floor2_FL": [
+   2.72,
+   30.0,
+   "servo"
+  ],
+  "d435~floor2_FR": [
+   2.72,
+   30.0,
+   "servo"
+  ],
+  "bolt_tilt_horn~floor2_FL": [
+   3.81,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_horn~floor2_FR": [
+   3.81,
+   20.0,
+   "servo"
+  ],
+  "pin_d435_tilt~floor2_FL": [
+   4.0,
+   20.0,
+   "servo"
+  ],
+  "pin_d435_tilt~floor2_FR": [
+   4.0,
+   20.0,
+   "servo"
+  ],
+  "plug_d435~floor2_FR": [
+   4.13,
+   30.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~lead_servo_tilt": [
+   4.6,
+   20.0,
+   "servo"
+  ],
+  "d435~arm_01_Base_SO101": [
+   4.62,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_pin~floor2_FL": [
+   5.25,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_pin~floor2_FR": [
+   5.25,
+   20.0,
+   "servo"
+  ],
+  "crank_d435_tilt~arm_01_Base_SO101": [
+   5.6,
+   20.0,
+   "servo"
+  ],
+  "d435~base/support_front_L": [
+   5.9,
+   30.0,
+   "servo"
+  ],
+  "d435~base/support_front_R": [
+   5.9,
+   30.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~servo_tilt": [
+   6.0,
+   20.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~arm_01_Base_SO101": [
+   6.0,
+   20.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~bolt_servo_tilt": [
+   6.76,
+   22.5,
+   "servo"
+  ],
+  "pin_d435_tilt~servo_tilt": [
+   7.7,
+   20.0,
+   "servo"
+  ],
+  "crank_d435_tilt~bolt_servo_tilt": [
+   8.01,
+   22.5,
+   "servo"
+  ],
+  "bracket_d435_tilt~plug_servo_tilt": [
+   8.1,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_pivot~bracket_stereo_L": [
+   8.28,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_pivot~bracket_stereo_R": [
+   8.28,
+   20.0,
+   "servo"
+  ],
+  "plug_d435~bolt_floor_fin": [
+   8.32,
+   30.0,
+   "servo"
+  ],
+  "bolt_tilt_pin~bolt_so101_base": [
+   10.22,
+   30.0,
+   "servo"
+  ],
+  "pin_d435_tilt~bolt_servo_tilt": [
+   10.32,
+   22.5,
+   "servo"
+  ],
+  "plug_d435~lead_stereo_R": [
+   10.43,
+   20.0,
+   "servo"
+  ],
+  "plug_d435~trigger_stereo_R": [
+   10.45,
+   20.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~bolt_so101_base": [
+   11.46,
+   27.5,
+   "servo"
+  ],
+  "bolt_tilt_pivot~trigger_stereo_R": [
+   18.66,
+   20.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~trigger_stereo_L": [
+   18.86,
+   20.0,
+   "servo"
+  ],
+  "bracket_d435_tilt~trigger_stereo_R": [
+   18.86,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_pivot~trigger_stereo_L": [
+   19.77,
+   20.0,
+   "servo"
+  ],
+  "d435~trigger_stereo_L": [
+   28.35,
+   20.0,
+   "servo"
+  ],
+  "d435~trigger_stereo_R": [
+   28.35,
+   20.0,
+   "servo"
+  ],
+  "crank_d435_tilt~trigger_stereo_R": [
+   33.46,
+   22.5,
+   "servo"
+  ],
+  "pin_d435_tilt~trigger_stereo_R": [
+   33.46,
+   22.5,
+   "servo"
+  ],
+  "bolt_tilt_pin~trigger_stereo_R": [
+   34.71,
+   22.5,
+   "servo"
+  ],
+  "bolt_tilt_horn~trigger_stereo_R": [
+   43.23,
+   30.0,
+   "servo"
+  ],
+  "bolt_d435_camera~trigger_stereo_R": [
+   43.78,
+   20.0,
+   "servo"
+  ],
+  "bolt_d435_camera~trigger_stereo_L": [
+   43.78,
+   20.0,
+   "servo"
+  ],
+  "bolt_tilt_horn~trigger_stereo_L": [
+   44.93,
+   30.0,
+   "servo"
+  ]
+ },
+ "moving_under_1mm": {},
+ "lead_gaps_mm": {
+  "lead_servo_tilt~bracket_d435_tilt": [
+   4.6,
+   20.0
+  ],
+  "plug_servo_tilt~bracket_d435_tilt": [
+   8.1,
+   20.0
+  ],
+  "lead_stereo_R~plug_d435": [
+   10.43,
+   20.0
+  ],
+  "trigger_stereo_R~plug_d435": [
+   10.45,
+   20.0
+  ],
+  "trigger_stereo_R~bolt_tilt_pivot": [
+   18.66,
+   20.0
+  ],
+  "trigger_stereo_L~bracket_d435_tilt": [
+   18.86,
+   20.0
+  ],
+  "trigger_stereo_R~bracket_d435_tilt": [
+   18.86,
+   20.0
+  ],
+  "trigger_stereo_L~bolt_tilt_pivot": [
+   19.77,
+   20.0
+  ],
+  "trigger_stereo_L~d435": [
+   28.35,
+   20.0
+  ],
+  "trigger_stereo_R~d435": [
+   28.35,
+   20.0
+  ],
+  "trigger_stereo_R~crank_d435_tilt": [
+   33.46,
+   22.5
+  ],
+  "trigger_stereo_R~pin_d435_tilt": [
+   33.46,
+   22.5
+  ],
+  "trigger_stereo_L~crank_d435_tilt": [
+   34.35,
+   22.5
+  ],
+  "trigger_stereo_R~bolt_tilt_pin": [
+   34.71,
+   22.5
+  ],
+  "trigger_stereo_L~bolt_tilt_pin": [
+   37.42,
+   22.5
+  ],
+  "trigger_stereo_R~bolt_tilt_horn": [
+   43.23,
+   30.0
+  ],
+  "trigger_stereo_L~bolt_d435_camera": [
+   43.78,
+   20.0
+  ],
+  "trigger_stereo_R~bolt_d435_camera": [
+   43.78,
+   20.0
+  ],
+  "trigger_stereo_L~bolt_tilt_horn": [
+   44.93,
+   30.0
+  ]
+ },
+ "leads_under_4mm": {},
+ "arm_named_poses": {
+  "taught_stow@20.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    0.48,
+    "bolt_so101_base#9",
+    "arm_06_Rotation_Pitch_SO101"
+   ]
+  },
+  "stow@20.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    0.43,
+    "bolt_so101_base#9",
+    "arm_06_Rotation_Pitch_SO101"
+   ]
+  },
+  "high@20.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    4.2,
+    "servo_tilt",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "predrop@20.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    4.2,
+    "servo_tilt",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "drop@20.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    4.2,
+    "servo_tilt",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "taught_stow@30.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    0.48,
+    "bolt_so101_base#9",
+    "arm_06_Rotation_Pitch_SO101"
+   ]
+  },
+  "stow@30.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    0.43,
+    "bolt_so101_base#9",
+    "arm_06_Rotation_Pitch_SO101"
+   ]
+  },
+  "high@30.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    4.2,
+    "servo_tilt",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "predrop@30.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    4.2,
+    "servo_tilt",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "drop@30.0": {
+   "clashes": [],
+   "min_gap_mm": [
+    4.2,
+    "servo_tilt",
+    "arm_01_Base_SO101"
+   ]
+  }
+ },
+ "hole_audit": {
+  "thread": {
+   "bolt_riser_floor#0": {
+    "floor2_FL": 8.5
+   },
+   "bolt_riser_floor#1": {
+    "floor2_FR": 8.5
+   },
+   "bolt_riser_floor#2": {
+    "floor2_FL": 8.5
+   },
+   "bolt_riser_floor#3": {
+    "floor2_FR": 8.5
+   },
+   "bolt_riser_floor#4": {
+    "floor2_FL": 8.5
+   },
+   "bolt_riser_floor#5": {
+    "floor2_FR": 8.5
+   },
+   "bolt_so101_base#6": {
+    "riser_arm": 8.9
+   },
+   "bolt_so101_base#7": {
+    "riser_arm": 8.9
+   },
+   "bolt_so101_base#8": {
+    "riser_arm": 5.9
+   },
+   "bolt_so101_base#9": {
+    "riser_arm": 5.9
+   },
+   "bolt_d435_camera#10": {
+    "d435": 4.0
+   },
+   "bolt_d435_camera#11": {
+    "d435": 4.0
+   },
+   "bolt_tilt_pivot#12": {
+    "bracket_d435_tilt": 6.6
+   },
+   "bolt_tilt_pivot#13": {
+    "bracket_d435_tilt": 6.6
+   },
+   "bolt_tilt_horn#14": {
+    "servo_tilt": 1.1
+   },
+   "bolt_tilt_horn#15": {
+    "servo_tilt": 1.3
+   },
+   "bolt_tilt_horn#16": {
+    "servo_tilt": 1.1
+   },
+   "bolt_tilt_horn#17": {
+    "servo_tilt": 1.3
+   },
+   "bolt_tilt_pin#18": {
+    "crank_d435_tilt": 6.3
+   },
+   "bolt_tilt_lock#20": {
+    "riser_arm": 7.0
+   }
+  },
+  "partial": {},
+  "across_layers": {},
+  "soft_across_layers": {
+   "bolt_tilt_pivot#12 / bracket_d435_tilt": 90.0,
+   "bolt_tilt_pivot#13 / bracket_d435_tilt": 90.0,
+   "bolt_tilt_lock#20 / riser_arm": 90.0
+  },
+  "head": {},
+  "no_hole": {
+   "bolt_tilt_horn#14 / servo_tilt": 2.4,
+   "bolt_tilt_horn#15 / servo_tilt": 5.7,
+   "bolt_tilt_horn#16 / servo_tilt": 3.4,
+   "bolt_tilt_horn#17 / servo_tilt": 5.7
+  },
+  "pilot_rule": {},
+  "thread_over_max": {}
+ },
+ "short_threads": {
+  "bolt_tilt_horn#14": {
+   "servo_tilt": 1.1
+  },
+  "bolt_tilt_horn#15": {
+   "servo_tilt": 1.3
+  },
+  "bolt_tilt_horn#16": {
+   "servo_tilt": 1.1
+  },
+  "bolt_tilt_horn#17": {
+   "servo_tilt": 1.3
+  }
+ },
+ "beds": {
+  "riser_arm": {
+   "height": 31.7,
+   "as_exported": [
+    104.0,
+    151.0
+   ],
+   "best": [
+    148.4,
+    123.2
+   ],
+   "rotate_deg": 11.5,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 103.6
+  },
+  "bracket_d435_tilt": {
+   "height": 47.9,
+   "as_exported": [
+    37.3,
+    106.8
+   ],
+   "best": [
+    92.2,
+    92.0
+   ],
+   "rotate_deg": 38.5,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 159.8
+  },
+  "crank_d435_tilt": {
+   "height": 7.0,
+   "as_exported": [
+    30.4,
+    22.0
+   ],
+   "best": [
+    26.1,
+    26.1
+   ],
+   "rotate_deg": 142.5,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 225.9
+  },
+  "pin_d435_tilt": {
+   "height": 5.7,
+   "as_exported": [
+    9.0,
+    9.0
+   ],
+   "best": [
+    9.0,
+    9.0
+   ],
+   "rotate_deg": 15.0,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 243.0
+  },
+  "lock_d435_tilt": {
+   "height": 7.3,
+   "as_exported": [
+    19.5,
+    12.0
+   ],
+   "best": [
+    19.4,
+    19.4
+   ],
+   "rotate_deg": 51.0,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 232.6
+  }
+ },
+ "solids": {
+  "riser_arm": [
+   1,
+   true
+  ],
+  "bracket_d435_tilt": [
+   1,
+   true
+  ],
+  "crank_d435_tilt": [
+   1,
+   true
+  ],
+  "pin_d435_tilt": [
+   1,
+   true
+  ],
+  "lock_d435_tilt": [
+   1,
+   true
+  ]
+ },
+ "r_max_mm": {
+  "riser_arm": 212.1,
+  "bracket_d435_tilt": 190.2,
+  "crank_d435_tilt": 161.7,
+  "pin_d435_tilt": 141.1,
+  "lock_d435_tilt": 152.0,
+  "bracket_stereo_L": 215.9,
+  "bracket_stereo_R": 215.9
+ },
+ "guard_radius_mm": 229.0,
+ "sight": {
+  "d435@20.0": {
+   "centre_mm": [
+    191.4,
+    0.0,
+    196.4
+   ],
+   "depth_lens_mm": [
+    199.2,
+    17.5,
+    193.5
+   ],
+   "depth_rays_on_robot_pct_with_arm": 0.0,
+   "rgb_rays_on_robot_pct_with_arm": 0.0,
+   "depth_rays_on_robot_pct_no_arm": 0.0,
+   "rgb_rays_on_robot_pct_no_arm": 0.0,
+   "floor": {
+    "nearest_floor_ahead_mm": 367.5,
+    "nearest_floor_any_mm": 367.5,
+    "robot_in_view_pct": 0.0
+   },
+   "solids_not_meshed": 1
+  },
+  "stereo_L@d435_20.0": {
+   "rays_on_robot_pct": 0.0
+  },
+  "stereo_R@d435_20.0": {
+   "rays_on_robot_pct": 0.0
+  },
+  "d435@30.0": {
+   "centre_mm": [
+    190.8,
+    0.0,
+    193.0
+   ],
+   "depth_lens_mm": [
+    198.0,
+    17.5,
+    188.8
+   ],
+   "depth_rays_on_robot_pct_with_arm": 0.0,
+   "rgb_rays_on_robot_pct_with_arm": 0.0,
+   "depth_rays_on_robot_pct_no_arm": 0.0,
+   "rgb_rays_on_robot_pct_no_arm": 0.0,
+   "floor": {
+    "nearest_floor_ahead_mm": 311.5,
+    "nearest_floor_any_mm": 311.5,
+    "robot_in_view_pct": 0.0
+   },
+   "solids_not_meshed": 1
+  },
+  "stereo_L@d435_30.0": {
+   "rays_on_robot_pct": 0.0
+  },
+  "stereo_R@d435_30.0": {
+   "rays_on_robot_pct": 0.0
+  }
+ },
+ "lock": {
+  "gap_area_mm2": [
+   44.64,
+   44.64
+  ],
+  "offset_mm": [
+   0.0,
+   -5.97
+  ],
+  "mismatch_mm2": 1.198,
+  "preload_mm": 0.1
+ },
+ "window_mm": [
+  130.35,
+  191.53,
+  139.85,
+  204.81
+ ],
+ "seconds": 4385,
+ "not_checked": "the arm swept between its poses (named poses only); SolidWorks interference; harness-wide leads; screwdriver access (Fernando checks it); the servo's torque and the lever's strength (estimates in the README)"
+}

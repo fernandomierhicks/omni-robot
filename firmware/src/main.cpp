@@ -61,14 +61,14 @@ static uint32_t g_loop_us = 0;                    // the last loop's work, us (S
 // -- hardware constants (VERIFY at assembly) ----------------------------------------------------------------------
 static constexpr float V_BUS_DIVIDER = 11.0f;          // 100k / 10k divider on A17 (not wired on the robot: the INA3221 below)
 #ifndef INA_SHUNT_OHM
-#define INA_SHUNT_OHM 0.1f                             // CH1's shunt: 0.1 ohm (Fernando, Dec 3; the CJMCU-3221's stock one).
-#endif                                                 // The chip reads +-163.8 mV across it: 1.64 A full scale at 0.1 ohm;
-                                                       // a lower shunt for more current: -DINA_SHUNT_OHM=<ohm>
+#define INA_SHUNT_OHM 0.01f                            // CH1's shunt: 0.01 ohm (Fernando, Dec 15; was the module's stock 0.1).
+#endif                                                 // The chip reads +-163.8 mV across it: 16.4 A full scale at 0.01 ohm,
+                                                       // 4 mA a step; another shunt: -DINA_SHUNT_OHM=<ohm>
 #ifndef INA_SHUNT2_OHM
-#define INA_SHUNT2_OHM 0.1f                            // CH2's (the 12 V rail) and CH3's (the 19 V rail): the module's stock
-#endif                                                 // 0.1 ohm too (VERIFY if he fits others)
+#define INA_SHUNT2_OHM 0.01f                           // CH2's (the 12 V rail) and CH3's (the 19 V rail): 0.01 ohm too
+#endif                                                 // (Fernando, Dec 15)
 #ifndef INA_SHUNT3_OHM
-#define INA_SHUNT3_OHM 0.1f
+#define INA_SHUNT3_OHM 0.01f
 #endif
 static constexpr float ADC_REF = 3.3f;
 static constexpr float FEED_COUNTS_PER_REV = 464.64f;  // Pololu 25D 9.7:1, 48 CPR encoder at the output

@@ -229,7 +229,12 @@ class HeightMapNode(Node):
         self.create_subscription(OccupancyGrid, "/map", self.on_map, latched)
         self.create_subscription(CameraInfo, info_topic, lambda m: setattr(self, "K", (m.k[0], m.k[4], m.k[2], m.k[5])),
                                  QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
-        self.create_subscription(Image, depth_topic, self.on_depth, 2)
+        # Dec 15: on the main PC (navigation run there) the depth crosses Wi-Fi, where reliable big frames back up for
+        # seconds when the link stalls (characterization/wifi, Dec 4): a late frame is worth nothing to the map
+        depth_be = p.flag("depth_best_effort", False, "take the depth best effort (a height map across Wi-Fi: the main "
+                          "PC's); false: reliable, as on the robot")
+        self.create_subscription(Image, depth_topic, self.on_depth,
+                                 QoSProfile(depth=2, reliability=ReliabilityPolicy.BEST_EFFORT) if depth_be else 2)
         self.create_subscription(Odometry, "/odometry/filtered",
                                  lambda m: setattr(self, "vel", (m.twist.twist.linear.x, m.twist.twist.linear.y)), 5)
         self.create_subscription(Bool, "/arm/out", self.on_out, 10)

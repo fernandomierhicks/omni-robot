@@ -5,16 +5,56 @@ The robot computer today is a **Raspberry Pi 4 Model B (4 GB, Rev 1.5)**, hostna
 ## Network
 
 ```
-AT&T router 192.168.1.254 (DHCP), Wi-Fi "Minnexico_5ghz", 192.168.1.0/24
-   FernandoDesktop (Windows 11 + WSL2, mirrored)  192.168.1.131
-   omni-cam (Pi 4)                                  192.168.1.90 on wlan0 (DHCP, no reservation: use the name)
+Robot network (since Dec 16; the Pi joins it first): TP-Link TL-WDR3500 192.168.0.1, no internet, 192.168.0.0/24
+   Wi-Fi "omni-robot": 5 GHz only, channel 165 fixed, 20 MHz, WPA2 (the house password); 2.4 GHz off
+   FernandoDesktop Ethernet (Realtek 2.5GbE)  192.168.0.101 (reserved)
+   omni-cam (Pi 4) wlan0                        192.168.0.90  (reserved)
+House network (the Pi's fallback): AT&T router 192.168.1.254, Wi-Fi "Minnexico_5ghz", 192.168.1.0/24
+   FernandoDesktop Wi-Fi                        192.168.1.131 (its internet)
+   omni-cam (Pi 4) wlan0                        192.168.1.90  (DHCP, no reservation: use the name)
 ```
 
+- **The robot network** (Dec 16, Fernando: a robot-only router, only the PC and the Pi on it; easy to go back). The house
+  router steers clients between its two 5 GHz radios and can't be told not to (no channel or steering setting on its
+  page); the TP-Link has one 5 GHz radio on a fixed channel and nothing to roam to. PC to Pi: Ethernet plus one Wi-Fi hop,
+  120 pings 0 lost, median 4 ms, max 5 ms (the house Wi-Fi: p99 16, max 39, and multi-second stalls). The Pi gets
+  72 Mb/s (20 MHz, 802.11n, 1x1), −46 to −53 dBm by the desk: more than offloading needs (≤ 3.5 MB/s).
+  - **Its page:** `http://192.168.0.1/` (the factory login on its label). Wireless 5GHz: `omni-robot`, channel
+    165 (the only non-DFS channel the house router's two 80 MHz radios, ch 48 and 161, leave free), 20 MHz; Wireless
+    Band: 5 GHz only; DHCP > Address Reservation: the Pi and the PC above. The rear **Wireless On/Off slide switch**
+    must be ON (the page then shows the radio; off, the page still saves settings but nothing transmits).
+  - **The Pi prefers it:** netplan lists both networks (`/etc/netplan/50-cloud-init.yaml`, `omni-robot` with the house
+    password); `/usr/local/sbin/omni-wpa-prefs.sh` (run before wpa_supplicant by the drop-in
+    `netplan-wpa-wlan0.service.d/omni-prefs.conf`) gives `omni-robot` priority 20 and `Minnexico_5ghz` 10. It picks at
+    connect time: on the house Wi-Fi it stays there until it reconnects (a reboot, or
+    `sudo systemctl restart netplan-wpa-wlan0`). **To go back to the house:** switch the TP-Link's radio off and reboot
+    the Pi. The previous file is `/root/50-cloud-init.yaml.before-two-nets-dec16`.
+  - **No internet on it:** the Pi's clock comes from the PC: `ros/tools/pc_time_server.ps1` (run once as admin) makes
+    Windows Time an NTP server for 192.168.0.0/24; the Pi's `/etc/systemd/timesyncd.conf.d/omni.conf` asks
+    192.168.0.101 first, then ntp.ubuntu.com, with `RootDistanceMaxSec=30` (Windows reports ~8 s of root dispersion, which
+    timesyncd's default 5 s rejects). Measured: offset 4.5 ms, delay 5.8 ms. No apt or pip there: use the house Wi-Fi.
+  - **WSL must let it in:** the Hyper-V firewall rule `WSL-ROS2-DDS-LAN` allows UDP 7400–32999 from 192.168.1.0/24
+    **and 192.168.0.0/24** (added Dec 16). Without the second, WSL's default-block dropped most of the robot's DDS: the
+    PC's Nav2 hung loading its own components and the robot fell back.
+  - **Phones on the house Wi-Fi can't reach the robot's page** (the TP-Link is a separate network); join `omni-robot`.
+
 - Names: `omni-cam.local` (mDNS via avahi, resolves from Windows and WSL); the Pi resolves `FernandoDesktop.local`. MACs for a router reservation: wlan0 `d8:3a:dd:e1:19:ea`, eth0 `d8:3a:dd:e1:19:e7`.
-- **Keep the PC and the Pi on `Minnexico_5ghz`**: 2.4 GHz `Minnexico` gave 3–10× worse round trips. The router has two 5 GHz radios under that name (BSSIDs `cc:ab:2c:61:b4:cc`, `…b4:c8`); `netsh wlan show interfaces` / `iw dev wlan0 link` show which one each side joined.
+- **WARNING: on the house network, offloading to the PC (SLAM on the main PC, any split run) needs the PC and the Pi both on `Minnexico_5ghz`** (the robot network above avoids all of this). Windows falls back to 2.4 GHz `Minnexico` by itself (found there again Dec 15), and 2.4 GHz gave 3–10× worse round trips and seconds-long stalls of reliable traffic ([characterization/wifi](characterization/wifi/README.md), Dec 4). Fix it with `netsh wlan connect name=Minnexico_5ghz` (and consider removing the 2.4 GHz profile's auto-connect). Since Dec 15 each computer's `host_agent` reports its band: the console's status band shows **2.4 GHz Wi-Fi** in that computer's rack, the agent logs a warning, moving SLAM to the PC warns in its reply, and `offload.sh env` prints a WARNING line. The router has two 5 GHz radios under that name (BSSIDs `cc:ab:2c:61:b4:cc`, `…b4:c8`); `netsh wlan show interfaces` / `iw dev wlan0 link` show which one each side joined.
+- **WARNING: the router steers the Pi between its two 5 GHz radios, and the Pi's Wi-Fi does not survive it** (Dec 15, parked). It sends 802.11v BSS transition requests ("WNM: Disassociation Imminent" in `journalctl`; the kernel's `brcmf_p2p_send_action_frame: Unknown Frame: category 0xa, action 0x8`). The Pi moved between `…b4:cc` (ch 149) and `…b4:c8` (ch 48) at 21:11, 21:24, 21:27 and 21:30. Each move stopped traffic for ~6 s: a PC report arrived 6.4 s late, and moving Nav2 to the PC fell back to the robot ("the main PC went quiet"). At 21:30 a move was rejected (status 16), and after that every association failed ("Association request to the driver failed"). The Pi was still off the network at 21:40, until it was power cycled. Its power save was also on. **Fixed Dec 15 on the Pi:**
+  - **Locked to the channel-48 radio:** `bssid: "cc:ab:2c:61:b4:c8"` under the access point in `/etc/netplan/50-cloud-init.yaml` (the PC's radio too; −56 dBm against −65 on ch 149 at the robot's spot). The original is in `/root/50-cloud-init.yaml.before-bssid-dec15`.
+  - **cloud-init can't rewrite it:** `/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg` turns off its network config.
+  - **Power save off:** `/etc/udev/rules.d/70-omni-wifi-powersave.rules` turns it off when wlan0 appears.
+  - **The lock alone did not hold** (later Dec 15). The Pi still moved between the two radios, so three more changes went in:
+    - **The chip's own roaming off:** `/etc/modprobe.d/omni-brcmfmac.conf`, `options brcmfmac roamoff=1`.
+    - **wpa_supplicant ignores move requests and never joins the ch-149 radio:** a drop-in, `/etc/systemd/system/netplan-wpa-wlan0.service.d/omni-wifi-hold.conf`, sets `disable_btm 1` and `disallow_aps bssid …b4:cc` through `wpa_cli` at start. This wpa_supplicant 2.10 rejects `disable_btm` in its config file: the Pi then stays off the network.
+    - **Not yet confirmed:** the chip still moved twice in 9 min after `roamoff=1`, and none of these has been through a reboot.
+    - **If the Pi doesn't come back on Wi-Fi after a boot:** with a keyboard and screen, delete those two files and the `bssid:` line, then reboot.
+  - **Change it only with the robot within reach:** a wrong netplan leaves the Pi off the network. Back out by copying the backup over the netplan file, then `sudo netplan apply`.
+  - **The router's settings page (`http://192.168.1.254/`) hung**, so its steering is still on.
+  - **The lock costs roaming:** a room where the ch-48 radio is weak can't use the other one.
 - **Wired (bench only, eth0 is unplugged on the robot):** with the PC and the Pi on the same Ethernet switch, eth0 takes a DHCP lease on 192.168.0.x (192.168.0.100 last time; check with `ssh omni-cam 'ip -br a show eth0'`), and the default route prefers it. The link runs at 100 Mb/s. Use the wired link for bulk copies and for split-computer timing; DDS/firewall below assume 192.168.1.x.
 - **WSL networking is mirrored** (`C:\Users\ferna\.wslconfig`: `networkingMode=mirrored`): WSL shares the PC's 192.168.1.131, and localhost between Windows and WSL still works.
-- **Hyper-V firewall into WSL:** rule `WSL-ROS2-DDS-LAN` allows UDP 7400–32999 (ROS domains 0–101) from 192.168.1.0/24. Inbound TCP to WSL is blocked unless a rule exists (e.g. `WSL-MCU-TCP` for 5761, below). Check with `Get-NetFirewallHyperVRule -Name <name>`.
+- **Hyper-V firewall into WSL:** rule `WSL-ROS2-DDS-LAN` allows UDP 7400–32999 (ROS domains 0–101) from 192.168.1.0/24 and 192.168.0.0/24. Inbound TCP to WSL is blocked unless a rule exists (e.g. `WSL-MCU-TCP` for 5761, below). Check with `Get-NetFirewallHyperVRule -Name <name>`.
 
 ## Logging in
 
@@ -103,7 +143,7 @@ All from Git Bash on the PC, in the repo:
 
 ## ROS 2 between the PC and the Pi
 
-- **Discovery must be unicast.** Multicast doesn't cross between WSL and the LAN, so in WSL `export ROS_STATIC_PEERS=omni-cam.local` (only in that shell or script, never in `.bashrc`). The Pi answers the peer that contacted it. `pi.sh ping` checks it (~2 ms one way over 5 GHz Wi-Fi).
+- **Discovery must be unicast.** Multicast doesn't cross between WSL and the LAN, so in WSL `export ROS_STATIC_PEERS=omni-cam.local` (only in that shell or script, never in `.bashrc`). The Pi answers the peer that contacted it. `pi.sh ping` checks it (~2 ms one way over 5 GHz Wi-Fi). **But a bare static peer reaches only the Pi's first four ROS processes** (Fast DDS contacts participant ids 0–3), and WSL also advertises its loopback `10.255.255.254`, which made the Pi send everything twice (Dec 15). For anything that must reach the robot's later nodes (mission_node, host_agent, the SLAM arbiter) use `ros/tools/dds_peers.py`'s profile (`FASTRTPS_DEFAULT_PROFILES_FILE=… ROS_AUTOMATIC_DISCOVERY_RANGE=SYSTEM_DEFAULT`, no `ROS_STATIC_PEERS`); `pc_agent.sh` builds it from `ROS_STATIC_PEERS` by itself.
 - **The robot step's `LOCALHOST` discovery range does not isolate it:** a PC process on domain 0 with the Pi as a static peer sees the robot's whole graph and can publish into it. Never give a sim on domain 0 a static peer to the Pi; use another domain (e.g. 42) for your own experiments. `ros/tools/pc_agent.*` joins the robot's domain 0 on purpose.
 - **Split runs** (the robot's nodes on the Pi, the sim on the PC: `pi.sh robot | sim | split | keepup | mcucheck`) run on domain 43 and need:
   - TCP 5761 into WSL: in an admin PowerShell, `New-NetFirewallHyperVRule -Name WSL-MCU-TCP -DisplayName 'WSL MCU port from the LAN' -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 5761 -RemoteAddresses 192.168.1.0/24 -Action Allow`. `pi.sh mcucheck` tests it.

@@ -57,6 +57,92 @@ MODULES = (
 )
 
 
+WIFI_PERIOD_S = 10.0  # s: how often a computer reads its Wi-Fi band (a subprocess: not every report)
+NETSH = "/mnt/c/Windows/System32/netsh.exe"   # Windows' own, through WSL's interop: WSL's mirrored eth1 hides the radio
+
+
+def parse_iw_link(text: str) -> dict | None:
+    """`iw dev wlan0 link` (the robot computer): {ssid, band_ghz, freq_mhz, signal_dbm}, or None when not connected."""
+    if "Connected to" not in text:
+        return None
+    out = {}
+    for ln in text.splitlines():
+        k, _, v = ln.strip().partition(":")
+        v = v.strip()
+        if k == "SSID":
+            out["ssid"] = v
+        elif k == "freq":
+            try:
+                out["freq_mhz"] = round(float(v.split()[0]))
+            except (ValueError, IndexError):
+                pass
+        elif k == "signal":
+            try:
+                out["signal_dbm"] = int(float(v.split()[0]))
+            except (ValueError, IndexError):
+                pass
+    f = out.get("freq_mhz")
+    out["band_ghz"] = None if f is None else 2.4 if f < 3000 else 5 if f < 5925 else 6
+    return out
+
+
+def parse_netsh(text: str) -> dict | None:
+    """`netsh wlan show interfaces` (the main PC, Windows): {ssid, band_ghz, channel, signal_pct}, or None."""
+    rows = {}
+    for ln in text.splitlines():
+        k, sep, v = ln.partition(" : ")
+        if sep:
+            rows.setdefault(k.strip(), v.strip())
+    if rows.get("State", "").lower() != "connected":
+        return None
+    out = {"ssid": rows.get("SSID")}
+    band = rows.get("Band", "")
+    try:
+        ch = int(rows.get("Channel", ""))
+        out["channel"] = ch
+    except ValueError:
+        ch = None
+    if band:
+        out["band_ghz"] = 2.4 if band.startswith("2.4") else 6 if band.startswith("6") else 5
+    elif ch is not None:                       # older Windows prints no Band line
+        out["band_ghz"] = 2.4 if ch <= 14 else 5
+    try:
+        out["signal_pct"] = int(rows.get("Signal", "").rstrip("%").strip())
+    except ValueError:
+        pass
+    return out
+
+
+def read_wifi(role: str) -> dict | None:
+    """This computer's Wi-Fi link, or None (wired, no radio, no tool). The robot: iw on wlan0; the main PC (WSL):
+    Windows' netsh."""
+    import shutil
+    import subprocess
+    if role == "pc" and os.path.exists(NETSH):
+        cmd, parse = [NETSH, "wlan", "show", "interfaces"], parse_netsh
+    elif shutil.which("iw"):
+        cmd, parse = ["iw", "dev", "wlan0", "link"], parse_iw_link
+    else:
+        return None
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=3.0)
+        return parse(r.stdout.decode("utf-8", "replace"))
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def wifi_warning(host: dict | None, what: str = "") -> str:
+    """The warning for a computer on 2.4 GHz Wi-Fi (Dec 15, Fernando): offloading between the robot and the main PC
+    needs both on 5 GHz. characterization/wifi (Dec 4): the PC's 2.4 GHz leg was most of the latency tail (round trip
+    p99 32-122 ms against 12-14 on 5 GHz; reliable 200 kB at 15 Hz stalled for seconds). "" when fine or unknown."""
+    w = (host or {}).get("wifi") or {}
+    if w.get("band_ghz") != 2.4:
+        return ""
+    name = what or ("the main PC" if (host or {}).get("role") == "pc" else "the robot computer")
+    return (f"{name} is on 2.4 GHz Wi-Fi ({w.get('ssid') or '?'}): offloading to the main PC needs the PC and the robot "
+            f"on 5 GHz (Minnexico_5ghz; rpi.md)")
+
+
 def match_module(cmdline: str):
     """(id, label) of the module a process's command line belongs to, or None."""
     for mid, label, keys in MODULES:
@@ -98,9 +184,11 @@ class HostMonitor:
     """report() once a second: the computer's load per core and its modules' CPU, from /proc (Linux: the robot
     computer, WSL on the main PC)."""
 
-    def __init__(self, role: str, host: str | None = None, proc=Path("/proc"), clock=time.monotonic):
+    def __init__(self, role: str, host: str | None = None, proc=Path("/proc"), clock=time.monotonic, wifi=read_wifi):
         self.role, self.host = role, host or socket.gethostname()
         self.proc, self.clock = Path(proc), clock
+        self.read_wifi = wifi                 # role -> dict | None (None to skip: tests)
+        self.wifi, self.wifi_t = None, None
         self.prev_cpu = None
         self.prev_procs = {}                  # pid -> jiffies
         self.prev_t = None
@@ -165,9 +253,11 @@ class HostMonitor:
             mem_pct = round(100 * (1 - mem["MemAvailable"] / mem["MemTotal"]))
         except (ValueError, KeyError, ZeroDivisionError):
             mem_pct = None
+        if self.read_wifi is not None and (self.wifi_t is None or t - self.wifi_t >= WIFI_PERIOD_S):
+            self.wifi, self.wifi_t = self.read_wifi(self.role), t
         r = dict(host=self.host, role=self.role, cpus=os.cpu_count(), cpu_pct=total, cores=cores, load=load,
                  temp_c=round(max(temps), 1) if temps else None, mem_used_pct=mem_pct, modules=self._modules(dt),
-                 wall=round(time.time(), 2))
+                 wifi=self.wifi, wall=round(time.time(), 2))
         r.update(extra or {})
         return r
 
@@ -198,7 +288,8 @@ def fresh_hosts(reports: dict, heard: dict, now: float) -> dict:
             continue
         mods = r.get("modules") or []
         busy = [dict(id=m["id"], label=m["label"], cpu_pct=m["cpu_pct"]) for m in mods[:TOP_MODULES] if m["cpu_pct"] >= 0.5]
-        out[k] = {**{f: r.get(f) for f in ("host", "role", "cpus", "cpu_pct", "temp_c", "mem_used_pct")},
+        out[k] = {**{f: r.get(f) for f in ("host", "role", "cpus", "cpu_pct", "temp_c", "mem_used_pct", "wifi")},
+                  "wifi_warn": wifi_warning(r),
                   "ids": sorted({m["id"] for m in mods}), "modules": busy, "age_s": round(age, 1),
-                  "keeps_up": verdict(r), **({"pc_slam": r["pc_slam"]} if "pc_slam" in r else {})}
+                  "keeps_up": verdict(r), **{k: r[k] for k in ("pc_slam", "pc_nav") if k in r}}
     return out

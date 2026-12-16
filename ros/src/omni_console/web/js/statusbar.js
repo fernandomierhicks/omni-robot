@@ -420,6 +420,7 @@ function cpuLine(h, st) {
     <span class="k">CPU</span><span class="bar"><i style=${`width: ${Math.min(100, pct)}%; background: ${col}`}></i></span>
     <span class="mono">${h.cpu_pct == null ? "…" : `${Math.round(pct)}% · ${k.slack_pct}% slack`}</span>
     ${keepsUpText(h)}
+    ${h.wifi_warn ? html`<span class="warn" title=${h.wifi_warn}>2.4 GHz Wi-Fi</span>` : null}
     <span class="dim">${k.top_core != null ? `core ${k.top_core}%` : ""}${h.temp_c != null ? ` · ${h.temp_c} °C` : ""}</span></a>`;
 }
 
@@ -539,7 +540,42 @@ function SlamPop({ st }) {
       ${arb?.pc_minus_robot && html`<span class="k">PC − robot</span><span class="mono">${(100 * Math.hypot(arb.pc_minus_robot.dx_m, arb.pc_minus_robot.dy_m)).toFixed(0)} cm · ${arb.pc_minus_robot.dyaw_deg}°</span>`}
       ${arb?.last_switch && html`<span class="k">last switch</span><span>to ${arb.last_switch.to}: ${arb.last_switch.why}</span>`}</div>`}
     ${msg && html`<p class="dim">${msg}</p>`}
-    <p><a href="#slam">SLAM page</a></p>`;
+    <p><a href="#slam">SLAM page</a></p>
+    <${NavHostPop} st=${st} pcAgent=${pcAgent} />`;
+}
+
+/** Navigation (Dec 15, Fernando: "Nav2 and a height map run on main PC button, similar to the SLAM one"): where Nav2
+ *  and the D435's height map run; the robot takes them back by itself when the PC goes quiet (nav_host.py).
+ *  @param {{st: any, pcAgent: boolean}} p */
+function NavHostPop({ st, pcAgent }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const n = st.navhost || {};
+  if (!n.movable) return null;                    // the robot step runs Nav2 itself (the sim): nothing to move
+  /** @param {string} host */
+  const go = async (host) => {
+    setBusy(true); setMsg("");
+    const r = await act("nav_host", { host }, true);
+    setMsg(r.message); setBusy(false);
+  };
+  const what = n.depth ? "Nav2 and the height map" : "Nav2";
+  const inUse = n.in_use === "pc" ? "the main PC's" : n.in_use === "robot" ? "the robot's" : "none yet (moving or starting)";
+  const pcWhy = !pcAgent ? "The main PC isn't heard from: start its agent" : "";
+  return html`<h3 style="margin-top: 10px">Navigation</h3>
+    <p class="dim">${what}: the robot computer's biggest load (Dec 15: the Pi 72 → 46% busy with them on the PC). The lidar guard and the stop stay on the robot.</p>
+    <div class="row" style="gap: 6px; align-items: center"><span class="k">Run on</span>
+      <span class="seg" style="margin: 0">
+        <button class=${`btn small${n.host !== "pc" ? " on" : ""}`} style="flex: none; overflow: visible" disabled=${busy}
+          onClick=${() => n.host === "pc" && go("robot")}>Robot computer</button>
+        <button class=${`btn small${n.host === "pc" ? " on" : ""}`} style="flex: none; overflow: visible"
+          disabled=${busy || (n.host !== "pc" && !!pcWhy)} title=${pcWhy || `Experimental: ${what} on the main PC (full quality); a navigation task stops while it moves; the robot's own takes back over if the PC goes quiet (18 s)`}
+          onClick=${() => n.host !== "pc" && go("pc")}>Main PC</button></span></div>
+    <div class="kv" style="margin-top: 6px">
+      <span class="k">in use</span><span class=${n.in_use === "none" ? "warn" : n.in_use === n.host ? "ok" : "warn"}>${inUse}</span>
+      <span class="k">robot's</span><span>${n.local || "?"}</span>
+      ${n.host === "pc" && html`<span class="k">PC job</span><span>${n.pc ? `${n.pc.state}${n.pc.up_s != null ? ` · up ${n.pc.up_s} s` : ""}${n.pc.detail ? ` · ${n.pc.detail}` : ""}` : "no word from the PC"}</span>`}
+      ${n.detail && html`<span class="k">last</span><span>${n.detail}</span>`}</div>
+    ${msg && html`<p class="dim">${msg}</p>`}`;
 }
 
 /** @param {number | null | undefined} x @param {number} [d] */

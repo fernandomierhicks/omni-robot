@@ -1,0 +1,321 @@
+{
+ "pivot_mm": [
+  207.9,
+  0.0,
+  197.6
+ ],
+ "rows": [
+  {
+   "tilt_deg": 0,
+   "centre_mm": [
+    195.4,
+    0.0,
+    185.1
+   ],
+   "body_mm": {
+    "x": [
+     182.9,
+     207.9
+    ],
+    "z": [
+     172.3,
+     197.6
+    ]
+   },
+   "top_ray_deg": 29.0,
+   "lens_z_mm": 185.1,
+   "nearest_gap_mm": [
+    1.0,
+    "floor2_FL"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 1.0,
+    "floor2_FR": 1.0,
+    "riser_arm": 8.0,
+    "printed_support_front_L": 1.2,
+    "printed_support_front_R": 1.2,
+    "printed_support_side_L": 117.6,
+    "printed_support_side_R": 117.6,
+    "printed_support_spine": 106.9,
+    "bracket_stereo_L": 22.2,
+    "bracket_stereo_R": 22.2
+   },
+   "nearest_floor_ahead_mm": 537.6,
+   "nearest_floor_any_mm": 537.6,
+   "robot_in_view_pct": 0.0
+  },
+  {
+   "tilt_deg": 5,
+   "centre_mm": [
+    194.3,
+    0.0,
+    186.2
+   ],
+   "body_mm": {
+    "x": [
+     181.1,
+     207.7
+    ],
+    "z": [
+     173.5,
+     199.4
+    ]
+   },
+   "top_ray_deg": 24.0,
+   "lens_z_mm": 185.5,
+   "nearest_gap_mm": [
+    1.0,
+    "floor2_FL"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 1.0,
+    "floor2_FR": 1.0,
+    "riser_arm": 7.0,
+    "printed_support_front_L": 2.1,
+    "printed_support_front_R": 2.1,
+    "printed_support_side_L": 116.3,
+    "printed_support_side_R": 116.3,
+    "printed_support_spine": 105.2,
+    "bracket_stereo_L": 20.9,
+    "bracket_stereo_R": 20.9
+   },
+   "nearest_floor_ahead_mm": 477.6,
+   "nearest_floor_any_mm": 477.6,
+   "robot_in_view_pct": 0.0
+  },
+  {
+   "tilt_deg": 10,
+   "centre_mm": [
+    193.4,
+    0.0,
+    187.4
+   ],
+   "body_mm": {
+    "x": [
+     179.5,
+     207.5
+    ],
+    "z": [
+     174.5,
+     201.3
+    ]
+   },
+   "top_ray_deg": 19.0,
+   "lens_z_mm": 186.0,
+   "nearest_gap_mm": [
+    1.2,
+    "floor2_FL"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 1.2,
+    "floor2_FR": 1.2,
+    "riser_arm": 5.9,
+    "printed_support_front_L": 3.1,
+    "printed_support_front_R": 3.1,
+    "printed_support_side_L": 115.0,
+    "printed_support_side_R": 115.0,
+    "printed_support_spine": 103.7,
+    "bracket_stereo_L": 19.7,
+    "bracket_stereo_R": 19.7
+   },
+   "nearest_floor_ahead_mm": 431.3,
+   "nearest_floor_any_mm": 431.3,
+   "robot_in_view_pct": 0.0
+  },
+  {
+   "tilt_deg": 15,
+   "centre_mm": [
+    192.6,
+    0.0,
+    188.7
+   ],
+   "body_mm": {
+    "x": [
+     178.1,
+     207.2
+    ],
+    "z": [
+     175.7,
+     203.2
+    ]
+   },
+   "top_ray_deg": 14.0,
+   "lens_z_mm": 186.6,
+   "nearest_gap_mm": [
+    1.6,
+    "floor2_FL"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 1.6,
+    "floor2_FR": 1.6,
+    "riser_arm": 4.8,
+    "printed_support_front_L": 3.9,
+    "printed_support_front_R": 3.9,
+    "printed_support_side_L": 113.8,
+    "printed_support_side_R": 113.8,
+    "printed_support_spine": 102.4,
+    "bracket_stereo_L": 18.5,
+    "bracket_stereo_R": 18.5
+   },
+   "nearest_floor_ahead_mm": 393.8,
+   "nearest_floor_any_mm": 393.8,
+   "robot_in_view_pct": 0.0
+  },
+  {
+   "tilt_deg": 20,
+   "centre_mm": [
+    191.9,
+    0.0,
+    190.1
+   ],
+   "body_mm": {
+    "x": [
+     176.9,
+     207.0
+    ],
+    "z": [
+     176.4,
+     205.0
+    ]
+   },
+   "top_ray_deg": 9.0,
+   "lens_z_mm": 187.3,
+   "nearest_gap_mm": [
+    2.0,
+    "floor2_FL"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 2.0,
+    "floor2_FR": 2.0,
+    "riser_arm": 3.7,
+    "printed_support_front_L": 4.7,
+    "printed_support_front_R": 4.7,
+    "printed_support_side_L": 112.9,
+    "printed_support_side_R": 112.9,
+    "printed_support_spine": 101.4,
+    "bracket_stereo_L": 17.4,
+    "bracket_stereo_R": 17.4
+   },
+   "nearest_floor_ahead_mm": 362.5,
+   "nearest_floor_any_mm": 362.5,
+   "robot_in_view_pct": 0.0
+  },
+  {
+   "tilt_deg": 25,
+   "centre_mm": [
+    191.3,
+    0.0,
+    191.5
+   ],
+   "body_mm": {
+    "x": [
+     175.8,
+     206.8
+    ],
+    "z": [
+     177.2,
+     206.9
+    ]
+   },
+   "top_ray_deg": 4.0,
+   "lens_z_mm": 188.0,
+   "nearest_gap_mm": [
+    2.4,
+    "floor2_FL"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 2.4,
+    "floor2_FR": 2.4,
+    "riser_arm": 2.5,
+    "printed_support_front_L": 5.3,
+    "printed_support_front_R": 5.3,
+    "printed_support_side_L": 112.2,
+    "printed_support_side_R": 112.2,
+    "printed_support_spine": 100.7,
+    "bracket_stereo_L": 16.4,
+    "bracket_stereo_R": 16.4
+   },
+   "nearest_floor_ahead_mm": 335.4,
+   "nearest_floor_any_mm": 335.4,
+   "robot_in_view_pct": 0.0
+  },
+  {
+   "tilt_deg": 30,
+   "centre_mm": [
+    190.8,
+    0.0,
+    193.0
+   ],
+   "body_mm": {
+    "x": [
+     175.0,
+     206.6
+    ],
+    "z": [
+     178.1,
+     208.6
+    ]
+   },
+   "top_ray_deg": -1.0,
+   "lens_z_mm": 188.8,
+   "nearest_gap_mm": [
+    1.0,
+    "riser_arm"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 2.7,
+    "floor2_FR": 2.7,
+    "riser_arm": 1.0,
+    "printed_support_front_L": 5.9,
+    "printed_support_front_R": 5.9,
+    "printed_support_side_L": 111.7,
+    "printed_support_side_R": 111.7,
+    "printed_support_spine": 100.2,
+    "bracket_stereo_L": 15.5,
+    "bracket_stereo_R": 15.5
+   },
+   "nearest_floor_ahead_mm": 311.5,
+   "nearest_floor_any_mm": 311.5,
+   "robot_in_view_pct": 0.0
+  },
+  {
+   "tilt_deg": 35,
+   "centre_mm": [
+    190.5,
+    0.0,
+    194.5
+   ],
+   "body_mm": {
+    "x": [
+     174.4,
+     206.5
+    ],
+    "z": [
+     179.1,
+     210.5
+    ]
+   },
+   "top_ray_deg": -6.0,
+   "lens_z_mm": 189.7,
+   "nearest_gap_mm": [
+    0.0,
+    "riser_arm"
+   ],
+   "gaps_mm": {
+    "floor2_FL": 3.1,
+    "floor2_FR": 3.2,
+    "riser_arm": 0.0,
+    "printed_support_front_L": 6.4,
+    "printed_support_front_R": 6.4,
+    "printed_support_side_L": 111.6,
+    "printed_support_side_R": 111.6,
+    "printed_support_spine": 100.1,
+    "bracket_stereo_L": 14.7,
+    "bracket_stereo_R": 14.7
+   },
+   "nearest_floor_ahead_mm": 289.8,
+   "nearest_floor_any_mm": 289.8,
+   "robot_in_view_pct": 0.0
+  }
+ ]
+}

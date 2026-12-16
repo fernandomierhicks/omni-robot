@@ -118,3 +118,57 @@ def test_a_map_being_made_isnt_lost_by_moving_slam():
     assert not r.ok and "map is being made" in r.message
     r = c.command("slam_host", {"host": "pc", "restart": True})
     assert r.ok and ("slam_start", "mapping", None, None, "pc") in r.effects
+
+
+# -- Dec 15: the Wi-Fi band (offloading needs both computers on 5 GHz) ------------------------------------------------
+
+IW_5 = """Connected to cc:ab:2c:61:b4:c8 (on wlan0)
+	SSID: Minnexico_5ghz
+	freq: 5240.0
+	signal: -61 dBm
+	rx bitrate: 390.0 MBit/s
+"""
+NETSH_24 = """
+There is 1 interface on the system:
+
+    Name                   : Wi-Fi
+    State                  : connected
+    SSID                   : Minnexico
+    BSSID                  : cc:ab:2c:61:b4:c4
+    Radio type             : 802.11n
+    Band                   : 2.4 GHz
+    Channel                : 1
+    Signal                 : 89%
+"""
+
+
+def test_wifi_parsers():
+    from omni_console.hosts import parse_iw_link, parse_netsh
+    assert parse_iw_link(IW_5) == dict(ssid="Minnexico_5ghz", freq_mhz=5240, signal_dbm=-61, band_ghz=5)
+    assert parse_iw_link("Not connected.\n") is None
+    assert parse_iw_link(IW_5.replace("5240.0", "2412")) ["band_ghz"] == 2.4
+    w = parse_netsh(NETSH_24)
+    assert w == dict(ssid="Minnexico", channel=1, band_ghz=2.4, signal_pct=89)
+    assert parse_netsh(NETSH_24.replace("    Band                   : 2.4 GHz\n", "").replace(": 1\n", ": 48\n"))["band_ghz"] == 5
+    assert parse_netsh(NETSH_24.replace("connected", "disconnected")) is None
+
+
+def test_wifi_warning_reaches_the_status():
+    from omni_console.hosts import wifi_warning
+    pc = dict(host="FernandoDesktop", role="pc", cpu_pct=1.0, cores=[1.0], modules=[],
+              wifi=dict(ssid="Minnexico", band_ghz=2.4))
+    assert "main PC is on 2.4 GHz" in wifi_warning(pc)
+    assert wifi_warning({**pc, "wifi": dict(ssid="Minnexico_5ghz", band_ghz=5)}) == ""
+    assert wifi_warning({**pc, "wifi": None}) == ""                     # wired or unknown: no warning
+    out = fresh_hosts({"pc": pc}, {"pc": 0.0}, 1.0)
+    assert "2.4 GHz" in out["pc"]["wifi_warn"] and out["pc"]["wifi"]["band_ghz"] == 2.4
+
+
+def test_monitor_reads_wifi_every_period():
+    calls = []
+    t = [0.0]
+    m = HostMonitor("robot", "pi", proc="/nonexistent", clock=lambda: t[0],
+                    wifi=lambda role: calls.append(role) or dict(band_ghz=5))
+    for t[0] in (0.0, 1.0, 5.0, 10.5, 11.0):
+        r = m.report()
+    assert calls == ["robot", "robot"] and r["wifi"] == dict(band_ghz=5)

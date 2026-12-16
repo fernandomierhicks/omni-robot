@@ -102,7 +102,7 @@ VERBS = ("ping", "schema", "stop", "mission", "goto", "cancel", "set", "place_sa
          "calib_record", "calib_clear", "player_set", "stats", "health", "maint_done", "tidy", "arm", "say", "hear",
          "ai_lease", "move", "find", "pick", "task", "look", "room_save", "room_delete", "tf", "frames",
          "preflight", "tests", "test_record", "activity", "fetch", "message", "tower", "dance", "goalie", "clip",
-         "ai_mission", "motors", "motors_run", "express", "speed", "relocalize", "slam_host",
+         "ai_mission", "motors", "motors_run", "express", "speed", "relocalize", "slam_host", "nav_host",
          "vio_reset", "objects_set", "object_act")
 CLIP_NAME = re.compile(r"^clip-[0-9]{10,16}\.wav$")   # the supervisor's /api/clip names
 AI_VERBS = ("ai_lease", "move", "find", "pick", "task", "look", "tf", "frames", "ai_mission", "object_act")   # the AI client's own

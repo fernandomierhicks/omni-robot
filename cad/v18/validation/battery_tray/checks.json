@@ -1,0 +1,90 @@
+{
+ "part": {
+  "solids": 1,
+  "valid": true,
+  "volume_cm3": 50.3,
+  "size_mm": [
+   143.5,
+   82.0,
+   27.0
+  ],
+  "bed": {
+   "height": 27.0,
+   "as_exported": [
+    143.5,
+    82.0
+   ],
+   "best": [
+    138.5,
+    138.4
+   ],
+   "rotate_deg": 46.5,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 113.5
+  }
+ },
+ "pack_at": {
+  "x": [
+   -42.0,
+   94.0
+  ],
+  "y": [
+   142.0,
+   188.0
+  ],
+  "z": [
+   191.5,
+   234.5
+  ]
+ },
+ "screws": [
+  [
+   -30.0,
+   200.0
+  ],
+  [
+   60.0,
+   200.0
+  ],
+  [
+   50.0,
+   130.0
+  ],
+  [
+   80.0,
+   130.0
+  ]
+ ],
+ "thread_mm": {
+  "bolt_battery_tray#0": 7.0,
+  "bolt_battery_tray#1": 7.0,
+  "bolt_battery_tray#2": 7.0,
+  "bolt_battery_tray#3": 7.0
+ },
+ "floor_screw_heads_relieved": [
+  [
+   -0.5,
+   145.5
+  ],
+  [
+   -0.5,
+   154.5
+  ],
+  [
+   -0.5,
+   190.5
+  ],
+  [
+   -35.8,
+   146.8
+  ]
+ ],
+ "outermost_radius_mm": 214.8,
+ "floor_radius_mm": 218.0,
+ "clashes_with_upper_floor": [],
+ "clashes_within": [],
+ "in_the_way_of_lifting_the_pack": {},
+ "not_checked": "arm planned moves, lidar shadow of the lead down the left slot, harness routes"
+}

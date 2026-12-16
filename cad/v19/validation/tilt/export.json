@@ -1,0 +1,114 @@
+{
+ "tilt_20.step": {
+  "file": "step_export\\tilt\\tilt_20.step",
+  "solids": 87,
+  "bbox_min": [
+   -218.0,
+   -218.0,
+   176.5
+  ],
+  "bbox_max": [
+   214.3,
+   218.0,
+   407.3
+  ]
+ },
+ "upper_assembly_20.step": {
+  "file": "step_export\\upper\\upper_assembly_20.step",
+  "solids": 964,
+  "bbox_min": [
+   -227.1,
+   -218.0,
+   40.5
+  ],
+  "bbox_max": [
+   214.3,
+   218.0,
+   419.5
+  ]
+ },
+ "robot_assembly_20.step": {
+  "file": "step_export\\robot_assembly_20.step",
+  "solids": 1769,
+  "bbox_min": [
+   -229.0,
+   -229.0,
+   -11.4
+  ],
+  "bbox_max": [
+   229.0,
+   229.0,
+   419.5
+  ]
+ },
+ "tilt_locked_20.step": {
+  "file": "step_export\\tilt\\tilt_locked_20.step",
+  "solids": 77,
+  "bbox_min": [
+   -218.0,
+   -218.0,
+   176.5
+  ],
+  "bbox_max": [
+   214.3,
+   218.0,
+   407.3
+  ]
+ },
+ "tilt_30.step": {
+  "file": "step_export\\tilt\\tilt_30.step",
+  "solids": 87,
+  "bbox_min": [
+   -218.0,
+   -218.0,
+   176.5
+  ],
+  "bbox_max": [
+   214.3,
+   218.0,
+   407.3
+  ]
+ },
+ "upper_assembly_30.step": {
+  "file": "step_export\\upper\\upper_assembly_30.step",
+  "solids": 964,
+  "bbox_min": [
+   -227.1,
+   -218.0,
+   40.5
+  ],
+  "bbox_max": [
+   214.3,
+   218.0,
+   419.5
+  ]
+ },
+ "robot_assembly_30.step": {
+  "file": "step_export\\robot_assembly_30.step",
+  "solids": 1769,
+  "bbox_min": [
+   -229.0,
+   -229.0,
+   -11.4
+  ],
+  "bbox_max": [
+   229.0,
+   229.0,
+   419.5
+  ]
+ },
+ "tilt_locked_30.step": {
+  "file": "step_export\\tilt\\tilt_locked_30.step",
+  "solids": 77,
+  "bbox_min": [
+   -218.0,
+   -218.0,
+   176.5
+  ],
+  "bbox_max": [
+   214.3,
+   218.0,
+   407.3
+  ]
+ }
+}

@@ -1,0 +1,211 @@
+{
+ "pupils_mm": [
+  [
+   206.0,
+   77.0,
+   223.0
+  ],
+  [
+   206.0,
+   -77.0,
+   223.0
+  ]
+ ],
+ "baseline_mm": 154.0,
+ "pitch_down_deg": 10.0,
+ "floor_pilots": [
+  [
+   170.0,
+   90.0
+  ],
+  [
+   170.0,
+   100.0
+  ],
+  [
+   170.0,
+   -90.0
+  ],
+  [
+   170.0,
+   -100.0
+  ]
+ ],
+ "foot_plan_mm": [
+  165.5,
+  84.5,
+  188.0,
+  105.0
+ ],
+ "clashes": [
+  [
+   "bracket_stereo_R",
+   "arm_15_Wrist_Roll_Follower_SO101@stow",
+   279.5
+  ]
+ ],
+ "clashes_within": [],
+ "gaps_mm": {
+  "bracket_stereo_L~riser_arm": 2.0,
+  "bracket_stereo_L~bracket_d435_riser": 12.5,
+  "bracket_stereo_L~tray_carrier": 139.95,
+  "bracket_stereo_L~d435": 15.52,
+  "bracket_stereo_L~plug_d435": 103.06,
+  "bracket_stereo_L~lead_d435": 124.17,
+  "bracket_stereo_R~riser_arm": 2.0,
+  "bracket_stereo_R~bracket_d435_riser": 12.5,
+  "bracket_stereo_R~tray_carrier": 0.5,
+  "bracket_stereo_R~d435": 15.52,
+  "bracket_stereo_R~plug_d435": 3.48,
+  "bracket_stereo_R~lead_d435": 8.06,
+  "cam_stereo_L_pcb~plug_d435": 103.05,
+  "cam_stereo_R_pcb~plug_d435": 3.08
+ },
+ "arm_named_poses": {
+  "stow": {
+   "q": [
+    1.571,
+    -1.745,
+    1.449,
+    1.421,
+    0.0,
+    -0.17
+   ],
+   "min_gap_mm": 0.0,
+   "between": [
+    "bracket_stereo_R",
+    "arm_15_Wrist_Roll_Follower_SO101"
+   ]
+  },
+  "taught_stow": {
+   "q": [
+    1.574,
+    -1.744,
+    1.403,
+    1.361,
+    1.682,
+    -0.068
+   ],
+   "min_gap_mm": 8.74,
+   "between": [
+    "bracket_stereo_L",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "high": {
+   "q": [
+    0.0,
+    -0.218,
+    -1.268,
+    -0.207,
+    0.0,
+    -0.17
+   ],
+   "min_gap_mm": 8.74,
+   "between": [
+    "bracket_stereo_L",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "predrop": {
+   "q": [
+    0.0,
+    -1.745,
+    0.634,
+    -1.658,
+    0.0,
+    -0.17
+   ],
+   "min_gap_mm": 8.74,
+   "between": [
+    "bracket_stereo_L",
+    "arm_01_Base_SO101"
+   ]
+  },
+  "drop": {
+   "q": [
+    0.0,
+    -1.327,
+    -1.555,
+    -1.658,
+    0.0,
+    -0.17
+   ],
+   "min_gap_mm": 8.74,
+   "between": [
+    "bracket_stereo_L",
+    "arm_01_Base_SO101"
+   ]
+  }
+ },
+ "r_max_mm": {
+  "bracket_stereo_L": 215.9,
+  "bracket_stereo_R": 215.9,
+  "cam_stereo_L_pcb": 213.0,
+  "cam_stereo_L_holder": 217.2,
+  "cam_stereo_L_lens": 224.6,
+  "plug_stereo_L_plug": 202.0,
+  "cam_stereo_R_pcb": 213.0,
+  "cam_stereo_R_holder": 217.2,
+  "cam_stereo_R_lens": 224.6,
+  "plug_stereo_R_plug": 202.0
+ },
+ "guard_radius_mm": 229.0,
+ "beds": {
+  "bracket_stereo_L": {
+   "height": 47.0,
+   "as_exported": [
+    23.1,
+    60.0
+   ],
+   "best": [
+    52.7,
+    52.5
+   ],
+   "rotate_deg": 145.0,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 199.3
+  },
+  "bracket_stereo_R": {
+   "height": 47.0,
+   "as_exported": [
+    23.1,
+    60.0
+   ],
+   "best": [
+    52.7,
+    52.5
+   ],
+   "rotate_deg": 145.0,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 199.3
+  }
+ },
+ "views": {
+  "solids_not_meshed": 1,
+  "stereo_L_rays_on_robot_pct": 0.0,
+  "stereo_R_rays_on_robot_pct": 0.0,
+  "d435_depth_rays_on_new_parts_pct": 0.0,
+  "d435_rgb_rays_on_new_parts_pct": 0.0
+ },
+ "neighbours_checked": [
+  "bracket_d435_riser",
+  "floor2_FL",
+  "floor2_FR",
+  "riser_arm",
+  "tray_carrier",
+  "bracket_d435_riser",
+  "d435",
+  "lead_d435",
+  "plug_d435"
+ ],
+ "thread_mm": {
+  "floor": 8.0,
+  "m2_through_nut": 1.9000000000000004
+ },
+ "note": "camera envelope ASSUMED from the listing (VERIFY hole pitch, plug position); the arm checked at its named poses only, no sweep; the leads past the plate not drawn"
+}

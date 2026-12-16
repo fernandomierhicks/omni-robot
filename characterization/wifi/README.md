@@ -312,3 +312,63 @@ The scan's own age (the floor) was 133–136 ms p50 throughout.
   shorter than ~100 ms.
 - `takeover status` printed "no arbiter" while the arbiter ran: its 4 s CLI echo missed discovery on the busy Pi. It now
   checks the process first and waits 12 s. The arbiter's log is `/tmp/offload_arbiter.log` on the Pi.
+
+### Dec 15, parked: what offloading saves the Pi (no driving; arm not stowed)
+
+The robot parked on its battery, the robot step as at boot (arm, lidar, navigation, a scratch map), the console's page
+open. Both computers on `Minnexico_5ghz`, the same radio (`…b4:c8`, channel 48; the PC had fallen back to 2.4 GHz until
+Fernando moved it: the band is now reported and warned about, rpi.md). PC clock 8 ms from the Pi. `pi_sample.py`, 75–150 s
+each, `results/pi_d15_*.jsonl`.
+
+**Two DDS faults kept the PC out of the robot's graph** (fixed in `ros/tools/pc_agent.sh` + `ros/tools/dds_peers.py`):
+
+- `ROS_STATIC_PEERS=omni-cam.local` reaches only participant ids 0–3 (Fast DDS's UDP `maxInitialPeersRange` 4: the
+  robot step's first four processes), so mission_node never heard the PC's host_agent: the console's SLAM › Run on:
+  Main PC had never worked on the real robot ("The main PC isn't heard from"). The twins of Dec 4–5 only needed early
+  participants. The PC now uses a profile listing the Pi's discovery port for ids 0–59.
+- WSL's mirrored networking makes the PC's participants advertise `10.255.255.254` (loopback0) too, and the Pi sent
+  every message there as well: 1.7 MB/s twice over its Wi-Fi (tcpdump on the Pi). The profile limits UDP to the PC's
+  LAN address and localhost: the dead copy fell to 9 kB/s and the Pi's load average from 5.2 to 3.6.
+- A long-running Pi node (the SLAM arbiter) that had matched the PC's processes before a PC-side restart never received
+  from the new ones until it was restarted (moving SLAM to the robot and back). A PC agent restart while SLAM runs on
+  the PC may therefore leave the robot on its own SLAM: open.
+
+| Pi, parked | busy % mean (p95) | load | Pi Wi-Fi send | Biggest |
+| --- | --- | --- | --- | --- |
+| Baseline: all on the Pi, no depth | 64 (68) | 9.4 | 0.2 MB/s | Nav2 75 % of a core, mcu_link 23, EKF 17, mission_node 17, rosbridge 17, SLAM 8 |
+| SLAM on the PC (console's feature) | 63 (67) | 11.8 | 0.27 MB/s | the standby SLAM still runs; the arbiter 9 % replaces SLAM's 8 % |
+| … the first ~2 min after the switch | 89 (99.8) | 26 | | restarts and discovery: don't switch while driving |
+| Nav2 on the PC (full profile), SLAM on the Pi | **43 (49)** | 8.1 | 0.54 MB/s | Wi-Fi driver 4.5 % |
+| Depth on, all on the Pi (Nav2 + height layer + height map 2 Hz stride 2) | 72 (75) | 11.3 | 0.15 MB/s | Nav2 80, height map 23 (idle: arm out) |
+| Depth on, Nav2 + height map (5 Hz, every pixel) on the PC | 47 (51) | 5.2 | 3.5 MB/s | the D435 driver 5.6 %; half the send was the dead copy |
+| … with the LAN-only profile | **46 (49)** | **3.6** | 1.6 MB/s | |
+
+- **SLAM on the PC saves the Pi nothing**: parked, SLAM is idle behind its travel gates, and driving its standby matches
+  the same scans (Dec 5). Its value is latency: 150 ms against 250–530 ms at 0.5–1.9 m/s (Dec 5).
+- **Nav2 is the lever**: ~0.85 of a core, and on the PC it runs the full profile (MPPI 2000 × 30 at 20 Hz, a 12 m local
+  costmap at 5 Hz) instead of the Pi's. The PC's Nav2 came up in ~40 s on the robot's TF, scans and map, the robot's
+  console reported "Nav2 is active (14/14): Go To, Patrol and Explore can run", and a ComputePathToPose on the PC
+  succeeded. Not driven: its /cmd_vel over Wi-Fi to mode_manager is untested. Since Dec 15 it is the console's
+  Navigation › Run on: Main PC (`omni_console/nav_host.py`, `pc_nav.py`, `omni_bringup nav_stack.launch.py`).
+- **The height map**: on the PC a full frame (every pixel) takes **17 ms median** (89 max; twin with /arm/out ignored,
+  outputs under /offload) against the Pi's 457 (137 at stride 2, Dec 4). The arm being out of stow skipped every frame
+  on both computers, so the Pi's 23 % above is the idle node; driving it is ~40 % (Dec 4).
+- **The stop path stays local**: mode_manager's guard reads only the lidar; the height map feeds only Nav2 (its layer
+  and /speed_limit), so with both on the PC a lost link stops self-driving (no /cmd_vel) and the guard is untouched.
+
+## Dec 16, the robot network (parked)
+
+The Pi on the TP-Link's `omni-robot` (5 GHz ch 165, 20 MHz; the PC wired to it; rpi.md): 120 pings 0 lost, median 4 ms,
+max 5 ms. Through the console's Navigation › Run on: Main PC (depth off): the PC's Nav2 up and reported active by the
+robot; the Pi **62.6 → 32.4 %** busy (p95 66.7 → 37.0), load 12.9 → 3.2; back on the robot in ~1 min. Needed on the way:
+WSL's Hyper-V firewall rule widened to 192.168.0.0/24 (WSL blocked most of the robot's DDS: the PC's Nav2 hung loading
+its own components), request seqs from the clock, and silence ignored while a Nav2 starts (reports held back 19 s+ each
+way by discovery).
+
+- **Fast DDS 2.14.7 deadlocks.** The robot's Nav2 container ran on (52 % CPU) but vanished from the graph (`ros2 node
+  list` showed every other process): gdb showed `dds.udp.7448` (discovery receive) in `PDP::removeWriterProxyData` →
+  `WriterProxy::stop` → `ResourceEvent::unregister_timer`, waiting on `dds.ev.0`, which waited in
+  `PDP::check_remote_participant_liveliness` for the PDP mutex the first holds. Any departing process (a switch, the
+  arm's wake, each `ros2` CLI call) can trigger it. Cyclone DDS is the next thing to try.
+- **Depth on: the button failed.** The PC's height map logged "0 frames (no camera pose); camera silent", and the PC
+  lost the robot 26 s after its Nav2 ran. Not separated yet from the deadlock above.

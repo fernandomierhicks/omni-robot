@@ -274,6 +274,9 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin, ObjectsMixin):
         # arbiter: omni_slam slam_arbiter's state (source, pc_age_s, pc_minus_robot ...) while SLAM runs on the PC
         self.slam = dict(mode=None, map=None, managed=False, maps=[], busy=False, start=None, await_pose=False,
                          has_start=False, placed_t=None, host="robot", pc=None, arbiter=None)
+        # Dec 15: where Nav2 and the height map run (nav_host.py's state: host, in_use, local, pc, detail, movable);
+        # movable False where the console doesn't run Nav2 itself (the sim's robot step launches it)
+        self.navhost = dict(host="robot", in_use="robot", movable=False, local=None, pc=None, detail="")
         self.hosts = {}                    # host_agent's reports by host name (hosts.py), fresh ones only (the node)
         self.map_start_source = None       # name -> [x, y, yaw]: where a saved map's robot started (the node: slam.map_start)
         self.map_start_known = None        # name -> bool: the map has its start saved (<name>.start.json)
@@ -693,6 +696,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin, ObjectsMixin):
                 return Reply(True, "Fire requested")
             if verb in ("slam_new", "slam_save", "slam_load", "initial_pose", "relocalize", "slam_host"):
                 return self._slam(verb, a)
+            if verb == "nav_host":
+                return self._nav_host(str(a.get("host", "")))
             if verb == "follow":
                 return self._follow(str(a.get("mode", "follow")))
             if verb.startswith("program_"):
@@ -1812,15 +1817,47 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin, ObjectsMixin):
         s.update(busy=True, mode=None, host=host, pc=None, arbiter=None)
         self.loc_epoch += 1                           # the AI's last find no longer counts (map -> odom may jump)
         self.event("info", f"SLAM moves to {where}" + (" (the robot's own as the fallback)" if host == "pc" else ""))
+        # Dec 15 (Fernando): offloading over 2.4 GHz Wi-Fi has the latency tails characterization/wifi measured; warn
+        # (not refuse: the robot's own SLAM stays the fallback)
+        band = "; ".join(w for w in (h.get("wifi_warn") for h in self.hosts.values()) if w) if host == "pc" else ""
+        if band:
+            self.event("warn", band)
+        tail = f". Warning: {band}" if band else ""
         if restart or not s.get("map"):
             s.update(start=None, await_pose=False, has_start=False, placed_t=None)
-            return Reply(True, f"Starting a new map on {where}", None,
+            return Reply(True, f"Starting a new map on {where}{tail}", None,
                          tuple(fx + [("slam_start", "mapping", None, None, host)]))
         here = self.pose is not None and self.pose[0] == "map"
         pose = list(self.pose[1:]) if here else list(s.get("start") or [0.0, 0.0, 0.0])
         s.update(start=pose, await_pose=False, placed_t=self.now)
-        return Reply(True, f"SLAM on {where}, localizing on '{s['map']}' where the robot is", None,
+        return Reply(True, f"SLAM on {where}, localizing on '{s['map']}' where the robot is{tail}", None,
                      tuple(fx + [("slam_start", "localization", s["map"], pose, host)]))
+
+    def _nav_host(self, host: str) -> Reply:
+        """Where Nav2 and the height map run (Dec 15, Fernando: "Nav2 and a height map run on main PC button, similar to
+        the SLAM one"): the main PC's (the robot's stopped first) or the robot's own; the robot takes them back by itself
+        when the PC goes quiet or its job fails (nav_host.py). A navigation mission stops: its goal belongs to the Nav2
+        that is going away."""
+        n = self.navhost
+        if host not in ("robot", "pc"):
+            return Reply(False, "Navigation runs on 'robot' or 'pc'", {"error": "bad_request"})
+        if not n.get("movable"):
+            return Reply(False, "Navigation can't move here: the robot step runs it (the sim, or navigation off)")
+        if host == n.get("host"):
+            return Reply(True, f"Navigation already runs on the {'main PC' if host == 'pc' else 'robot'}")
+        if host == "pc" and self.pc_agent() is None:
+            return Reply(False, "The main PC isn't heard from: start its agent (ros/tools/pc_agent.cmd on the PC)")
+        fx = list(self._enter("MANUAL", "Moving navigation", "info").effects) if self.mission in NAV_MISSIONS else []
+        n["host"] = host
+        where = "the main PC" if host == "pc" else "the robot"
+        self.event("info", f"Navigation (Nav2 + height map) moves to {where}"
+                           + (" (the robot's own takes back over if the PC goes quiet)" if host == "pc" else ""))
+        band = "; ".join(w for w in (h.get("wifi_warn") for h in self.hosts.values()) if w) if host == "pc" else ""
+        if band:
+            self.event("warn", band)
+        return Reply(True, f"Navigation moves to {where}: Go To comes back when its Nav2 is up (the robot's takes "
+                           f"~1 min on the Pi, the PC's ~40 s){'. Warning: ' + band if band else ''}", None,
+                     tuple(fx + [("nav_host", host)]))
 
     def set_slam(self, **kw):
         """The node's view of SLAM: mode (mapping / localization / None), map, managed, maps, busy."""
@@ -2695,7 +2732,8 @@ class Console(AiMixin, CalibMixin, EditMixin, FunMixin, ObjectsMixin):
                     arm_wake=dict(sleeps=self.arm_sleeps, woken=self.arm_woken, awake=self.arm_awake_want(),
                                   nav_paused=self.nav_pause_want()),
                     control=self.control(self.now), cap=self.speed_cap(), activity_n=self.activity_n,
-                    slam=dict(self.slam), nav=self.nav_info, stuck=self.stuck, lost=self.lost is not None,
+                    slam=dict(self.slam), nav=self.nav_info, navhost=dict(self.navhost), stuck=self.stuck,
+                    lost=self.lost is not None,
                     hosts=list(self.hosts.values()),
                     doors={k: dict(state=(self.door_states.get(k) or {}).get("state", "unknown"),
                                    open=(self.door_states.get(k) or {}).get("open"),

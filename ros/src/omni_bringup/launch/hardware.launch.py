@@ -42,9 +42,10 @@ config/robot_steps.json, started from the console's Robot > System page). No sim
     arm_fixed:=false  the arm off the robot (Dec 6: the play pen on the arm bench): arm_node's fixed_base.
 
     nav:=true      navigation (Dec 1, on by default; needs lidar:=true; the console's Robot > System > Navigation switch):
-                   the EKF (robot_localization: /odom + /imu, odom -> base_link, so mcu_link stops publishing it), Nav2
-                   composed in one process with heading_node and the follower (omni::OmniFollower), omni_slam's
-                   loc_monitor, and slam_toolbox run by the console: localization on maps/<map> when that map has a
+                   the EKF (robot_localization: /odom + /imu, odom -> base_link, so mcu_link stops publishing it), omni_slam's
+                   loc_monitor, and, run by the console (Dec 15: so they can move to the main PC, nav_host.py), Nav2
+                   composed in one process with heading_node and the follower (omni::OmniFollower) and with depth:=true
+                   the height map (nav_stack.launch.py), and slam_toolbox: localization on maps/<map> when that map has a
                    saved pose graph, else a new map, which Go To drives on as it grows. Built as the sim's robot step
                    builds them (stack.py: slam_params, nav2_text, nav2_components), on the system clock, with
                    nav_profile's edits (default: pi on a Raspberry Pi, 0.6 m/s; full elsewhere).
@@ -286,15 +287,12 @@ def depth_nodes(a: dict, arm: bool = False, sleeps: bool = False) -> list:
 
 def nav_nodes(a: dict, depth: bool = False) -> tuple[list, dict]:
     """Navigation on the hardware (nav:=true): the nodes, and the console's parameters for it (mission_node runs
-    slam_toolbox and caps Go To / Patrol at the profile's speed). None of them ends the step: the base, the console
-    and driving by hand stay up without navigation (the console greys Go To and says why)."""
+    slam_toolbox, and Nav2 with the height map: nav_cmd). None of them ends the step: the base, the console and driving
+    by hand stay up without navigation (the console greys Go To and says why)."""
     from omni_bringup import stack
     stack.SIM_TIME[0] = False                                     # the robot's nodes run on the system clock
     profile = stack.resolved_profile(a["nav_profile"], "robot")
     extras = stack.PROFILE_EXTRAS.get(profile, {})
-    stack.BOND_TIMEOUT[0] = extras.get("bond_timeout", 4.0)
-    nav_text = stack.nav2_text(NAV_SCAN, profile, "height" if depth else None)
-    nav_yaml = stack.tmp_yaml(nav_text, "nav2.yaml")
     # Dec 4 (Fernando): on the robot the EKF doesn't fuse the BNO085's x / y accelerations: their leftover gravity (the
     # accelerometer's bias, design.md 7) made the parked EKF creep 4-19 cm/s and SLAM yank it back, so the parked
     # robot's map pose wandered ~18 cm in 20 s and the height map rejected 98% of the D435's frames. Wheel velocities
@@ -303,19 +301,20 @@ def nav_nodes(a: dict, depth: bool = False) -> tuple[list, dict]:
     ekf = {"use_sim_time": False, "imu0_config": imu0,
            **({"frequency": extras["ekf_hz"]} if extras.get("ekf_hz") else {})}
     nodes = [
-        LogInfo(msg=f"hardware: navigation on (nav_profile {profile}): EKF, Nav2, loc_monitor; the console runs SLAM"),
+        LogInfo(msg=f"hardware: navigation on (nav_profile {profile}): EKF, loc_monitor; the console runs Nav2"
+                    f"{' and the height map' if depth else ''} (nav_stack.launch.py: here, or on the main PC) and SLAM"),
         Node(package="robot_localization", executable="ekf_node", name="ekf_filter_node", output="log",
              parameters=[stack.cfg("ekf.yaml"), ekf]),
-        stack.composed(nav_yaml, stack.nav2_components(nav_yaml)),
         Node(package="omni_slam", executable="loc_monitor", name="loc_monitor", output="screen",
              parameters=[robot_params(), {"scan_topic": NAV_SCAN}]),
     ]
-    if depth:                                                     # design.md 4.5: the fused height map for Nav2
-        nodes.append(Node(package="omni_arm", executable="height_map", name="height_map", output="screen",
-                          parameters=[robot_params(), {"config": "d435", "vx_max": stack.vx_max(nav_text),
-                                                       "scan_topic": NAV_SCAN, **extras.get("height_map", {}),
-                                                       "use_sim_time": False}]))
-    mission = {"scan_topic": NAV_SCAN, "slam_sim_time": False, "slam_start": "localization",
+    # Dec 15 (Fernando: Nav2 and the height map on the main PC, like SLAM): the console runs Nav2 and the height map
+    # (design.md 4.5, 4.11) itself, as one job (nav_stack.launch.py, the same nodes this file launched before), so it
+    # can stop them while the PC runs that job and start them again when the PC stops or goes quiet (nav_host.py)
+    nav_cmd = ["ros2", "launch", "omni_bringup", "nav_stack.launch.py", f"profile:={profile}",
+               f"depth:={'true' if depth else 'false'}"]
+    mission = {"nav_cmd": json.dumps(nav_cmd), "nav_depth": depth,
+               "scan_topic": NAV_SCAN, "slam_sim_time": False, "slam_start": "localization",
                "slam_mapping_params": stack.slam_params("slam_mapping.yaml", NAV_SCAN, SLAM_RANGE, profile),
                "slam_localization_params": stack.slam_params("slam_localization.yaml", NAV_SCAN, SLAM_RANGE, profile)}
     return nodes, mission                                         # (no speed_cap since Dec 5: the speed mode rules)

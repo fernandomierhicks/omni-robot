@@ -30,6 +30,13 @@ if not errorlevel 1 (
   "%SystemRoot%\System32\timeout.exe" /t 2 >nul
   goto :eof
 )
+rem Dec 15: offloading needs the PC on 5 GHz Wi-Fi (rpi.md); Windows falls back to 2.4 GHz Minnexico by itself
+"%SystemRoot%\System32\netsh.exe" wlan show interfaces | "%SystemRoot%\System32\findstr.exe" /R /C:"Band *: 2\.4" >nul
+if not errorlevel 1 (
+  echo WARNING: this PC is on 2.4 GHz Wi-Fi: offloading to it needs Minnexico_5ghz ^(rpi.md^)
+  echo          netsh wlan connect name=Minnexico_5ghz
+  "%SystemRoot%\System32\timeout.exe" /t 5 >nul
+)
 start "Omni PC agent (close to stop)" /min "%WSL%" -d Ubuntu-24.04 --cd "%REPO%" -- env ROS_DOMAIN_ID=0 ^
   ROS_STATIC_PEERS=%OMNI_PI%.local OMNI_ROBOT_SSH=%OMNI_PI% bash ros/tools/pc_agent.sh
 endlocal

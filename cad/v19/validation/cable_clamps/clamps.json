@@ -1,0 +1,119 @@
+{
+ "A_saddle_thin_d4": {
+  "cable_d": 4.0,
+  "holes_mm": 20.0,
+  "width": 8.0,
+  "screws": "2 x M3 x 12",
+  "what": "thin: one signal lead, an I2C / CAN pair, USB 2 (\u00d83.5-4.5); holes 20 apart",
+  "size_mm": [
+   30.0,
+   8.0,
+   5.8
+  ],
+  "volume_cm3": 0.66,
+  "print": "as written: the floor face on the bed, no supports"
+ },
+ "B_saddle_medium_d6p5": {
+  "cable_d": 6.5,
+  "holes_mm": 20.0,
+  "width": 10.0,
+  "screws": "2 x M3 x 12",
+  "what": "medium: an 18 AWG pair, USB 3 / USB-C (\u00d86-7); holes 20 apart",
+  "size_mm": [
+   30.0,
+   10.0,
+   8.3
+  ],
+  "volume_cm3": 0.9,
+  "print": "as written: the floor face on the bed, no supports"
+ },
+ "C_saddle_thick_d10": {
+  "cable_d": 10.0,
+  "holes_mm": 30.0,
+  "width": 12.0,
+  "screws": "2 x M3 x 12",
+  "what": "thick: a 12 AWG pair, HDMI (\u00d89-10.5); holes 30 apart",
+  "size_mm": [
+   40.0,
+   12.0,
+   11.8
+  ],
+  "volume_cm3": 1.57,
+  "print": "as written: the floor face on the bed, no supports"
+ },
+ "D_saddle_bundle_d16": {
+  "cable_d": 16.0,
+  "holes_mm": 40.0,
+  "width": 14.0,
+  "screws": "2 x M3 x 12",
+  "what": "bundle: several leads together, the drives' bundle (\u00d814-16); holes 40 apart",
+  "size_mm": [
+   50.0,
+   14.0,
+   18.4
+  ],
+  "volume_cm3": 2.87,
+  "print": "as written: the floor face on the bed, no supports"
+ },
+ "E_saddle_diagonal_d6p5": {
+  "cable_d": 6.5,
+  "holes_mm": 28.28,
+  "width": 10.0,
+  "screws": "2 x M3 x 12",
+  "what": "diagonal: holes 28.3 apart on the grid's diagonal, the cable at 45 deg (\u00d86-7)",
+  "size_mm": [
+   38.3,
+   10.0,
+   8.3
+  ],
+  "volume_cm3": 1.15,
+  "print": "as written: the floor face on the bed, no supports"
+ },
+ "F_comb_3x_d4": {
+  "cable_d": 4.0,
+  "channels": 3,
+  "channel_pitch": 7.0,
+  "holes_mm": 40.0,
+  "width": 10.0,
+  "screws": "2 x M3 x 12",
+  "what": "comb: three thin leads side by side in their own channels (\u00d83.5-4.5); holes 40 apart",
+  "size_mm": [
+   50.0,
+   10.0,
+   5.8
+  ],
+  "volume_cm3": 1.66,
+  "print": "as written: the floor face on the bed, no supports"
+ },
+ "G_flat_plate_20x2p5": {
+  "gap": 2.5,
+  "pocket_w": 20.0,
+  "holes_mm": 30.0,
+  "width": 12.0,
+  "thickness": 3.9,
+  "screws": "2 x M3 x 12",
+  "what": "flat plate: ribbon, flat USB, wires laid flat, up to 20 wide x 2.5 thick; holes 30 apart",
+  "size_mm": [
+   40.0,
+   12.0,
+   3.9
+  ],
+  "volume_cm3": 1.22,
+  "print": "as written: the floor face on the bed, no supports"
+ },
+ "H_tie_anchor": {
+  "tie_max": "5.0 x 1.8",
+  "holes_mm": 20.0,
+  "width": 10.0,
+  "height": 5.0,
+  "screws": "2 x M3 x 14",
+  "what": "tie anchor: a zip tie through the block and round the cable on top (any \u00d8, a bundle); holes 20 apart",
+  "size_mm": [
+   30.0,
+   10.0,
+   5.0
+  ],
+  "volume_cm3": 1.15,
+  "print": "as written: the floor face on the bed, no supports"
+ }
+}

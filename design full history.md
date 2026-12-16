@@ -5896,3 +5896,7 @@ Section 4.5, the two bullets before (the first was wrong: the fingers are white,
 ## December 8, 2026 — design.md text replaced by the joint correction
 
 Section 4.5, the bullet before: "**It installs the fit without sag,** because omni_arm applies none: the sag fit used without sag missed by 7 mm. Applying the sag in omni_arm is open."
+
+## December 15, 2026 — design.md text replaced by the drawn D435 tilt
+
+From 4.17, after "the body fits 0–30° in today's space (≥ 2 mm to the frozen floor and fins).": "A servo fits beside the tower on floor 2 with a link through a new tower's wall (not drawn)." The study's layout (pivot at the body's front-top edge, servo beside the tower, link through the wall) is kept in cad/v19's README ("The Dec 15 study").

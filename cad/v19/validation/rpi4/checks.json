@@ -1,0 +1,68 @@
+{
+ "floor_screws": [
+  [
+   -120.0,
+   -20.0
+  ],
+  [
+   -120.0,
+   20.0
+  ],
+  [
+   -20.0,
+   -30.0
+  ],
+  [
+   -20.0,
+   20.0
+  ]
+ ],
+ "plan_mm": [
+  -126.0,
+  -36.0,
+  -14.0,
+  30.5
+ ],
+ "board_underside_z": 195.5,
+ "board_top_z": 196.9,
+ "tallest_z": 212.9,
+ "bin_deck_underside_z": 239.5,
+ "part": {
+  "solids": 1,
+  "valid": true,
+  "volume_cm3": 11.3,
+  "print_up": "+z",
+  "bed": {
+   "height": 9.0,
+   "as_exported": [
+    112.0,
+    66.5
+   ],
+   "best": [
+    112.0,
+    66.5
+   ],
+   "rotate_deg": 0.0,
+   "limit": 252.0,
+   "fits": true,
+   "fits_as_exported": true,
+   "spare_mm": 140.0
+  }
+ },
+ "neighbours_checked": [
+  "bracket_computer_2",
+  "bracket_computer_3",
+  "floor2_FL",
+  "floor2_FR",
+  "floor2_RL",
+  "floor2_RR"
+ ],
+ "clashes": [],
+ "clashes_within": [],
+ "thread_mm": {
+  "floor": 9.0,
+  "board": 6.6
+ },
+ "gap_to_bin_deck_mm": 26.6,
+ "note": "Pi 4 envelope ASSUMED from the RPi 4B mechanical drawing (VERIFY); harness leads not checked (routed to the M5 Ultra)"
+}

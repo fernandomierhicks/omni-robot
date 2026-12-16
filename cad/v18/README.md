@@ -27,6 +27,20 @@ v18 is a complete, independent folder: scripts in `tools/`, plus `reference/`, `
 `print_files/`. Nothing in it reads another CAD version. As Fernando asked, it does not carry v17's bench coupons (`coupon_*.py`) or
 `service.py` (screw access, checked visually since Nov 19).
 
+## Dec 15: a battery tray on top of floor 2
+
+His request: the pack on the lower deck is too hard to get to; a mount on the upper deck with one strap or another easy way in and out.
+
+`tools/battery_tray.py` writes `bracket_battery_tray` (`step_export/battery_tray/`, print floor down, no supports; 143.5 x 82 x 27, 50 cm3 solid).
+
+- **Place:** floor 2's left side, pack along x at (26, 165), x -42..94, y 142..188, z 191.5..234.5. Nothing is above it (the bin deck ends at y 100, the USB hub at y 134).
+- **In and out:** open the strap, unplug the XT90, lift the pack straight up. The long walls are 14 high, so 29 mm of the pack's sides are bare to grip.
+- **Strap:** one 20 mm hook-and-loop, about 250 mm, through the channel under the tray floor. Thread it before screwing the tray down.
+- **Screws:** 4 x M3 x 10 into floor 2's grid pilots (-30, 200), (60, 200), (50, 130), (80, 130), 7 mm of thread. Relief holes clear four of floor 2's own screw heads. **Floor 2 and the frozen deck are unchanged.**
+- **Lead:** the -x end is notched and sits beside the left harness slot. The pigtail no longer reaches the lead on the deck: add an XT90 male-female extension, about 250 mm (estimate), down the left slot (the XT90 body fits its 13 mm width flat). Tie it along the left side fin's tail to keep it in the fin's lidar shadow.
+- **The old place:** the deck's two stops and straps are not fitted; their holes stay.
+- **Checks** (`validation/battery_tray/checks.json`): one solid, fits the bed; no overlap with the upper floor's parts or screws; nothing over the pack; outermost radius 214.8 (floor 218). **Not run:** the arm's planned moves, the harness routes and lidar shadow, SolidWorks. Nominal; not printed. The pack's size and the lead's lay are VERIFY.
+
 ## Dec 14: screw-down cable clamps for the 10 mm grid
 
 His request: 5–8 clamp types for the hole pattern (thick, thin, flat plates, the grid's diagonal), screwed down because zip ties on floor 2

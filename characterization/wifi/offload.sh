@@ -50,6 +50,15 @@ deploy() {
         | "${SSH[@]}" "$HOST" "mkdir -p ~/omni_ws && tar -C ~/omni_ws -xf - && mkdir -p $REMOTE_DIR/results && echo deployed to $HOST:$REMOTE_DIR"
 }
 
+band_check() {   # Dec 15 (Fernando): warn when either side is on 2.4 GHz (offloading needs both on 5 GHz: README, Dec 4)
+    local pf pcb
+    pf=$("${SSH[@]}" "$HOST" "iw dev wlan0 link 2>/dev/null | awk '/freq:/ {print int(\$2)}'" || true)
+    pcb=$(/c/Windows/System32/netsh.exe wlan show interfaces 2>/dev/null | tr -d '\r' | awk -F': ' '/^ +Band /{print $2}' | head -1)
+    [ -n "$pf" ] && [ "$pf" -lt 3000 ] && echo "   WARNING: the Pi is on 2.4 GHz ($pf MHz): offloading needs Minnexico_5ghz (rpi.md)"
+    case "$pcb" in 2.4*) echo "   WARNING: the PC is on 2.4 GHz: offloading needs Minnexico_5ghz (rpi.md); netsh wlan connect name=Minnexico_5ghz" ;; esac
+    return 0
+}
+
 sampler() {   # sampler NAME SECONDS: the Pi's load and radio beside a test
     bg start "sample_$1" python3 pi_sample.py "results/pi_$1.jsonl" --seconds "$2" >/dev/null
 }
@@ -75,6 +84,7 @@ case "${1:-}" in
             | grep -E '^\s+(SSID|BSSID|Band|Channel|Radio type|Receive rate|Transmit rate|Signal)\s' | sed 's/^ */   PC  /'
         /c/Windows/System32/w32tm.exe /query /status 2>&1 | tr -d '\r' | grep -E 'Source|Last Successful|error' \
             | sed 's/^/   PC  time: /' || true
+        band_check
         ;;
     baseline)
         label=${2:-parked}

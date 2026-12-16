@@ -1,0 +1,9 @@
+0 (1.0, 'floor2_FL') {'x': [182.9, 207.9], 'z': [172.3, 197.6]} {'nearest_floor_ahead_mm': 537.6, 'nearest_floor_any_mm': 537.6, 'robot_in_view_pct': 0.0}
+5 (1.0, 'floor2_FL') {'x': [181.1, 207.7], 'z': [173.5, 199.4]} {'nearest_floor_ahead_mm': 477.6, 'nearest_floor_any_mm': 477.6, 'robot_in_view_pct': 0.0}
+10 (1.2, 'floor2_FL') {'x': [179.5, 207.5], 'z': [174.5, 201.3]} {'nearest_floor_ahead_mm': 431.3, 'nearest_floor_any_mm': 431.3, 'robot_in_view_pct': 0.0}
+15 (1.6, 'floor2_FL') {'x': [178.1, 207.2], 'z': [175.7, 203.2]} {'nearest_floor_ahead_mm': 393.8, 'nearest_floor_any_mm': 393.8, 'robot_in_view_pct': 0.0}
+20 (2.0, 'floor2_FL') {'x': [176.9, 207.0], 'z': [176.4, 205.0]} {'nearest_floor_ahead_mm': 362.5, 'nearest_floor_any_mm': 362.5, 'robot_in_view_pct': 0.0}
+25 (2.4, 'floor2_FL') {'x': [175.8, 206.8], 'z': [177.2, 206.9]} {'nearest_floor_ahead_mm': 335.4, 'nearest_floor_any_mm': 335.4, 'robot_in_view_pct': 0.0}
+30 (1.0, 'riser_arm') {'x': [175.0, 206.6], 'z': [178.1, 208.6]} {'nearest_floor_ahead_mm': 311.5, 'nearest_floor_any_mm': 311.5, 'robot_in_view_pct': 0.0}
+35 (0.0, 'riser_arm') {'x': [174.4, 206.5], 'z': [179.1, 210.5]} {'nearest_floor_ahead_mm': 289.8, 'nearest_floor_any_mm': 289.8, 'robot_in_view_pct': 0.0}
+wrote C:\Dropbox\Personal Projects\Robotics\omni-robot\cad\v19\validation\stereo\d435_tilt.json
